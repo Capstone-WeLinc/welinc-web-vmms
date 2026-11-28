@@ -9,10 +9,10 @@ import {
 } from './fuelReportData.ts';
 
 const records = [
-  { id: 'a1', vehicleId: 'truck-a', vehicleName: 'NDG 5821', vehicleModel: 'Truck A', date: '2026-11-01', liters: 100, pricePerLiter: 60, totalCost: 6000, odometer: 1000, station: 'Petron', filledBy: 'Driver A', efficiency: 10, isVoided: false },
-  { id: 'a2', vehicleId: 'truck-a', vehicleName: 'NDG 5821', vehicleModel: 'Truck A', date: '2026-11-02', liters: 30, pricePerLiter: 60, totalCost: 1800, odometer: 1200, station: 'Shell', filledBy: 'Driver A', efficiency: null, isVoided: false },
-  { id: 'a3-void', vehicleId: 'truck-a', vehicleName: 'NDG 5821', vehicleModel: 'Truck A', date: '2026-11-02', liters: 200, pricePerLiter: 60, totalCost: 12000, odometer: 1400, station: 'Shell', filledBy: 'Driver A', efficiency: 5, isVoided: true },
-  { id: 'b1', vehicleId: 'truck-b', vehicleName: 'CAK 9043', vehicleModel: 'Truck B', date: '2026-11-01', liters: 80, pricePerLiter: 62, totalCost: 4960, odometer: 2000, station: 'Petron', filledBy: 'Driver B', efficiency: 8, isVoided: false },
+  { id: 'a1', vehicleId: 'truck-a', vehicleName: 'NDG 5821', vehicleModel: 'Truck A', date: '2026-11-01', liters: 100, pricePerLiter: 60, totalCost: 6000, odometer: 1000, station: 'Petron', filledBy: 'Driver A', efficiency: 10, isFullTank: true, isVoided: false },
+  { id: 'a2', vehicleId: 'truck-a', vehicleName: 'NDG 5821', vehicleModel: 'Truck A', date: '2026-11-02', liters: 30, pricePerLiter: 60, totalCost: 1800, odometer: 1200, station: 'Shell', filledBy: 'Driver A', efficiency: null, isFullTank: false, isVoided: false },
+  { id: 'a3-void', vehicleId: 'truck-a', vehicleName: 'NDG 5821', vehicleModel: 'Truck A', date: '2026-11-02', liters: 200, pricePerLiter: 60, totalCost: 12000, odometer: 1400, station: 'Shell', filledBy: 'Driver A', efficiency: 5, isFullTank: true, isVoided: true },
+  { id: 'b1', vehicleId: 'truck-b', vehicleName: 'CAK 9043', vehicleModel: 'Truck B', date: '2026-11-01', liters: 80, pricePerLiter: 62, totalCost: 4960, odometer: 2000, station: 'Petron', filledBy: 'Driver B', efficiency: 8, isFullTank: true, isVoided: false },
 ];
 
 test('combines vehicle, exact date, station, and search filters with AND semantics', () => {
