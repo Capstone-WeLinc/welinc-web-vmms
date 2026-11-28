@@ -246,7 +246,7 @@ export default function Navbar() {
 
   return (
     <>
-      <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-3 border-b border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 sm:px-6 lg:px-8">
+      <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 sm:px-6 lg:px-8">
         <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
           <ol className="flex items-center gap-1.5 text-sm">
             <li className="text-[var(--color-text-secondary)]">{currentGroup}</li>
@@ -267,7 +267,7 @@ export default function Navbar() {
           onClick={() => setIsNotificationsOpen(true)}
           title="Notifications"
           aria-label={`Notifications${visibleCounts.unread ? `, ${visibleCounts.unread} unread` : ""}`}
-          className="relative inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] text-[var(--color-text-secondary)] transition-colors hover:bg-slate-50 hover:text-[var(--color-text-primary)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1a1f6e]/30"
+          className="relative inline-flex size-10 items-center justify-center rounded-full text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-card-bg-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a1f6e]/30"
         >
           <Bell size={18} strokeWidth={1.8} aria-hidden="true" />
           {visibleCounts.unread > 0 && (
