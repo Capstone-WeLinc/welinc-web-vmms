@@ -15,7 +15,39 @@ export interface FuelVehicleSummary {
   totalLiters: number;
   totalCost: number;
   efficiencyCount: number;
+  validCycleDistanceKm: number;
+  validCycleFuelLiters: number;
   averageEfficiency: number | null;
+}
+
+export function summarizeFuelEfficiency(fillUps: FuelFillUp[]) {
+  const validCycles = excludeVoidedFuelFillUps(fillUps).filter(
+    (fillUp) =>
+      fillUp.isFullTank === true &&
+      fillUp.efficiency !== null &&
+      fillUp.efficiency !== undefined &&
+      Number.isFinite(fillUp.efficiency) &&
+      fillUp.efficiency > 0 &&
+      Number.isFinite(fillUp.liters) &&
+      fillUp.liters > 0,
+  );
+  const validCycleFuelLiters = validCycles.reduce(
+    (total, fillUp) => total + fillUp.liters,
+    0,
+  );
+  const validCycleDistanceKm = validCycles.reduce(
+    (total, fillUp) => total + (fillUp.efficiency ?? 0) * fillUp.liters,
+    0,
+  );
+  return {
+    validCycleCount: validCycles.length,
+    validCycleFuelLiters,
+    validCycleDistanceKm,
+    averageEfficiency:
+      validCycleFuelLiters > 0
+        ? validCycleDistanceKm / validCycleFuelLiters
+        : null,
+  };
 }
 
 export function formatFuelExportDate(date: Date): string {
@@ -51,7 +83,7 @@ export function summarizeFuelFillUps(fillUps: FuelFillUp[]): FuelVehicleSummary[
   }
 
   return [...rows.entries()].map(([vehicleId, entries]) => {
-    const efficiencies = entries.map((entry) => entry.efficiency).filter((value): value is number => value != null && Number.isFinite(value));
+    const efficiency = summarizeFuelEfficiency(entries);
     return {
       vehicleId,
       vehicleName: entries[0].vehicleName || vehicleId,
@@ -59,8 +91,10 @@ export function summarizeFuelFillUps(fillUps: FuelFillUp[]): FuelVehicleSummary[
       fillUpsCount: entries.length,
       totalLiters: entries.reduce((sum, entry) => sum + (entry.liters || 0), 0),
       totalCost: entries.reduce((sum, entry) => sum + (entry.totalCost || 0), 0),
-      efficiencyCount: efficiencies.length,
-      averageEfficiency: efficiencies.length ? efficiencies.reduce((sum, value) => sum + value, 0) / efficiencies.length : null,
+      efficiencyCount: efficiency.validCycleCount,
+      validCycleDistanceKm: efficiency.validCycleDistanceKm,
+      validCycleFuelLiters: efficiency.validCycleFuelLiters,
+      averageEfficiency: efficiency.averageEfficiency,
     };
   });
 }

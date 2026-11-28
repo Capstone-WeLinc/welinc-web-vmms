@@ -35,6 +35,12 @@ const formatCurrency = (value: number) => new Intl.NumberFormat('en-PH', {
   style: 'currency', currency: 'PHP', maximumFractionDigits: 2,
 }).format(value);
 
+const formatRefreshTime = (value: Date) => new Intl.DateTimeFormat('en-PH', {
+  dateStyle: 'medium',
+  timeStyle: 'short',
+  timeZone: 'Asia/Manila',
+}).format(value);
+
 function CostBreakdownTable({
   title,
   rows,
@@ -88,8 +94,12 @@ export default function MaintenanceCosting() {
   const [selectedTruckId, setSelectedTruckId] = useState<string | null>(null);
   const [thresholdInput, setThresholdInput] = useState('');
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [stale, setStale] = useState(false);
+  const [lastSuccessfulRefresh, setLastSuccessfulRefresh] = useState<Date | null>(null);
   const [savingThreshold, setSavingThreshold] = useState(false);
   const [exportingXlsx, setExportingXlsx] = useState(false);
+  const [dashboardError, setDashboardError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -99,6 +109,8 @@ export default function MaintenanceCosting() {
     showLoading = true,
   ) => {
     if (showLoading) setLoading(true);
+    else setRefreshing(true);
+    if (showLoading) setDashboardError(null);
     setError(null);
     try {
       const previousPeriod = getPreviousMaintenanceCostPeriod(type, period);
@@ -111,12 +123,22 @@ export default function MaintenanceCosting() {
       setThresholdInput(result.threshold == null ? '' : String(result.threshold));
       setAppliedPeriod(period);
       setAppliedPeriodType(type);
+      setLastSuccessfulRefresh(new Date());
+      setStale(false);
+      setDashboardError(null);
     } catch {
-      setData(null);
-      setComparisonData(null);
-      setError('Unable to load maintenance costing. Please retry.');
+      if (showLoading) {
+        setData(null);
+        setComparisonData(null);
+        setStale(false);
+        setDashboardError('Unable to load maintenance costing. Please retry.');
+      } else {
+        setStale(true);
+        setDashboardError('Unable to refresh maintenance costing. The displayed data is stale.');
+      }
     } finally {
       if (showLoading) setLoading(false);
+      else setRefreshing(false);
     }
   }, []);
 
@@ -183,7 +205,7 @@ export default function MaintenanceCosting() {
   };
 
   const exportPdf = () => {
-    if (!data) return;
+    if (!data || stale || refreshing) return;
     setError(null);
     const trucks = selectedTruck ? [selectedTruck] : data.trucks;
     const headers = ['Truck Plate', 'Make', 'Model', 'Current Garage', 'Completed Maintenance Cost', 'High-Cost Flag', 'Recurring High-Cost Candidate'];
@@ -213,7 +235,7 @@ export default function MaintenanceCosting() {
   };
 
   const exportXlsx = async () => {
-    if (!data) return;
+    if (!data || stale || refreshing) return;
     setExportingXlsx(true);
     setError(null);
     try {
@@ -321,7 +343,8 @@ export default function MaintenanceCosting() {
           <button
             type="button"
             onClick={exportPdf}
-            disabled={!data || loading}
+            disabled={!data || loading || refreshing || stale}
+            title={stale ? 'Refresh the costing data before exporting.' : undefined}
             className="inline-flex items-center gap-2 rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm font-bold text-[var(--color-text-primary)] disabled:opacity-50"
           >
             <Download size={16} /> Export PDF
@@ -329,7 +352,8 @@ export default function MaintenanceCosting() {
           <button
             type="button"
             onClick={() => void exportXlsx()}
-            disabled={!data || loading || exportingXlsx}
+            disabled={!data || loading || refreshing || stale || exportingXlsx}
+            title={stale ? 'Refresh the costing data before exporting.' : undefined}
             className="inline-flex items-center gap-2 rounded-lg bg-[#070b45] px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
           >
             <Download size={16} /> {exportingXlsx ? 'Preparing Excel…' : 'Export Excel (.xlsx)'}
@@ -360,10 +384,41 @@ export default function MaintenanceCosting() {
         </form>
       )}
 
+      {dashboardError && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">
+          <span>{dashboardError}</span>
+          <button
+            type="button"
+            onClick={() => void load(appliedPeriod, appliedPeriodType, false)}
+            disabled={refreshing}
+            className="rounded-md border border-red-400 px-3 py-1.5 font-semibold disabled:opacity-50"
+          >
+            {refreshing ? 'Retrying…' : 'Retry'}
+          </button>
+        </div>
+      )}
       {error && <div role="alert" className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
       {notice && <div role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
 
       {loading && <p role="status" className="text-sm text-[var(--color-text-secondary)]">Loading maintenance costs…</p>}
+      {refreshing && <p role="status" className="text-sm text-[var(--color-text-secondary)]">Refreshing maintenance costs…</p>}
+      {data && lastSuccessfulRefresh && (
+        <section aria-label="Applied report context" className="space-y-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-3 text-sm text-[var(--color-text-secondary)]">
+          <p>
+            Period: {appliedPeriod.from} to {appliedPeriod.to}
+            {' · '}
+            Comparison: {comparisonData?.period.from} to {comparisonData?.period.to}
+            {' · '}
+            Scope: {selectedTruck ? selectedTruck.plateNumber : 'All trucks'}
+          </p>
+          <p>Garage groups use each truck’s current assignment, not its historical assignment at completion.</p>
+          <p>
+            {stale ? 'Stale data. ' : ''}
+            Last successful refresh: {formatRefreshTime(lastSuccessfulRefresh)} (Manila time).
+            {stale && ' Exports are disabled until refresh succeeds.'}
+          </p>
+        </section>
+      )}
 
       {!loading && data && !error && (
         <>

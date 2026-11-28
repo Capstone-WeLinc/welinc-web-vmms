@@ -94,7 +94,7 @@ function SelectField({ label, id, options, className, ...props }: SelectFieldPro
 
 interface EfficiencyTrendsWithFiltersProps {
   vehicles: VehicleEfficiency[];
-  fleetAvg: number;
+  fleetAvg: number | null;
 }
 
 export default function EfficiencyTrendsWithFilters({
@@ -126,8 +126,8 @@ export default function EfficiencyTrendsWithFilters({
 
     const matchesTrend =
       trendFilter === 'All' ||
-      (trendFilter === 'above' && v.avgEfficiency >= fleetAvg) ||
-      (trendFilter === 'below' && v.avgEfficiency < fleetAvg);
+      (trendFilter === 'above' && v.avgEfficiency !== null && fleetAvg !== null && v.avgEfficiency >= fleetAvg) ||
+      (trendFilter === 'below' && v.avgEfficiency !== null && fleetAvg !== null && v.avgEfficiency < fleetAvg);
 
     return matchesSearch && matchesTrend;
   });
@@ -136,7 +136,7 @@ export default function EfficiencyTrendsWithFilters({
   const startIndex = (currentPage - 1) * itemsPerPage;
   const visibleVehicles = filtered.slice(startIndex, startIndex + itemsPerPage);
 
-  const maxEfficiency = Math.max(...filtered.map(v => v.avgEfficiency), fleetAvg) * 1.1;
+  const maxEfficiency = Math.max(1, ...filtered.map(v => v.avgEfficiency ?? 0), fleetAvg ?? 0) * 1.1;
 
   const trendOptions = [
     { value: 'All', label: 'All Vehicles' },
@@ -156,7 +156,7 @@ export default function EfficiencyTrendsWithFilters({
           <span className="text-xs font-medium uppercase tracking-wider text-[var(--color-text-secondary)]">Below average</span>
         </div>
         <div className="ml-auto text-sm text-[var(--color-text-secondary)]">
-          Fleet avg: <span className="font-bold text-[var(--color-text-primary)] font-mono">{fleetAvg.toFixed(1)} km/L</span>
+          Fleet avg: <span className="font-bold text-[var(--color-text-primary)] font-mono">{fleetAvg === null ? 'Insufficient Data' : `${fleetAvg.toFixed(1)} km/L`}</span>
         </div>
       </div>
 
@@ -203,8 +203,8 @@ export default function EfficiencyTrendsWithFilters({
       <div className="space-y-5">
         {visibleVehicles.length > 0 ? (
           visibleVehicles.map((vehicle) => {
-            const percentage = (vehicle.avgEfficiency / maxEfficiency) * 100;
-            const isAbove = vehicle.avgEfficiency >= fleetAvg;
+            const percentage = vehicle.avgEfficiency === null ? 0 : (vehicle.avgEfficiency / maxEfficiency) * 100;
+            const isAbove = vehicle.avgEfficiency !== null && fleetAvg !== null && vehicle.avgEfficiency >= fleetAvg;
 
             return (
               <div key={vehicle.vehicleId} className="space-y-2">
@@ -214,7 +214,7 @@ export default function EfficiencyTrendsWithFilters({
                         <div className="text-xs text-[var(--color-text-secondary)] font-mono">{vehicle.vehicleId} • {vehicle.model}</div>
                   </div>
                   <div className="flex items-baseline gap-2 text-right">
-                        <div className="text-sm font-bold text-[var(--color-text-primary)] font-mono">{vehicle.avgEfficiency.toFixed(1)} km/L</div>
+                        <div className="text-sm font-bold text-[var(--color-text-primary)] font-mono">{vehicle.avgEfficiency === null ? 'Insufficient Data' : `${vehicle.avgEfficiency.toFixed(1)} km/L`}</div>
                         <div className="text-xs text-[var(--color-text-secondary)] font-mono">({vehicle.fillUps} fill-up{vehicle.fillUps !== 1 ? 's' : ''})</div>
                   </div>
                 </div>
@@ -225,11 +225,13 @@ export default function EfficiencyTrendsWithFilters({
                       }`}
                     style={{ width: `${percentage}%` }}
                   />
+                  {fleetAvg !== null && (
                   <div
                     className="absolute top-0 h-full w-0.5 bg-[var(--color-brand-warning)]/80"
                     style={{ left: `${(fleetAvg / maxEfficiency) * 100}%` }}
                     title={`Fleet average: ${fleetAvg.toFixed(1)} km/L`}
                   />
+                  )}
                 </div>
               </div>
             );

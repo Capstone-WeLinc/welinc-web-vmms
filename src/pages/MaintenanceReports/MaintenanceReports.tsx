@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   BarChart3,
   CalendarClock,
@@ -28,21 +28,29 @@ import FleetWideFuelReport from "../FuelManagement/components/FleetWideFuelRepor
 import FuelCostSummary from "../FuelManagement/components/FuelCostSummary";
 import { getVmmsDashboardData, type VmmsDashboardData } from "../../lib/api/dashboardService";
 import {
-  getFuelAnomalies,
+  auditMaintenanceReportExport,
+  getAllMaintenanceCostingDashboard,
+  getMaintenanceCostingDashboard,
+  type MaintenanceCostingDashboard,
+} from "../../lib/api/costingService";
+import {
   getFuelReport,
   recordFuelReportExport,
-  type FuelAnomalyRecord,
   type FuelReport,
+  type FuelReportExportFilters,
+  type FuelReportExportView,
 } from "../../lib/api/fuelService";
 import { getScheduledFleetReports, type ScheduledFleetReport } from "../../lib/api/scheduledReportsService";
 import { exportRowsToCsv, exportRowsToExcel, printRowsAsPdf } from "../../lib/utils/frontendExport";
-import { excludeVoidedFuelFillUps } from "../FuelManagement/fuelReportData";
+import { excludeVoidedFuelFillUps, summarizeFuelEfficiency } from "../FuelManagement/fuelReportData";
 import { isInProgressWorkOrder } from "../../lib/utils/workOrders";
 import {
-  isInTimeFilterRange,
-  timeFilterOptions,
-  type TimeFilterValue,
-} from "../../lib/utils/timeFilters";
+  getManilaDateKey,
+  getManilaReportDateRange,
+  isInManilaReportDateRange,
+  isValidTimeFilter,
+} from "../../lib/utils/reportDateRange";
+import { timeFilterOptions, type TimeFilterValue } from "../../lib/utils/timeFilters";
 import { MaintenanceStatus, maintenanceStatusLabels, type MaintenanceTask } from "../../types/maintenance";
 import { maintenanceStatusColors } from "../../lib/utils/maintenanceStatusPresentation";
 
@@ -50,7 +58,8 @@ const formatCurrency = (value: number) =>
   new Intl.NumberFormat("en-PH", {
     style: "currency",
     currency: "PHP",
-    maximumFractionDigits: 0,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   }).format(value);
 
 const parseMoney = (value: unknown) => {
@@ -62,14 +71,6 @@ const parseMoney = (value: unknown) => {
 
 const taskDate = (task: MaintenanceTask) => new Date(task.startReferenceDate || task.date || 0);
 
-const formatMonthKey = (date: Date) =>
-  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-
-const formatMonthLabel = (monthKey: string) => {
-  const [year, month] = monthKey.split("-").map(Number);
-  return new Date(year, month - 1, 1).toLocaleDateString("en-US", { month: "short" });
-};
-
 type UpcomingSort =
   | "date-desc"
   | "date-asc"
@@ -77,19 +78,6 @@ type UpcomingSort =
   | "vehicle-desc"
   | "status-asc"
   | "status-desc";
-
-const getTaskCost = (task: MaintenanceTask) => {
-  const progress = task.workOrderProgress;
-  if (!progress || typeof progress !== "object" || Array.isArray(progress)) return 0;
-  const execution = (progress as { execution?: unknown }).execution;
-  if (!execution || typeof execution !== "object" || Array.isArray(execution)) return 0;
-  const items = (execution as { items?: unknown }).items;
-  if (!Array.isArray(items)) return 0;
-  return items.reduce((total, item) => {
-    if (!item || typeof item !== "object" || Array.isArray(item)) return total;
-    return total + parseMoney((item as { partsCost?: unknown }).partsCost);
-  }, 0);
-};
 
 function StatusDonut({ rows }: { rows: { label: string; count: number; color: string }[] }) {
   const total = rows.reduce((sum, row) => sum + row.count, 0);
@@ -128,43 +116,28 @@ function StatusDonut({ rows }: { rows: { label: string; count: number; color: st
   );
 }
 
-function CompactLineChart({ rows }: { rows: { label: string; value: number }[] }) {
-  const maxValue = Math.max(...rows.map((row) => row.value), 1);
-  const points = rows.map((row, index) => {
-    const x = rows.length === 1 ? 260 : (index / (rows.length - 1)) * 520;
-    const y = 160 - (row.value / maxValue) * 120;
-    return { ...row, x, y };
-  });
-  const linePoints = points.map((point) => `${point.x},${point.y}`).join(" ");
-
-  return (
-    <svg viewBox="0 0 520 210" className="h-52 w-full" role="img" aria-label="Vehicle downtime trend">
-      {[40, 80, 120, 160].map((y) => (
-        <line key={y} x1="0" x2="520" y1={y} y2={y} stroke="#e2e8f0" strokeWidth="1" />
-      ))}
-      <polyline points={linePoints} fill="none" stroke="#dc2626" strokeLinecap="round" strokeLinejoin="round" strokeWidth="4" />
-      {points.map((point) => (
-        <g key={point.label}>
-          <circle cx={point.x} cy={point.y} r="5" fill="#ffffff" stroke="#dc2626" strokeWidth="3" />
-          <text x={point.x} y="200" textAnchor="middle" className="fill-slate-500 text-[20px] font-bold">
-            {point.label}
-          </text>
-        </g>
-      ))}
-    </svg>
-  );
-}
-
 type FuelReportTab = "fleet-wide" | "per-vehicle" | "anomaly-log";
 type ReportTab = "maintenance" | "fuel";
 
 export default function MaintenanceReports() {
   const [data, setData] = useState<VmmsDashboardData>({ schedules: [], vehicles: [], garages: [] });
-  const [fuelEntries, setFuelEntries] = useState<FuelReport["entries"]>([]);
-  const [fuelAnomalies, setFuelAnomalies] = useState<FuelAnomalyRecord[]>([]);
+  const [fuelReport, setFuelReport] = useState<FuelReport | null>(null);
+  const [fuelLoading, setFuelLoading] = useState(true);
+  const [fuelError, setFuelError] = useState<string | null>(null);
+  const [fuelReportReload, setFuelReportReload] = useState(0);
+  const [fuelExportError, setFuelExportError] = useState<string | null>(null);
+  const [fuelExporting, setFuelExporting] = useState(false);
   const [reportTab, setReportTab] = useState<ReportTab>("maintenance");
   const [fuelReportTab, setFuelReportTab] = useState<FuelReportTab>("fleet-wide");
   const [loading, setLoading] = useState(true);
+  const [dashboardError, setDashboardError] = useState<string | null>(null);
+  const [dashboardReload, setDashboardReload] = useState(0);
+  const [maintenanceCosting, setMaintenanceCosting] = useState<MaintenanceCostingDashboard | null>(null);
+  const [maintenanceCostingLoading, setMaintenanceCostingLoading] = useState(true);
+  const [maintenanceCostingError, setMaintenanceCostingError] = useState<string | null>(null);
+  const [maintenanceCostingReload, setMaintenanceCostingReload] = useState(0);
+  const [maintenanceExportError, setMaintenanceExportError] = useState<string | null>(null);
+  const [maintenanceExporting, setMaintenanceExporting] = useState(false);
   const [upcomingSearch, setUpcomingSearch] = useState("");
   const [upcomingSort, setUpcomingSort] = useState<UpcomingSort>("date-desc");
   const [upcomingFilterOpen, setUpcomingFilterOpen] = useState(false);
@@ -185,12 +158,63 @@ export default function MaintenanceReports() {
   const [scheduledReportsReload, setScheduledReportsReload] = useState(0);
   const [scheduledReportsVisibleCount, setScheduledReportsVisibleCount] = useState(10);
 
-  useEffect(() => {
-    getVmmsDashboardData()
-      .then(setData)
-      .catch((error) => console.error("Failed to load maintenance reports", error))
-      .finally(() => setLoading(false));
+  const selectedDateRange = useMemo(
+    () => getManilaReportDateRange(timeFilter, customDateFrom, customDateTo),
+    [customDateFrom, customDateTo, timeFilter],
+  );
+  const invalidCustomPeriod = !isValidTimeFilter(timeFilter, customDateFrom, customDateTo);
+  const resetMaintenanceCostingForPeriod = () => {
+    setMaintenanceCosting(null);
+    setMaintenanceCostingError(null);
+    setMaintenanceCostingLoading(true);
+    setIsExportMenuOpen(false);
+  };
+  const retryMaintenanceCosting = () => {
+    resetMaintenanceCostingForPeriod();
+    setMaintenanceCostingReload((value) => value + 1);
+  };
+
+  const loadDashboard = useCallback(async () => {
+    setLoading(true);
+    setDashboardError(null);
+    try {
+      setData(await getVmmsDashboardData());
+    } catch {
+      setDashboardError("Unable to load maintenance schedules, vehicles, and garages. Retry to load the report.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void loadDashboard();
+  }, [dashboardReload, loadDashboard]);
+
+  useEffect(() => {
+    let active = true;
+    if (invalidCustomPeriod) {
+      setMaintenanceCosting(null);
+      setMaintenanceCostingError(null);
+      setMaintenanceCostingLoading(false);
+      return () => { active = false; };
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMaintenanceCostingLoading(true);
+    setMaintenanceCosting(null);
+    setMaintenanceCostingError(null);
+    const request = timeFilter === "all"
+      ? getAllMaintenanceCostingDashboard()
+      : selectedDateRange
+        ? getMaintenanceCostingDashboard(selectedDateRange.from, selectedDateRange.to)
+        : Promise.reject(new Error("A valid maintenance report period is required."));
+    request
+      .then((result) => { if (active) setMaintenanceCosting(result); })
+      .catch(() => {
+        if (active) setMaintenanceCostingError("Unable to load completed maintenance costs for this period. Retry to load the report.");
+      })
+      .finally(() => { if (active) setMaintenanceCostingLoading(false); });
+    return () => { active = false; };
+  }, [invalidCustomPeriod, maintenanceCostingReload, selectedDateRange, timeFilter]);
 
   useEffect(() => {
     let active = true;
@@ -209,19 +233,26 @@ export default function MaintenanceReports() {
 
   useEffect(() => {
     let active = true;
-    getFuelReport()
-      .then((result) => { if (active) setFuelEntries(result.entries); })
-      .catch((error) => console.error("Failed to load fuel report totals", error));
+    if (invalidCustomPeriod) {
+      setFuelReport(null);
+      setFuelError("Choose a valid date range to load fuel reports.");
+      setFuelExportError(null);
+      setFuelLoading(false);
+      return () => { active = false; };
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setFuelLoading(true);
+    setFuelReport(null);
+    setFuelError(null);
+    setFuelExportError(null);
+    getFuelReport(selectedDateRange?.from, selectedDateRange?.to)
+      .then((result) => { if (active) setFuelReport(result); })
+      .catch((error) => {
+        if (active) setFuelError(error instanceof Error ? error.message : "Unable to load fuel reports.");
+      })
+      .finally(() => { if (active) setFuelLoading(false); });
     return () => { active = false; };
-  }, []);
-
-  useEffect(() => {
-    let active = true;
-    getFuelAnomalies()
-      .then((rows) => { if (active) setFuelAnomalies(rows); })
-      .catch((error) => console.error("Failed to load fuel anomalies", error));
-    return () => { active = false; };
-  }, []);
+  }, [fuelReportReload, invalidCustomPeriod, selectedDateRange, timeFilter]);
 
   const vehicleById = useMemo(
     () =>
@@ -236,17 +267,34 @@ export default function MaintenanceReports() {
   );
 
   const filteredReportSchedules = useMemo(
-    () =>
-      data.schedules
+    () => {
+      if (invalidCustomPeriod) return [];
+      return data.schedules
         .filter((task) =>
-          isInTimeFilterRange(taskDate(task), timeFilter, customDateFrom, customDateTo),
+          isInManilaReportDateRange(
+            task.startReferenceDate || task.date,
+            selectedDateRange,
+            timeFilter === "all",
+          ),
         )
-        .sort((left, right) => taskDate(right).getTime() - taskDate(left).getTime()),
-    [customDateFrom, customDateTo, data.schedules, timeFilter],
+        .sort((left, right) => taskDate(right).getTime() - taskDate(left).getTime());
+    },
+    [data.schedules, invalidCustomPeriod, selectedDateRange, timeFilter],
+  );
+
+  const completedCostRecords = useMemo(
+    () =>
+      maintenanceCosting?.trucks.flatMap((truck) =>
+        truck.records.map((record) => ({ truck, record })),
+      ) ?? [],
+    [maintenanceCosting],
   );
 
   const report = useMemo(() => {
-    const now = new Date();
+    const today = getManilaDateKey(new Date());
+    const nextSevenDays = today ? new Date(`${today}T00:00:00.000Z`) : null;
+    nextSevenDays?.setUTCDate(nextSevenDays.getUTCDate() + 7);
+    const nextSevenDaysKey = nextSevenDays?.toISOString().slice(0, 10);
     const upcomingStatuses: MaintenanceStatus[] = [
       MaintenanceStatus.PENDING,
       MaintenanceStatus.DUE,
@@ -260,13 +308,25 @@ export default function MaintenanceReports() {
     const upcoming = filteredReportSchedules
       .filter((task) => upcomingStatuses.includes(task.status))
       .sort((left, right) => taskDate(left).getTime() - taskDate(right).getTime());
-    const completed = filteredReportSchedules.filter((task) => task.status === MaintenanceStatus.COMPLETED);
     const active = filteredReportSchedules.filter((task) => activeStatuses.includes(task.status));
-    const maintenanceExpense = filteredReportSchedules.reduce((total, task) => total + getTaskCost(task), 0);
-    const downtimeVehicles = new Set(active.map((task) => task.vehicleId)).size;
-    const fleetPerformance = data.vehicles.length
-      ? Math.round(((data.vehicles.length - downtimeVehicles) / data.vehicles.length) * 100)
-      : 0;
+    const inProgressOrders = data.schedules.filter(
+      (task) => task.status === MaintenanceStatus.IN_PROGRESS,
+    );
+    const activeVehicleIds = new Set(
+      data.vehicles.flatMap((vehicle) =>
+        [vehicle.id, vehicle.value, vehicle.plateNumber].filter(
+          (vehicleId): vehicleId is string => Boolean(vehicleId),
+        ),
+      ),
+    );
+    const unavailableVehicleIds = new Set(
+      inProgressOrders
+        .map((task) => task.vehicleId)
+        .filter((vehicleId) => activeVehicleIds.has(vehicleId)),
+    );
+    const maintenanceAvailability = data.vehicles.length
+      ? Math.round(((data.vehicles.length - unavailableVehicleIds.size) / data.vehicles.length) * 100)
+      : null;
     const maxStatusCount = Math.max(
       ...Object.values(MaintenanceStatus).map(
         (status) => filteredReportSchedules.filter((task) => task.status === status).length,
@@ -278,37 +338,22 @@ export default function MaintenanceReports() {
       count: filteredReportSchedules.filter((task) => task.status === status).length,
       width: (filteredReportSchedules.filter((task) => task.status === status).length / maxStatusCount) * 100,
     }));
-    const downtimeTrend = Array.from({ length: 6 }, (_, index) => {
-      const date = new Date();
-      date.setDate(1);
-      date.setMonth(date.getMonth() - (5 - index));
-      const key = formatMonthKey(date);
-      const activeForMonth = active.filter((task) => {
-        const due = taskDate(task);
-        return !Number.isNaN(due.getTime()) && formatMonthKey(due) === key;
-      }).length;
-      return {
-        label: formatMonthLabel(key),
-        value: activeForMonth * 8,
-      };
-    });
     const upcomingThisWeek = upcoming.filter((task) => {
-      const due = taskDate(task);
-      return !Number.isNaN(due.getTime()) && due.getTime() >= now.getTime() && due.getTime() <= now.getTime() + 7 * 86400000;
+      const due = getManilaDateKey(task.startReferenceDate || task.date);
+      return Boolean(today && nextSevenDaysKey && due && due >= today && due <= nextSevenDaysKey);
     });
 
     return {
       upcoming,
       upcomingThisWeek,
-      completed,
       active,
-      maintenanceExpense,
-      downtimeVehicles,
-      fleetPerformance,
+      inProgressCount: inProgressOrders.length,
+      maintenanceCost: maintenanceCosting?.totalMaintenanceCosts ?? null,
+      completedRecordCount: completedCostRecords.length,
+      maintenanceAvailability,
       statusBreakdown,
-      downtimeTrend,
     };
-  }, [data.vehicles.length, filteredReportSchedules]);
+  }, [completedCostRecords.length, data.schedules, data.vehicles, filteredReportSchedules, maintenanceCosting]);
 
   const filteredUpcoming = useMemo(() => {
     const query = upcomingSearch.trim().toLowerCase();
@@ -391,49 +436,122 @@ export default function MaintenanceReports() {
   );
 
   const reportExportHeaders = [
+    "Selected Period",
+    "Cost Date Basis",
     "Work Order",
     "Vehicle",
-    "Status",
-    "Schedule Date",
+    "Completed Date",
+    "Maintenance Type",
     "Mechanic",
-    "Maintenance Cost",
+    "Parts Cost",
+    "Labor Cost",
+    "Total Cost",
   ];
-  const maintenanceExportRows = filteredReportSchedules.map((task) => {
-    const vehicle = vehicleById.get(task.vehicleId);
+  const maintenanceExportRows = completedCostRecords.map(({ truck, record }) => {
     return [
-      task.title,
-      vehicle?.plateNumber ?? vehicle?.value ?? task.vehicleId,
-      maintenanceStatusLabels[task.status],
-      task.startReferenceDate || task.date || "Not scheduled",
-      task.assignedDriver || "Unassigned",
-      getTaskCost(task),
+      `${maintenanceCosting?.period.from ?? ""} to ${maintenanceCosting?.period.to ?? ""}`,
+      "Completion date",
+      record.workOrderNumber,
+      truck.plateNumber,
+      getManilaDateKey(record.completedAt) ?? "",
+      record.type,
+      record.mechanicName,
+      record.partsCost ?? "",
+      record.laborCost ?? "",
+      record.totalCost,
     ];
   });
   const reportExportRows = maintenanceExportRows;
-  const exportDate = new Date().toISOString().slice(0, 10);
-  const exportReportsCsv = () =>
-    exportRowsToCsv(
-      `maintenance-reports-${exportDate}.csv`,
+  const canExportMaintenanceReport = Boolean(
+    maintenanceCosting &&
+      !maintenanceCostingLoading &&
+      !maintenanceCostingError &&
+      !invalidCustomPeriod &&
+      maintenanceExportRows.length,
+  );
+  const auditMaintenanceExport = async (format: "CSV" | "XLS" | "PDF") => {
+    if (!maintenanceCosting) return false;
+    try {
+      await auditMaintenanceReportExport(
+        maintenanceCosting.period.from,
+        maintenanceCosting.period.to,
+        format,
+      );
+      return true;
+    } catch {
+      setMaintenanceExportError("The export could not be recorded, so no file was generated. Retry the export.");
+      return false;
+    }
+  };
+  const exportReportsCsv = async () => {
+    if (!canExportMaintenanceReport || !maintenanceCosting) return;
+    setMaintenanceExportError(null);
+    setMaintenanceExporting(true);
+    try {
+      if (!(await auditMaintenanceExport("CSV"))) return;
+      exportRowsToCsv(
+        `maintenance-completed-costs-${maintenanceCosting.period.from}-to-${maintenanceCosting.period.to}.csv`,
+        reportExportHeaders,
+        reportExportRows,
+      );
+    } catch {
+      setMaintenanceExportError("Unable to generate the CSV export. Retry the export.");
+    } finally {
+      setMaintenanceExporting(false);
+    }
+  };
+  const exportReportsExcel = async () => {
+    if (!canExportMaintenanceReport || !maintenanceCosting) return;
+    setMaintenanceExportError(null);
+    setMaintenanceExporting(true);
+    try {
+      if (!(await auditMaintenanceExport("XLS"))) return;
+      exportRowsToExcel(
+        `maintenance-completed-costs-${maintenanceCosting.period.from}-to-${maintenanceCosting.period.to}.xls`,
+        reportExportHeaders,
+        reportExportRows,
+      );
+    } catch {
+      setMaintenanceExportError("Unable to generate the Excel export. Retry the export.");
+    } finally {
+      setMaintenanceExporting(false);
+    }
+  };
+  const exportReportsPdf = () => {
+    if (!canExportMaintenanceReport || !maintenanceCosting) return;
+    setMaintenanceExportError(null);
+    setMaintenanceExporting(true);
+    const opened = printRowsAsPdf(
+      `Maintenance Completed Costs (${maintenanceCosting.period.from} to ${maintenanceCosting.period.to})`,
       reportExportHeaders,
       reportExportRows,
+      undefined,
+      async () => {
+        const recorded = await auditMaintenanceExport("PDF");
+        setMaintenanceExporting(false);
+        return recorded;
+      },
     );
-  const exportReportsExcel = () =>
-    exportRowsToExcel(
-      `maintenance-reports-${exportDate}.xls`,
-      reportExportHeaders,
-      reportExportRows,
-    );
-  const exportReportsPdf = () =>
-    printRowsAsPdf("Maintenance Reports", reportExportHeaders, reportExportRows);
+    if (!opened) setMaintenanceExporting(false);
+  };
 
+  const fuelAnomalies = fuelReport?.anomalies ?? [];
+  const anomalyExportHeaders = ["Vehicle", "Fill-up Date", "Detected At", "Severity", "Status", "Note"];
+  const anomalyExportRows = fuelAnomalies.map((item) => [
+    item.vehicle.plateNumber,
+    item.fillUp.entryDate ?? item.fillUp.date ?? "Unavailable",
+    new Intl.DateTimeFormat("en-PH", {
+      timeZone: "Asia/Manila",
+      dateStyle: "medium",
+      timeStyle: "short",
+    }).format(new Date(item.createdAt)),
+    item.severity,
+    item.status,
+    item.note ?? "No note",
+  ]);
   const filteredFuelFillUps = useMemo(
-    () =>
-      excludeVoidedFuelFillUps(
-        fuelEntries.filter((entry) =>
-          isInTimeFilterRange(new Date(`${entry.date}T00:00:00`), timeFilter, customDateFrom, customDateTo),
-        ),
-      ),
-    [customDateFrom, customDateTo, fuelEntries, timeFilter],
+    () => excludeVoidedFuelFillUps(fuelReport?.entries ?? []),
+    [fuelReport],
   );
 
   const fuelReportPeriodLabel =
@@ -441,26 +559,49 @@ export default function MaintenanceReports() {
       ? `${customDateFrom || "..."} - ${customDateTo || "..."}`
       : timeFilterOptions.find((option) => option.value === timeFilter)?.label ?? "All Time";
   const fuelReportSummary = useMemo(() => {
-    const efficiencies = filteredFuelFillUps
-      .map((entry) => entry.efficiency)
-      .filter((value): value is number => value !== null && Number.isFinite(value));
-
+    const efficiency = summarizeFuelEfficiency(filteredFuelFillUps);
     return {
       fillUps: filteredFuelFillUps.length,
       liters: filteredFuelFillUps.reduce((total, entry) => total + entry.liters, 0),
       cost: filteredFuelFillUps.reduce((total, entry) => total + entry.totalCost, 0),
-      averageEfficiency: efficiencies.length
-        ? efficiencies.reduce((total, value) => total + value, 0) / efficiencies.length
-        : null,
+      ...efficiency,
     };
   }, [filteredFuelFillUps]);
+  const exportFuelReport = useCallback(async (
+    format: "csv" | "excel" | "pdf" | "print",
+    view: FuelReportExportView,
+    filters: FuelReportExportFilters = {},
+  ) => {
+    if (!fuelReport || fuelLoading || fuelError || invalidCustomPeriod || fuelExporting) return false;
+    setFuelExportError(null);
+    setFuelExporting(true);
+    try {
+      await recordFuelReportExport({
+        format,
+        from: selectedDateRange?.from ?? fuelReport.reportPeriod.from ?? undefined,
+        to: selectedDateRange?.to ?? fuelReport.reportPeriod.to ?? undefined,
+        view,
+        filters: {
+          periodPreset: timeFilter.toUpperCase(),
+          ...filters,
+        },
+      });
+      return true;
+    } catch (error) {
+      setFuelExportError(error instanceof Error ? error.message : "Unable to authorize the fuel report export.");
+      return false;
+    } finally {
+      setFuelExporting(false);
+    }
+  }, [fuelError, fuelExporting, fuelLoading, fuelReport, invalidCustomPeriod, selectedDateRange, timeFilter]);
+  const fuelReportUnavailable = fuelLoading || Boolean(fuelError) || !fuelReport || invalidCustomPeriod;
 
   return (
     <div className="space-y-6 pt-6">
       <PageHeader
         icon={BarChart3}
         title={reportTab === "maintenance" ? "MAINTENANCE REPORTS" : "FUEL REPORTS"}
-        subtitle={reportTab === "maintenance" ? "Upcoming maintenance, completed services, downtime, and fleet performance" : "Fuel costs, efficiency, and anomaly reporting"}
+        subtitle={reportTab === "maintenance" ? "Upcoming schedules, verified completed costs, and VMMS maintenance availability" : "Fuel costs, efficiency, and anomaly reporting"}
         action={
           <div className="flex flex-wrap items-center justify-end gap-2">
             <SortSelect
@@ -468,6 +609,7 @@ export default function MaintenanceReports() {
               value={timeFilter}
               onChange={(value: string) => {
                 setTimeFilter(value as TimeFilterValue);
+                resetMaintenanceCostingForPeriod();
                 setUpcomingPage(1);
               }}
               options={timeFilterOptions}
@@ -481,6 +623,7 @@ export default function MaintenanceReports() {
                   value={customDateFrom}
                   onChange={(event) => {
                     setCustomDateFrom(event.target.value);
+                    resetMaintenanceCostingForPeriod();
                     setUpcomingPage(1);
                   }}
                   className="h-10 rounded-xl border border-[#c8ced8] bg-white px-3 text-sm font-semibold text-[#141827] outline-none focus:border-[#070b45] focus:ring-2 focus:ring-[#070b45]/10"
@@ -491,6 +634,7 @@ export default function MaintenanceReports() {
                   value={customDateTo}
                   onChange={(event) => {
                     setCustomDateTo(event.target.value);
+                    resetMaintenanceCostingForPeriod();
                     setUpcomingPage(1);
                   }}
                   className="h-10 rounded-xl border border-[#c8ced8] bg-white px-3 text-sm font-semibold text-[#141827] outline-none focus:border-[#070b45] focus:ring-2 focus:ring-[#070b45]/10"
@@ -500,6 +644,7 @@ export default function MaintenanceReports() {
             {reportTab === "maintenance" ? (
               <ExportButton
                 open={isExportMenuOpen}
+                disabled={!canExportMaintenanceReport || maintenanceExporting}
                 onToggle={(event) => {
                   event.stopPropagation();
                   setIsExportMenuOpen((current) => !current);
@@ -572,13 +717,71 @@ export default function MaintenanceReports() {
       </div>
 
       <div id="report-panel-maintenance" role="tabpanel" aria-labelledby="report-tab-maintenance" hidden={reportTab !== "maintenance"} className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
-        <KpiCard label="Upcoming Maintenance" value={report.upcoming.length} icon={<CalendarClock size={20} />} color="#7c3aed" />
-        <KpiCard label="Completed Services" value={report.completed.length} icon={<CheckCircle2 size={20} />} color="#059669" />
-        <KpiCard label="Maintenance Cost" value={formatCurrency(report.maintenanceExpense)} icon={<PhilippinePeso size={20} />} color="#0f766e" />
-        <KpiCard label="Vehicle Downtime" value={report.downtimeVehicles} icon={<TimerReset size={20} />} color="#dc2626" />
-        <KpiCard label="Fleet Performance" value={`${report.fleetPerformance}%`} icon={<Truck size={20} />} color="#2563eb" />
-      </div>
+      {loading && <p role="status" className="text-sm text-[var(--color-text-secondary)]">Loading maintenance report data…</p>}
+      {dashboardError && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">
+          <span>{dashboardError}</span>
+          <button
+            type="button"
+            onClick={() => setDashboardReload((value) => value + 1)}
+            disabled={loading}
+            className="rounded-md border border-red-400 px-3 py-1.5 font-semibold disabled:opacity-50"
+          >
+            {loading ? "Retrying…" : "Retry"}
+          </button>
+        </div>
+      )}
+      {invalidCustomPeriod && (
+        <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Choose a valid custom date range. Both dates are required, and the start must not be after the end.
+        </p>
+      )}
+      {maintenanceCostingError && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">
+          <span>{maintenanceCostingError}</span>
+          <button
+            type="button"
+            onClick={retryMaintenanceCosting}
+            disabled={maintenanceCostingLoading}
+            className="rounded-md border border-red-400 px-3 py-1.5 font-semibold disabled:opacity-50"
+          >
+            {maintenanceCostingLoading ? "Retrying…" : "Retry"}
+          </button>
+        </div>
+      )}
+      {maintenanceExporting && <p role="status" className="text-sm text-[var(--color-text-secondary)]">Recording export scope and preparing file…</p>}
+      {maintenanceExportError && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{maintenanceExportError}</p>}
+      {!loading && !dashboardError && !invalidCustomPeriod && (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
+            <KpiCard label="Upcoming Maintenance" value={report.upcoming.length} icon={<CalendarClock size={20} />} color="#7c3aed" />
+            <KpiCard label="Completed Services" value={maintenanceCostingLoading ? "Loading…" : maintenanceCostingError || !maintenanceCosting ? "Unavailable" : report.completedRecordCount} icon={<CheckCircle2 size={20} />} color="#059669" />
+            <KpiCard label="Maintenance Cost" value={maintenanceCostingLoading ? "Loading…" : maintenanceCostingError || report.maintenanceCost === null ? "Unavailable" : formatCurrency(report.maintenanceCost)} icon={<PhilippinePeso size={20} />} color="#0f766e" />
+            <KpiCard label="Current VMMS Maintenance Work In Progress" value={report.inProgressCount} icon={<TimerReset size={20} />} color="#dc2626" hint="Current VMMS work orders with IN_PROGRESS status, independent of the selected date period" />
+            <KpiCard
+              label="Current VMMS Maintenance Availability Estimate"
+              value={report.maintenanceAvailability === null ? "No active vehicles" : `${report.maintenanceAvailability}%`}
+              icon={<Truck size={20} />}
+              color="#2563eb"
+              hint="Only active vehicles with current IN_PROGRESS VMMS maintenance count as unavailable; excludes VRMS repair state and is independent of the selected date period."
+            />
+          </div>
+          <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-3 text-sm text-[var(--color-text-secondary)]">
+            <p>Operational summaries use schedule dates; completed cost and exports use completed/verified work by completion date.</p>
+            <p className="mt-1">
+              Selected operational period: {fuelReportPeriodLabel}
+              {maintenanceCosting ? ` (${maintenanceCosting.period.from} to ${maintenanceCosting.period.to})` : ""}.
+              {" "}Completed cost and exports use that completion-date range. Current work-in-progress and availability use the live VMMS snapshot. Upcoming-table filters do not affect completed-cost exports.
+            </p>
+          </div>
+          {maintenanceCostingLoading && <p role="status" className="text-sm text-[var(--color-text-secondary)]">Loading completed and verified maintenance costs for this period…</p>}
+          {!maintenanceCostingLoading && !maintenanceCostingError && maintenanceCosting && completedCostRecords.length === 0 && (
+            <p className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-3 text-sm text-[var(--color-text-secondary)]">
+              No completed and verified maintenance records have a completion date in this period.
+            </p>
+          )}
+        </>
+      )}
       <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]" aria-labelledby="scheduled-report-history-title">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-divider)] px-5 py-4">
           <div>
@@ -646,13 +849,14 @@ export default function MaintenanceReports() {
         </div>
       </section>
 
+      {!loading && !dashboardError && !invalidCustomPeriod && (
+        <>
       <div className="grid gap-4 md:grid-cols-2">
         <KpiCard label="Due Within 7 Days" value={report.upcomingThisWeek.length} icon={<CalendarClock size={20} />} color="#2563eb" />
         <KpiCard label="Active Maintenance Load" value={`${report.active.length} work orders`} icon={<TimerReset size={20} />} color="#0f766e" />
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
-        <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
+      <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
           <div className="border-b border-[var(--color-divider)] px-5 py-4">
             <div className="flex items-center justify-between gap-4">
               <div>
@@ -669,18 +873,7 @@ export default function MaintenanceReports() {
               color: maintenanceStatusColors[item.status],
             }))}
           />
-        </section>
-
-        <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
-          <div className="border-b border-[var(--color-divider)] px-5 py-4">
-            <h2 className="text-base font-bold text-[var(--color-text-primary)]">Vehicle Downtime Trend</h2>
-            <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Estimated downtime hours from active work orders</p>
-          </div>
-          <div className="p-5">
-            <CompactLineChart rows={report.downtimeTrend} />
-          </div>
-        </section>
-      </div>
+      </section>
 
       <section className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
         <div className="border-b border-[var(--color-divider)] px-5 py-4">
@@ -790,7 +983,9 @@ export default function MaintenanceReports() {
             data={paginatedUpcoming}
             getRowKey={(task) => task.id}
             minWidth="760px"
-            emptyMessage={loading ? "Loading upcoming maintenance..." : "No upcoming maintenance found."}
+            emptyMessage={upcomingSearch || upcomingStatusFilters.length || upcomingVehicleFilter !== "All" || upcomingMechanicFilter !== "All" || upcomingDateFrom || upcomingDateTo
+              ? "No upcoming maintenance matches the current filters."
+              : "No upcoming maintenance found for this period."}
             columns={[
               {
                 key: "vehicle",
@@ -836,15 +1031,27 @@ export default function MaintenanceReports() {
         </div>
       </section>
 
+        </>
+      )}
       </div>
 
       <div id="report-panel-fuel" role="tabpanel" aria-labelledby="report-tab-fuel" hidden={reportTab !== "fuel"} className="space-y-6">
+      {fuelLoading && <p role="status" className="rounded-lg border border-[var(--color-border)] p-4 text-sm text-[var(--color-text-secondary)]">Loading fuel reports for {fuelReportPeriodLabel}…</p>}
+      {fuelError && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-700">
+          <span>{fuelError}</span>
+          <button type="button" onClick={() => setFuelReportReload((value) => value + 1)} className="rounded-md border border-red-300 px-3 py-1.5 font-semibold">Retry</button>
+        </div>
+      )}
+      {fuelExporting && <p role="status" className="text-sm text-[var(--color-text-secondary)]">Authorizing fuel report export…</p>}
+      {fuelExportError && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-700">{fuelExportError}</p>}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiCard label="Total Fill-ups" value={fuelReportSummary.fillUps} icon={<Droplet size={20} />} color="#2563eb" hint={fuelReportPeriodLabel} />
-        <KpiCard label="Total Liters" value={`${fuelReportSummary.liters.toLocaleString()} L`} icon={<Truck size={20} />} color="#059669" hint="Filtered range" />
-        <KpiCard label="Fuel Cost" value={formatCurrency(fuelReportSummary.cost)} icon={<PhilippinePeso size={20} />} color="#d97706" hint="Filtered range" />
-        <KpiCard label="Average Efficiency" value={fuelReportSummary.averageEfficiency === null ? "Insufficient Data" : `${fuelReportSummary.averageEfficiency.toFixed(1)} km/L`} icon={<TrendingUp size={20} />} color="#10b981" hint="Filtered range" />
+        <KpiCard label="Total Fill-ups" value={fuelLoading ? "Loading…" : fuelError ? "Unavailable" : fuelReportSummary.fillUps} icon={<Droplet size={20} />} color="#2563eb" hint={fuelReportPeriodLabel} />
+        <KpiCard label="Total Liters" value={fuelLoading ? "Loading…" : fuelError ? "Unavailable" : `${fuelReportSummary.liters.toLocaleString()} L`} icon={<Truck size={20} />} color="#059669" hint="Filtered range" />
+        <KpiCard label="Fuel Cost" value={fuelLoading ? "Loading…" : fuelError ? "Unavailable" : formatCurrency(fuelReportSummary.cost)} icon={<PhilippinePeso size={20} />} color="#d97706" hint="Filtered range" />
+        <KpiCard label="Average Efficiency" value={fuelLoading ? "Loading…" : fuelError ? "Unavailable" : fuelReportSummary.averageEfficiency === null ? "Insufficient Data" : `${fuelReportSummary.averageEfficiency.toFixed(1)} km/L`} icon={<TrendingUp size={20} />} color="#10b981" hint={`${fuelReportSummary.validCycleCount} valid full-tank cycles`} />
       </div>
+      {fuelReport && !fuelReport.entries.length && !fuelReport.anomalies.length && <p role="status" className="rounded-lg border border-[var(--color-border)] p-4 text-sm text-[var(--color-text-secondary)]">No fuel entries or anomalies were found for {fuelReportPeriodLabel}.</p>}
 
       <section className="space-y-6 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5" aria-labelledby="fuel-reports-title">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -889,11 +1096,8 @@ export default function MaintenanceReports() {
               <h3 className="text-base font-bold text-[var(--color-text-primary)]">Fleet-wide fuel costs</h3>
               <FleetWideFuelReport
                 fillUps={filteredFuelFillUps}
-                onExport={(format) => {
-                  void recordFuelReportExport(format, customDateFrom || undefined, customDateTo || undefined).catch((error) =>
-                    console.error("Failed to record fuel report export", error),
-                  );
-                }}
+                exportDisabled={fuelReportUnavailable || fuelExporting}
+                onExport={(format, filters) => exportFuelReport(format, "FLEET_WIDE", filters)}
               />
             </div>
           )}
@@ -908,28 +1112,45 @@ export default function MaintenanceReports() {
               </div>
               <FuelCostSummary
                 fillUps={filteredFuelFillUps}
-                onExport={(format) => {
-                  void recordFuelReportExport(format, customDateFrom || undefined, customDateTo || undefined).catch((error) =>
-                    console.error("Failed to record fuel report export", error),
-                  );
-                }}
+                exportDisabled={fuelReportUnavailable || fuelExporting}
+                onExport={(format, filters) => exportFuelReport(format, "PER_VEHICLE", filters)}
               />
             </div>
           )}
 
           {fuelReportTab === "anomaly-log" && (
             <div className="space-y-3">
-              <h3 className="text-base font-bold text-[var(--color-text-primary)]">Fuel anomaly log</h3>
-              <div className="space-y-2">
-                {fuelAnomalies.length ? (
-                  fuelAnomalies.map((item) => (
-                    <div key={item.id} className="rounded border border-[var(--color-border)] p-3 text-sm">
-                      {item.vehicle.plateNumber} - {item.severity} - {item.status} - {item.note || "No note"}
-                    </div>
-                  ))
-                ) : (
-                  <p className="text-sm text-[var(--color-text-secondary)]">No anomaly history.</p>
-                )}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h3 className="text-base font-bold text-[var(--color-text-primary)]">Fuel anomaly log</h3>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" disabled={fuelReportUnavailable || fuelExporting || fuelAnomalies.length === 0} onClick={async () => {
+                    if (await exportFuelReport("csv", "ANOMALY_LOG")) exportRowsToCsv("fuel-anomalies.csv", anomalyExportHeaders, anomalyExportRows);
+                  }} className="rounded-md border px-3 py-2 text-sm disabled:opacity-50">{fuelExporting ? "Authorizing…" : "Export CSV"}</button>
+                  <button type="button" disabled={fuelReportUnavailable || fuelExporting || fuelAnomalies.length === 0} onClick={async () => {
+                    if (await exportFuelReport("excel", "ANOMALY_LOG")) exportRowsToExcel(`fuel-anomalies-${getManilaDateKey(new Date())}.xls`, anomalyExportHeaders, anomalyExportRows);
+                  }} className="rounded-md border px-3 py-2 text-sm disabled:opacity-50">Export Excel</button>
+                  <button type="button" disabled={fuelReportUnavailable || fuelExporting || fuelAnomalies.length === 0} onClick={() => {
+                    printRowsAsPdf("Fuel Anomaly Log", anomalyExportHeaders, anomalyExportRows, undefined, () => exportFuelReport("pdf", "ANOMALY_LOG"));
+                  }} className="rounded-md border px-3 py-2 text-sm disabled:opacity-50">Export PDF</button>
+                </div>
+              </div>
+              <div className="overflow-x-auto rounded-lg border border-[var(--color-border)]">
+                <table className="w-full text-left text-sm">
+                  <thead><tr className="border-b bg-[var(--color-card-bg-hover)]"><th className="p-3">Vehicle</th><th className="p-3">Fill-up date</th><th className="p-3">Detected at</th><th className="p-3">Severity</th><th className="p-3">Status</th><th className="p-3">Note</th></tr></thead>
+                  <tbody>
+                    {fuelAnomalies.map((item) => (
+                      <tr key={item.id} className="border-b last:border-0">
+                        <td className="p-3">{item.vehicle.plateNumber}</td>
+                        <td className="p-3">{item.fillUp.entryDate ?? item.fillUp.date ?? "Unavailable"}</td>
+                        <td className="p-3">{getManilaDateKey(item.createdAt) ?? "Unavailable"} {new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", hour: "2-digit", minute: "2-digit" }).format(new Date(item.createdAt))}</td>
+                        <td className="p-3">{item.severity}</td>
+                        <td className="p-3">{item.status}</td>
+                        <td className="p-3">{item.note || "No note"}</td>
+                      </tr>
+                    ))}
+                    {!fuelAnomalies.length && <tr><td colSpan={6} className="p-4 text-center text-[var(--color-text-secondary)]">{fuelReportUnavailable ? "Fuel anomaly data is unavailable for this period." : "No anomaly history for this period."}</td></tr>}
+                  </tbody>
+                </table>
               </div>
             </div>
           )}

@@ -9,6 +9,13 @@ function escapeHtml(value: ExportCellValue): string {
     .replace(/'/g, "&#39;");
 }
 
+function spreadsheetText(value: ExportCellValue): string {
+  const text = String(value ?? "");
+  return typeof value === "string" && /^[\t\r\n ]*[=+\-@]/.test(text)
+    ? `'${text}`
+    : text;
+}
+
 export function exportRowsToCsv(
   filename: string,
   headers: string[],
@@ -21,7 +28,7 @@ export function exportRowsToCsv(
 
   const escapeCsvValue = (val: ExportCellValue): string => {
     if (val === null || val === undefined) return '""';
-    const str = String(val);
+    const str = spreadsheetText(val);
     if (str.includes(",") || str.includes('"') || str.includes("\n")) {
       return `"${str.replace(/"/g, '""')}"`;
     }
@@ -58,14 +65,14 @@ export function exportRowsToExcel(
 
   let html = `<table border="1"><thead><tr>`;
   headers.forEach((header) => {
-    html += `<th>${header}</th>`;
+    html += `<th>${escapeHtml(spreadsheetText(header))}</th>`;
   });
   html += `</tr></thead><tbody>`;
 
   rows.forEach((row) => {
     html += `<tr>`;
     row.forEach((val) => {
-      html += `<td>${val ?? ""}</td>`;
+      html += `<td>${escapeHtml(spreadsheetText(val))}</td>`;
     });
     html += `</tr>`;
   });
@@ -88,11 +95,12 @@ export function printRowsAsPdf(
   headers: string[],
   rows: ExportCellValue[][],
   onAfterPrint?: () => void,
-): void {
+  beforePrint?: () => Promise<boolean>,
+): boolean {
   const printWindow = window.open("", "_blank");
   if (!printWindow) {
     alert("Please allow pop-ups to export to PDF");
-    return;
+    return false;
   }
 
   const tableHeadersHtml = headers.map((h) => `<th>${escapeHtml(h)}</th>`).join("");
@@ -138,14 +146,25 @@ export function printRowsAsPdf(
     printWindow.focus();
     printWindow.print();
   };
-  if (onAfterPrint) {
-    printWindow.addEventListener("afterprint", onAfterPrint, { once: true });
+  const renderDocument = () => {
+    if (onAfterPrint) {
+      printWindow.addEventListener("afterprint", onAfterPrint, { once: true });
+    }
+    printWindow.addEventListener("load", runPrint, { once: true });
+    printWindow.document.open();
+    printWindow.document.write(html);
+    printWindow.document.close();
+    if (printWindow.document.readyState === "complete") {
+      window.setTimeout(runPrint, 0);
+    }
+  };
+  if (beforePrint) {
+    void beforePrint().then((allowed) => {
+      if (allowed) renderDocument();
+      else printWindow.close();
+    });
+  } else {
+    renderDocument();
   }
-  printWindow.addEventListener("load", runPrint, { once: true });
-  printWindow.document.open();
-  printWindow.document.write(html);
-  printWindow.document.close();
-  if (printWindow.document.readyState === "complete") {
-    window.setTimeout(runPrint, 0);
-  }
+  return true;
 }

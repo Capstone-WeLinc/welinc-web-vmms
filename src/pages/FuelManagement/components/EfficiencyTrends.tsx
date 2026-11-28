@@ -6,7 +6,7 @@ interface EfficiencyTrendsProps {
 }
 
 export default function EfficiencyTrends({ vehicles, fleetAvg }: EfficiencyTrendsProps) {
-  const maxEfficiency = Math.max(...vehicles.map(v => v.avgEfficiency), fleetAvg) * 1.1;
+  const maxEfficiency = Math.max(1, ...vehicles.map(v => v.avgEfficiency ?? 0), fleetAvg) * 1.1;
 
   return (
     <div className="space-y-6">
@@ -26,8 +26,8 @@ export default function EfficiencyTrends({ vehicles, fleetAvg }: EfficiencyTrend
 
       <div className="space-y-5">
         {vehicles.map((vehicle) => {
-          const percentage = (vehicle.avgEfficiency / maxEfficiency) * 100;
-          const isAbove = vehicle.avgEfficiency >= fleetAvg;
+          const percentage = vehicle.avgEfficiency === null ? 0 : (vehicle.avgEfficiency / maxEfficiency) * 100;
+          const isAbove = vehicle.avgEfficiency !== null && vehicle.avgEfficiency >= fleetAvg;
 
           return (
             <div key={vehicle.vehicleId} className="space-y-2">
@@ -37,7 +37,7 @@ export default function EfficiencyTrends({ vehicles, fleetAvg }: EfficiencyTrend
                   <div className="text-xs text-[var(--color-text-secondary)] font-mono">{vehicle.vehicleId} · {vehicle.model}</div>
                 </div>
                 <div className="flex items-baseline gap-2 text-right">
-                  <div className="text-sm font-bold text-[var(--color-text-primary)] font-mono">{vehicle.avgEfficiency.toFixed(1)} km/L</div>
+                  <div className="text-sm font-bold text-[var(--color-text-primary)] font-mono">{vehicle.avgEfficiency === null ? 'Insufficient Data' : `${vehicle.avgEfficiency.toFixed(1)} km/L`}</div>
                   <div className="text-xs text-[var(--color-text-secondary)] font-mono">({vehicle.fillUps} fill-up{vehicle.fillUps !== 1 ? 's' : ''})</div>
                 </div>
               </div>

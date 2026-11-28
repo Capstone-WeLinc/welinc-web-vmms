@@ -104,7 +104,51 @@ export type FuelAnomalyRecord = {
     station: { name: string };
   };
 };
-export type FuelReport = { entries: FuelFillUp[]; summaries: Array<{ vehicleId: string; vehicleName: string; model: string; totalFillUps: number; totalLiters: number; totalCost: number; averageEfficiency: number | null; anomalyCount: number }>; totals: { totalFillUps: number; totalLiters: number; totalCost: number; anomalyCount: number } };
+export type FuelReportExportView = 'FUEL_LOG' | 'FLEET_WIDE' | 'PER_VEHICLE' | 'ANOMALY_LOG';
+export type FuelReportExportFilters = {
+  periodPreset?: string;
+  vehicleId?: string;
+  entryDate?: string;
+  searchApplied?: boolean;
+  stationFilterApplied?: boolean;
+  status?: 'OPEN' | 'RESOLVED';
+  severity?: 'OPEN' | 'DUE' | 'ESCALATED' | 'CRITICAL' | 'RESOLVED';
+};
+export type FuelReportExportRequest = {
+  format: 'csv' | 'excel' | 'pdf' | 'print';
+  from?: string;
+  to?: string;
+  view?: FuelReportExportView;
+  filters?: FuelReportExportFilters;
+};
+export type FuelReport = {
+  entries: FuelFillUp[];
+  summaries: Array<{
+    vehicleId: string;
+    vehicleName: string;
+    model: string;
+    totalFillUps: number;
+    totalLiters: number;
+    totalCost: number;
+    validCycleCount: number;
+    validCycleDistanceKm: number;
+    validCycleFuelLiters: number;
+    averageEfficiency: number | null;
+    anomalyCount: number;
+  }>;
+  anomalies: FuelAnomalyRecord[];
+  reportPeriod: { from: string | null; to: string | null };
+  totals: {
+    totalFillUps: number;
+    totalLiters: number;
+    totalCost: number;
+    anomalyCount: number;
+    validCycleCount: number;
+    validCycleDistanceKm: number;
+    validCycleFuelLiters: number;
+    averageEfficiency: number | null;
+  };
+};
 
 export const getFuelEntries = (from?: string, to?: string) => {
   const query = new URLSearchParams(); if (from) query.set('from', from); if (to) query.set('to', to);
@@ -193,4 +237,8 @@ export const getFuelReport = (from?: string, to?: string) => {
   const query = new URLSearchParams(); if (from) query.set('from', from); if (to) query.set('to', to);
   return fetchJSON<FuelReport>(`/fuel/report${query.size ? `?${query}` : ''}`);
 };
-export const recordFuelReportExport = (format: string, from?: string, to?: string) => fetchJSON<void>('/fuel/report/export', { method: 'POST', body: JSON.stringify({ format, from, to }) });
+export const recordFuelReportExport = (input: FuelReportExportRequest) =>
+  fetchJSON<void>('/fuel/report/export', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
