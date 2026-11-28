@@ -17,7 +17,7 @@ import {
 } from '../../lib/api/fuelService';
 import { getVehicles } from '../../lib/api/vmmsApi';
 import { exportRowsAsXlsx } from '../../lib/utils/excelExport';
-import { exportRowsToPDF } from '../../lib/utils/fuelExport';
+import { printRowsAsPdf } from '../../lib/utils/frontendExport';
 import {
   formatFuelAnomalyDetectedAt,
   getFuelAnomalyAgeDays,
@@ -50,7 +50,13 @@ vi.mock('../../lib/api/vmmsApi', () => ({
   retryWorkOrderRepairReferral: vi.fn(),
 }));
 vi.mock('../../lib/utils/excelExport', () => ({ exportRowsAsXlsx: vi.fn() }));
-vi.mock('../../lib/utils/fuelExport', () => ({ exportRowsToPDF: vi.fn() }));
+vi.mock('../../lib/utils/frontendExport', () => ({
+  exportRowsToCsv: vi.fn(),
+  printRowsAsPdf: vi.fn((_title, _headers, _rows, _onAfterPrint, beforePrint) => {
+    if (beforePrint) void beforePrint();
+    return true;
+  }),
+}));
 
 const fillUps: FuelFillUp[] = [
   { id: 'fill-1', vehicleId: 'truck-a', vehicleName: 'NDG 5821', vehicleModel: 'Truck A', date: '2026-11-10', liters: 100, pricePerLiter: 60, totalCost: 6000, odometer: 1000, station: 'Petron', filledBy: 'Driver A', efficiency: 10, trend: 'normal', isFullTank: true, isVoided: false },
@@ -85,7 +91,7 @@ describe('Fuel Management period and log filters', () => {
       return entry as FuelFillUp;
     });
     vi.mocked(exportRowsAsXlsx).mockReset();
-    vi.mocked(exportRowsToPDF).mockReset();
+    vi.mocked(printRowsAsPdf).mockClear();
   });
 
   it('calculates anomaly age using elapsed 24-hour periods across Manila midnight', () => {
@@ -150,7 +156,19 @@ describe('Fuel Management period and log filters', () => {
 
     await user.click(screen.getByRole('button', { name: 'Export' }));
     await user.click(screen.getByRole('button', { name: 'Excel' }));
-    await waitFor(() => expect(recordFuelReportExport).toHaveBeenCalledWith('excel', '2026-11-01', '2026-11-30'));
+    await waitFor(() => expect(recordFuelReportExport).toHaveBeenCalledWith({
+      format: 'excel',
+      from: '2026-11-01',
+      to: '2026-11-30',
+      view: 'FUEL_LOG',
+      filters: {
+        periodPreset: 'MONTHLY',
+        vehicleId: 'truck-a',
+        entryDate: '2026-11-10',
+        searchApplied: false,
+        stationFilterApplied: true,
+      },
+    }));
     expect(exportRowsAsXlsx).toHaveBeenCalledTimes(1);
     const exportedTable = vi.mocked(exportRowsAsXlsx).mock.calls[0][2];
     expect(exportedTable).toHaveLength(2);
@@ -159,10 +177,21 @@ describe('Fuel Management period and log filters', () => {
 
     await user.click(screen.getByRole('button', { name: 'Export' }));
     await user.click(screen.getByRole('button', { name: 'PDF' }));
-    await waitFor(() => expect(recordFuelReportExport).toHaveBeenCalledWith('pdf', '2026-11-01', '2026-11-30'));
-    expect(exportRowsToPDF).toHaveBeenCalledTimes(1);
-    const [pdfFilename, pdfTitle, pdfHeaders, pdfRows] = vi.mocked(exportRowsToPDF).mock.calls[0];
-    expect(pdfFilename).toBe('fuel-log');
+    await waitFor(() => expect(recordFuelReportExport).toHaveBeenCalledWith({
+      format: 'pdf',
+      from: '2026-11-01',
+      to: '2026-11-30',
+      view: 'FUEL_LOG',
+      filters: {
+        periodPreset: 'MONTHLY',
+        vehicleId: 'truck-a',
+        entryDate: '2026-11-10',
+        searchApplied: false,
+        stationFilterApplied: true,
+      },
+    }));
+    expect(printRowsAsPdf).toHaveBeenCalledTimes(1);
+    const [pdfTitle, pdfHeaders, pdfRows] = vi.mocked(printRowsAsPdf).mock.calls[0];
     expect(pdfTitle).toBe('Fuel Log');
     expect(pdfHeaders).toContain('Date');
     expect(pdfRows).toHaveLength(1);
@@ -216,10 +245,10 @@ describe('Fuel Management period and log filters', () => {
 
     await user.click(screen.getByRole('button', { name: 'Export' }));
     await user.click(screen.getByRole('button', { name: 'PDF' }));
-    await waitFor(() => expect(exportRowsToPDF).toHaveBeenCalledTimes(1));
-    expect(vi.mocked(exportRowsToPDF).mock.calls[0][3]).toHaveLength(1);
-    expect(vi.mocked(exportRowsToPDF).mock.calls[0][3][0]).toEqual(expect.arrayContaining(['NDG 5821', '2026-11-10', 30, 'Shell']));
-    expect(vi.mocked(exportRowsToPDF).mock.calls[0][3][0]).not.toEqual(expect.arrayContaining([100, 6000, 'Petron']));
+    await waitFor(() => expect(printRowsAsPdf).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(printRowsAsPdf).mock.calls[0][2]).toHaveLength(1);
+    expect(vi.mocked(printRowsAsPdf).mock.calls[0][2][0]).toEqual(expect.arrayContaining(['NDG 5821', '2026-11-10', 30, 'Shell']));
+    expect(vi.mocked(printRowsAsPdf).mock.calls[0][2][0]).not.toEqual(expect.arrayContaining([100, 6000, 'Petron']));
     await user.click(screen.getByRole('button', { name: 'Export' }));
     await user.click(screen.getByRole('button', { name: 'Excel' }));
     await waitFor(() => expect(exportRowsAsXlsx).toHaveBeenCalledTimes(1));
