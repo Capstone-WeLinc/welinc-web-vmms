@@ -28,7 +28,7 @@ export interface VehicleEfficiency {
   vehicleId: string;
   vehicleName: string;
   model: string;
-  avgEfficiency: number;
+  avgEfficiency: number | null;
   fillUps: number;
   trend: 'above' | 'below' | 'normal';
 }

@@ -1,11 +1,12 @@
 import type { FuelFillUp } from '../types';
 import { Filter, Droplet, Eye, AlertTriangle, Download, FileSpreadsheet } from 'lucide-react';
 import { useEffect, useState, useMemo } from 'react';
-import { exportRowsToPDF } from "../../../lib/utils/fuelExport";
+import { exportRowsToCsv, printRowsAsPdf } from '../../../lib/utils/frontendExport';
 import { exportRowsAsXlsx } from '../../../lib/utils/excelExport';
 import ViewFuelLogModal from './ViewFuelLogModal';
 import ImportFuelStatement from './ImportFuelStatement';
 import type { FuelStation, FuelVehicle } from '../../../lib/api/fuelService';
+import type { FuelReportExportFilters } from '../../../lib/api/fuelService';
 import { buildFuelLogExportRows, filterFuelFillUps, formatFuelExportDate, fuelLogExportHeaders } from '../fuelReportData';
 import {
   ActionMenu,
@@ -93,11 +94,12 @@ interface FuelLogProps {
   stations?: FuelStation[];
   vehicles?: FuelVehicle[];
   onImportComplete?: () => Promise<void>;
-  onExport?: (format: string) => void;
+  onExport?: (format: 'csv' | 'excel' | 'pdf' | 'print', filters: FuelReportExportFilters) => Promise<boolean>;
+  exportDisabled?: boolean;
   onFilteredFillUpsChange?: (fillUps: FuelFillUp[]) => void;
 }
 
-export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onLogFillUp, stations = [], vehicles = [], onImportComplete, onExport, onFilteredFillUpsChange }: FuelLogProps) {
+export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onLogFillUp, stations = [], vehicles = [], onImportComplete, onExport, exportDisabled = false, onFilteredFillUpsChange }: FuelLogProps) {
   const [search, setSearch] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [vehicleFilter, setVehicleFilter] = useState('All');
@@ -189,18 +191,28 @@ export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onL
     return () => document.removeEventListener('click', closeActionMenu);
   }, []);
 
-  const handleExportXLSX = () => {
-    onExport?.('excel');
+  const exportFilters: FuelReportExportFilters = {
+    ...(vehicleFilter !== 'All' ? { vehicleId: vehicleFilter } : {}),
+    ...(dateFilter ? { entryDate: dateFilter } : {}),
+    searchApplied: Boolean(search.trim()),
+    stationFilterApplied: Boolean(stationFilter.trim()),
+  };
+  const handleExportXLSX = async () => {
     const rows = buildFuelLogExportRows(filteredFillUps);
     if (rows.length === 0) return;
+    if (!(await (onExport?.('excel', exportFilters) ?? Promise.resolve(true)))) return;
     exportRowsAsXlsx(`fuel_log_${formatFuelExportDate(new Date())}.xlsx`, 'Fuel Log', [fuelLogExportHeaders, ...rows]);
   };
 
   const handleExportPDF = () => {
-    onExport?.('pdf');
     const rows = buildFuelLogExportRows(filteredFillUps);
     if (rows.length === 0) return;
-    exportRowsToPDF('fuel-log', 'Fuel Log', fuelLogExportHeaders, rows);
+    printRowsAsPdf('Fuel Log', fuelLogExportHeaders, rows, undefined, () => onExport?.('pdf', exportFilters) ?? Promise.resolve(true));
+  };
+  const handleExportCsv = async () => {
+    const rows = buildFuelLogExportRows(filteredFillUps);
+    if (rows.length === 0 || !(await (onExport?.('csv', exportFilters) ?? Promise.resolve(true)))) return;
+    exportRowsToCsv(`fuel_log_${formatFuelExportDate(new Date())}.csv`, fuelLogExportHeaders, rows);
   };
 
   return (
@@ -226,6 +238,7 @@ export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onL
             Filters
           </button>
           <ExportButton
+            disabled={exportDisabled || selectableFillUps.length === 0}
             open={isExportMenuOpen}
             onToggle={(event) => {
                 event.stopPropagation();
@@ -237,7 +250,11 @@ export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onL
             }}
             onExcel={() => {
               setIsExportMenuOpen(false);
-              handleExportXLSX();
+              void handleExportXLSX();
+            }}
+            onCsv={() => {
+              setIsExportMenuOpen(false);
+              void handleExportCsv();
             }}
           />
           {onLogFillUp && (

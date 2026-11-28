@@ -7,7 +7,6 @@ import {
 } from "../../lib/utils/permissions";
 import { Button, ConfirmationModal, Modal } from "../ui";
 import { PORTAL_URL, signOut } from "../../lib/session/session";
-import logo from "../../assets/logo.png";
 import {
   LayoutDashboard,
   LogOut,
@@ -113,26 +112,24 @@ const roleLabelMap: Record<string, string> = {
 };
 
 const asideBaseClasses =
-  "group/sidebar fixed left-0 top-0 z-50 flex h-screen w-20 flex-col overflow-hidden border-r border-white/[0.08] bg-[#0f1445] text-white transition-[width,box-shadow] duration-300 ease-out hover:w-[280px]";
+  "group/sidebar fixed inset-y-0 left-0 z-50 flex w-16 flex-col overflow-hidden border-r border-white/[0.08] bg-[#0f1445] text-white transition-[width,box-shadow] duration-300 ease-out hover:w-60";
 const headerClasses =
-  "flex h-20 items-center gap-0 border-b border-white/[0.08] px-5 transition-all duration-300 group-hover/sidebar:gap-3 shrink-0";
-const logoFrameClasses =
-  "flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-white/[0.12] bg-white/[0.08]";
+  "flex h-16 shrink-0 items-center gap-0 border-b border-white/[0.08] px-3 transition-all duration-300 group-hover/sidebar:gap-2.5";
 const labelRevealClasses =
-  "max-w-0 min-w-0 translate-x-2 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-300 ease-out group-hover/sidebar:max-w-[190px] group-hover/sidebar:translate-x-0 group-hover/sidebar:opacity-100";
+  "max-w-0 min-w-0 translate-x-2 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-300 ease-out group-hover/sidebar:max-w-[160px] group-hover/sidebar:translate-x-0 group-hover/sidebar:opacity-100";
 const navClasses =
   "flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden py-3 px-2 space-y-2.5 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.18)_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-white/10 hover:[&::-webkit-scrollbar-thumb]:bg-white/20 [&::-webkit-scrollbar-thumb]:rounded-full";
-const footerClasses = "border-t border-white/[0.08] px-3 py-3 shrink-0 bg-[#0f1445]";
+const footerClasses = "shrink-0 border-t border-white/[0.08] bg-black/15 px-3 py-3";
 const baseButtonClasses =
   "mx-auto flex h-9 w-9 items-center justify-center gap-0 rounded-lg text-sm font-medium transition-all duration-200 group-hover/sidebar:mx-0 group-hover/sidebar:w-full group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-3.5";
 
 const getNavLinkClass = (isActive: boolean) => {
   const base =
-    "mx-auto flex h-9 w-9 items-center justify-center gap-0 rounded-md text-sm font-medium tracking-tight transition-colors duration-200 group-hover/sidebar:mx-0 group-hover/sidebar:w-[calc(100%-0.5rem)] group-hover/sidebar:ml-1.5 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-3 outline-none focus-visible:ring-2 focus-visible:ring-white/70";
+    "mx-auto flex h-10 w-10 items-center justify-center gap-0 rounded-md text-sm font-medium tracking-tight transition-colors duration-200 group-hover/sidebar:mx-0 group-hover/sidebar:w-[calc(100%-0.5rem)] group-hover/sidebar:ml-1.5 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-3 outline-none focus-visible:ring-2 focus-visible:ring-white/70";
   if (isActive) {
-    return `${base} bg-white/[0.13] text-[#e8b800] font-semibold`;
+    return `${base} bg-white/[0.13] font-semibold text-white`;
   }
-  return `${base} text-white/70 hover:bg-white/[0.08] hover:text-white`;
+  return `${base} text-white/[0.72] hover:bg-white/[0.08] hover:text-white`;
 };
 
 const isItemActive = (itemPath: string, currentPath: string) => {
@@ -288,11 +285,15 @@ export default function Sidebar({ currentUser }: SidebarProps) {
     <>
       <aside className={asideBaseClasses} data-sidebar-mode="hover-expand">
         <div className={headerClasses}>
-          <div className={logoFrameClasses}>
-            <img src={logo} alt="WeLinc Logistics" className="h-full w-full object-cover" />
-          </div>
+          <span
+            role="img"
+            aria-label="WeLinc Logistics"
+            className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#e8b800] text-sm font-bold text-[#0f1445]"
+          >
+            W
+          </span>
           <div className={labelRevealClasses}>
-            <p className="text-base font-extrabold leading-5 text-white">WeLinc Logistics</p>
+            <p className="text-sm font-bold leading-5 text-white">WeLinc Logistics</p>
             <p className="mt-0.5 text-[10px] font-medium leading-3 text-white/55">
               Vehicle Maintenance (VMMS)
             </p>
@@ -317,10 +318,10 @@ export default function Sidebar({ currentUser }: SidebarProps) {
                 <button
                   type="button"
                   onClick={() => toggleGroup(group.category)}
-                  className={`group/header relative mx-auto flex h-9 w-9 cursor-pointer items-center justify-center rounded-md text-left transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 group-hover/sidebar:mx-0 group-hover/sidebar:h-auto group-hover/sidebar:w-full group-hover/sidebar:justify-between group-hover/sidebar:px-2.5 group-hover/sidebar:py-1.5 ${
+                  className={`group/header relative mx-auto flex h-10 w-10 cursor-pointer items-center justify-center rounded-md text-left transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 group-hover/sidebar:mx-0 group-hover/sidebar:h-auto group-hover/sidebar:w-full group-hover/sidebar:justify-between group-hover/sidebar:px-2.5 group-hover/sidebar:py-1.5 ${
                     isExpanded || hasActiveChild
-                      ? "bg-white/[0.08] text-white"
-                      : "text-white/70 hover:bg-white/[0.08] hover:text-white"
+                      ? "text-white/85"
+                      : "text-white/[0.72] hover:bg-white/[0.08] hover:text-white"
                   }`}
                   aria-expanded={isExpanded}
                   aria-controls={groupId}
@@ -330,19 +331,19 @@ export default function Sidebar({ currentUser }: SidebarProps) {
                     <GroupIcon
                       className={`h-4.5 w-4.5 shrink-0 transition-colors ${
                         isExpanded || hasActiveChild
-                          ? "text-white"
+                          ? "text-white/85"
                           : "text-white/70 group-hover/header:text-white"
                       }`}
                       strokeWidth={2}
                     />
-                    <span className="hidden select-none text-[10.5px] font-semibold uppercase tracking-wider text-white/55 transition-all duration-200 group-hover/sidebar:inline truncate">
+                    <span className="hidden select-none truncate text-[10px] font-semibold uppercase tracking-wider text-white/55 transition-all duration-200 group-hover/sidebar:inline">
                       {group.category}
                     </span>
                   </div>
 
                   {/* Active dot indicator in collapsed rail mode */}
                   {hasActiveChild && !isExpanded && (
-                    <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-white/80 group-hover/sidebar:hidden" />
+                    <span className="absolute right-1 top-1 size-2 rounded-full bg-[#e8b800] group-hover/sidebar:hidden" />
                   )}
 
                   {/* Chevron Icon in expanded sidebar mode */}

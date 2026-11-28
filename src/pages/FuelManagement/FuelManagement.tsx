@@ -11,13 +11,14 @@ import { useAuthStore } from '../../store/authStore';
 import { useBackend } from '../../lib/api/httpClient';
 import { getMaintenanceCostPeriod, type MaintenanceCostHalf, type MaintenanceCostPeriodType } from '../../lib/utils/maintenanceCostingPeriod';
 import { getVehicles, retryWorkOrderRepairReferral } from '../../lib/api/vmmsApi';
-import { acknowledgeFuelAnomaly, createFuelEntry, createFuelStation, getFuelAnomalies, getFuelAnomalyAttachment, getFuelAnomalyThreshold, getFuelEntries, getFuelReceiptAttachment, getFuelStations, recordFuelReportExport, referFuelAnomalyForRepair, updateFuelAnomaly, updateFuelAnomalyThreshold, updateFuelStation, uploadFuelAnomalyAttachment, voidFuelEntry, type FuelAnomalyRecord, type FuelFillUpInput, type FuelStation, type FuelStationManagement, type FuelStationUpdate, type FuelVehicle } from '../../lib/api/fuelService';
+import { acknowledgeFuelAnomaly, createFuelEntry, createFuelStation, getFuelAnomalies, getFuelAnomalyAttachment, getFuelAnomalyThreshold, getFuelEntries, getFuelReceiptAttachment, getFuelStations, recordFuelReportExport, referFuelAnomalyForRepair, updateFuelAnomaly, updateFuelAnomalyThreshold, updateFuelStation, uploadFuelAnomalyAttachment, voidFuelEntry, type FuelAnomalyRecord, type FuelFillUpInput, type FuelReportExportFilters, type FuelStation, type FuelStationManagement, type FuelStationUpdate, type FuelVehicle } from '../../lib/api/fuelService';
 import type { FuelFillUp } from './types';
-import { excludeVoidedFuelFillUps } from './fuelReportData';
+import { excludeVoidedFuelFillUps, summarizeFuelEfficiency } from './fuelReportData';
 import {
   formatFuelAnomalyDetectedAt,
   getFuelAnomalyAgeDays,
 } from './fuelAnomalyTime';
+import { getManilaDateKey, getManilaReportDateRange } from '../../lib/utils/reportDateRange';
 
 type Tab = 'fuel-log' | 'efficiency-trends' | 'anomaly-detection';
 const MAX_FUEL_ANOMALY_ATTACHMENT_BYTES = 10 * 1024 * 1024;
@@ -29,8 +30,7 @@ const FUEL_ANOMALY_ATTACHMENT_TYPES: Record<string, string> = {
 };
 
 function currentMonthPeriod() {
-  const now = new Date();
-  return getMaintenanceCostPeriod('monthly', now.getFullYear(), now.getMonth() + 1, now.getMonth() < 6 ? 'first' : 'second', '', '')!;
+  return getManilaReportDateRange('this_month')!;
 }
 
 export default function FuelManagement() {
@@ -54,16 +54,19 @@ export default function FuelManagement() {
   const [savingThreshold, setSavingThreshold] = useState(false);
   const [pageError, setPageError] = useState('');
   const [loading, setLoading] = useState(canView);
+  const [fuelExporting, setFuelExporting] = useState(false);
+  const [dataStale, setDataStale] = useState(false);
   const [referringAnomalyId, setReferringAnomalyId] = useState<string | null>(null);
   const [retryingReferralId, setRetryingReferralId] = useState<string | null>(null);
 
   const initialPeriod = useMemo(() => currentMonthPeriod(), []);
-  const now = new Date();
+  const manilaToday = getManilaDateKey(new Date())!;
+  const [manilaYear, manilaMonth] = manilaToday.split('-').map(Number);
   const [periodType, setPeriodType] = useState<MaintenanceCostPeriodType>('monthly');
-  const [periodYear, setPeriodYear] = useState(now.getFullYear());
-  const [periodMonth, setPeriodMonth] = useState(now.getMonth() + 1);
-  const [twoMonthBlock, setTwoMonthBlock] = useState(Math.floor(now.getMonth() / 2) + 1);
-  const [periodHalf, setPeriodHalf] = useState<MaintenanceCostHalf>(now.getMonth() < 6 ? 'first' : 'second');
+  const [periodYear, setPeriodYear] = useState(manilaYear);
+  const [periodMonth, setPeriodMonth] = useState(manilaMonth);
+  const [twoMonthBlock, setTwoMonthBlock] = useState(Math.floor((manilaMonth - 1) / 2) + 1);
+  const [periodHalf, setPeriodHalf] = useState<MaintenanceCostHalf>(manilaMonth < 7 ? 'first' : 'second');
   const [from, setFrom] = useState(initialPeriod.from);
   const [to, setTo] = useState(initialPeriod.to);
   const [appliedPeriod, setAppliedPeriod] = useState(initialPeriod);
@@ -80,6 +83,7 @@ export default function FuelManagement() {
     if (!canView) { setPageError('Fuel Management is available to Admin, Operations, and Chief Mechanic on the web.'); setLoading(false); return; }
     if (!useBackend) { setPageError('Fuel management requires the VMMS backend. Configure VITE_API_BASE_URL to use persisted fuel records.'); setLoading(false); return; }
     if (showLoading) setLoading(true);
+    else setDataStale(true);
     setPageError('');
     try {
       if (isChiefMechanic) {
@@ -89,7 +93,8 @@ export default function FuelManagement() {
       const [entries, stationRows, vehicleRows, anomalyRows, threshold] = await Promise.all([getFuelEntries(period.from, period.to), getFuelStations(), getVehicles(), getFuelAnomalies(), getFuelAnomalyThreshold()]);
       setFillUps(entries); setStations(stationRows); setVehicles(vehicleRows as FuelVehicle[]); setAnomalies(anomalyRows); setAnomalyThreshold(threshold.thresholdPercent); setThresholdDraft(String(threshold.thresholdPercent));
       setAppliedPeriod(period);
-    } catch (error) { setPageError(error instanceof Error ? error.message : 'Unable to load fuel records.'); }
+      setDataStale(false);
+    } catch (error) { setPageError(error instanceof Error ? error.message : 'Unable to load fuel records.'); setDataStale(true); }
     finally { if (showLoading) setLoading(false); }
   }, [canView, isChiefMechanic]);
   const refresh = useCallback((showLoading = false) => load(appliedPeriod, showLoading), [appliedPeriod, load]);
@@ -121,8 +126,7 @@ export default function FuelManagement() {
   const totalFillUps = kpiFilteredFillUps.length;
   const totalLiters = kpiFilteredFillUps.reduce((sum, item) => sum + item.liters, 0);
   const totalCost = kpiFilteredFillUps.reduce((sum, item) => sum + item.totalCost, 0);
-  const efficiencyValues = kpiFilteredFillUps.map((item) => item.efficiency).filter((value): value is number => value != null && Number.isFinite(value));
-  const avgEfficiency = efficiencyValues.length ? Number((efficiencyValues.reduce((sum, value) => sum + value, 0) / efficiencyValues.length).toFixed(1)) : 0;
+  const avgEfficiency = summarizeFuelEfficiency(kpiFilteredFillUps).averageEfficiency;
 
   const handleVoid = async (id: string, reason: string) => {
     await voidFuelEntry(id, reason); await refresh();
@@ -244,9 +248,10 @@ export default function FuelManagement() {
   };
 
   const efficiencyByVehicle = useMemo(() => [...new Set(kpiFilteredFillUps.filter((entry) => entry.vehicleId).map((entry) => entry.vehicleId))].map((vehicleId) => {
-    const rows = kpiFilteredFillUps.filter((entry) => entry.vehicleId === vehicleId && entry.efficiency != null);
-    const first = kpiFilteredFillUps.find((entry) => entry.vehicleId === vehicleId)!;
-    return { vehicleId, vehicleName: first.vehicleName, model: first.vehicleModel, avgEfficiency: rows.length ? rows.reduce((sum, row) => sum + (row.efficiency ?? 0), 0) / rows.length : 0, fillUps: rows.length, trend: 'normal' as const };
+    const rows = kpiFilteredFillUps.filter((entry) => entry.vehicleId === vehicleId);
+    const efficiency = summarizeFuelEfficiency(rows);
+    const first = rows[0];
+    return { vehicleId, vehicleName: first.vehicleName, model: first.vehicleModel, avgEfficiency: efficiency.averageEfficiency, fillUps: efficiency.validCycleCount, trend: 'normal' as const };
   }), [kpiFilteredFillUps]);
   const anomalyCards = useMemo(() => anomalies.filter((item) => item.status === 'OPEN').map((item) => ({ id: item.id, vehicleId: item.vehicle.plateNumber, vehicleName: item.vehicle.plateNumber, model: item.vehicle.model, efficiency: item.efficiency, status: 'Anomaly' as const, fleetAvg: item.rollingAverage, recommendation: item.note ?? 'Review the fuel entry and add an operations resolution note.' })), [anomalies]);
 
@@ -398,7 +403,7 @@ export default function FuelManagement() {
         />
         <KpiCard
           icon={<TrendingUp size={20} strokeWidth={1.8} />}
-          value={`${avgEfficiency} km/L`}
+          value={avgEfficiency === null ? 'Insufficient Data' : `${avgEfficiency.toFixed(1)} km/L`}
           label="Avg Efficiency"
           hint="Filtered range avg"
           color="#10b981"
@@ -406,6 +411,8 @@ export default function FuelManagement() {
         />
       </div>
       {!loading && !pageError && kpiFilteredFillUps.length === 0 && <div role="status" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5 text-sm text-[var(--color-text-secondary)]">No fuel records for {appliedFrom} to {appliedTo}. Choose another period or have Operations log a fill-up.</div>}
+      {dataStale && !pageError && <p role="status" className="text-sm text-amber-700">Refreshing fuel records. Exports are temporarily disabled until the refresh completes.</p>}
+      {fuelExporting && <p role="status" className="text-sm text-[var(--color-text-secondary)]">Authorizing fuel report export…</p>}
 
       {/* Tabs Layout */}
       <div className="flex flex-wrap items-center">
@@ -442,6 +449,7 @@ export default function FuelManagement() {
         <div hidden={activeTab !== 'fuel-log'}>
           <FuelLog
             fillUps={fillUps}
+            exportDisabled={loading || Boolean(pageError) || dataStale || fuelExporting}
             onDelete={canWrite ? handleVoid : undefined}
             onDownloadReceipt={canWrite ? handleDownloadReceipt : undefined}
             onLogFillUp={canWrite ? () => setShowLogForm(true) : undefined}
@@ -449,7 +457,26 @@ export default function FuelManagement() {
             vehicles={vehicles}
             onImportComplete={canWrite ? handleImportComplete : undefined}
             onFilteredFillUpsChange={handleFilteredFillUpsChange}
-            onExport={(format) => { void recordFuelReportExport(format, appliedFrom || undefined, appliedTo || undefined).catch((error) => setPageError(error instanceof Error ? error.message : 'Unable to record export.')); }}
+            onExport={async (format, filters: FuelReportExportFilters) => {
+              if (fuelExporting) return false;
+              setPageError('');
+              setFuelExporting(true);
+              try {
+                await recordFuelReportExport({
+                  format,
+                  from: appliedFrom,
+                  to: appliedTo,
+                  view: 'FUEL_LOG',
+                  filters: { periodPreset: periodType.toUpperCase(), ...filters },
+                });
+                return true;
+              } catch (error) {
+                setPageError(error instanceof Error ? error.message : 'Unable to authorize the fuel report export.');
+                return false;
+              } finally {
+                setFuelExporting(false);
+              }
+            }}
           />
         </div>
         {activeTab === 'efficiency-trends' && (

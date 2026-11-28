@@ -1,42 +1,30 @@
 import type { FuelFillUp } from '../types';
-import { Download, Calendar, ChevronLeft, ChevronRight, Filter, X } from 'lucide-react';
-import { useMemo, useState, useRef, useEffect } from 'react';
-import { exportRowsToPDF } from "../../../lib/utils/fuelExport";
+import { Download, ChevronLeft, ChevronRight, Filter, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { printRowsAsPdf, exportRowsToCsv } from '../../../lib/utils/frontendExport';
 import { exportRowsAsXlsx } from '../../../lib/utils/excelExport';
 import { excludeVoidedFuelFillUps, formatFuelExportDate, summarizeFuelFillUps } from '../fuelReportData';
+import type { FuelReportExportFilters } from '../../../lib/api/fuelService';
 
 interface FuelCostSummaryProps {
   fillUps: FuelFillUp[];
-  onExport?: (format: string) => void;
+  onExport?: (format: 'csv' | 'excel' | 'pdf' | 'print', filters: FuelReportExportFilters) => Promise<boolean>;
+  exportDisabled?: boolean;
 }
 
-export default function FuelCostSummary({ fillUps = [], onExport }: FuelCostSummaryProps) {
+export default function FuelCostSummary({ fillUps = [], onExport, exportDisabled = false }: FuelCostSummaryProps) {
   const [selectedVehicle, setSelectedVehicle] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
-  const [startDate, setStartDate] = useState<string>('');
-  const [endDate, setEndDate] = useState<string>('');
-  const datePickerRef = useRef<HTMLDivElement>(null);
-
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 5;
-
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (datePickerRef.current && !datePickerRef.current.contains(event.target as Node)) {
-        setIsDatePickerOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
 
   const activeFillUps = useMemo(() => excludeVoidedFuelFillUps(fillUps), [fillUps]);
   const uniqueVehicles = useMemo(() => {
     const vehicles = new Map(activeFillUps.filter((fillUp) => fillUp.vehicleId).map((fillUp) => [fillUp.vehicleId, fillUp.vehicleName || fillUp.vehicleId]));
     return [{ id: 'All', label: 'All Vehicles' }, ...Array.from(vehicles, ([id, label]) => ({ id, label }))];
   }, [activeFillUps]);
+  const selectedVehicleLabel = uniqueVehicles.find((vehicle) => vehicle.id === selectedVehicle)?.label ?? 'All Vehicles';
 
   const filteredFillUps = useMemo(() => {
     return activeFillUps.filter(f => {
@@ -49,40 +37,46 @@ export default function FuelCostSummary({ fillUps = [], onExport }: FuelCostSumm
         (f.vehicleModel?.toLowerCase().includes(cleanQuery))
       );
 
-      if (!f.date) return matchesVehicle && matchesSearch;
-
-      const fitsTimeline = (!startDate || f.date >= startDate) && (!endDate || f.date <= endDate);
-      return matchesVehicle && fitsTimeline && matchesSearch;
+      return matchesVehicle && matchesSearch;
     });
-  }, [activeFillUps, selectedVehicle, startDate, endDate, searchQuery]);
+  }, [activeFillUps, selectedVehicle, searchQuery]);
 
   const summaryData = useMemo(() => summarizeFuelFillUps(filteredFillUps), [filteredFillUps]);
 
   const totalPages = Math.ceil(summaryData.length / itemsPerPage);
 
-  const handleExportPDF = () => {
-    onExport?.('pdf');
-    exportRowsToPDF('fuel-cost-summary', 'Fuel Cost Summary', ['Vehicle', 'Model', 'Total Fill-Ups', 'Total Liters', 'Average Price per Liter (PHP)', 'Total Fuel Cost (PHP)', 'Average Efficiency (km/L)'], summaryData.map((item) => [
+  const exportFilters: FuelReportExportFilters = {
+    ...(selectedVehicle !== 'All' ? { vehicleId: selectedVehicle } : {}),
+    searchApplied: Boolean(searchQuery.trim()),
+  };
+  const exportHeaders = ['Vehicle', 'Model', 'Total Fill-Ups', 'Total Liters', 'Average Price per Liter (PHP)', 'Total Fuel Cost (PHP)', 'Valid Cycles', 'Average Efficiency (km/L)'];
+  const exportRows = summaryData.map((item) => [
       item.vehicleName, item.model, item.fillUpsCount, item.totalLiters,
       item.totalLiters > 0 ? `₱${(item.totalCost / item.totalLiters).toFixed(2)}` : '₱0.00',
       `₱${item.totalCost.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`,
+      item.efficiencyCount,
       item.averageEfficiency == null ? 'Insufficient Data' : `${item.averageEfficiency.toFixed(1)} km/L`,
-    ]));
+    ]);
+  const handleExportPDF = () => {
+    if (!summaryData.length) return;
+    printRowsAsPdf('Fuel Cost Summary', exportHeaders, exportRows, undefined, () => onExport?.('pdf', exportFilters) ?? Promise.resolve(true));
   };
-  const handleExportExcel = () => {
-    onExport?.('excel');
-    if (summaryData.length === 0) return;
-    const headers = ['Vehicle', 'Model', 'Total Fill-Ups', 'Total Liters', 'Average Price per Liter (PHP)', 'Total Fuel Cost (PHP)', 'Average Efficiency (km/L)'];
-    const rows = summaryData.map((item) => [
+  const handleExportExcel = async () => {
+    if (summaryData.length === 0 || !(await (onExport?.('excel', exportFilters) ?? Promise.resolve(true)))) return;
+    exportRowsAsXlsx(`fuel_cost_summary_${formatFuelExportDate(new Date())}.xlsx`, 'Fuel Cost Summary', [exportHeaders, ...summaryData.map((item) => [
       item.vehicleName || item.vehicleId,
       item.model,
       item.fillUpsCount,
       item.totalLiters,
       item.totalLiters > 0 ? item.totalCost / item.totalLiters : 0,
       item.totalCost,
+      item.efficiencyCount,
       item.averageEfficiency ?? 'Insufficient Data',
-    ]);
-    exportRowsAsXlsx(`fuel_cost_summary_${formatFuelExportDate(new Date())}.xlsx`, 'Fuel Cost Summary', [headers, ...rows]);
+    ])]);
+  };
+  const handleExportCsv = async () => {
+    if (summaryData.length === 0 || !(await (onExport?.('csv', exportFilters) ?? Promise.resolve(true)))) return;
+    exportRowsToCsv(`fuel_cost_summary_${formatFuelExportDate(new Date())}.csv`, exportHeaders, exportRows);
   };
   const startIndex = (currentPage - 1) * itemsPerPage;
   const paginatedSummaryData = useMemo(() => {
@@ -96,17 +90,18 @@ export default function FuelCostSummary({ fillUps = [], onExport }: FuelCostSumm
         acc.fillUps += item.fillUpsCount;
         acc.liters += item.totalLiters;
         acc.totalCost += item.totalCost;
-        acc.efficiencySum += (item.averageEfficiency ?? 0) * item.efficiencyCount;
+        acc.efficiencyDistance += item.validCycleDistanceKm;
+        acc.efficiencyFuel += item.validCycleFuelLiters;
         acc.efficiencyCount += item.efficiencyCount;
         return acc;
       },
-      { fillUps: 0, liters: 0, totalCost: 0, efficiencySum: 0, efficiencyCount: 0 }
+      { fillUps: 0, liters: 0, totalCost: 0, efficiencyDistance: 0, efficiencyFuel: 0, efficiencyCount: 0 }
     );
 
     return {
       ...totals,
       avgPricePerLiter: totals.liters > 0 ? totals.totalCost / totals.liters : 0,
-      avgEfficiency: totals.efficiencyCount > 0 ? totals.efficiencySum / totals.efficiencyCount : 0,
+      avgEfficiency: totals.efficiencyFuel > 0 ? totals.efficiencyDistance / totals.efficiencyFuel : null,
     };
   }, [summaryData]);
 
@@ -120,6 +115,7 @@ export default function FuelCostSummary({ fillUps = [], onExport }: FuelCostSumm
             <input
               type="text"
               value={searchQuery}
+              aria-label="Search vehicle or model"
               onChange={(e) => {
                 setSearchQuery(e.target.value);
                 setCurrentPage(1);
@@ -146,10 +142,11 @@ export default function FuelCostSummary({ fillUps = [], onExport }: FuelCostSumm
           <div className="relative flex items-center h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] px-4 hover:bg-[var(--color-card-bg-hover)] transition-all duration-200 cursor-pointer">
             <Filter size={16} className="text-[var(--color-text-secondary)] mr-2 shrink-0" strokeWidth={1.8} />
             <span className="text-sm font-bold text-[var(--color-text-primary)] tracking-wide select-none">
-              Filters
+              {selectedVehicleLabel}
             </span>
             <select
               value={selectedVehicle}
+              aria-label="Filter by vehicle"
               onChange={(e) => {
                 setSelectedVehicle(e.target.value);
                 setCurrentPage(1);
@@ -164,36 +161,14 @@ export default function FuelCostSummary({ fillUps = [], onExport }: FuelCostSumm
             </select>
           </div>
 
-          <div className="relative" ref={datePickerRef}>
-            <button type="button" onClick={() => setIsDatePickerOpen(!isDatePickerOpen)} className="flex items-center gap-2.5 h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3.5 text-sm font-medium text-[var(--color-text-secondary)]">
-              <Calendar size={16} className="text-[var(--color-brand-primary)]" strokeWidth={1.8} />
-              <span>{startDate || 'From'} - {endDate || 'To'}</span>
-            </button>
-            {isDatePickerOpen && (
-              <div className="absolute top-full left-0 z-50 mt-3 w-80 rounded-2xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4">
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">From
-                    <input type="date" value={startDate} onChange={(event) => { setStartDate(event.target.value); setCurrentPage(1); }} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-2 py-2 text-sm text-[var(--color-text-primary)]" />
-                  </label>
-                  <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">To
-                    <input type="date" value={endDate} onChange={(event) => { setEndDate(event.target.value); setCurrentPage(1); }} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-2 py-2 text-sm text-[var(--color-text-primary)]" />
-                  </label>
-                </div>
-                {startDate && endDate && startDate > endDate && <p role="alert" className="mt-2 text-xs text-red-600">End date must be on or after start date.</p>}
-                <div className="mt-4 flex justify-end gap-2 border-t border-[var(--color-border)] pt-3">
-                  <button type="button" onClick={() => { setStartDate(''); setEndDate(''); setCurrentPage(1); }} className="rounded-lg px-3 py-2 text-xs text-[var(--color-text-secondary)]">Reset</button>
-                  <button type="button" disabled={!!(startDate && endDate && startDate > endDate)} onClick={() => setIsDatePickerOpen(false)} className="rounded-lg bg-[var(--color-brand-primary)] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">Apply range</button>
-                </div>
-              </div>
-            )}
-          </div>
         </div>
         <div className="flex items-center gap-2.5">
-          <button type="button" onClick={handleExportExcel} className="rounded-xl bg-[var(--color-brand-success)]/15 border border-[var(--color-brand-success)]/20 px-4 h-11 text-sm font-medium text-[var(--color-brand-success)] hover:bg-[var(--color-brand-success)]/25 transition active:scale-95 cursor-pointer flex items-center gap-2">
+          <button type="button" disabled={exportDisabled || !summaryData.length} onClick={() => void handleExportCsv()} className="rounded-xl border px-4 h-11 text-sm font-medium disabled:opacity-50">Export CSV</button>
+          <button type="button" disabled={exportDisabled || !summaryData.length} onClick={() => void handleExportExcel()} className="rounded-xl bg-[var(--color-brand-success)]/15 border border-[var(--color-brand-success)]/20 px-4 h-11 text-sm font-medium text-[var(--color-brand-success)] hover:bg-[var(--color-brand-success)]/25 transition active:scale-95 cursor-pointer flex items-center gap-2 disabled:opacity-50">
             <Download size={16} />
             Export .xlsx
           </button>
-          <button onClick={handleExportPDF} className="rounded-xl bg-[var(--color-brand-primary)]/15 border border-[var(--color-brand-primary)]/20 px-4 h-11 text-sm font-medium text-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)]/25 transition active:scale-95 cursor-pointer flex items-center gap-2">
+          <button type="button" disabled={exportDisabled || !summaryData.length} onClick={handleExportPDF} className="rounded-xl bg-[var(--color-brand-primary)]/15 border border-[var(--color-brand-primary)]/20 px-4 h-11 text-sm font-medium text-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)]/25 transition active:scale-95 cursor-pointer flex items-center gap-2 disabled:opacity-50">
             <Download size={16} />
             Export PDF
           </button>
@@ -211,6 +186,7 @@ export default function FuelCostSummary({ fillUps = [], onExport }: FuelCostSumm
               <th className="px-4 py-3.5 font-semibold text-xs uppercase tracking-wider text-center">Total Liters</th>
               <th className="px-4 py-3.5 font-semibold text-xs uppercase tracking-wider text-center">Avg Price/L</th>
               <th className="px-4 py-3.5 font-semibold text-xs uppercase tracking-wider text-center">Total Fuel Cost</th>
+              <th className="px-4 py-3.5 font-semibold text-xs uppercase tracking-wider text-center">Valid Cycles</th>
               <th className="px-4 py-3.5 font-semibold text-xs uppercase tracking-wider text-right">Avg Efficiency</th>
             </tr>
           </thead>
@@ -218,7 +194,7 @@ export default function FuelCostSummary({ fillUps = [], onExport }: FuelCostSumm
           <tbody className="divide-y divide-[var(--color-divider)]">
             {paginatedSummaryData.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-sm text-[var(--color-text-secondary)]">
+                <td colSpan={8} className="px-4 py-8 text-center text-sm text-[var(--color-text-secondary)]">
                   No operational records parsed for this timeline.
                 </td>
               </tr>
@@ -235,6 +211,7 @@ export default function FuelCostSummary({ fillUps = [], onExport }: FuelCostSumm
                     <td className="px-4 py-3 text-center text-[var(--color-text-secondary)] font-mono">{item.totalLiters.toLocaleString()}L</td>
                     <td className="px-4 py-3 text-center text-[var(--color-text-secondary)] font-mono">₱{calculatedAvgPrice.toFixed(2)}</td>
                     <td className="px-4 py-3 text-center text-[var(--color-text-primary)] font-semibold font-mono">₱{item.totalCost.toLocaleString()}</td>
+                    <td className="px-4 py-3 text-center text-[var(--color-text-secondary)] font-mono">{item.efficiencyCount}</td>
                     <td className={`px-4 py-3 text-right font-semibold font-mono ${calculatedAvgEfficiency != null && calculatedAvgEfficiency >= 8.0 ? 'text-[var(--color-brand-success)]' : 'text-[var(--color-brand-danger)]'}`}>
                       {calculatedAvgEfficiency == null ? 'Insufficient Data' : `${calculatedAvgEfficiency.toFixed(1)} km/L`}
                     </td>
@@ -250,7 +227,8 @@ export default function FuelCostSummary({ fillUps = [], onExport }: FuelCostSumm
                 <td className="px-4 py-4 text-center text-[var(--color-text-primary)] font-mono">{fleetTotals.liters.toLocaleString()}L</td>
                 <td className="px-4 py-4 text-center text-[var(--color-text-secondary)] font-mono">₱{fleetTotals.avgPricePerLiter.toFixed(2)}</td>
                 <td className="px-4 py-4 text-center text-[var(--color-text-primary)] font-mono">₱{fleetTotals.totalCost.toLocaleString()}</td>
-                <td className="px-4 py-4 text-right text-[var(--color-brand-primary)] font-mono">{fleetTotals.avgEfficiency.toFixed(1)} km/L</td>
+                <td className="px-4 py-4 text-center text-[var(--color-text-secondary)] font-mono">{fleetTotals.efficiencyCount}</td>
+                <td className="px-4 py-4 text-right text-[var(--color-brand-primary)] font-mono">{fleetTotals.avgEfficiency === null ? 'Insufficient Data' : `${fleetTotals.avgEfficiency.toFixed(1)} km/L`}</td>
               </tr>
             )}
           </tbody>

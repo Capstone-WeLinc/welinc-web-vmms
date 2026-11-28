@@ -769,37 +769,39 @@ export const ActionMenu = ({
 
 interface ExportButtonProps {
   open: boolean;
+  disabled?: boolean;
   onToggle: (event: MouseEvent<HTMLButtonElement>) => void;
   onPdf: () => void;
   onExcel: () => void;
   onCsv?: () => void;
 }
 
-export const ExportButton = ({ open, onToggle, onPdf, onExcel, onCsv }: ExportButtonProps) => (
+export const ExportButton = ({ open, disabled = false, onToggle, onPdf, onExcel, onCsv }: ExportButtonProps) => (
   <div className="relative">
     <button
       type="button"
       onClick={onToggle}
-      className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#070b45] px-4 text-sm font-bold uppercase text-white transition hover:bg-[#11175f]"
+      disabled={disabled}
+      className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#070b45] px-4 text-sm font-bold uppercase text-white transition hover:bg-[#11175f] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
       aria-expanded={open}
     >
       <Download className="h-5 w-5" />
       Export
     </button>
-    {open && (
+    {open && !disabled && (
       <div
         className="absolute right-0 top-12 z-30 w-40 overflow-hidden rounded-xl border border-[#dce3ed] bg-white py-1.5"
         onClick={(event) => event.stopPropagation()}
       >
-        <button type="button" className="block w-full px-4 py-2.5 text-left text-sm text-[#344158] hover:bg-[#f8fafc]" onClick={onPdf}>
+        <button type="button" className="block w-full px-4 py-2.5 text-left text-sm text-[#344158] hover:bg-[#f8fafc] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--color-brand-primary)]" onClick={onPdf}>
           PDF
         </button>
         {onCsv && (
-          <button type="button" className="block w-full px-4 py-2.5 text-left text-sm text-[#344158] hover:bg-[#f8fafc]" onClick={onCsv}>
+          <button type="button" className="block w-full px-4 py-2.5 text-left text-sm text-[#344158] hover:bg-[#f8fafc] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--color-brand-primary)]" onClick={onCsv}>
             CSV
           </button>
         )}
-        <button type="button" className="block w-full px-4 py-2.5 text-left text-sm text-[#344158] hover:bg-[#f8fafc]" onClick={onExcel}>
+        <button type="button" className="block w-full px-4 py-2.5 text-left text-sm text-[#344158] hover:bg-[#f8fafc] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--color-brand-primary)]" onClick={onExcel}>
           Excel
         </button>
       </div>

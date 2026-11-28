@@ -41,6 +41,10 @@ export async function getMaintenanceCostingDashboard(from: string, to: string) {
   return fetchJSON<MaintenanceCostingDashboard>(`/maintenance-costing?${query.toString()}`);
 }
 
+export async function getAllMaintenanceCostingDashboard() {
+  return fetchJSON<MaintenanceCostingDashboard>('/maintenance-costing?all=true');
+}
+
 export async function updateMaintenanceCostThreshold(threshold: number) {
   return fetchJSON<{ threshold: number; updatedAt: string }>('/maintenance-costing/threshold', {
     method: 'PATCH',
@@ -66,5 +70,16 @@ export async function auditMaintenanceCostingPdfExport(
   return fetchJSON<{ recorded: boolean }>('/maintenance-costing/export/pdf', {
     method: 'POST',
     body: JSON.stringify({ from, to, selectedTruckId }),
+  });
+}
+
+export async function auditMaintenanceReportExport(
+  from: string,
+  to: string,
+  format: 'PDF' | 'CSV' | 'XLS',
+) {
+  return fetchJSON<{ recorded: boolean }>('/maintenance-costing/export/report', {
+    method: 'POST',
+    body: JSON.stringify({ from, to, format }),
   });
 }

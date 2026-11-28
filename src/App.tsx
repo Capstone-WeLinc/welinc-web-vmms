@@ -80,7 +80,7 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[var(--color-page-bg)] text-[var(--color-text-primary)] transition-colors duration-300">
       <Sidebar currentUser={currentUser} />
-      <div className="ml-20 flex min-h-screen min-w-0 flex-col transition-all duration-300 ease-in-out">
+      <div className="ml-16 flex min-h-screen min-w-0 flex-col transition-all duration-300 ease-in-out">
         <Navbar />
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
           {adminCodeRequired && (
