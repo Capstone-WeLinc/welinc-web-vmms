@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { useBodyScrollLock } from '../../lib/hooks/useBodyScrollLock';
 import Button from './Button';
 
@@ -31,17 +31,37 @@ const Modal: React.FC<ModalProps> = ({
   size = 'md',
   className = '',
 }) => {
+  const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
 
   useBodyScrollLock(isOpen);
 
   useEffect(() => {
-    if (isOpen) dialogRef.current?.focus();
+    if (!isOpen) return;
+    const opener = document.activeElement;
+    dialogRef.current?.focus();
+    return () => {
+      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+    };
   }, [isOpen]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && isOpen) {
+      const dialog = dialogRef.current;
+      if (!dialog || (document.activeElement?.closest('[role=dialog]') !== dialog)) return;
+      if (e.defaultPrevented) return;
+      if (e.key === 'Tab') {
+        const controls = Array.from(dialog.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [tabindex]'))
+          .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length > 0);
+        const first = controls[0];
+        const last = controls[controls.length - 1];
+        if (!first || (e.shiftKey && [first, dialog].includes(document.activeElement as HTMLElement)) || (!e.shiftKey && document.activeElement === last)) {
+          e.preventDefault();
+          ((e.shiftKey ? last : first) ?? dialog).focus();
+        }
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault();
         onClose();
       }
     };
@@ -75,14 +95,14 @@ const Modal: React.FC<ModalProps> = ({
         className={`modal-content ${sizeStyles[size]} ${className}`.trim()}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={title ? 'modal-title' : undefined}
+        aria-labelledby={title ? titleId : undefined}
         tabIndex={-1}
       >
         {/* Header */}
         {title && (
           <div className="shrink-0 border-b border-[var(--color-divider)] px-6 py-4">
             <h2
-              id="modal-title"
+              id={titleId}
               className="text-lg font-bold text-[var(--color-text-primary)]"
             >
               {title}

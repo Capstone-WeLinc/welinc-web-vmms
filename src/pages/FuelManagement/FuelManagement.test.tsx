@@ -73,9 +73,14 @@ const kpiValue = (label: string) => {
 const visibleText = (text: string) => screen.getAllByText(text).filter((node) => !node.closest('[hidden]'));
 
 describe('Fuel Management period and log filters', () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
 
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-15T12:00:00.000Z'));
     vi.clearAllMocks();
     authMock.role = 'ADMIN';
     currentFillUps = fillUps.map((item) => ({ ...item }));

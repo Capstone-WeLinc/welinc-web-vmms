@@ -314,7 +314,7 @@ export default function Navbar() {
         <div className="space-y-4 pb-1">
           <div className="flex flex-col gap-3 border-b border-[var(--color-divider)] pb-4 sm:flex-row sm:items-end sm:justify-between">
             <p aria-live="polite" className="text-sm font-medium text-[var(--color-text-secondary)]">
-              {visibleCounts.unread} unread <span aria-hidden="true">·</span> {visibleCounts.total} total
+              {visibleCounts.unread} unread &middot; {visibleCounts.total} total
             </p>
             <div className="grid w-full gap-3 sm:max-w-md sm:grid-cols-2">
               <label
@@ -323,6 +323,7 @@ export default function Navbar() {
               >
                 Category
                 <select
+                  aria-label="Filter by category"
                   id="notification-category-filter"
                   value={categoryFilter}
                   onChange={(event) => setCategoryFilter(event.target.value)}
@@ -341,6 +342,7 @@ export default function Navbar() {
               >
                 Read state
                 <select
+                  aria-label="Filter by read state"
                   id="notification-read-filter"
                   value={readFilter}
                   onChange={(event) => setReadFilter(event.target.value)}

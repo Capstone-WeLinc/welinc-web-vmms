@@ -1,5 +1,6 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import PageErrorBoundary from './components/PageErrorBoundary';
 import Sidebar from './components/Sidebar/Sidebar';
 import Navbar from './components/Navbar/Navbar';
 import SessionExpiryNotice from './components/session/SessionExpiryNotice';
@@ -23,11 +24,8 @@ const MaintenanceCosting = lazy(() => import('./pages/MaintenanceCosting/Mainten
 const AuditLogs = lazy(() => import('./pages/AuditLogs/AuditLogs'));
 const Settings = lazy(() => import('./pages/Settings/Settings'));
 
-function Protected({ children }: { children: ReactNode }) {
-  return <>{children}</>;
-}
-
 export default function App() {
+  const { pathname } = useLocation();
   const [adminCodeRequired, setAdminCodeRequired] = useState(false);
   const authenticated = useAuthStore((state) => state.authenticated);
   const currentUser = useAuthStore((state) => state.currentUser);
@@ -79,10 +77,11 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[var(--color-page-bg)] text-[var(--color-text-primary)] transition-colors duration-300">
+      <a href="#vmms-main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[100] focus:rounded focus:bg-white focus:p-3 focus:text-black">Skip to main content</a>
       <Sidebar currentUser={currentUser} />
       <div className="ml-16 flex min-h-screen min-w-0 flex-col transition-all duration-300 ease-in-out">
         <Navbar />
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main id="vmms-main" tabIndex={-1} className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
           {adminCodeRequired && (
             <div role="alert" className="mb-5 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
               Confirm your sign in in the portal to continue.{' '}
@@ -90,6 +89,7 @@ export default function App() {
             </div>
           )}
           <SessionExpiryNotice />
+          <PageErrorBoundary key={pathname}>
           <Suspense
             fallback={
               <p role="status" className="text-sm text-[var(--color-text-secondary)]">
@@ -100,31 +100,32 @@ export default function App() {
             <Routes>
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="/login" element={<Navigate to="/" replace />} />
-              <Route path="/dashboard" element={<Protected><Dashboard /></Protected>} />
-              <Route path="/maintenance-scheduling" element={<Protected><SchedulingPage /></Protected>} />
-              <Route path="/work-orders" element={<Protected><WorkOrders /></Protected>} />
-              <Route path="/maintenance-logs" element={<Protected><MaintenanceLogs /></Protected>} />
-              <Route path="/checklist-templates" element={<Protected><ChecklistTemplates /></Protected>} />
+              <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/maintenance-scheduling" element={<SchedulingPage />} />
+              <Route path="/work-orders" element={<WorkOrders />} />
+              <Route path="/maintenance-logs" element={<MaintenanceLogs />} />
+              <Route path="/checklist-templates" element={<ChecklistTemplates />} />
               <Route path="/inspection-checklists" element={<Navigate to="/checklist-templates" replace />} />
-              <Route path="/profile" element={<Protected><Profile /></Protected>} />
-              <Route path="/ai-analytics" element={<Protected><AIAnalyticsPage /></Protected>} />
-              <Route path="/maintenance-reports" element={<Protected><MaintenanceReports /></Protected>} />
-              <Route path="/maintenance-costing" element={<Protected><MaintenanceCosting /></Protected>} />
-              <Route path="/fuel-management" element={<Protected><FuelManagement /></Protected>} />
-              <Route path="/vehicles" element={<Protected><Vehicles /></Protected>} />
-              <Route path="/garages" element={<Protected><Garages /></Protected>} />
-              <Route path="/outsourced-providers" element={<Protected><OutsourcedProviders /></Protected>} />
+              <Route path="/profile" element={<Profile />} />
+              <Route path="/ai-analytics" element={<AIAnalyticsPage />} />
+              <Route path="/maintenance-reports" element={<MaintenanceReports />} />
+              <Route path="/maintenance-costing" element={<MaintenanceCosting />} />
+              <Route path="/fuel-management" element={<FuelManagement />} />
+              <Route path="/vehicles" element={<Vehicles />} />
+              <Route path="/garages" element={<Garages />} />
+              <Route path="/outsourced-providers" element={<OutsourcedProviders />} />
               <Route
                 path="/audit-logs"
-                element={currentUser?.role === 'ADMIN' ? <Protected><AuditLogs /></Protected> : <Navigate to="/dashboard" replace />}
+                element={currentUser?.role === 'ADMIN' ? <AuditLogs /> : <Navigate to="/dashboard" replace />}
               />
               <Route
                 path="/settings"
-                element={currentUser?.role === 'ADMIN' ? <Protected><Settings /></Protected> : <Navigate to="/dashboard" replace />}
+                element={currentUser?.role === 'ADMIN' ? <Settings /> : <Navigate to="/dashboard" replace />}
               />
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
           </Suspense>
+          </PageErrorBoundary>
         </main>
       </div>
     </div>
