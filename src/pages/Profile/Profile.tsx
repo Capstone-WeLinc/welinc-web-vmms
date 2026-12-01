@@ -33,6 +33,7 @@ export default function Profile() {
   const [request, setRequest] = useState<DeletionRequest | null>(null);
   const [password, setPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [reason, setReason] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -93,15 +94,24 @@ export default function Profile() {
   }
 
   async function changePassword() {
+    if (newPassword.length < 6) {
+      setMessage('New password must be at least 6 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setMessage('New password and confirmation do not match.');
+      return;
+    }
     setBusy(true);
     setMessage('');
     try {
       await fetchJSON('/auth/profile/password', {
         method: 'PATCH',
-        body: JSON.stringify({ currentPassword: password, newPassword }),
+        body: JSON.stringify({ currentPassword: password, newPassword, confirmPassword }),
       });
       setPassword('');
       setNewPassword('');
+      setConfirmPassword('');
       setMessage('Password updated.');
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Unable to update the password.');
@@ -163,7 +173,8 @@ export default function Profile() {
         <h2 className="text-lg font-semibold">Change password</h2>
         <label className="block text-sm">Current password<input type="password" className="mt-1 block w-full rounded border p-2" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
         <label className="block text-sm">New password<input type="password" className="mt-1 block w-full rounded border p-2" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /></label>
-        <button className="rounded bg-blue-700 px-4 py-2 text-white disabled:opacity-50" disabled={busy || !password || !newPassword} onClick={() => void changePassword()}>Update password</button>
+        <label className="block text-sm">Confirm new password<input type="password" className="mt-1 block w-full rounded border p-2" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /></label>
+        <button className="rounded bg-blue-700 px-4 py-2 text-white disabled:opacity-50" disabled={busy || !password || !newPassword || !confirmPassword} onClick={() => void changePassword()}>Update password</button>
       </section>
       {user?.role === 'ADMIN' && <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-6">
         <h2 className="mb-2 text-lg font-semibold">Sign-in activity</h2>
