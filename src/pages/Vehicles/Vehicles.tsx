@@ -11,6 +11,7 @@ import {
   confirmVrmsOdometerReview,
   dismissVrmsOdometerReview,
   getPendingVrmsRetirementRequests,
+  getPendingVrmsVehicleRegisterRequests,
   decideVrmsRetirementRequest,
   deleteVehicleRecord,
   previewVehicleImport,
@@ -31,6 +32,7 @@ import {
   type VehicleMaintenanceDefaults,
   type PendingVrmsOdometerReview,
   type PendingVrmsRetirementRequest,
+  type PendingVrmsVehicleRegisterRequest,
 } from "../../lib/api/vmmsApi";
 import type { MaintenanceTask } from "../../types/maintenance";
 import {
@@ -183,6 +185,12 @@ export default function Vehicles() {
   const [retirementSavingRequestId, setRetirementSavingRequestId] = useState<
     string | null
   >(null);
+  const [pendingVehicleRegisterRequests, setPendingVehicleRegisterRequests] =
+    useState<PendingVrmsVehicleRegisterRequest[]>([]);
+  const [vehicleRegisterRequestsLoading, setVehicleRegisterRequestsLoading] =
+    useState(false);
+  const [vehicleRegisterRequestsError, setVehicleRegisterRequestsError] =
+    useState('');
   const [odometerReviewDecision, setOdometerReviewDecision] = useState<{
     review: PendingVrmsOdometerReview;
     decision: "CONFIRM" | "DISMISS";
@@ -333,6 +341,21 @@ export default function Vehicles() {
     [isOperations],
   );
 
+  const loadPendingVehicleRegisterRequests = useCallback(async () => {
+    if (!isOperations) return;
+    setVehicleRegisterRequestsLoading(true);
+    setVehicleRegisterRequestsError('');
+    try {
+      setPendingVehicleRegisterRequests(await getPendingVrmsVehicleRegisterRequests());
+    } catch (error) {
+      setVehicleRegisterRequestsError(
+        error instanceof Error ? error.message : 'Vehicle registration requests could not be loaded.',
+      );
+    } finally {
+      setVehicleRegisterRequestsLoading(false);
+    }
+  }, [isOperations]);
+
   useEffect(() => {
     const initialLoad = window.setTimeout(() => void load(), 0);
     return () => window.clearTimeout(initialLoad);
@@ -353,6 +376,11 @@ export default function Vehicles() {
     );
     return () => window.clearTimeout(initialLoad);
   }, [loadPendingRetirementRequests]);
+
+  useEffect(() => {
+    const initialLoad = window.setTimeout(() => void loadPendingVehicleRegisterRequests(), 0);
+    return () => window.clearTimeout(initialLoad);
+  }, [loadPendingVehicleRegisterRequests]);
 
   const vehicleDetailsId = vehicleDetails?.id;
   const vehicleDetailsPlateNumber = vehicleDetails?.plateNumber;
@@ -624,6 +652,7 @@ export default function Vehicles() {
       };
       if (modalMode === "create") {
         await createVehicleRecord({ ...vehicleInput, odometer });
+        await loadPendingVehicleRegisterRequests();
         showToast("Vehicle created successfully.");
       } else if (selectedId) {
         await updateVehicleRecord(selectedId, { ...vehicleInput, isActive: form.isActive });
@@ -1373,6 +1402,39 @@ export default function Vehicles() {
           ) : undefined
         }
       />
+
+      {isOperations && (
+        <section aria-labelledby="vrms-register-requests-title" className="mb-5 overflow-hidden rounded-2xl border border-[#dde4ef] bg-white">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#edf1f6] px-5 py-4">
+            <div>
+              <h2 id="vrms-register-requests-title" className="text-base font-bold text-[#141827]">VRMS truck registration requests</h2>
+              <p className="mt-1 text-sm text-[#64748b]">Register each truck through VMMS. Matching the requested plate will clear it from this waiting list.</p>
+            </div>
+            <button type="button" onClick={() => void loadPendingVehicleRegisterRequests()} className="rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] hover:bg-slate-50">Refresh</button>
+          </div>
+          {vehicleRegisterRequestsLoading ? (
+            <p role="status" className="px-5 py-5 text-sm text-[#64748b]">Loading vehicle registration requests...</p>
+          ) : vehicleRegisterRequestsError ? (
+            <p role="alert" className="px-5 py-5 text-sm text-red-700">{vehicleRegisterRequestsError}</p>
+          ) : pendingVehicleRegisterRequests.length === 0 ? (
+            <p className="px-5 py-5 text-sm text-[#64748b]">No waiting VRMS vehicle registration requests.</p>
+          ) : (
+            <ol className="divide-y divide-[#edf1f6]">
+              {pendingVehicleRegisterRequests.map((request) => (
+                <li key={request.requestId} className="grid gap-2 px-5 py-4 md:grid-cols-[1fr_auto]">
+                  <div>
+                    <h3 className="font-bold text-[#141827]">{request.plateNumber} · {request.model}</h3>
+                    <p className="mt-1 text-sm text-[#64748b]">Requested by {request.requestedByName} · {formatRepairDate(request.occurredAt)}</p>
+                    {request.garageId && <p className="mt-1 text-sm text-[#64748b]">Requested garage ID: {request.garageId}</p>}
+                    {request.note && <p className="mt-2 text-sm text-[#344158]">{request.note}</p>}
+                  </div>
+                  <span className="h-fit rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">Waiting on Operations</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+      )}
 
       {isOperations && (
         <section

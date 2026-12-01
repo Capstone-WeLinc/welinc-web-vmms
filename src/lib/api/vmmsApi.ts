@@ -54,6 +54,18 @@ export interface PendingVrmsRetirementRequestPage {
   nextCursor: string | null;
 }
 
+export interface PendingVrmsVehicleRegisterRequest {
+  requestId: string;
+  plateNumber: string;
+  model: string;
+  garageId: string | null;
+  note: string | null;
+  requestedByName: string;
+  occurredAt: string;
+  createdAt: string;
+  vehicleId: string | null;
+}
+
 export interface VrmsRepeatRepairAlert {
   eventId: string;
   vmmsVehicleId: string;
@@ -1449,6 +1461,13 @@ export async function getPendingVrmsRetirementRequests(
   const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
   return fetchJSON<PendingVrmsRetirementRequestPage>(
     `/integrations/vrms/retirement-requests/pending${query}`,
+  );
+}
+
+export async function getPendingVrmsVehicleRegisterRequests(): Promise<PendingVrmsVehicleRegisterRequest[]> {
+  if (!useBackend) return [];
+  return fetchJSON<PendingVrmsVehicleRegisterRequest[]>(
+    '/integrations/vrms/vehicle-register-requests/pending',
   );
 }
 
