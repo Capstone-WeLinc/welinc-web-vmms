@@ -1511,6 +1511,14 @@ export default function Vehicles() {
                         <p className="mt-2 text-sm text-[#344158]">
                           {request.reason}
                         </p>
+                        <p className="mt-2 text-sm font-semibold text-[#344158]">
+                          Estimated repair cost: {request.estimatedRepairCost == null
+                            ? "Not provided"
+                            : new Intl.NumberFormat("en-PH", {
+                                style: "currency",
+                                currency: "PHP",
+                              }).format(request.estimatedRepairCost)}
+                        </p>
                       </div>
                       <div className="flex flex-wrap gap-2 md:justify-end">
                         <button

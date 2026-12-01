@@ -46,6 +46,7 @@ export interface PendingVrmsRetirementRequest {
   repairTicketId: string;
   repairTicketNumber: string;
   reason: string;
+  estimatedRepairCost: number | null;
   occurredAt: string;
 }
 
