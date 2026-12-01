@@ -360,11 +360,8 @@ export default function Sidebar({
         const counts = current.userId === userId ? { ...current.counts } : {};
         if (schedulesResult.status === "fulfilled" && schedulesResult.value) {
           const schedules = schedulesResult.value;
-          const dueCount = schedules.filter((task) => task.status === MaintenanceStatus.DUE).length;
-          const overdueCount = schedules.filter((task) => task.status === MaintenanceStatus.OVERDUE).length;
           const isCompletedTask = (status: MaintenanceStatus) =>
             status === MaintenanceStatus.DONE || status === MaintenanceStatus.COMPLETED;
-          const completedCount = schedules.filter((task) => isCompletedTask(task.status)).length;
           const pendingCancellationCount = isAdmin
             ? schedules.reduce((total, task) => total + (isCompletedTask(task.status)
               ? 0
@@ -377,9 +374,9 @@ export default function Sidebar({
                 : 0) +
               (task.maintenanceLogUnlockRequests ?? []).filter((request) => request.reviewStatus === "PENDING").length, 0)
             : 0;
-          counts["/maintenance-scheduling"] = dueCount + overdueCount + pendingCancellationCount +
+          counts["/maintenance-scheduling"] = pendingCancellationCount +
             (isAdmin && extensionsResult.status === "fulfilled" ? extensionsResult.value : 0);
-          counts["/work-orders"] = completedCount;
+          delete counts["/work-orders"];
           if (isAdmin) counts["/maintenance-logs"] = pendingLogReviewCount;
         }
         if (anomaliesResult.status === "fulfilled" && anomaliesResult.value) {
