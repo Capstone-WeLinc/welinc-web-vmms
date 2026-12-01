@@ -5,6 +5,7 @@ export type WebExecutionItem = {
   note: string;
   partsUsed?: string;
   partsCost?: string;
+  quantity?: string;
   attachments?: WebWorkOrderAttachment[];
 };
 
@@ -50,7 +51,7 @@ const asRecord = (value: unknown): Record<string, unknown> | null =>
     : null;
 
 const asText = (value: unknown): string =>
-  typeof value === "string" ? value : "";
+  typeof value === "string" || typeof value === "number" ? String(value) : "";
 
 export function mapWorkOrderProgress(value: unknown): {
   checklist?: WebChecklistItem[];
@@ -94,6 +95,7 @@ export function mapWorkOrderProgress(value: unknown): {
             note: asText(item.note),
             partsUsed: asText(part.partsUsed) || asText(item.partsUsed),
             partsCost: asText(part.materialCost) || asText(item.partsCost),
+            quantity: asText(part.quantity) || asText(item.quantity) || "1",
             attachments: attachmentsValue.flatMap((attachment, index) => {
               if (typeof attachment === "string") {
                 return [{ id: "", name: attachment, sizeMb: 0 }];
@@ -163,7 +165,7 @@ export function buildBackendWorkOrderProgress(
       ...oldParts,
       partsUsed: item.partsUsed ?? asText(oldParts.partsUsed),
       materialCost: item.partsCost ?? asText(oldParts.materialCost),
-      quantity: asText(oldParts.quantity),
+      quantity: item.quantity || asText(oldParts.quantity) || "1",
       attachments,
     };
     return {

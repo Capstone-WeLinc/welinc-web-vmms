@@ -238,11 +238,11 @@
 
   /* Modal Component */
   .modal-overlay {
-    @apply fixed inset-0 bg-[rgba(0,0,0,0.5)] flex items-center justify-center z-50;
+    @apply fixed inset-0 z-[70] flex items-center justify-center bg-black/45 p-2 backdrop-blur-sm sm:p-4;
   }
 
   .modal-content {
-    @apply flex max-h-[calc(100vh-2rem)] w-full max-w-md flex-col overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-6;
+    @apply flex max-h-[calc(100dvh-1rem)] w-full max-w-md flex-col overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-0 sm:max-h-[calc(100dvh-2rem)];
   }
 
   /* Focus Ring Utility */

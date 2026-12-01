@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CalendarDays, CircleDollarSign, Download, Truck } from 'lucide-react';
 import PageHeader from '../../components/PageHeader/PageHeader';
 import KpiCard from '../../components/ui/KpiCard';
+import { Pagination } from '../../components/ui';
 import { printRowsAsPdf } from '../../lib/utils/frontendExport';
 import {
   getMaintenanceCostPeriod,
@@ -15,6 +16,7 @@ import {
   auditMaintenanceCostingPdfExport,
   exportMaintenanceCostingXlsx,
   getMaintenanceCostingDashboard,
+  getAllMaintenanceCostingDashboard,
   updateMaintenanceCostThreshold,
   type MaintenanceCostingDashboard,
 } from '../../lib/api/costingService';
@@ -48,11 +50,17 @@ function CostBreakdownTable({
   title: string;
   rows: ReturnType<typeof getMaintenanceCostBreakdown>;
 }) {
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(5);
+  const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const pageRows = rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
   return (
     <section className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
       <div className="border-b border-[var(--color-divider)] px-5 py-4">
         <h2 className="text-base font-bold text-[var(--color-text-primary)]">{title}</h2>
-        <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Selected-period eligible completed work.</p>
+        <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Eligible completed work in the selected scope.</p>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[420px] text-left text-sm">
@@ -60,7 +68,7 @@ function CostBreakdownTable({
             <tr><th className="px-5 py-3">Category</th><th className="px-5 py-3">Completed Cost</th><th className="px-5 py-3">Completed Records</th></tr>
           </thead>
           <tbody>
-            {rows.map((row) => (
+            {pageRows.map((row) => (
               <tr key={row.label} className="border-t border-[var(--color-divider)]">
                 <td className="px-5 py-3">{row.label}</td>
                 <td className="px-5 py-3 font-semibold">{formatCurrency(row.totalCost)}</td>
@@ -71,6 +79,9 @@ function CostBreakdownTable({
           </tbody>
         </table>
       </div>
+      {totalPages > 1 && <div className="border-t border-[var(--color-divider)] px-5">
+        <Pagination page={currentPage} totalPages={totalPages} totalItems={rows.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
+      </div>}
     </section>
   );
 }
@@ -82,16 +93,20 @@ export default function MaintenanceCosting() {
   const [from, setFrom] = useState(initialPeriod.from);
   const [to, setTo] = useState(initialPeriod.to);
   const now = new Date();
-  const [periodType, setPeriodType] = useState<MaintenanceCostPeriodType>('monthly');
+  const [periodType, setPeriodType] = useState<MaintenanceCostPeriodType | 'all-time'>('monthly');
   const [periodYear, setPeriodYear] = useState(now.getFullYear());
   const [periodMonth, setPeriodMonth] = useState(now.getMonth() + 1);
   const [twoMonthBlock, setTwoMonthBlock] = useState(Math.floor(now.getMonth() / 2) + 1);
   const [periodHalf, setPeriodHalf] = useState<MaintenanceCostHalf>(now.getMonth() < 6 ? 'first' : 'second');
   const [appliedPeriod, setAppliedPeriod] = useState(initialPeriod);
-  const [appliedPeriodType, setAppliedPeriodType] = useState<MaintenanceCostPeriodType>('monthly');
+  const [appliedPeriodType, setAppliedPeriodType] = useState<MaintenanceCostPeriodType | 'all-time'>('monthly');
   const [data, setData] = useState<MaintenanceCostingDashboard | null>(null);
   const [comparisonData, setComparisonData] = useState<MaintenanceCostingDashboard | null>(null);
   const [selectedTruckId, setSelectedTruckId] = useState<string | null>(null);
+  const [truckPage, setTruckPage] = useState(1);
+  const [truckPageSize, setTruckPageSize] = useState(10);
+  const [recordPage, setRecordPage] = useState(1);
+  const [recordPageSize, setRecordPageSize] = useState(10);
   const [thresholdInput, setThresholdInput] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -105,7 +120,7 @@ export default function MaintenanceCosting() {
 
   const load = useCallback(async (
     period: { from: string; to: string },
-    type: MaintenanceCostPeriodType,
+    type: MaintenanceCostPeriodType | 'all-time',
     showLoading = true,
   ) => {
     if (showLoading) setLoading(true);
@@ -113,15 +128,15 @@ export default function MaintenanceCosting() {
     if (showLoading) setDashboardError(null);
     setError(null);
     try {
-      const previousPeriod = getPreviousMaintenanceCostPeriod(type, period);
+      const previousPeriod = type === 'all-time' ? null : getPreviousMaintenanceCostPeriod(type, period);
       const [result, comparison] = await Promise.all([
-        getMaintenanceCostingDashboard(period.from, period.to),
-        getMaintenanceCostingDashboard(previousPeriod.from, previousPeriod.to),
+        type === 'all-time' ? getAllMaintenanceCostingDashboard() : getMaintenanceCostingDashboard(period.from, period.to),
+        previousPeriod ? getMaintenanceCostingDashboard(previousPeriod.from, previousPeriod.to) : Promise.resolve(null),
       ]);
       setData(result);
       setComparisonData(comparison);
       setThresholdInput(result.threshold == null ? '' : String(result.threshold));
-      setAppliedPeriod(period);
+      setAppliedPeriod(type === 'all-time' ? result.period : period);
       setAppliedPeriodType(type);
       setLastSuccessfulRefresh(new Date());
       setStale(false);
@@ -169,6 +184,15 @@ export default function MaintenanceCosting() {
     ? previousTruck?.totalCost ?? 0
     : comparisonData?.totalMaintenanceCosts ?? 0;
   const costDifference = currentCost - previousCost;
+  const periodLabel = appliedPeriodType === 'all-time'
+    ? 'All time'
+    : `${appliedPeriod.from} to ${appliedPeriod.to}`;
+  const truckTotalPages = Math.max(1, Math.ceil((data?.trucks.length ?? 0) / truckPageSize));
+  const currentTruckPage = Math.min(truckPage, truckTotalPages);
+  const pageTrucks = (data?.trucks ?? []).slice((currentTruckPage - 1) * truckPageSize, currentTruckPage * truckPageSize);
+  const recordTotalPages = Math.max(1, Math.ceil((selectedTruck?.records.length ?? 0) / recordPageSize));
+  const currentRecordPage = Math.min(recordPage, recordTotalPages);
+  const pageRecords = (selectedTruck?.records ?? []).slice((currentRecordPage - 1) * recordPageSize, currentRecordPage * recordPageSize);
 
   const saveThreshold = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -193,19 +217,26 @@ export default function MaintenanceCosting() {
 
   const applyPeriod = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (periodType === 'all-time') {
+      setSelectedTruckId(null);
+      setTruckPage(1);
+      void load(appliedPeriod, 'all-time');
+      return;
+    }
     const period = getMaintenanceCostPeriod(periodType, periodYear, periodMonth, periodHalf, from, to, twoMonthBlock);
     if (!period) {
       setError('Choose a valid date range.');
       return;
     }
     setSelectedTruckId(null);
+    setTruckPage(1);
     setFrom(period.from);
     setTo(period.to);
     void load(period, periodType);
   };
 
   const exportPdf = () => {
-    if (!data || stale || refreshing) return;
+    if (!data || stale || refreshing || appliedPeriodType === 'all-time') return;
     setError(null);
     const trucks = selectedTruck ? [selectedTruck] : data.trucks;
     const headers = ['Truck Plate', 'Make', 'Model', 'Current Garage', 'Completed Maintenance Cost', 'High-Cost Flag', 'Recurring High-Cost Candidate'];
@@ -235,7 +266,7 @@ export default function MaintenanceCosting() {
   };
 
   const exportXlsx = async () => {
-    if (!data || stale || refreshing) return;
+    if (!data || stale || refreshing || appliedPeriodType === 'all-time') return;
     setExportingXlsx(true);
     setError(null);
     try {
@@ -265,19 +296,20 @@ export default function MaintenanceCosting() {
       <PageHeader
         icon={CircleDollarSign}
         title="Maintenance Costing"
-        subtitle="Read-only costs from Chief Mechanic-approved completed maintenance work orders."
+        subtitle="Read-only costs from Chief Mechanic-approved completed maintenance work orders. Choose All time to include records outside a bounded period."
       />
 
       <div className="flex flex-wrap items-end justify-between gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4">
         <form className="flex flex-wrap items-end gap-3" onSubmit={applyPeriod}>
           <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">
             Period
-            <select aria-label="Maintenance cost period" value={periodType} onChange={(event) => setPeriodType(event.target.value as MaintenanceCostPeriodType)} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]">
+            <select aria-label="Maintenance cost period" value={periodType} onChange={(event) => setPeriodType(event.target.value as MaintenanceCostPeriodType | 'all-time')} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]">
               <option value="monthly">Monthly</option>
               <option value="bimonthly">Every 2 months</option>
               <option value="semiannual">Semi-annually</option>
               <option value="annual">Annually</option>
               <option value="custom">Custom range</option>
+              <option value="all-time">All time</option>
             </select>
           </label>
           {periodType === 'monthly' && (
@@ -343,8 +375,8 @@ export default function MaintenanceCosting() {
           <button
             type="button"
             onClick={exportPdf}
-            disabled={!data || loading || refreshing || stale}
-            title={stale ? 'Refresh the costing data before exporting.' : undefined}
+            disabled={!data || loading || refreshing || stale || appliedPeriodType === 'all-time'}
+            title={appliedPeriodType === 'all-time' ? 'Choose a bounded period to export.' : stale ? 'Refresh the costing data before exporting.' : undefined}
             className="inline-flex items-center gap-2 rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm font-bold text-[var(--color-text-primary)] disabled:opacity-50"
           >
             <Download size={16} /> Export PDF
@@ -352,8 +384,8 @@ export default function MaintenanceCosting() {
           <button
             type="button"
             onClick={() => void exportXlsx()}
-            disabled={!data || loading || refreshing || stale || exportingXlsx}
-            title={stale ? 'Refresh the costing data before exporting.' : undefined}
+            disabled={!data || loading || refreshing || stale || exportingXlsx || appliedPeriodType === 'all-time'}
+            title={appliedPeriodType === 'all-time' ? 'Choose a bounded period to export.' : stale ? 'Refresh the costing data before exporting.' : undefined}
             className="inline-flex items-center gap-2 rounded-lg bg-[#070b45] px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
           >
             <Download size={16} /> {exportingXlsx ? 'Preparing Excel…' : 'Export Excel (.xlsx)'}
@@ -405,9 +437,9 @@ export default function MaintenanceCosting() {
       {data && lastSuccessfulRefresh && (
         <section aria-label="Applied report context" className="space-y-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-3 text-sm text-[var(--color-text-secondary)]">
           <p>
-            Period: {appliedPeriod.from} to {appliedPeriod.to}
+            Period: {periodLabel}
             {' · '}
-            Comparison: {comparisonData?.period.from} to {comparisonData?.period.to}
+            {comparisonData && <>Comparison: {comparisonData.period.from} to {comparisonData.period.to}</>}
             {' · '}
             Scope: {selectedTruck ? selectedTruck.plateNumber : 'All trucks'}
           </p>
@@ -423,13 +455,18 @@ export default function MaintenanceCosting() {
       {!loading && data && !error && (
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <KpiCard label="Total Maintenance Costs" value={formatCurrency(data.totalMaintenanceCosts)} icon={<CircleDollarSign size={20} />} hint={`${appliedPeriod.from} to ${appliedPeriod.to}`} />
+            <KpiCard label="Total Maintenance Costs" value={formatCurrency(data.totalMaintenanceCosts)} icon={<CircleDollarSign size={20} />} hint={periodLabel} />
             <KpiCard label="Most Costly Truck" value={data.mostCostlyTruck?.plateNumber ?? 'No completed costs'} icon={<AlertTriangle size={20} />} hint={data.mostCostlyTruck ? formatCurrency(data.mostCostlyTruck.totalCost) : undefined} />
             <KpiCard label="Average Cost per Active Truck" value={formatCurrency(data.averageCostPerTruck)} icon={<CalendarDays size={20} />} />
             <KpiCard label="Total Active Trucks" value={String(data.totalActiveTrucks)} icon={<Truck size={20} />} hint={`${data.trucksWithCosts} with completed costs in this period`} />
           </div>
 
-          <section className="grid gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5 md:grid-cols-3">
+          {appliedPeriodType === 'all-time' ? (
+            <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5">
+              <h2 className="text-base font-bold text-[var(--color-text-primary)]">Period Comparison</h2>
+              <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Comparison is unavailable for the all-time view. Select a bounded period to compare it with the previous equivalent period.</p>
+            </section>
+          ) : <section className="grid gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5 md:grid-cols-3">
             <div className="md:col-span-3">
               <h2 className="text-base font-bold text-[var(--color-text-primary)]">Period Comparison</h2>
               <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
@@ -454,7 +491,7 @@ export default function MaintenanceCosting() {
                 {previousCost > 0 && <span className="ml-2 text-sm font-medium">({(Math.abs(costDifference / previousCost) * 100).toFixed(1)}%)</span>}
               </p>
             </div>
-          </section>
+          </section>}
 
           <div className="grid gap-4 xl:grid-cols-2">
             <CostBreakdownTable title="Cost by Maintenance Type" rows={typeBreakdown} />
@@ -479,9 +516,9 @@ export default function MaintenanceCosting() {
                   <tr><th className="px-5 py-3">Truck Plate</th><th className="px-5 py-3">Make / Model</th><th className="px-5 py-3">Garage</th><th className="px-5 py-3">Completed Cost</th><th className="px-5 py-3">Management Flag</th></tr>
                 </thead>
                 <tbody>
-                  {data.trucks.map((truck) => (
+                  {pageTrucks.map((truck) => (
                     <tr key={truck.vehicleId} className={`border-t border-[var(--color-divider)] ${truck.flagged || truck.recurringHighCost ? 'bg-amber-50/70' : ''}`}>
-                      <td className="px-5 py-3"><button type="button" onClick={() => setSelectedTruckId(truck.vehicleId)} className="font-bold text-[var(--color-brand-primary)] underline-offset-2 hover:underline">{truck.plateNumber}</button>{!truck.isActive && <span className="ml-2 text-xs text-[var(--color-text-secondary)]">Inactive</span>}</td>
+                      <td className="px-5 py-3"><button type="button" onClick={() => { setSelectedTruckId(truck.vehicleId); setRecordPage(1); }} className="font-bold text-[var(--color-brand-primary)] underline-offset-2 hover:underline">{truck.plateNumber}</button>{!truck.isActive && <span className="ml-2 text-xs text-[var(--color-text-secondary)]">Inactive</span>}</td>
                       <td className="px-5 py-3 text-[var(--color-text-primary)]">{[truck.make, truck.model].filter(Boolean).join(' ') || '—'}</td>
                       <td className="px-5 py-3 text-[var(--color-text-primary)]">{truck.garageName ?? '—'}</td>
                       <td className="px-5 py-3 font-semibold text-[var(--color-text-primary)]">{formatCurrency(truck.totalCost)}</td>
@@ -496,6 +533,9 @@ export default function MaintenanceCosting() {
                 </tbody>
               </table>
             </div>
+            {truckTotalPages > 1 && <div className="border-t border-[var(--color-divider)] px-5">
+              <Pagination page={currentTruckPage} totalPages={truckTotalPages} totalItems={data.trucks.length} pageSize={truckPageSize} onPageChange={setTruckPage} onPageSizeChange={(size) => { setTruckPageSize(size); setTruckPage(1); }} />
+            </div>}
           </section>
 
           {selectedTruck && (
@@ -505,13 +545,13 @@ export default function MaintenanceCosting() {
                   <h2 className="text-base font-bold text-[var(--color-text-primary)]">Completed Maintenance — {selectedTruck.plateNumber}</h2>
                   <p className="mt-1 text-sm text-[var(--color-text-secondary)]">{formatCurrency(selectedTruck.totalCost)} during the selected period</p>
                 </div>
-                <button type="button" onClick={() => setSelectedTruckId(null)} className="rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-sm font-semibold">Close</button>
+                <button type="button" onClick={() => { setSelectedTruckId(null); setRecordPage(1); }} className="rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-sm font-semibold">Close</button>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[650px] text-left text-sm">
                   <thead className="bg-[var(--color-input-bg)] text-xs uppercase text-[var(--color-text-secondary)]"><tr><th className="px-5 py-3">Completed</th><th className="px-5 py-3">Work Order</th><th className="px-5 py-3">Type</th><th className="px-5 py-3">Mechanic</th><th className="px-5 py-3">Cost</th></tr></thead>
                   <tbody>
-                    {selectedTruck.records.map((record) => (
+                    {pageRecords.map((record) => (
                       <tr key={record.id} className="border-t border-[var(--color-divider)]">
                         <td className="px-5 py-3">{new Date(record.completedAt).toLocaleDateString('en-PH')}</td>
                         <td className="px-5 py-3">{record.workOrderNumber}</td>
@@ -524,6 +564,9 @@ export default function MaintenanceCosting() {
                   </tbody>
                 </table>
               </div>
+              {recordTotalPages > 1 && <div className="border-t border-[var(--color-divider)] px-5">
+                <Pagination page={currentRecordPage} totalPages={recordTotalPages} totalItems={selectedTruck.records.length} pageSize={recordPageSize} onPageChange={setRecordPage} onPageSizeChange={(size) => { setRecordPageSize(size); setRecordPage(1); }} />
+              </div>}
             </section>
           )}
         </>

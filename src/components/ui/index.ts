@@ -11,6 +11,7 @@ export { default as MaintenanceStatusBadge } from './MaintenanceStatusBadge';
 export { default as MaintenanceStatusLegend } from './MaintenanceStatusLegend';
 export { default as SearchableSelect } from './SearchableSelect';
 export * from './StandardTable';
+export * from './DetailSection';
 
 // Re-export types if needed
 export type * from './Button';

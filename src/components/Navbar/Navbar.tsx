@@ -5,13 +5,21 @@ import {
   ChevronRight,
   FileText,
   Fuel,
+  Grip,
+  LayoutGrid,
+  LogOut,
+  Menu,
+  ShieldCheck,
+  Truck,
+  UserRound,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Modal } from "../ui";
+import { Button, ConfirmationModal, Modal, ToastNotification } from "../ui";
 import { fetchJSON } from "../../lib/api/httpClient";
 import { useAuthStore } from "../../store/authStore";
+import { PORTAL_URL, signOut } from "../../lib/session/session";
 
 interface NotificationRecord {
   id: string;
@@ -43,8 +51,16 @@ const categoryMeta: Record<
 
 function hasKnownAction(target: NotificationRecord["actionTarget"]): boolean {
   if (!target) return false;
-  if (target.type === "MAINTENANCE_SCHEDULE") return Boolean(target.id);
-  return target.type === "FUEL_MANAGEMENT" || target.type === "REPORTS";
+  return target.type === "MAINTENANCE_SCHEDULE" || target.type === "FUEL_MANAGEMENT" || target.type === "REPORTS";
+}
+
+function getNotificationSearchTerm(notification: NotificationRecord): string {
+  const text = `${notification.title} ${notification.message}`;
+  const workOrderNumber = text.match(/\bWO[-\s]?\d{6,}(?:[-\s]?\d+)?\b/i)?.[0];
+  if (workOrderNumber) return workOrderNumber;
+  const vehiclePlate = text.match(/\b[A-Z]{2,3}[-\s]?\d{3,4}\b/i)?.[0];
+  if (vehiclePlate) return vehiclePlate.replace(/\s+/g, " ").trim();
+  return notification.message.trim() || notification.title.trim();
 }
 
 function formatNotificationDate(value: string): string {
@@ -81,6 +97,11 @@ function breadcrumbForPath(pathname: string): { group: string; label: string } {
   const exact = routeMeta[pathname];
   if (exact) return exact;
 
+  const parentRoute = Object.entries(routeMeta)
+    .filter(([route]) => pathname.startsWith(`${route}/`))
+    .sort(([left], [right]) => right.length - left.length)[0]?.[1];
+  if (parentRoute) return parentRoute;
+
   const segment = pathname.split("/").filter(Boolean).pop() ?? "dashboard";
   const label = segment
     .split("-")
@@ -89,7 +110,7 @@ function breadcrumbForPath(pathname: string): { group: string; label: string } {
   return { group: "VMMS", label: label || "Dashboard" };
 }
 
-export default function Navbar() {
+export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const currentUser = useAuthStore((state) => state.currentUser);
@@ -105,6 +126,14 @@ export default function Navbar() {
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [counts, setCounts] = useState({ total: 0, unread: 0 });
   const [notificationUserId, setNotificationUserId] = useState(userId);
+  const [actionToast, setActionToast] = useState("");
+  const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
+  const [isSystemSwitcherOpen, setIsSystemSwitcherOpen] = useState(false);
+  const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
+  const [isSignOutErrorOpen, setIsSignOutErrorOpen] = useState(false);
+  const [isSigningOut, setIsSigningOut] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
+  const systemSwitcherRef = useRef<HTMLDivElement | null>(null);
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [readFilter, setReadFilter] = useState("ALL");
   const requestUserId = useRef(userId);
@@ -219,38 +248,97 @@ export default function Navbar() {
   const visibleError = hasCurrentUserData ? notificationError : null;
   const hasActiveFilters = categoryFilter !== "ALL" || readFilter !== "ALL";
 
-  const openNotification = (notification: NotificationRecord) => {
-    if (!notification.isRead) void markNotificationAsRead(notification);
-    const target = notification.actionTarget;
-    if (!target?.id) {
-      if (target?.type === "FUEL_MANAGEMENT") {
-        setIsNotificationsOpen(false);
-        navigate("/fuel-management");
-      } else if (target?.type === "REPORTS") {
-        setIsNotificationsOpen(false);
-        navigate("/maintenance-reports");
+  useEffect(() => {
+    if (!isAccountMenuOpen) return;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (!accountMenuRef.current?.contains(event.target as Node)) setIsAccountMenuOpen(false);
+      if (!systemSwitcherRef.current?.contains(event.target as Node)) setIsSystemSwitcherOpen(false);
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsAccountMenuOpen(false);
+        setIsSystemSwitcherOpen(false);
       }
+    };
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [isAccountMenuOpen, isSystemSwitcherOpen]);
+
+  useEffect(() => {
+    setIsAccountMenuOpen(false);
+    setIsSystemSwitcherOpen(false);
+  }, [pathname]);
+
+  const handleSignOut = async () => {
+    if (isSigningOut) return;
+    setIsSigningOut(true);
+    const result = await signOut();
+    setIsSigningOut(false);
+    setIsLogoutModalOpen(false);
+    if (result === "failed") setIsSignOutErrorOpen(true);
+  };
+
+  const retrySignOut = () => {
+    setIsSignOutErrorOpen(false);
+    void handleSignOut();
+  };
+
+  useEffect(() => {
+    if (!actionToast) return;
+    const timeout = window.setTimeout(() => setActionToast(""), 3500);
+    return () => window.clearTimeout(timeout);
+  }, [actionToast]);
+
+  const openNotification = (notification: NotificationRecord) => {
+    const target = notification.actionTarget;
+    const searchTerm = getNotificationSearchTerm(notification);
+    if (!notification.isRead) {
+      void markNotificationAsRead(notification);
+      if (!hasKnownAction(target)) setActionToast("Notification marked as read.");
+    }
+    if (!target) {
       return;
     }
     if (target.type === "MAINTENANCE_SCHEDULE") {
+      const params = new URLSearchParams();
+      if (searchTerm) params.set("search", searchTerm);
+      setActionToast(searchTerm ? `Searching schedules for ${searchTerm}.` : "Opening Maintenance Scheduling.");
       setIsNotificationsOpen(false);
-      navigate(`/maintenance-scheduling?search=${encodeURIComponent(target.id)}`);
+      navigate(`/maintenance-scheduling${params.size ? `?${params.toString()}` : ""}`);
     } else if (target.type === "FUEL_MANAGEMENT") {
+      const params = new URLSearchParams();
+      params.set("period", "all");
+      if (target.id) params.set("record", target.id);
+      setActionToast(target.id ? "Opening the related fuel record." : "Opening all fuel records.");
       setIsNotificationsOpen(false);
-      navigate("/fuel-management");
+      navigate(`/fuel-management?${params.toString()}`);
     } else if (target.type === "REPORTS") {
       setIsNotificationsOpen(false);
+      setActionToast("Opening Maintenance Reports.");
       navigate("/maintenance-reports");
     }
   };
 
   return (
     <>
-      <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 sm:px-6 lg:px-8">
+      {actionToast && <ToastNotification type="info" message={actionToast} />}
+      <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-2 border-b border-[var(--color-border)] bg-white px-4 sm:px-6 lg:px-8">
+        <button
+          type="button"
+          onClick={onMenuClick}
+          aria-label="Open menu"
+          className="-ml-2 flex size-11 shrink-0 items-center justify-center rounded-lg text-[var(--color-text-primary)] outline-none transition-colors hover:bg-[var(--color-card-bg-hover)] focus-visible:ring-2 focus-visible:ring-[#1a1f6e]/30 xl:hidden"
+        >
+          <Menu aria-hidden="true" className="size-5" />
+        </button>
         <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
           <ol className="flex items-center gap-1.5 text-sm">
-            <li className="text-[var(--color-text-secondary)]">{currentGroup}</li>
-            <li aria-hidden="true" className="text-[var(--color-text-secondary)]">
+            <li className="text-[var(--color-text-secondary)] max-sm:hidden">{currentGroup}</li>
+            <li aria-hidden="true" className="text-[var(--color-text-secondary)] max-sm:hidden">
               <ChevronRight className="size-4" />
             </li>
             <li
@@ -276,7 +364,111 @@ export default function Navbar() {
             </span>
           )}
         </button>
+        {currentUser?.role === "ADMIN" && (
+          <div className="relative" ref={systemSwitcherRef}>
+            <button
+              type="button"
+              aria-label="Switch system"
+              aria-expanded={isSystemSwitcherOpen}
+              onClick={() => setIsSystemSwitcherOpen((open) => !open)}
+              className="flex size-10 items-center justify-center rounded-full text-[var(--color-text-primary)] outline-none transition-colors hover:bg-[var(--color-card-bg-hover)] focus-visible:ring-2 focus-visible:ring-[#1a1f6e]/30"
+            >
+              <Grip aria-hidden="true" className="size-5" />
+            </button>
+            {isSystemSwitcherOpen && (
+              <div className="absolute right-0 top-full z-50 mt-2 w-[min(27rem,calc(100vw-1.5rem))] rounded-2xl border border-[var(--color-border)] bg-white p-3 shadow-xl">
+                <div className="flex items-center px-2 pb-2.5 pt-1">
+                  <span className="flex-1 text-sm font-semibold text-[var(--color-text-secondary)]">Switch to</span>
+                  <a
+                    href={`${PORTAL_URL || ""}/?from=VMMS`}
+                    className="flex h-8 items-center gap-1.5 rounded-full border border-[var(--color-border)] px-3 text-sm font-semibold text-[#1a1f6e] outline-none hover:bg-[var(--color-card-bg-hover)] focus-visible:ring-2 focus-visible:ring-[#1a1f6e]/30"
+                  >
+                    <LayoutGrid aria-hidden="true" className="size-3.5" />
+                    Home
+                  </a>
+                </div>
+                <div className="flex flex-col gap-2">
+                  <a
+                    href={`${PORTAL_URL || ""}/admin`}
+                    className="flex items-center gap-3 rounded-2xl border border-[var(--color-border)] px-3.5 py-3 text-left text-[var(--color-text-primary)] outline-none hover:bg-[var(--color-card-bg-hover)] focus-visible:ring-2 focus-visible:ring-[#1a1f6e]/30"
+                  >
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#eef0fa] text-[#1a1f6e]">
+                      <ShieldCheck aria-hidden="true" className="size-5" />
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate text-sm font-semibold">Suite management</span>
+                      <span className="truncate text-xs text-[var(--color-text-secondary)]">Users and permissions</span>
+                    </span>
+                    <span className="rounded-md bg-[#eef0fa] px-2 py-0.5 text-xs font-semibold text-[#1a1f6e]">Admin</span>
+                  </a>
+                  <a
+                    href={`${PORTAL_URL || ""}/?from=VMMS`}
+                    aria-current="page"
+                    className="flex items-center gap-3 rounded-2xl border-2 border-[#1a1f6e] bg-[#f1f3f8] px-3 py-2.5 text-left text-[var(--color-text-primary)] outline-none focus-visible:ring-2 focus-visible:ring-[#1a1f6e]/30"
+                  >
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#1a1f6e] text-[#e8b800]">
+                      <Truck aria-hidden="true" className="size-5" />
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col">
+                      <span className="truncate text-sm font-semibold">VMMS</span>
+                      <span className="truncate text-xs text-[var(--color-text-secondary)]">Maintenance schedules and fleet operations</span>
+                    </span>
+                    <span className="rounded-md bg-[#1a1f6e] px-2 py-0.5 text-xs font-semibold text-white">You are here</span>
+                  </a>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+        {currentUser && (
+          <div ref={accountMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setIsAccountMenuOpen((open) => !open)}
+              aria-expanded={isAccountMenuOpen}
+              aria-label={`Account menu for ${currentUser.name || currentUser.email}`}
+              className="flex size-10 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[#1a1f6e]/30"
+            >
+              <span aria-hidden="true" className="flex size-10 items-center justify-center rounded-full bg-[#1a1f6e] text-xs font-semibold text-white transition-opacity hover:opacity-90">
+                {(currentUser.name || currentUser.email || "AD").split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase()}
+              </span>
+            </button>
+            {isAccountMenuOpen && (
+              <div role="menu" aria-label="Account menu" className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-1.5 shadow-xl">
+                <div className="border-b border-[var(--color-divider)] px-3 py-2.5">
+                  <p className="truncate text-sm font-semibold text-[var(--color-text-primary)]">{currentUser.name}</p>
+                  <p className="truncate text-xs text-[var(--color-text-secondary)]">{currentUser.email}</p>
+                </div>
+                <button type="button" role="menuitem" onClick={() => { setIsAccountMenuOpen(false); navigate("/profile"); }} className="mt-1 flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-sm text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)]">
+                  <UserRound className="size-4" aria-hidden="true" /> Your profile
+                </button>
+                <button type="button" role="menuitem" onClick={() => { setIsAccountMenuOpen(false); setIsLogoutModalOpen(true); }} className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-sm text-red-700 hover:bg-red-50">
+                  <LogOut className="size-4" aria-hidden="true" /> Sign out
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </header>
+
+      <ConfirmationModal
+        isOpen={isLogoutModalOpen}
+        busy={isSigningOut}
+        title="Confirm Sign Out"
+        message="Are you sure you want to sign out of your account?"
+        onConfirm={() => void handleSignOut()}
+        onCancel={() => setIsLogoutModalOpen(false)}
+        confirmLabel="Sign Out"
+        variant="danger"
+      />
+      <Modal
+        isOpen={isSignOutErrorOpen}
+        title="Couldn't sign out"
+        message="VMMS could not reach the sign-in service, so your session may still be active. Check your connection and try again."
+        onClose={() => setIsSignOutErrorOpen(false)}
+        size="sm"
+        footer={<div className="flex justify-end gap-3"><Button variant="secondary" onClick={() => setIsSignOutErrorOpen(false)}>Stay here</Button><Button onClick={retrySignOut}>Try again</Button></div>}
+      />
 
       <Modal
         isOpen={isNotificationsOpen}

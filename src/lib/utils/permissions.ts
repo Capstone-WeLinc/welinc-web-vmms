@@ -62,6 +62,7 @@ const OPERATIONS_NAV_PATHS = new Set([
   "/outsourced-providers",
   "/maintenance-scheduling",
   "/work-orders",
+  "/checklist-templates",
   "/maintenance-logs",
   "/maintenance-reports",
   "/maintenance-costing",

@@ -68,12 +68,14 @@ const getTodayDateText = () => {
 export default function CreateScheduleModal({
   isOpen,
   editingTask,
+  initialDueDate,
   existingSchedules,
   onClose,
   onSaved,
 }: {
   isOpen: boolean;
   editingTask?: MaintenanceTask;
+  initialDueDate?: string;
   existingSchedules: MaintenanceTask[];
   onClose: () => void;
   onSaved?: (task: MaintenanceTask) => void | Promise<void>;
@@ -203,7 +205,7 @@ export default function CreateScheduleModal({
           // Reset all fields for new schedule
           setOdometerMileageMode("DEFAULT");
           setOdometerMileageModeTouched(false);
-          setTargetDueDate('');
+          setTargetDueDate(initialDueDate ?? '');
           setVehicleId("");
           setChecklistTemplateName("");
           setAssignedMechanic("");
@@ -226,7 +228,7 @@ export default function CreateScheduleModal({
         setMaintenanceDefaultsError("");
       });
     }
-  }, [isOpen, editingTask]);
+  }, [isOpen, editingTask, initialDueDate]);
 
   useEffect(() => {
     if (!isOpen) return;

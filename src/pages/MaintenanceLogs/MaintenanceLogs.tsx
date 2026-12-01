@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Ban, Eye, FileText, KeyRound, Pencil, Trash2 } from "lucide-react";
 import PageHeader from "../../components/PageHeader/PageHeader";
-import ViewModal from "./components/ViewModal";
+import MaintenanceLogDetailsPage, {
+  type MaintenanceLogAction,
+  type MaintenanceLogDetail,
+} from "./components/ViewModal";
 import EditModal from "./components/EditModal";
 import { getCurrentUser } from "../../lib/api/authService";
 import type { UserRecord } from "../../lib/api/authService";
@@ -13,6 +17,7 @@ import {
   updateMaintenanceLog,
   voidMaintenanceLog,
   deleteMaintenanceSchedule,
+  openWorkOrderAttachment,
   type MaintenanceLogEditValues,
 } from "../../lib/api/maintenanceService";
 import type { MaintenanceTask } from "../../lib/api/maintenanceService";
@@ -39,42 +44,10 @@ import {
 type MaintenanceClass = "Preventive" | "Repair";
 type MaintenanceStatus = "Completed" | "Cancelled" | "Flagged";
 
-interface MaintenanceLog {
+interface MaintenanceLog extends MaintenanceLogDetail {
   id: string;
-  isFormalLog: boolean;
-  logNumber: string;
   cancellations: NonNullable<MaintenanceTask["cancellations"]>;
   maintenanceLogUnlockRequests: NonNullable<MaintenanceTask["maintenanceLogUnlockRequests"]>;
-  plateNo: string;
-  workOrder: string;
-  class: MaintenanceClass;
-  date: string;
-  garage: string;
-  accountType: string;
-  triggerType: string;
-  intervalKm: string;
-  bufferDistanceKm: string;
-  startReferenceDate: string;
-  odometerReading: number;
-  laborCost: number;
-  partsCost: number;
-  status: MaintenanceStatus;
-  mechanic: string;
-  checklistCompleted: number;
-  checklistTotal: number;
-  executionCompleted: number;
-  executionTotal: number;
-  changedParts: number;
-  materialCost: number;
-  costBreakdown: Array<{
-    item: string;
-    partsUsed: string;
-    quantity: string;
-    cost: number;
-  }>;
-  cost: number;
-  remarks: string;
-  technicianSignature: string;
 }
 
 interface ToastState {
@@ -127,20 +100,24 @@ const readProgress = (task: MaintenanceTask) => {
   if (!progress || typeof progress !== "object") return null;
   return progress as {
     maintenanceClass?: string;
-    checklist?: Array<{ status?: string }>;
+    checklist?: Array<{ id?: string; label?: string; text?: string; status?: string; note?: string }>;
     maintenanceRemarks?: string;
     executionItems?: Array<{
       id?: string;
       label?: string;
       text?: string;
       status?: string;
+      note?: string;
       partsUsed?: string;
       partsCost?: string;
+      quantity?: string | number;
+      attachments?: unknown[];
     }>;
     partDetails?: Record<string, {
       partsUsed?: string;
       quantity?: string | number;
       materialCost?: string | number;
+      attachments?: unknown[];
     }>;
     execution?: {
       done?: boolean;
@@ -152,10 +129,15 @@ const readProgress = (task: MaintenanceTask) => {
         label?: string;
         text?: string;
         status?: string;
+        note?: string;
         partsUsed?: string;
         partsCost?: string;
+        quantity?: string | number;
+        attachments?: unknown[];
       }>;
     };
+    chiefMechanic?: string;
+    approvalStatus?: string;
   };
 };
 
@@ -195,36 +177,72 @@ const mapScheduleToLog = (
   const execution = progress?.execution;
   const executionItems = progress?.executionItems ?? execution?.items ?? [];
   const materialCost = getTaskTotalCost(task);
+  const partDetails = progress?.partDetails ?? {};
+  const makeCostLine = (item: (typeof executionItems)[number]) => {
+    const details = item.id ? partDetails[item.id] : undefined;
+    const partsUsed = details?.partsUsed?.trim() || item.partsUsed?.trim() || "";
+    if (!partsUsed) return null;
+    const quantity = Number(details?.quantity ?? 1);
+    const safeQuantity = Number.isFinite(quantity) && quantity > 0 ? quantity : 1;
+    const unitPrice = parseCost(String(details?.materialCost ?? item.partsCost ?? "0"));
+    return {
+      item: item.label?.trim() || item.text?.trim() || "Checklist item",
+      partsUsed,
+      quantity: String(safeQuantity),
+      unitPrice,
+      lineTotal: Math.round((safeQuantity * unitPrice + Number.EPSILON) * 100) / 100,
+    };
+  };
   const costBreakdown = progress?.partDetails
     ? executionItems.flatMap((item) => {
-        const details = item.id ? progress.partDetails?.[item.id] : undefined;
-        if (!details?.partsUsed?.trim()) return [];
-        return [{
-          item: item.label?.trim() || item.text?.trim() || "Checklist item",
-          partsUsed: details.partsUsed.trim(),
-          quantity: String(details.quantity ?? "N/A"),
-          cost: parseCost(String(details.materialCost ?? "0")),
-        }];
+        const line = makeCostLine(item);
+        return item.status === "changed" && line ? [line] : [];
       })
     : executionItems
-        .filter(
-          (item) =>
-            item.status === "changed" ||
-            Boolean(item.partsUsed?.trim()) ||
-            parseCost(item.partsCost) > 0,
-        )
-        .map((item) => ({
-          item: item.text?.trim() || "Checklist item",
-          partsUsed: item.partsUsed?.trim() || "Not specified",
-          quantity: "N/A",
-          cost: parseCost(item.partsCost),
-        }));
+        .filter((item) => item.status === "changed")
+        .flatMap((item) => {
+          const line = makeCostLine(item);
+          return line ? [line] : [];
+        });
+  const checklistItems = checklist.map((item) => ({
+    item: item.label?.trim() || item.text?.trim() || "Checklist item",
+    status: item.status || "Not recorded",
+    note: item.note || "",
+  }));
+  const detailExecutionItems = executionItems.map((item) => {
+    const line = makeCostLine(item);
+    const details = item.id ? partDetails[item.id] : undefined;
+    const attachments = Array.isArray(details?.attachments) ? details.attachments :
+      Array.isArray(item.attachments) ? item.attachments : [];
+    return {
+      id: item.id || item.text || "execution-item",
+      item: item.label?.trim() || item.text?.trim() || "Checklist item",
+      status: item.status || "Not recorded",
+      note: item.note || "",
+      partsUsed: line?.partsUsed || "",
+      quantity: line?.quantity || "Not recorded",
+      unitPrice: line?.unitPrice || 0,
+      lineTotal: line?.lineTotal || 0,
+      attachments: attachments.flatMap((attachment, index) => {
+        if (typeof attachment === "string") return [{ id: `${item.id}-${index}`, name: attachment }];
+        if (!attachment || typeof attachment !== "object") return [];
+        const file = attachment as Record<string, unknown>;
+        if (typeof file.name !== "string") return [];
+        return [{
+          id: typeof file.id === "string" ? file.id : `${item.id}-${index}`,
+          name: file.name,
+          ...(typeof file.storageName === "string" ? { storageName: file.storageName } : {}),
+        }];
+      }),
+    };
+  });
 
   return {
     id: task.id,
     isFormalLog,
     maintenanceLogUnlockRequests: task.maintenanceLogUnlockRequests ?? [],
     logNumber: task.logNumber?.trim() || task.workOrderNumber || "Cancelled Schedule",
+    workOrderNumber: task.workOrderNumber || "Not recorded",
     cancellations: task.cancellations ?? [],
     plateNo:
       relatedPlateNumber || getVehiclePlateNumber(task.vehicleId, vehicles),
@@ -242,16 +260,22 @@ const mapScheduleToLog = (
     partsCost: readNumber(task, ["partsCost"]),
     status,
     mechanic: task.assignedDriver || "Unassigned",
+    chiefMechanic: progress?.chiefMechanic?.trim() || task.chiefMechanic?.trim() || "Not assigned",
     checklistCompleted: checklist.filter((item) => item.status && item.status !== "pending").length,
     checklistTotal: checklist.length,
+    checklistItems,
     executionCompleted: executionItems.filter((item) => item.status && item.status !== "pending").length,
     executionTotal: executionItems.length,
+    executionItems: detailExecutionItems,
     changedParts: executionItems.filter((item) => item.status === "changed").length,
     materialCost,
     costBreakdown,
     cost: materialCost,
     remarks: progress?.maintenanceRemarks || execution?.maintenanceRemarks || execution?.remarks || "N/A",
-    technicianSignature: execution?.technicianSignature || "N/A",
+    technicianSignature: execution?.technicianSignature?.trim() || "",
+    approvalStatus: (task as MaintenanceTask & { approvalStatus?: string }).approvalStatus || "Not recorded",
+    unlockRequests: task.maintenanceLogUnlockRequests ?? [],
+    cancellationRequests: task.cancellations ?? [],
   };
 };
 
@@ -262,21 +286,31 @@ const ClassBadge = ({ value }: { value: MaintenanceClass }) => {
       : "border-[#313a9f] bg-[#a9b5ff] text-[#111957]";
 
   return (
-    <span className={`inline-flex min-w-[112px] justify-center rounded-full border-2 px-4 py-1 text-xs font-bold uppercase ${classes}`}>
+    <span className={`inline-flex min-w-[104px] shrink-0 justify-center whitespace-nowrap rounded-full border-2 px-2.5 py-1 text-xs font-bold uppercase ${classes}`}>
       {value}
     </span>
   );
 };
 
 export default function MaintenanceLogs() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const { logId } = useParams();
+  const preservedListState = (location.state as { maintenanceLogsListState?: {
+    searchQuery?: string;
+    selectedStatuses?: string[];
+    dateFrom?: string;
+    dateTo?: string;
+    currentPage?: number;
+    itemsPerPage?: number;
+  } } | null)?.maintenanceLogsListState;
   const [logs, setLogs] = useState<MaintenanceLog[]>([]);
   const [currentUser, setCurrentUser] = useState<UserRecord | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
-  const [viewingLog, setViewingLog] = useState<MaintenanceLog | null>(null);
+  const [searchQuery, setSearchQuery] = useState(preservedListState?.searchQuery ?? "");
+  const [selectedStatuses, setSelectedStatuses] = useState<string[]>(preservedListState?.selectedStatuses ?? []);
+  const [dateFrom, setDateFrom] = useState(preservedListState?.dateFrom ?? "");
+  const [dateTo, setDateTo] = useState(preservedListState?.dateTo ?? "");
   const [editingLog, setEditingLog] = useState<MaintenanceLog | null>(null);
   const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
   const [pendingLogConfirmation, setPendingLogConfirmation] = useState<LogConfirmation | null>(null);
@@ -287,12 +321,18 @@ export default function MaintenanceLogs() {
   const [showFilters, setShowFilters] = useState(false);
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(10);
+  const [currentPage, setCurrentPage] = useState(preservedListState?.currentPage ?? 1);
+  const [itemsPerPage, setItemsPerPage] = useState(preservedListState?.itemsPerPage ?? 10);
 
   const isMechanic = isMechanicRole(currentUser);
   const isAdmin = currentUser?.role === "ADMIN";
   const isOperations = currentUser?.role === "OPERATIONS";
+  const pendingVoidReviewCount = isAdmin
+    ? logs.filter((log) => log.isFormalLog && Boolean(getPendingVoidRequest(log))).length
+    : 0;
+  const pendingUnlockReviewCount = isAdmin
+    ? logs.filter((log) => log.isFormalLog && log.maintenanceLogUnlockRequests.some((request) => request.reviewStatus === "PENDING")).length
+    : 0;
 
   useEffect(() => {
     // Reset action reason and validation state whenever the confirmation target changes.
@@ -305,7 +345,11 @@ export default function MaintenanceLogs() {
 
   const handleUnlock = async (log: MaintenanceLog, reason: string) => {
     const unlock = await unlockMaintenanceLog(log.id, reason);
-    const updatedLog = { ...log, maintenanceLogUnlockRequests: [...log.maintenanceLogUnlockRequests, unlock] };
+    const updatedLog = {
+      ...log,
+      maintenanceLogUnlockRequests: [...log.maintenanceLogUnlockRequests, unlock],
+      unlockRequests: [...log.unlockRequests, unlock],
+    };
     setLogs((current) => current.map((entry) => entry.id === log.id ? updatedLog : entry));
     setPendingLogConfirmation(null);
     showToast({ type: "success", message: "Unlock request sent to Admin for approval." });
@@ -316,6 +360,8 @@ export default function MaintenanceLogs() {
     setLogs((current) => current.map((entry) => entry.id === log.id ? {
       ...entry,
       maintenanceLogUnlockRequests: entry.maintenanceLogUnlockRequests?.map((request) => request.id === requestId
+        ? { ...request, reviewStatus: decision === "APPROVE" ? "APPROVED" : "REJECTED" } : request),
+      unlockRequests: entry.unlockRequests.map((request) => request.id === requestId
         ? { ...request, reviewStatus: decision === "APPROVE" ? "APPROVED" : "REJECTED" } : request),
     } : entry));
     setPendingLogConfirmation(null);
@@ -348,9 +394,8 @@ export default function MaintenanceLogs() {
 
   const handleVoidLog = async (log: MaintenanceLog, reason: string) => {
     const requested = await voidMaintenanceLog(log.id, reason);
-    const updatedLog = { ...log, status: normalizeStatus(requested.status) ?? log.status, cancellations: requested.cancellations ?? log.cancellations };
+    const updatedLog = { ...log, status: normalizeStatus(requested.status) ?? log.status, cancellations: requested.cancellations ?? log.cancellations, cancellationRequests: requested.cancellations ?? log.cancellationRequests };
     setLogs((current) => current.map((entry) => entry.id === log.id ? updatedLog : entry));
-    setViewingLog((current) => current?.id === log.id ? updatedLog : current);
     setPendingLogConfirmation(null);
     showToast({ type: "success", message: "Void request sent. The log remains Completed until an Admin approves it." });
   };
@@ -358,8 +403,8 @@ export default function MaintenanceLogs() {
   const handleDeleteLog = async (log: MaintenanceLog) => {
     await deleteMaintenanceSchedule(log.id);
     setLogs((current) => current.filter((entry) => entry.id !== log.id));
-    setViewingLog((current) => current?.id === log.id ? null : current);
     setPendingLogConfirmation(null);
+    navigate("/maintenance-logs", { replace: true, state: { maintenanceLogsListState: currentListState } });
     showToast({ type: "success", message: "Maintenance log deleted." });
   };
 
@@ -374,9 +419,9 @@ export default function MaintenanceLogs() {
       ...log,
       status: normalizeStatus(reviewed.status) ?? log.status,
       cancellations: reviewed.cancellations ?? log.cancellations,
+      cancellationRequests: reviewed.cancellations ?? log.cancellationRequests,
     };
     setLogs((current) => current.map((entry) => entry.id === log.id ? updatedLog : entry));
-    setViewingLog((current) => current?.id === log.id ? updatedLog : current);
     setPendingLogConfirmation(null);
     showToast({
       type: "success",
@@ -436,13 +481,12 @@ export default function MaintenanceLogs() {
           garagesResult.status === "fulfilled"
             ? Object.fromEntries(garagesResult.value.map((garage) => [garage.id, garage.name]))
             : {};
-        const vehicles =
+        const loadedVehicles =
           vehiclesResult.status === "fulfilled" ? vehiclesResult.value : [];
-
         if (logsResult.status === "fulfilled") {
           setLogs(
             logsResult.value
-              .map((task) => mapScheduleToLog(task, garageNames, vehicles))
+              .map((task) => mapScheduleToLog(task, garageNames, loadedVehicles))
               .filter((log): log is MaintenanceLog => Boolean(log)),
           );
         } else {
@@ -515,6 +559,33 @@ export default function MaintenanceLogs() {
     });
   }, [logs, searchQuery, selectedStatuses, dateFrom, dateTo, isAssignedToCurrentMechanic]);
 
+  const viewingLog = useMemo(
+    () => logs.find((log) => log.id === logId) ?? null,
+    [logs, logId],
+  );
+  const currentListState = {
+    searchQuery,
+    selectedStatuses,
+    dateFrom,
+    dateTo,
+    currentPage,
+    itemsPerPage,
+  };
+  const openLogDetails = (log: MaintenanceLog) => {
+    navigate(`/maintenance-logs/${encodeURIComponent(log.id)}`, {
+      state: {
+        returnTo: `${location.pathname}${location.search}`,
+        maintenanceLogsListState: currentListState,
+      },
+    });
+  };
+  const handleDetailAction = (
+    action: MaintenanceLogAction,
+    log: MaintenanceLogDetail,
+    requestId?: string,
+  ) => {
+    setPendingLogConfirmation({ action, log: log as MaintenanceLog, requestId });
+  };
   const totalPages = Math.max(1, Math.ceil(filteredLogs.length / itemsPerPage));
   const activePage = Math.min(currentPage, totalPages);
   const startIndex = (activePage - 1) * itemsPerPage;
@@ -654,11 +725,51 @@ export default function MaintenanceLogs() {
         {toast && <ToastNotification type={toast.type} message={toast.message} />}
       </div>
 
+      {logId ? (
+        isLoading ? (
+          <div role="status" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-6 text-sm text-[var(--color-text-secondary)]">
+            Loading maintenance log details...
+          </div>
+        ) : viewingLog ? (
+          <MaintenanceLogDetailsPage
+            log={viewingLog}
+            isAdmin={isAdmin}
+            isOperations={isOperations}
+            onBack={() => {
+              const returnTo = (location.state as { returnTo?: string } | null)?.returnTo;
+              navigate(returnTo || "/maintenance-logs", {
+                state: { maintenanceLogsListState: currentListState },
+              });
+            }}
+            onAction={handleDetailAction}
+            onEdit={(log) => setEditingLog(log as MaintenanceLog)}
+            onOpenAttachment={(attachment) => {
+              void openWorkOrderAttachment(viewingLog.id, attachment as never).catch((error) => {
+                showToast({ type: "error", message: error instanceof Error ? error.message : "Could not open attachment." });
+              });
+            }}
+          />
+        ) : (
+          <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-8 text-center">
+            <h1 className="text-xl font-bold text-[var(--color-text-primary)]">Maintenance log not found</h1>
+            <p className="mt-2 text-sm text-[var(--color-text-secondary)]">This record may have been removed or is not available to your account.</p>
+            <button type="button" onClick={() => navigate("/maintenance-logs")} className="mt-5 rounded-lg bg-[#070b45] px-4 py-2 text-sm font-semibold text-white">Back to Maintenance Logs</button>
+          </section>
+        )
+      ) : <>
       <PageHeader
         icon={FileText}
         title="MAINTENANCE LOGS"
         subtitle="Search, filter, and view maintenance history records"
       />
+
+      {isAdmin && (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-3 text-sm">
+          <span className="font-semibold text-[var(--color-text-primary)]">Pending reviews</span>
+          <span className="text-[var(--color-text-secondary)]"><strong className="mr-1 text-[var(--color-text-primary)]">{pendingVoidReviewCount}</strong>void requests</span>
+          <span className="text-[var(--color-text-secondary)]"><strong className="mr-1 text-[var(--color-text-primary)]">{pendingUnlockReviewCount}</strong>unlock requests</span>
+        </div>
+      )}
 
       <section className="overflow-visible">
         <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -692,7 +803,6 @@ export default function MaintenanceLogs() {
                 setDateTo(value);
                 setCurrentPage(1);
               }}
-              onApply={() => setShowFilters(false)}
               onClear={() => {
                 setSelectedStatuses([]);
                 setDateFrom("");
@@ -719,53 +829,58 @@ export default function MaintenanceLogs() {
           </div>
         </div>
 
-        <DataTable
-          data={paginatedLogs}
-          getRowKey={(log) => log.id}
-          minWidth="1000px"
-          emptyMessage={
-            <div>
-              <FileText className="mx-auto mb-3 h-10 w-10 text-[#9aa3b2]" />
-              <p className="font-bold text-[#171b3a]">
-                {isLoading ? "Loading maintenance logs..." : "No maintenance logs found"}
-              </p>
-              <p className="mt-1 text-sm text-[#8a92b3]">
-                {isLoading
-                  ? "Fetching records from the backend."
-                  : "Try adjusting the current search or filters."}
-              </p>
-            </div>
-          }
-          columns={[
+        <div className="overflow-hidden rounded-2xl border border-[#dde4ef] bg-white">
+          <DataTable
+            data={paginatedLogs}
+            getRowKey={(log) => log.id}
+            onRowClick={(log) => {
+              setOpenActionMenuId(null);
+              openLogDetails(log);
+            }}
+            minWidth="1000px"
+            emptyMessage={
+              <div>
+                <FileText className="mx-auto mb-3 h-10 w-10 text-[#9aa3b2]" />
+                <p className="font-bold text-[#171b3a]">
+                  {isLoading ? "Loading maintenance logs..." : "No maintenance logs found"}
+                </p>
+                <p className="mt-1 text-sm text-[#8a92b3]">
+                  {isLoading
+                    ? "Fetching records from the backend."
+                    : "Try adjusting the current search or filters."}
+                </p>
+              </div>
+            }
+            columns={[
             {
               key: "logNumber",
               header: "Log No.",
-              width: "11%",
+              width: "9%",
               render: (log) => <span className="font-medium text-[#2f3b52]">{log.logNumber}</span>,
             },
             {
               key: "plateNo",
               header: "Plate No.",
-              width: "9%",
+              width: "8%",
               render: (log) => <span className="font-medium">{log.plateNo}</span>,
             },
             {
               key: "workOrder",
               header: "Work Order",
-              width: "14%",
+              width: "13%",
               render: (log) => log.workOrder,
             },
             {
               key: "class",
               header: "Class",
-              width: "10%",
+              width: "14%",
               render: (log) => <ClassBadge value={log.class} />,
             },
-            { key: "date", header: "Date", width: "8%", render: (log) => log.date },
+            { key: "date", header: "Date", width: "10%", render: (log) => <span className="whitespace-nowrap">{log.date}</span> },
             {
               key: "odometerReading",
               header: "Odometer Reading (km)",
-              width: "13%",
+              width: "12%",
               render: (log) => formatOdometer(log.odometerReading),
             },
             {
@@ -787,17 +902,17 @@ export default function MaintenanceLogs() {
                 </div>
               ),
             },
-            { key: "mechanic", header: "Mechanic", width: "13%", render: (log) => log.mechanic },
+            { key: "mechanic", header: "Mechanic", width: "11%", render: (log) => log.mechanic },
             {
               key: "cost",
               header: "Cost",
-              width: "7%",
+              width: "8%",
               render: (log) => <span className="font-bold">{formatCurrency(log.cost)}</span>,
             },
             {
               key: "actions",
               header: "Actions",
-              width: "8%",
+              width: "6%",
               align: "center",
               render: (log) => (
                 <ActionMenu
@@ -812,7 +927,7 @@ export default function MaintenanceLogs() {
                       icon: Eye,
                       onClick: () => {
                         setOpenActionMenuId(null);
-                        setViewingLog(log);
+                        openLogDetails(log);
                       },
                     },
                     ...(log.isFormalLog && isOperations && !getPendingVoidRequest(log) && !log.maintenanceLogUnlockRequests.some((request) => request.reviewStatus === "PENDING") && !hasActiveApprovedUnlock(log) && (log.status === "Completed" || log.status === "Cancelled")
@@ -897,21 +1012,25 @@ export default function MaintenanceLogs() {
                 />
               ),
             },
-          ]}
-        />
+            ]}
+          />
 
-        <Pagination
-          page={activePage}
-          totalPages={totalPages}
-          totalItems={filteredLogs.length}
-          pageSize={itemsPerPage}
-          onPageChange={setCurrentPage}
-          onPageSizeChange={(pageSize) => {
-            setItemsPerPage(pageSize);
-            setCurrentPage(1);
-          }}
-        />
+          {filteredLogs.length > itemsPerPage && <div className="border-t border-[#dde4ef] px-5">
+            <Pagination
+              page={activePage}
+              totalPages={totalPages}
+              totalItems={filteredLogs.length}
+              pageSize={itemsPerPage}
+              onPageChange={setCurrentPage}
+              onPageSizeChange={(pageSize) => {
+                setItemsPerPage(pageSize);
+                setCurrentPage(1);
+              }}
+            />
+          </div>}
+        </div>
       </section>
+      </>}
 
       <ConfirmationModal
         isOpen={Boolean(pendingLogConfirmation)}
@@ -979,11 +1098,6 @@ export default function MaintenanceLogs() {
         onCancel={() => { if (!isSavingLogAction) setPendingLogConfirmation(null); }}
       />
 
-      <ViewModal
-        isOpen={!!viewingLog}
-        log={viewingLog}
-        onClose={() => setViewingLog(null)}
-      />
       <EditModal
         key={editingLog?.id ?? "closed"}
         log={editingLog}

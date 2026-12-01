@@ -6,11 +6,10 @@ import {
   AlertTriangle,
   ChevronLeft,
   CheckCircle2,
-  Sparkles,
-  BrainCircuit,
 } from "lucide-react";
 
 import PageHeader from "../../components/PageHeader/PageHeader";
+import { DetailField, DetailGrid, DetailSection } from "../../components/ui/DetailSection";
 import {
   ActionButton,
   ActionMenu,
@@ -41,7 +40,6 @@ import {
   getChecklistTemplates,
   getWorkOrders,
   updateWorkOrder,
-  updateWorkOrderPriority,
   updateWorkOrderProgress,
   uploadWorkOrderAttachment,
   deleteWorkOrderAttachment,
@@ -53,11 +51,7 @@ import {
 import { getVehicles, type VehicleOption } from "../../lib/api/vehicleService";
 import { getCurrentUser, type UserRecord } from "../../lib/api/authService";
 import { getGarages } from "../../lib/api/locationService";
-import { canEditWorkOrderPriority, isMechanicRole } from "../../lib/utils/permissions";
-import {
-  getWorkOrderRecommendations,
-  type WorkOrderAiRecommendation,
-} from "../../lib/api/analyticsService";
+import { isMechanicRole } from "../../lib/utils/permissions";
 
 import {
   getCalculatedMaintenanceStatus,
@@ -102,6 +96,7 @@ interface ExecutionItem {
   note: string;
   partsUsed?: string;
   partsCost?: string;
+  quantity?: string;
   attachments?: WorkOrderAttachment[];
 }
 
@@ -126,6 +121,12 @@ type ToastState = {
 type PendingWorkOrderAction = "executionComplete" | "inspectionComplete" | null;
 
 const progressStorageKey = "workOrderProgress";
+
+const formatWorkOrderNumberForDisplay = (workOrderNumber?: string | null) => {
+  if (!workOrderNumber) return workOrderNumber;
+  const dateStampedNumber = workOrderNumber.match(/^WO-\d{8}-(\d+)$/i);
+  return dateStampedNumber ? `WO-${dateStampedNumber[1]}` : workOrderNumber;
+};
 
 const loadWorkOrderProgress = (): WorkOrderProgress => {
   try {
@@ -206,16 +207,15 @@ const syncExecutionWithTemplate = (
       note: existing?.note ?? "",
       partsUsed: existing?.partsUsed ?? "",
       partsCost: existing?.partsCost ?? "",
+      quantity: existing?.quantity ?? "1",
       attachments: existing?.attachments ?? [],
     };
   });
 
 // Layout & interaction classes
 const containerClasses = 'space-y-6';
-const headerSectionClasses = 'flex flex-col gap-4 border-b border-[var(--color-divider)] px-6 py-5 sm:flex-row sm:items-center sm:justify-between';
-const detailViewClasses = 'rounded-[14px] border border-[var(--color-border)] bg-[var(--color-card-bg)] p-6 backdrop-blur-sm transition-all';
-const backButtonClasses = 'mb-6 flex items-center gap-2 text-sm font-medium text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-brand-primary)]';
-const executionTableClasses = 'mb-6 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)]';
+const backButtonClasses = 'mb-6 inline-flex items-center gap-2 rounded-lg py-2 pr-3 text-sm font-semibold text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-brand-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]';
+const executionTableClasses = 'mb-6 overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)]';
 const tableHeaderClasses = 'grid grid-cols-[minmax(12rem,1fr)_64px_64px_88px_minmax(10rem,1.1fr)_88px] items-center gap-2 border-b border-[var(--color-divider)] bg-[var(--color-card-bg)] px-3 py-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]';
 const checklistHeaderClasses = 'grid grid-cols-[minmax(12rem,1fr)_64px_64px_minmax(10rem,1fr)_88px] items-center gap-2 border-b border-[var(--color-divider)] bg-[var(--color-card-bg)] px-3 py-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]';
 const warningBannerClasses = 'mt-6 flex items-start gap-3 rounded-lg border border-[var(--color-status-error)]/20 bg-[var(--color-status-error)]/10 px-5 py-4';
@@ -239,7 +239,6 @@ export default function WorkOrders() {
 
   const [initialProgress] = useState<WorkOrderProgress>(loadWorkOrderProgress);
   const isMechanic = isMechanicRole(currentUser);
-  const canEditPriority = canEditWorkOrderPriority(currentUser);
   const isAdmin = currentUser?.role === "ADMIN";
   // These state setters are used by the work-order loader below, so declare
   // both maps before registering that effect.
@@ -303,14 +302,13 @@ export default function WorkOrders() {
   const [priorityFilter, setPriorityFilter] = useState<MaintenancePriority | "All">("All");
   const [dateFromFilter, setDateFromFilter] = useState("");
   const [dateToFilter, setDateToFilter] = useState("");
-  const [sortField, setSortField] = useState<"date" | "workOrderId" | "priority">("date");
+  const [sortField, setSortField] = useState<"date" | "workOrderNumber" | "priority">("date");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
   const [currentPage, setCurrentPage] = useState(1);
   const [workOrdersPerPage, setWorkOrdersPerPage] = useState(8);
   const [workOrderStep, setWorkOrderStep] = useState(1);
   const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
-  const [savingPriorityId, setSavingPriorityId] = useState<string | null>(null);
   const [cancellingTaskId, setCancellingTaskId] = useState<string | null>(null);
   const [retryingReferralId, setRetryingReferralId] = useState<string | null>(null);
   const [refreshingRepairStatus, setRefreshingRepairStatus] = useState(false);
@@ -325,16 +323,6 @@ export default function WorkOrders() {
     useState<PendingWorkOrderAction>(null);
   const [pendingStartChange, setPendingStartChange] = useState<(() => void) | null>(null);
 
-  const [aiState, setAiState] = useState<{
-    taskId: string;
-    recommendation: WorkOrderAiRecommendation | null;
-    loading: boolean;
-    error: string | null;
-  } | null>(null);
-  const selectedAiState = aiState?.taskId === selectedTask?.id ? aiState : null;
-  const aiRec = selectedAiState?.recommendation ?? null;
-  const loadingAiRec = selectedAiState?.loading ?? false;
-  const aiError = selectedAiState?.error ?? null;
   const [handledLocationSearch, setHandledLocationSearch] =
     useState(locationSearchKey);
 
@@ -347,40 +335,6 @@ export default function WorkOrders() {
       setCurrentPage(1);
     }
   }
-
-  const handleGenerateWorkOrderAi = (task: MaintenanceTask) => {
-    if (!task) return;
-    setAiState({ taskId: task.id, recommendation: null, loading: true, error: null });
-    const currentItems = checklists.get(task.id) || [];
-    getWorkOrderRecommendations(task.id, {
-      title: task.title,
-      vehiclePlate: getVehiclePlateNumber(task.vehicleId),
-      assignedMechanic: task.assignedDriver,
-      status: task.status,
-      odometerReading: task.odometerReading,
-      triggerType: task.triggerType,
-      checklistItems: currentItems.map((it) => ({ text: it.text })),
-    })
-      .then((data) => setAiState((current) =>
-        current?.taskId === task.id
-          ? { ...current, recommendation: data }
-          : current,
-      ))
-      .catch((err: unknown) => {
-        console.warn("Failed to fetch AI recommendation for selected task:", err);
-        const msg = err instanceof Error ? err.message : "Failed to generate AI recommendations for this work order.";
-        setAiState((current) =>
-          current?.taskId === task.id
-            ? { ...current, error: msg, recommendation: null }
-            : current,
-        );
-      })
-      .finally(() => setAiState((current) =>
-        current?.taskId === task.id ? { ...current, loading: false } : current,
-      ));
-  };
-
-
 
   useEffect(() => {
     const closeActionMenu = () => setOpenActionMenuId(null);
@@ -484,6 +438,10 @@ export default function WorkOrders() {
   }
 
   activeTasks = activeTasks.sort((a, b) => {
+    const dateA = new Date(a.date).getTime();
+    const dateB = new Date(b.date).getTime();
+    const numberComparison = (a.workOrderNumber ?? "").localeCompare(b.workOrderNumber ?? "", undefined, { numeric: true });
+    const idTieBreak = a.id.localeCompare(b.id);
     if (sortField === "priority") {
       const rank: Record<MaintenancePriority, number> = {
         [MaintenancePriority.HIGH]: 3,
@@ -491,26 +449,19 @@ export default function WorkOrders() {
         [MaintenancePriority.LOW]: 1,
       };
       const difference = rank[a.priority ?? MaintenancePriority.MEDIUM] - rank[b.priority ?? MaintenancePriority.MEDIUM];
-      return sortDirection === "asc" ? difference : -difference;
+      return (sortDirection === "asc" ? difference : -difference) || dateB - dateA || numberComparison || idTieBreak;
     }
-    if (sortField === "workOrderId") {
-      const getIdNumber = (id: string) => {
-        const match = id.match(/(\d+)$/);
-        return match ? Number(match[1]) : 0;
-      };
-      const idA = getIdNumber(a.id);
-      const idB = getIdNumber(b.id);
-      return sortDirection === "asc" ? idA - idB : idB - idA;
+    if (sortField === "workOrderNumber") {
+      return (sortDirection === "asc" ? numberComparison : -numberComparison) || dateB - dateA || idTieBreak;
     }
 
-    const dateA = new Date(a.date).getTime();
-    const dateB = new Date(b.date).getTime();
-    return sortDirection === "asc" ? dateA - dateB : dateB - dateA;
+    return (sortDirection === "asc" ? dateA - dateB : dateB - dateA) || numberComparison || idTieBreak;
   });
   const totalPages = Math.max(
     1,
     Math.ceil(activeTasks.length / workOrdersPerPage),
   );
+  const awaitingWorkOrderReviewCount = tasks.filter((task) => isDoneStatus(task.status)).length;
   const activePage = Math.min(currentPage, totalPages);
   const paginatedTasks = activeTasks.slice(
     (activePage - 1) * workOrdersPerPage,
@@ -519,7 +470,6 @@ export default function WorkOrders() {
 
   const handleSelectTask = (task: MaintenanceTask) => {
     setSelectedTask(task);
-    setAiState(null);
     setLiveRepairTicket(null);
     setRepairStatusReadError(false);
     setWorkOrderStep(1);
@@ -560,21 +510,6 @@ export default function WorkOrders() {
       { replace: true },
     );
   }, [location.pathname, location.search, navigate]);
-
-  const handlePriorityChange = async (task: MaintenanceTask, priority: MaintenancePriority) => {
-    if (!canEditPriority || priority === (task.priority ?? MaintenancePriority.MEDIUM)) return;
-    setSavingPriorityId(task.id);
-    try {
-      const updated = await updateWorkOrderPriority(task.id, priority);
-      setTasks((current) => current.map((entry) => entry.id === task.id ? { ...entry, ...updated } : entry));
-      setSelectedTask((current) => current?.id === task.id ? { ...current, ...updated } : current);
-      setToast({ type: "success", message: "Work-order priority updated." });
-    } catch (error) {
-      setToast({ type: "error", message: error instanceof Error ? error.message : "Could not update work-order priority." });
-    } finally {
-      setSavingPriorityId(null);
-    }
-  };
 
   const handleMaintenanceLogCancellation = async (task: MaintenanceTask) => {
     if (!isAdmin || task.status === MaintenanceStatus.CANCELLED || cancellingTaskId) return;
@@ -813,23 +748,46 @@ export default function WorkOrders() {
       : triggerType;
   };
 
-  const getGarageName = (garageId?: string | null) => {
-    if (!garageId) return "";
-    return garages.find((garage) => garage.id === garageId)?.name ?? garageId;
+  const getGarageName = (garageId?: string | null, vehicleId?: string) => {
+    const garage = garageId
+      ? garages.find(
+          (entry) =>
+            entry.id === garageId ||
+            entry.name.toLocaleLowerCase() === garageId.toLocaleLowerCase(),
+        )
+      : undefined;
+    if (garage) return garage.name;
+
+    const vehicle = vehicles.find(
+      (entry) =>
+        entry.value === vehicleId ||
+        entry.id === vehicleId ||
+        entry.plateNumber === vehicleId,
+    );
+    return (vehicle?.branchGarageId && garages.find((entry) => entry.id === vehicle.branchGarageId)?.name) || "Unassigned";
+  };
+
+  const formatAccountType = (accountType?: string | null) => {
+    if (!accountType) return "";
+    if (accountType === "IN_HOUSE") return "In-house";
+    if (accountType === "OUTSOURCED") return "Outsourced";
+    return accountType
+      .replace(/_/g, " ")
+      .toLowerCase()
+      .replace(/\b\w/g, (letter) => letter.toUpperCase());
   };
 
 
 
   const renderScheduleDetails = (task: MaintenanceTask) => {
     const details = [
-      { label: "Work Order No.", value: task.workOrderNumber ?? "N/A" },
       { label: "Vehicle", value: getVehiclePlateNumber(task.vehicleId) },
       { label: "Checklist Template", value: task.title },
       { label: "Priority", value: task.priority ?? MaintenancePriority.MEDIUM },
       { label: "Assigned Mechanic", value: task.assignedDriver },
       { label: "Date Created", value: task.date },
-      { label: "Garage / Cluster", value: getGarageName(task.garageId) },
-      { label: "Account Type", value: task.accountType },
+      { label: "Garage", value: getGarageName(task.garageId, task.vehicleId) },
+      { label: "Account Type", value: formatAccountType(task.accountType) },
       { label: "Provider", value: task.outsourcedProvider },
       { label: "System Affected", value: task.systemAffected },
       { label: "Odometer Reading (km)", value: task.odometerReading },
@@ -844,283 +802,32 @@ export default function WorkOrders() {
 
     if (details.length === 0) return null;
 
-    const half = Math.ceil(details.length / 2);
-    const leftDetails = details.slice(0, half);
-    const rightDetails = details.slice(half);
-
     return (
-      <div className="mb-6 overflow-hidden rounded-3xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
-        <div className="px-6 py-4 border-b border-[var(--color-divider)] bg-[var(--color-card-bg)]">
-          <h3 className="text-sm font-bold text-[var(--color-text-primary)]">
-            Maintenance Schedule Details
-          </h3>
-          <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
-            Details from the maintenance schedule.
-          </p>
-        </div>
-        <div className="grid gap-1.5 lg:grid-cols-2">
-          {[leftDetails, rightDetails].map((columnDetails, columnIndex) => (
-            <table
-              key={columnIndex}
-              className="min-w-full border-collapse text-sm text-[var(--color-text-primary)]"
-            >
-              <tbody>
-                {columnDetails.map((detail, index) => (
-                  <tr
-                    key={detail.label}
-                    className={index % 2 === 0 ? "bg-[var(--color-card-bg)]" : "bg-[var(--color-card-bg-hover)]"}
-                  >
-                    <th className="w-1/3 px-6 py-4 text-left text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-text-secondary)]">
-                      {detail.label}
-                    </th>
-                    <td className="px-6 py-4 text-sm text-[var(--color-text-primary)]">
-                      {detail.label === "Priority" ? (
-                        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${detail.value === MaintenancePriority.HIGH ? "bg-rose-100 text-rose-800" : detail.value === MaintenancePriority.LOW ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
-                          {maintenancePriorityLabels[detail.value as MaintenancePriority]}
-                        </span>
-                      ) : detail.value}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <DetailSection
+        title="Maintenance Schedule Details"
+        description="Schedule, vehicle, and assignment information."
+        className="mb-6"
+      >
+        <DetailGrid className="mt-4">
+          {details.map((detail) => (
+            <DetailField
+              key={detail.label}
+              label={detail.label}
+              value={detail.label === "Priority" ? (
+                <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${detail.value === MaintenancePriority.HIGH ? "bg-rose-100 text-rose-800" : detail.value === MaintenancePriority.LOW ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
+                  {maintenancePriorityLabels[detail.value as MaintenancePriority]}
+                </span>
+              ) : detail.label === "Account Type" ? (
+                <span className="inline-flex rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg-hover)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text-primary)]">
+                  {detail.value}
+                </span>
+              ) : detail.value}
+            />
           ))}
-        </div>
-        {canEditPriority && task.status !== MaintenanceStatus.COMPLETED && task.status !== MaintenanceStatus.CANCELLED && (
-          <div className="border-t border-[var(--color-divider)] px-6 py-4">
-            <label htmlFor="work-order-priority" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">Change priority</label>
-            <select
-              id="work-order-priority"
-              value={task.priority ?? MaintenancePriority.MEDIUM}
-              disabled={savingPriorityId === task.id}
-              onChange={(event) => void handlePriorityChange(task, event.target.value as MaintenancePriority)}
-              className="w-full max-w-sm rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] p-2.5 text-sm text-[var(--color-text-primary)] disabled:opacity-60"
-            >
-              {Object.values(MaintenancePriority).map((priority) => (
-                <option key={priority} value={priority}>{maintenancePriorityLabels[priority]}</option>
-              ))}
-            </select>
-          </div>
-        )}
-      </div>
+        </DetailGrid>
+      </DetailSection>
     );
   };
-  const parseAiExecutionSections = (text: string) => {
-    if (!text) return [];
-
-    const lines = text.split(/\r?\n/);
-    const result: { title: string; items: string[] }[] = [];
-    let current: { title: string; items: string[] } | null = null;
-
-    for (const raw of lines) {
-      const line = raw.trim();
-      if (!line) continue;
-
-      const isHeading =
-        /^(?:#+\s*|\*\*\d+[.)]|\d+[.)])\s*/.test(line) ||
-        (line.endsWith(":") && line.length < 80 && !line.includes("•"));
-
-      if (isHeading) {
-        if (current && current.items.length > 0) {
-          result.push(current);
-        }
-        const cleanTitle = line
-          .replace(/^[#*\d.)\s]+/, "")
-          .replace(/[:*]+$/, "")
-          .trim();
-        current = { title: cleanTitle || line, items: [] };
-      } else if (current) {
-        current.items.push(line.replace(/^[-*•]\s*/, ""));
-      } else {
-        current = { title: "Execution Advisory", items: [line.replace(/^[-*•]\s*/, "")] };
-      }
-    }
-
-    if (current && current.items.length > 0) {
-      result.push(current);
-    }
-
-    return result;
-  };
-
-  const renderAiRecommendations = () => {
-    if (!selectedTask) return null;
-
-    const sections = aiRec?.aiRecommendations ? parseAiExecutionSections(aiRec.aiRecommendations) : [];
-
-    if (aiError && !loadingAiRec) {
-      return (
-        <div className="mb-6 overflow-hidden rounded-3xl border border-rose-500/30 bg-rose-500/5 p-8 text-center flex flex-col items-center justify-center space-y-4">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-rose-500/10 text-rose-500 border border-rose-500/20">
-            <AlertTriangle size={32} />
-          </div>
-          <div className="max-w-xl space-y-1.5">
-            <h3 className="text-lg font-bold text-[var(--color-text-primary)]">AI Recommendation Generation Failed</h3>
-            <p className="text-xs text-rose-500 font-medium leading-relaxed">{aiError}</p>
-            <p className="text-xs text-[var(--color-text-secondary)]">
-              Please check your network connection or backend services and try re-generating.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => handleGenerateWorkOrderAi(selectedTask)}
-            disabled={loadingAiRec}
-            className="mt-2 flex items-center gap-2 rounded-xl bg-[var(--color-brand-primary)] px-6 py-2.5 text-xs font-semibold text-white hover:brightness-110 transition disabled:opacity-50"
-          >
-            <Sparkles size={15} />
-            <span>Re-Generate Recommendations</span>
-          </button>
-        </div>
-      );
-    }
-
-    if (!aiRec && !loadingAiRec) {
-      return (
-        <div className="mb-6 overflow-hidden rounded-3xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-8 text-center flex flex-col items-center justify-center space-y-4">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--color-brand-primary)]/10 text-[var(--color-brand-primary)] border border-[var(--color-brand-primary)]/20">
-            <BrainCircuit size={32} />
-          </div>
-          <div className="max-w-xl space-y-1.5">
-            <h3 className="text-lg font-bold text-[var(--color-text-primary)]">AI Work Order Recommendations & Procedure</h3>
-            <p className="text-xs text-[var(--color-text-secondary)] leading-relaxed">
-              Click below to analyze task requirements for <strong className="text-[var(--color-text-primary)]">{selectedTask.title}</strong> and generate AI execution procedures and technical suggestions.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => handleGenerateWorkOrderAi(selectedTask)}
-            disabled={loadingAiRec}
-            className="mt-2 flex items-center gap-2 rounded-xl bg-[var(--color-brand-primary)] px-6 py-2.5 text-xs font-semibold text-white hover:brightness-110 transition disabled:opacity-50"
-          >
-            <Sparkles size={15} />
-            <span>Generate AI Recommendations</span>
-          </button>
-        </div>
-      );
-    }
-
-    if (!aiRec && loadingAiRec) {
-      return (
-        <div className="mb-6 overflow-hidden rounded-3xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-12 text-center flex flex-col items-center justify-center space-y-4">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--color-brand-primary)]/10 text-[var(--color-brand-primary)] border border-[var(--color-brand-primary)]/20">
-            <Sparkles size={28} className="animate-spin" />
-          </div>
-          <div className="max-w-xl space-y-1.5">
-            <h3 className="text-lg font-bold text-[var(--color-text-primary)]">Generating AI Recommendations...</h3>
-            <p className="text-xs text-[var(--color-text-secondary)]">
-              Analyzing vehicle diagnostics, checklist requirements, and technical procedures for <strong className="text-[var(--color-text-primary)]">{selectedTask.title}</strong>.
-            </p>
-          </div>
-        </div>
-      );
-    }
-
-    if (!aiRec) return null;
-
-    return (
-      <div className="mb-6 overflow-hidden rounded-3xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
-        {/* Advisory Header Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--color-divider)] bg-gradient-to-r from-blue-950/20 via-[var(--color-card-bg)] to-indigo-950/20 px-6 py-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-blue-500/10 text-blue-500 border border-blue-500/20">
-              <Sparkles size={20} />
-            </div>
-            <div>
-              <h3 className="text-base font-bold text-[var(--color-text-primary)] flex items-center gap-2">
-                <span>Gemini AI Execution Recommendations &amp; Procedure</span>
-                {aiRec.priority && (
-                  <span className="rounded-full bg-blue-500/10 px-2.5 py-0.5 text-[10px] font-extrabold tracking-wider text-blue-500 border border-blue-500/20">
-                    {aiRec.priority} PRIORITY
-                  </span>
-                )}
-              </h3>
-              <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">
-                AI-driven technical procedure suggestions, required tools, and execution steps for {selectedTask.title}.
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => handleGenerateWorkOrderAi(selectedTask)}
-            disabled={loadingAiRec}
-            className="flex items-center gap-2 rounded-xl bg-[var(--color-brand-primary)] px-4 py-2 text-xs font-semibold text-white hover:brightness-110 transition disabled:opacity-50"
-          >
-            <Sparkles size={14} className={loadingAiRec ? "animate-spin" : ""} />
-            <span>{loadingAiRec ? "Generating..." : "Re-Generate Recommendations"}</span>
-          </button>
-        </div>
-
-        <div className="p-6 space-y-6">
-          {/* AI Technical Execution Checklist & Suggestions */}
-          {aiRec.checklist && aiRec.checklist.length > 0 && (
-            <div>
-              <h4 className="text-xs font-bold uppercase tracking-wider text-blue-500 mb-3 flex items-center gap-1.5">
-                <BrainCircuit size={14} />
-                <span>Step-by-Step Technical Execution Suggestions</span>
-              </h4>
-              <div className="grid gap-3">
-                {aiRec.checklist.map((item, idx) => (
-                  <div
-                    key={idx}
-                    className="rounded-2xl border border-[var(--color-divider)] bg-[var(--color-card-bg-hover)] p-4 text-xs transition hover:border-blue-500/30"
-                  >
-                    <div className="flex items-center justify-between mb-1.5">
-                      <span className="font-bold text-[var(--color-text-primary)] text-xs flex items-center gap-2">
-                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-blue-500/15 text-[10px] font-bold text-blue-500">
-                          {item.stepNumber || idx + 1}
-                        </span>
-                        {item.title}
-                      </span>
-                      {item.priority && (
-                        <span className="text-[10px] font-semibold text-blue-400 bg-blue-500/10 px-2 py-0.5 rounded-full">
-                          {item.priority}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[var(--color-text-secondary)] leading-relaxed pl-7">
-                      {item.description}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Parsed AI Procedure Sections */}
-          {sections.length > 0 ? (
-            <div className="grid gap-4 md:grid-cols-2">
-              {sections.map((sec, idx) => (
-                <div
-                  key={idx}
-                  className="rounded-2xl border border-[var(--color-divider)] bg-[var(--color-card-bg-hover)] p-4 text-xs space-y-2"
-                >
-                  <h4 className="font-bold text-[var(--color-text-primary)] uppercase tracking-wider text-[11px] flex items-center gap-1.5 text-blue-400">
-                    <Wrench size={13} />
-                    {sec.title}
-                  </h4>
-                  <ul className="space-y-1.5 text-[var(--color-text-secondary)] pl-1 leading-relaxed">
-                    {sec.items.slice(0, 4).map((it, i) => (
-                      <li key={i} className="flex items-start gap-2">
-                        <span className="text-blue-500 font-bold">•</span>
-                        <span>{it}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          ) : (
-            /* Fallback if unparsed string */
-            <div className="rounded-2xl border border-[var(--color-divider)] bg-[var(--color-card-bg-hover)] p-4 text-xs whitespace-pre-line leading-relaxed text-[var(--color-text-secondary)]">
-              {aiRec.aiRecommendations}
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  };
-
   const exportPdf = () => {
     if (!selectedTask) return;
     const printWindow = window.open('', '_blank');
@@ -1148,7 +855,9 @@ export default function WorkOrders() {
             <td style="padding:8px;border:1px solid #e2e8f0">${statusLabel}</td>
             <td style="padding:8px;border:1px solid #e2e8f0">${(it.note || "").replace(/</g, "&lt;")}</td>
             <td style="padding:8px;border:1px solid #e2e8f0">${it.partsUsed || ""}</td>
-            <td style="padding:8px;border:1px solid #e2e8f0;text-align:right">${it.partsCost || ""}</td>
+            <td style="padding:8px;border:1px solid #e2e8f0;text-align:right">${it.quantity || "1"}</td>
+            <td style="padding:8px;border:1px solid #e2e8f0;text-align:right">${formatCurrency(parseCostValue(it.partsCost))}</td>
+            <td style="padding:8px;border:1px solid #e2e8f0;text-align:right">${formatCurrency(getItemLineTotal(it))}</td>
             <td style="padding:8px;border:1px solid #e2e8f0">${it.attachments?.map((file) => file.name).join(", ") || ""}</td>
           </tr>`;
       })
@@ -1184,10 +893,10 @@ export default function WorkOrders() {
       { label: "Assigned Mechanic", value: selectedTask.assignedDriver },
       { label: "Date Created", value: selectedTask.date },
       {
-        label: "Garage / Cluster",
-        value: getGarageName(selectedTask.garageId),
+        label: "Garage",
+        value: getGarageName(selectedTask.garageId, selectedTask.vehicleId),
       },
-      { label: "Account Type", value: selectedTask.accountType },
+      { label: "Account Type", value: formatAccountType(selectedTask.accountType) },
       { label: "Provider", value: selectedTask.outsourcedProvider },
       { label: "System Affected", value: selectedTask.systemAffected },
       { label: "Odometer Reading (km)", value: selectedTask.odometerReading },
@@ -1232,7 +941,8 @@ export default function WorkOrders() {
         <h2>Cost Summary</h2>
         <table>
           <tbody>
-            <tr><td style="font-weight:700">Material Cost</td><td style="text-align:right">${formatCurrency(materialCostTotal)}</td></tr>
+            <tr><td style="font-weight:700">Material Subtotal</td><td style="text-align:right">${formatCurrency(materialCostTotal)}</td></tr>
+            <tr><td style="font-weight:700">Labor</td><td style="text-align:right">${formatCurrency(laborCost)}</td></tr>
             <tr><td style="font-weight:700">Total Cost</td><td style="text-align:right;font-weight:700">${formatCurrency(workOrderCostTotal)}</td></tr>
           </tbody>
         </table>
@@ -1268,12 +978,14 @@ export default function WorkOrders() {
                   <th>Status</th>
                   <th>Note</th>
                   <th>Parts Used</th>
-                  <th style="text-align:right">Cost</th>
+                  <th style="text-align:right">Quantity</th>
+                  <th style="text-align:right">Unit Price</th>
+                  <th style="text-align:right">Line Total</th>
                   <th>Photos / Attachments</th>
                 </tr>
               </thead>
               <tbody>
-                ${execRows || `<tr><td colspan=6 style="padding:12px;text-align:center;color:#64748b">No execution items</td></tr>`}
+                ${execRows || `<tr><td colspan=8 style="padding:12px;text-align:center;color:#64748b">No execution items</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -1331,11 +1043,19 @@ export default function WorkOrders() {
     const parsed = Number(value.replace(/[^\d.-]/g, ""));
     return Number.isFinite(parsed) ? parsed : 0;
   };
-  const materialCostTotal = currentExecution.items.reduce(
-    (total, item) => total + parseCostValue(item.partsCost),
-    0,
-  );
-  const workOrderCostTotal = materialCostTotal;
+  const getItemQuantity = (item: ExecutionItem) => {
+    const quantity = Number(item.quantity || 1);
+    return Number.isFinite(quantity) && quantity > 0 ? quantity : 0;
+  };
+  const getItemLineTotal = (item: ExecutionItem) =>
+    Math.round((getItemQuantity(item) * parseCostValue(item.partsCost) + Number.EPSILON) * 100) / 100;
+  const materialCostTotal = Math.round(
+    currentExecution.items
+      .filter((item) => item.status === "changed")
+      .reduce((total, item) => total + getItemLineTotal(item), 0) * 100,
+  ) / 100;
+  const laborCost = parseCostValue(String(selectedTask?.laborCost ?? "0"));
+  const workOrderCostTotal = Math.round((materialCostTotal + laborCost + Number.EPSILON) * 100) / 100;
   const formatCurrency = (value: number) =>
     new Intl.NumberFormat("en-PH", {
       style: "currency",
@@ -1438,7 +1158,7 @@ export default function WorkOrders() {
   const updateExecutionItemField = (
     taskId: string,
     itemId: string,
-    field: keyof Pick<ExecutionItem, "partsUsed" | "partsCost">,
+    field: keyof Pick<ExecutionItem, "partsUsed" | "partsCost" | "quantity">,
     value: string,
   ) => {
     if (!canModifySelectedTask) return;
@@ -1814,20 +1534,17 @@ export default function WorkOrders() {
       />
 
       <MaintenanceStatusLegend />
+      {!selectedTask && (isAdmin || currentUser?.role === "OPERATIONS") && (
+        <div className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-3">
+          <span className="inline-flex min-w-8 items-center justify-center rounded-full bg-emerald-50 px-2.5 py-1 text-sm font-bold tabular-nums text-emerald-800">
+            {awaitingWorkOrderReviewCount}
+          </span>
+          <span className="text-sm font-medium text-[var(--color-text-secondary)]">Completed work orders awaiting review</span>
+        </div>
+      )}
 
       {!selectedTask ? (
         <section className="overflow-visible">
-          <div className={headerSectionClasses}>
-            <div>
-              <h2 className="text-lg font-bold text-[var(--color-text-primary)]">
-                {"Assigned Work Orders"}
-              </h2>
-              <p className="text-sm text-[var(--color-text-secondary)]">
-                {"Select a maintenance task to begin the inspection checklist."}
-              </p>
-            </div>
-          </div>
-
           <div className="flex flex-col gap-4 border-b border-[var(--color-divider)] px-6 py-5 lg:flex-row lg:items-center lg:justify-between">
             <SearchInput
               className="w-full max-w-xl"
@@ -1858,7 +1575,6 @@ export default function WorkOrders() {
                   setDateToFilter(value);
                   setCurrentPage(1);
                 }}
-                onApply={() => setShowFilters(false)}
                 onClear={() => {
                   setSelectedStatusFilters([]);
                   setPriorityFilter("All");
@@ -1877,7 +1593,7 @@ export default function WorkOrders() {
                     value={`${sortField}-${sortDirection}`}
                     onChange={(e) => {
                       const [field, direction] = e.target.value.split("-") as [
-                        "date" | "workOrderId" | "priority",
+                        "date" | "workOrderNumber" | "priority",
                         "asc" | "desc",
                       ];
                       setSortField(field);
@@ -1887,16 +1603,16 @@ export default function WorkOrders() {
                     className="mt-2 h-10 w-full rounded-lg border border-[#cbd3df] bg-white px-3 text-sm font-semibold text-[#141827] outline-none transition focus:border-[#070b45] focus:ring-2 focus:ring-[#070b45]/10"
                   >
                     <option value="date-asc">
-                      {"Date - Ascending"}
+                      {"Date Created - Ascending"}
                     </option>
                     <option value="date-desc">
-                      {"Date - Descending"}
+                      {"Date Created - Descending"}
                     </option>
-                    <option value="workOrderId-asc">
-                      {"Work Order ID - Ascending"}
+                    <option value="workOrderNumber-asc">
+                      {"Work Order No. - Ascending"}
                     </option>
-                    <option value="workOrderId-desc">
-                      {"Work Order ID - Descending"}
+                    <option value="workOrderNumber-desc">
+                      {"Work Order No. - Descending"}
                     </option>
                     <option value="priority-desc">{"Priority - High to Low"}</option>
                     <option value="priority-asc">{"Priority - Low to High"}</option>
@@ -1934,7 +1650,11 @@ export default function WorkOrders() {
                 key: "workOrder",
                 header: "Work Order NO.",
                 width: "11%",
-                render: (task) => task.workOrderNumber ?? "N/A",
+                render: (task) => task.workOrderNumber ? (
+                  <span title={task.workOrderNumber} aria-label={`Work order number ${task.workOrderNumber}`}>
+                    {formatWorkOrderNumberForDisplay(task.workOrderNumber)}
+                  </span>
+                ) : "N/A",
               },
               {
                 key: "plate no",
@@ -2003,7 +1723,7 @@ export default function WorkOrders() {
               },
             ]}
           />
-          {activeTasks.length > 0 ? (
+          {activeTasks.length > workOrdersPerPage ? (
             <div className="px-6">
               <Pagination
                 page={activePage}
@@ -2023,7 +1743,6 @@ export default function WorkOrders() {
       ) : (
         <div
           ref={detailRef}
-          className={detailViewClasses}
         >
           {/* Back Button */}
           <button
@@ -2034,37 +1753,45 @@ export default function WorkOrders() {
             className={backButtonClasses}
           >
             <ChevronLeft size={16} />
-            Back to Assigned Orders
+            {isMechanic ? "Back to Assigned Orders" : "Back to Work Orders"}
           </button>
 
-          {!isMechanic && (
-            <div className="mb-6 flex flex-wrap justify-end gap-3">
-              {isAdmin && selectedTask.status !== MaintenanceStatus.CANCELLED && (
-                <ActionButton
-                  onClick={() => void handleMaintenanceLogCancellation(selectedTask)}
-                  variant="secondary"
-                  disabled={cancellingTaskId === selectedTask.id}
-                >
-                  {cancellingTaskId === selectedTask.id ? "Cancelling…" : "Cancel Maintenance Log"}
-                </ActionButton>
-              )}
-              <ActionButton
-                onClick={exportPdf}
-                variant="primary"
-              >
-                <FileDown size={18} />
-                Export to PDF
-              </ActionButton>
-            </div>
-          )}
-
-          <div className="mb-6 flex flex-wrap items-center gap-3 rounded-xl border border-[#070b45] bg-[#eef2ff] px-4 py-3 text-[#070b45]">
-            <CheckCircle2 className="h-5 w-5" />
-            <span className="text-sm font-bold uppercase tracking-wide">
-              Using Template
-            </span>
-            <span className="text-sm font-semibold">{selectedTask.title}</span>
-          </div>
+          <section className="mb-6" aria-labelledby="work-order-overview-title">
+              <div className="flex flex-col gap-4 border-b border-[var(--color-divider)] pb-5 lg:flex-row lg:items-start lg:justify-between">
+                <div className="min-w-0">
+                  <h1 id="work-order-overview-title" className="break-words text-2xl font-bold text-[var(--color-text-primary)]">
+                    {selectedTask.workOrderNumber ? (
+                      <span title={selectedTask.workOrderNumber}>
+                        {formatWorkOrderNumberForDisplay(selectedTask.workOrderNumber)}
+                      </span>
+                    ) : "Work order number not recorded"}
+                  </h1>
+                  <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+                    {selectedTask.title}
+                  </p>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <MaintenanceStatusBadge status={selectedTask.status} />
+                    <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${selectedTask.priority === MaintenancePriority.HIGH ? "bg-rose-100 text-rose-800" : selectedTask.priority === MaintenancePriority.LOW ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
+                      {maintenancePriorityLabels[selectedTask.priority ?? MaintenancePriority.MEDIUM]} priority
+                    </span>
+                  </div>
+                </div>
+                {!isMechanic && <div className="flex shrink-0 flex-wrap gap-2">
+                  {isAdmin && selectedTask.status !== MaintenanceStatus.CANCELLED && (
+                    <ActionButton
+                      onClick={() => void handleMaintenanceLogCancellation(selectedTask)}
+                      variant="secondary"
+                      disabled={cancellingTaskId === selectedTask.id}
+                    >
+                      {cancellingTaskId === selectedTask.id ? "Cancelling…" : "Cancel Work Order"}
+                    </ActionButton>
+                  )}
+                  <ActionButton onClick={exportPdf} variant="primary">
+                    <FileDown size={18} /> Export to PDF
+                  </ActionButton>
+                </div>}
+              </div>
+          </section>
 
           {selectedTask.repairReferral && (
             <section
@@ -2194,7 +1921,6 @@ export default function WorkOrders() {
           {(!isMechanic || workOrderStep === 1) && (
             <>
               {renderScheduleDetails(selectedTask)}
-              {renderAiRecommendations()}
             </>
           )}
 
@@ -2219,19 +1945,18 @@ export default function WorkOrders() {
           {selectedTask && (!isMechanic || workOrderStep === 1) && (
             <>
               <div
-                className={`mb-4 overflow-hidden rounded-xl px-6 py-4 ${
-                  !canMechanicStartTask
-                    ? "border border-amber-500/30 bg-amber-500/10"
-                    : !currentExecution.done
-                    ? "border border-[var(--color-brand-primary)]/20 bg-[var(--color-brand-primary)]/10"
-                    : "border border-[var(--color-status-success)]/30 bg-[var(--color-status-success)]/10"
-                }`}
+                className="mb-4 overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-5 py-4 shadow-sm sm:px-6"
               >
                 <h3 className="text-lg font-bold text-[var(--color-text-primary)]">
-                  <div className="flex items-center">
-                    <span>Execution Checklist</span>
-                    <span
-                      className={`ml-3 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                    <span className="flex items-center gap-2.5">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--color-brand-primary)]/10 text-[var(--color-brand-primary)]">
+                        <Wrench size={16} aria-hidden="true" />
+                      </span>
+                      <span>Execution Checklist</span>
+                    </span>
+                    {isMechanic && <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
                         !canMechanicStartTask
                           ? "border border-amber-500/30 bg-amber-500/10 text-amber-700"
                           : !currentExecution.done
@@ -2240,26 +1965,30 @@ export default function WorkOrders() {
                       }`}
                     >
                       {!canMechanicStartTask
-                        ? "Locked"
-                        : !currentExecution.done
-                          ? "Enabled"
-                          : "Completed"}
-                    </span>
+                          ? "Locked"
+                          : !currentExecution.done
+                            ? "In progress"
+                            : "Completed"}
+                    </span>}
                   </div>
                 </h3>
-                <p className="text-sm text-[var(--color-text-secondary)]">
-                  {canMechanicStartTask
-                    ? "Mechanics must select Checked, Changed, or Not Checked for each execution item before completing execution."
-                    : "This checklist is read-only until the schedule reaches its active stage."}
+                <p className="mt-2 pl-10 text-sm leading-relaxed text-[var(--color-text-secondary)]">
+                  {!isMechanic
+                    ? "Recorded mechanic selections, notes, parts, and costs for this work order."
+                    : canMechanicStartTask
+                      ? "Select Checked, Changed, or Not Checked for each execution item before completing execution."
+                      : "This checklist is read-only until the schedule reaches its active stage."}
                 </p>
               </div>
 
                   <div className={executionTableClasses}>
-                    <div className={tableHeaderClasses}>
-                      <div>Execution Item</div>
+                  <div className={isMechanic ? tableHeaderClasses : "grid grid-cols-[minmax(12rem,1fr)_minmax(10rem,1.1fr)_88px] items-center gap-2 border-b border-[var(--color-divider)] bg-[var(--color-card-bg)] px-3 py-2.5 text-sm font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]"}>
+                    <div>Execution Item</div>
+                    {isMechanic && <>
                       <div className="text-center">Checked</div>
                       <div className="text-center">Changed</div>
                       <div className="text-center">Not Checked</div>
+                    </>}
                       <div>Note</div>
                       <div className="text-center">Status</div>
                     </div>
@@ -2267,7 +1996,7 @@ export default function WorkOrders() {
                       {currentExecution.items.map((item) => (
                         <div
                           key={item.id}
-                          className={`grid grid-cols-[minmax(12rem,1fr)_64px_64px_88px_minmax(10rem,1.1fr)_88px] items-center gap-2 px-3 py-2.5 transition-colors duration-200 ${
+                          className={`grid ${isMechanic ? "grid-cols-[minmax(12rem,1fr)_64px_64px_88px_minmax(10rem,1.1fr)_88px]" : "grid-cols-[minmax(12rem,1fr)_minmax(10rem,1.1fr)_88px]"} items-center gap-2 px-3 py-3 transition-colors duration-200 ${
                             item.status === "notChecked"
                               ? "bg-amber-500/10"
                               : item.status === "changed"
@@ -2277,22 +2006,11 @@ export default function WorkOrders() {
                                   : "hover:bg-[var(--color-card-bg-hover)]"
                           }`}
                         >
-                          <div className="text-sm font-medium text-[var(--color-text-primary)]">
+                          <div className="text-base font-medium text-[var(--color-text-primary)]">
                             <div>{item.text}</div>
-                            {(() => {
-                              const recStep = aiRec?.checklist?.find(
-                                (c) => c.title.toLowerCase().trim() === item.text.toLowerCase().trim()
-                              );
-                              if (!recStep?.description) return null;
-                              return (
-                                <div className="mt-1 flex items-start gap-1 text-[11px] font-normal text-[var(--color-text-secondary)]">
-                                  <Sparkles className="mt-0.5 h-3 w-3 shrink-0 text-blue-400" />
-                                  <span>{recStep.description}</span>
-                                </div>
-                              );
-                            })()}
                           </div>
 
+                          {isMechanic && <>
                           <div className="flex justify-center">
                             <button
                               disabled={!canModifySelectedTask || currentExecution.done || !canMechanicStartTask}
@@ -2358,22 +2076,21 @@ export default function WorkOrders() {
                               )}
                             </button>
                           </div>
+                          </>}
 
                           <div>
-                            <input
-                              type="text"
-                              value={item.note}
-                              disabled={!canModifySelectedTask || currentExecution.done || !canMechanicStartTask}
-                              onChange={(e) =>
-                                updateExecutionItemNote(
-                                  selectedTask.id,
-                                  item.id,
-                                  e.target.value,
-                                )
-                              }
-                              placeholder="Add note"
-                              className={`w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-1.5 text-sm outline-none transition-colors focus:border-[var(--color-brand-primary)] focus:bg-[var(--color-input-bg-hover)] text-[var(--color-text-primary)] ${!canModifySelectedTask || currentExecution.done || !canMechanicStartTask ? "opacity-70" : ""}`}
-                            />
+                            {isMechanic ? (
+                              <input
+                                type="text"
+                                value={item.note}
+                                disabled={!canModifySelectedTask || currentExecution.done || !canMechanicStartTask}
+                                onChange={(e) => updateExecutionItemNote(selectedTask.id, item.id, e.target.value)}
+                                placeholder="Add note"
+                                className={`w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-1.5 text-sm outline-none transition-colors focus:border-[var(--color-brand-primary)] focus:bg-[var(--color-input-bg-hover)] text-[var(--color-text-primary)] ${!canModifySelectedTask || currentExecution.done || !canMechanicStartTask ? "opacity-70" : ""}`}
+                              />
+                            ) : (
+                              <p className="text-base leading-6 text-[var(--color-text-secondary)]">{item.note || "No note recorded"}</p>
+                            )}
                           </div>
 
                           <div className="flex justify-center">
@@ -2463,13 +2180,13 @@ export default function WorkOrders() {
                   Parts Used, Cost, and Photos
                 </h3>
                 <p className="text-sm text-[var(--color-text-secondary)]">
-                  Labor, materials, uploads, and supporting documentation for this work order.
+                  {isMechanic ? "Review labor, materials, uploads, and supporting documentation." : "Recorded parts, quantities, unit prices, line totals, and supporting files."}
                 </p>
               </div>
 
               <div className="divide-y divide-[var(--color-divider)]">
                 {currentExecution.items.filter((item) => item.status === "changed").map((item) => (
-                  <div key={item.id} className="grid gap-4 px-6 py-4 lg:grid-cols-[1.2fr_1fr_160px_1.2fr]">
+                  <div key={item.id} className="grid gap-4 px-6 py-4 lg:grid-cols-[1.2fr_1fr_100px_160px_1.2fr]">
                     <div>
                       <p className="text-sm font-semibold text-[var(--color-text-primary)]">
                         {item.text}
@@ -2482,64 +2199,79 @@ export default function WorkOrders() {
                       <label className="block text-xs font-semibold text-[var(--color-text-secondary)]">
                         Parts Used
                       </label>
-                      <input
-                        type="text"
-                        list={partsSuggestionsId}
-                        value={item.partsUsed || ""}
-                        disabled={!canModifySelectedTask}
-                        onChange={(event) =>
-                          updateExecutionItemField(
-                            selectedTask.id,
-                            item.id,
-                            "partsUsed",
-                            event.target.value,
-                          )
-                        }
-                        placeholder="Part(s) used"
-                        className={`mt-1 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] ${!canModifySelectedTask ? "cursor-not-allowed opacity-70" : ""}`}
-                      />
-                      <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
-                        Suggestions come from prior work orders; new part names are allowed.
-                      </p>
+                      {isMechanic ? (
+                        <>
+                          <input
+                            type="text"
+                            list={partsSuggestionsId}
+                            value={item.partsUsed || ""}
+                            disabled={!canModifySelectedTask}
+                            onChange={(event) => updateExecutionItemField(selectedTask.id, item.id, "partsUsed", event.target.value)}
+                            placeholder="Part(s) used"
+                            className="mt-1 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-70"
+                          />
+                          <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Suggestions come from prior work orders; new part names are allowed.</p>
+                        </>
+                      ) : (
+                        <p className="mt-1 text-sm font-medium text-[var(--color-text-primary)]">{item.partsUsed?.trim() || "Not recorded"}</p>
+                      )}
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-[var(--color-text-secondary)]">
-                        Material Cost
+                        Quantity
                       </label>
-                      <input
-                        type="text"
-                        value={item.partsCost || ""}
-                        disabled={!canModifySelectedTask}
-                        onChange={(event) =>
-                          updateExecutionItemField(
-                            selectedTask.id,
-                            item.id,
-                            "partsCost",
-                            event.target.value,
-                          )
-                        }
-                        placeholder="0.00"
-                        className={`mt-1 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] ${!canModifySelectedTask ? "cursor-not-allowed opacity-70" : ""}`}
-                      />
+                      {isMechanic ? (
+                        <input
+                          type="number"
+                          min="0.01"
+                          step="any"
+                          inputMode="decimal"
+                          value={item.quantity || "1"}
+                          disabled={!canModifySelectedTask}
+                          onChange={(event) => updateExecutionItemField(selectedTask.id, item.id, "quantity", event.target.value)}
+                          className="mt-1 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-70"
+                        />
+                      ) : (
+                        <p className="mt-1 text-sm font-medium tabular-nums text-[var(--color-text-primary)]">{getItemQuantity(item) || "Not recorded"}</p>
+                      )}
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[var(--color-text-secondary)]">
+                        Unit price
+                      </label>
+                      {isMechanic ? (
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          inputMode="decimal"
+                          value={item.partsCost || ""}
+                          disabled={!canModifySelectedTask}
+                          onChange={(event) => updateExecutionItemField(selectedTask.id, item.id, "partsCost", event.target.value)}
+                          placeholder="0.00"
+                          className="mt-1 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-70"
+                        />
+                      ) : (
+                        <p className="mt-1 text-sm font-medium tabular-nums text-[var(--color-text-primary)]">{formatCurrency(parseCostValue(item.partsCost))}</p>
+                      )}
+                      <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
+                        Line total: {formatCurrency(getItemLineTotal(item))}
+                      </p>
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-[var(--color-text-secondary)]">
                         Photos / Attachments
                       </label>
-                      <input
-                        type="file"
-                        accept="image/*,video/mp4,application/pdf,text/plain"
-                        multiple
-                        disabled={!canModifySelectedTask}
-                        onChange={(event) =>
-                          updateExecutionItemAttachments(
-                            selectedTask.id,
-                            item.id,
-                            event.target.files,
-                          )
-                        }
-                        className={`mt-1 w-full text-xs text-[var(--color-text-secondary)] ${!canModifySelectedTask ? "cursor-not-allowed opacity-60" : ""}`}
-                      />
+                      {isMechanic && (
+                        <input
+                          type="file"
+                          accept="image/*,video/mp4,application/pdf,text/plain"
+                          multiple
+                          disabled={!canModifySelectedTask}
+                          onChange={(event) => updateExecutionItemAttachments(selectedTask.id, item.id, event.target.files)}
+                          className="mt-1 w-full text-xs text-[var(--color-text-secondary)] disabled:cursor-not-allowed disabled:opacity-60"
+                        />
+                      )}
                       {item.attachments?.some((attachment) => !attachment.storageName) ? (
                         <p className="mt-2 text-xs text-amber-800">
                           Older records saved only the filename. The assigned mechanic can select the original file again with the same filename to restore viewing.
@@ -2585,13 +2317,21 @@ export default function WorkOrders() {
                 ))}
               </div>
 
-              <div className="grid gap-3 border-t border-[var(--color-divider)] bg-[var(--color-input-bg)] px-6 py-4 md:grid-cols-2">
+              <div className="grid gap-3 border-t border-[var(--color-divider)] bg-[var(--color-input-bg)] px-6 py-4 md:grid-cols-3">
                 <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4">
                   <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
-                    Material Cost
+                    Material subtotal
                   </p>
                   <p className="mt-2 text-lg font-bold text-[var(--color-text-primary)]">
                     {formatCurrency(materialCostTotal)}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                    Labor
+                  </p>
+                  <p className="mt-2 text-lg font-bold text-[var(--color-text-primary)]">
+                    {formatCurrency(laborCost)}
                   </p>
                 </div>
                 <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4">
@@ -2610,17 +2350,18 @@ export default function WorkOrders() {
           {(!isMechanic || workOrderStep === 3) && (
             <>
           <div
-            className={`mb-4 rounded-xl px-6 py-4 ${
-              currentExecution.done
-                ? "border border-emerald-500/30 bg-emerald-500/10"
-                : "border border-amber-500/30 bg-amber-500/10"
-            }`}
+            className="mb-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-5 py-4 shadow-sm sm:px-6"
           >
             <h3 className="text-lg font-bold text-[var(--color-text-primary)]">
-              <div className="flex items-center">
-                <span>Inspection Checklist</span>
-                <span
-                  className={`ml-3 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold ${
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <span className="flex items-center gap-2.5">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--color-status-success)]/10 text-[var(--color-status-success)]">
+                    <CheckCircle2 size={17} aria-hidden="true" />
+                  </span>
+                  <span>Inspection Checklist</span>
+                </span>
+                {isMechanic && <span
+                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
                     !canMechanicStartTask
                       ? "border border-amber-500/30 bg-amber-500/10 text-amber-700"
                       : currentExecution.done
@@ -2629,30 +2370,30 @@ export default function WorkOrders() {
                   }`}
                 >
                   {!canMechanicStartTask
-                    ? "Locked"
-                    : !isMechanic
-                      ? "Review"
+                      ? "Locked"
                       : currentExecution.done
-                      ? "Enabled"
-                      : "Disabled"}
-                </span>
+                    ? "Ready"
+                    : "Waiting for execution"}
+                </span>}
               </div>
             </h3>
-            <p className="text-sm text-[var(--color-text-secondary)]">
+            <p className="mt-2 pl-10 text-sm leading-relaxed text-[var(--color-text-secondary)]">
               {!isMechanic
-                ? "Review inspection results and remarks in read-only mode."
+                ? "Recorded inspection results, item notes, and mechanic remarks."
                 : canMechanicStartTask
                 ? "Complete the inspection for each item after execution is finished."
                 : "This checklist is read-only until the schedule reaches its active stage."}
             </p>
           </div>
           <div
-            className={`overflow-auto overscroll-contain rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] lg:max-h-[min(40rem,calc(100vh-12rem))] ${isMechanic && (!currentExecution.done || !canMechanicStartTask) ? "opacity-60 pointer-events-none" : ""}`}
+            className={`w-full overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] ${isMechanic && (!currentExecution.done || !canMechanicStartTask) ? "opacity-60 pointer-events-none" : ""}`}
           >
-            <div className={checklistHeaderClasses}>
+            <div className={isMechanic ? checklistHeaderClasses : "grid grid-cols-[minmax(12rem,1fr)_minmax(10rem,1fr)_88px] items-center gap-2 border-b border-[var(--color-divider)] bg-[var(--color-card-bg)] px-3 py-2.5 text-sm font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]"}>
               <div>{"Checklist Item"}</div>
-              <div className="text-center">{"Pass"}</div>
-              <div className="text-center">{"Fail"}</div>
+              {isMechanic && <>
+                <div className="text-center">{"Pass"}</div>
+                <div className="text-center">{"Fail"}</div>
+              </>}
               <div>{"Note"}</div>
               <div className="text-center">{"Status"}</div>
             </div>
@@ -2665,16 +2406,17 @@ export default function WorkOrders() {
                 return (
                 <div
                   key={item.id}
-                  className={`grid grid-cols-[minmax(12rem,1fr)_64px_64px_minmax(10rem,1fr)_88px] items-center gap-2 px-3 py-2.5 transition-colors duration-200 ${
+                  className={`grid ${isMechanic ? "grid-cols-[minmax(12rem,1fr)_64px_64px_minmax(10rem,1fr)_88px]" : "grid-cols-[minmax(12rem,1fr)_minmax(10rem,1fr)_88px]"} items-center gap-2 px-3 py-3 transition-colors duration-200 ${
                     item.status === "fail"
                       ? "bg-rose-500/10"
                       : "hover:bg-[var(--color-card-bg)]/80"
                   }`}
                 >
-                  <div className="text-sm font-medium text-[var(--color-text-primary)]">
+                  <div className="text-base font-medium text-[var(--color-text-primary)]">
                     {item.text}
                   </div>
 
+                  {isMechanic && <>
                   <div className="flex justify-center">
                     <button
                       onClick={() => handleStatusChange(item.id, "pass")}
@@ -2706,22 +2448,21 @@ export default function WorkOrders() {
                       )}
                     </button>
                   </div>
+                  </>}
 
                   <div className="flex flex-col gap-1">
-                    <input
-                      type="text"
-                      value={displayNote}
-                      disabled={!canModifySelectedTask}
-                      onChange={(e) =>
-                        handleNoteChange(item.id, e.target.value)
-                      }
-                      placeholder="Add inspection note"
-                      className={`w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-1.5 text-sm outline-none transition-colors focus:border-[var(--color-brand-primary)] focus:bg-[var(--color-input-bg-hover)] ${
-                        item.status === "fail"
-                          ? "text-rose-700 placeholder:text-rose-500/60"
-                          : "text-[var(--color-text-primary)]"
-                      } ${!canModifySelectedTask ? "cursor-not-allowed opacity-50" : ""}`}
-                    />
+                    {isMechanic ? (
+                      <input
+                        type="text"
+                        value={displayNote}
+                        disabled={!canModifySelectedTask}
+                        onChange={(e) => handleNoteChange(item.id, e.target.value)}
+                        placeholder="Add inspection note"
+                        className={`w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-1.5 text-sm outline-none transition-colors focus:border-[var(--color-brand-primary)] focus:bg-[var(--color-input-bg-hover)] ${item.status === "fail" ? "text-rose-700 placeholder:text-rose-500/60" : "text-[var(--color-text-primary)]"} ${!canModifySelectedTask ? "cursor-not-allowed opacity-50" : ""}`}
+                      />
+                    ) : (
+                      <p className="text-base leading-6 text-[var(--color-text-secondary)]">{displayNote || "No note recorded"}</p>
+                    )}
                     {item.status === "fail" && (
                       <span className="text-xs font-semibold text-rose-700">
                         ⚠️ Recommended for repair
@@ -2757,19 +2498,19 @@ export default function WorkOrders() {
               <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
                 Inspector Remarks
               </label>
-              <textarea
-                value={currentExecution.remarks || ""}
-                disabled={!canModifySelectedTask}
-                onChange={(event) =>
-                  updateExecutionField(
-                    selectedTask.id,
-                    "remarks",
-                    event.target.value,
-                  )
-                }
-                placeholder="Add inspection remarks"
-                className={`mt-2 min-h-24 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] ${!canModifySelectedTask ? "cursor-not-allowed opacity-70" : ""}`}
-              />
+              {isMechanic ? (
+                <textarea
+                  value={currentExecution.remarks || ""}
+                  disabled={!canModifySelectedTask}
+                  onChange={(event) => updateExecutionField(selectedTask.id, "remarks", event.target.value)}
+                  placeholder="Add inspection remarks"
+                  className={`mt-2 min-h-24 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] ${!canModifySelectedTask ? "cursor-not-allowed opacity-70" : ""}`}
+                />
+              ) : (
+                <p className="mt-2 min-h-24 whitespace-pre-wrap rounded-lg bg-[var(--color-input-bg)] px-3 py-2 text-sm leading-5 text-[var(--color-text-secondary)]">
+                  {currentExecution.remarks || "No inspector remarks recorded."}
+                </p>
+              )}
             </div>
             <div className="space-y-3">
               <div>

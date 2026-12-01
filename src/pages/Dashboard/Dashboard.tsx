@@ -16,12 +16,13 @@ import MaintenanceStatusBadge from "../../components/ui/MaintenanceStatusBadge";
 import KpiCard from "../../components/ui/KpiCard";
 import { getVmmsDashboardData, type VmmsDashboardData } from "../../lib/api/dashboardService";
 import { getFuelAnomalies, type FuelAnomalyRecord } from "../../lib/api/fuelService";
+import { getMaintenancePredictions } from "../../lib/api/vmmsApi";
 import { useAuthStore } from "../../store/authStore";
 import {
   MaintenanceStatus,
   maintenanceStatusLabels,
 } from "../../types/maintenance";
-import { canEditWorkOrderPriority, isMechanicRole } from "../../lib/utils/permissions";
+import { canEditWorkOrderPriority, canManageSchedules, isMechanicRole } from "../../lib/utils/permissions";
 import {
   buildModel,
   formatPhp,
@@ -119,9 +120,11 @@ export default function Dashboard() {
   const currentUser = useAuthStore((state) => state.currentUser);
   const isMechanic = isMechanicRole(currentUser);
   const canSeeOpsPanels = canEditWorkOrderPriority(currentUser);
+  const canViewSchedulePredictions = canManageSchedules(currentUser);
 
   const [data, setData] = useState<VmmsDashboardData>(EMPTY_DATA);
   const [fuelAnomalies, setFuelAnomalies] = useState<FuelAnomalyRecord[]>([]);
+  const [schedulePredictions, setSchedulePredictions] = useState<Awaited<ReturnType<typeof getMaintenancePredictions>>>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -152,12 +155,19 @@ export default function Dashboard() {
       else setRefreshing(true);
       setError(null);
       try {
-        const [dashboardData, anomalyRows] = await Promise.all([
+        const [dashboardData, anomalyRows, predictions] = await Promise.all([
           getVmmsDashboardData(),
           canSeeOpsPanels ? getFuelAnomalies() : Promise.resolve([]),
+          canViewSchedulePredictions
+            ? getMaintenancePredictions().catch((predictionError) => {
+                console.warn("Unable to load projected maintenance dates for dashboard", predictionError);
+                return [];
+              })
+            : Promise.resolve([]),
         ]);
         setData(dashboardData);
         setFuelAnomalies(anomalyRows);
+        setSchedulePredictions(predictions);
         hasLoadedOnce.current = true;
         setLastUpdated(new Date());
       } catch (loadError) {
@@ -172,7 +182,7 @@ export default function Dashboard() {
         setRefreshing(false);
       }
     },
-    [canSeeOpsPanels],
+    [canSeeOpsPanels, canViewSchedulePredictions],
   );
 
   useEffect(() => {
@@ -202,6 +212,26 @@ export default function Dashboard() {
       }),
     [canSeeOpsPanels, data, filters, fuelAnomalies, schedules],
   );
+
+  const dueSoonItems = useMemo(() => {
+    const projectedItems: AttentionItem[] = schedulePredictions
+      .filter((prediction) => prediction.daysUntilDue >= 0 && prediction.daysUntilDue <= 7)
+      .filter((prediction) => !model.queues.dueSoon.some((item) => item.id === prediction.scheduleId))
+      .map((prediction) => ({
+        id: prediction.scheduleId,
+        primary: prediction.vehicleId,
+        secondary: prediction.title,
+        status: prediction.status,
+        href: `/maintenance-scheduling?search=${encodeURIComponent(prediction.workOrderNumber)}`,
+        ctaLabel: "Open schedule",
+        meta: prediction.daysUntilDue === 0
+          ? `Estimated due today · ${prediction.remainingKm.toLocaleString("en-PH")} km remaining`
+          : `Estimated due in ${prediction.daysUntilDue} days · ${prediction.remainingKm.toLocaleString("en-PH")} km remaining`,
+      }));
+
+    return [...model.queues.dueSoon, ...projectedItems]
+      .slice(0, 5);
+  }, [model.queues.dueSoon, schedulePredictions]);
 
   const dueQueue = useMemo(
     () =>
@@ -239,7 +269,7 @@ export default function Dashboard() {
           value: model.current.openFuelAnomalies,
           icon: AlertTriangle,
           color: "#b91c1c",
-          path: "/fuel-management",
+          path: "/fuel-management?period=all&view=anomaly-detection",
           hint: `${model.current.openFuelAnomalyVehicles} vehicle(s) affected`,
         }]
       : []),
@@ -400,7 +430,7 @@ export default function Dashboard() {
           <QueueList items={dueQueue} emptyText="No work orders are currently due." onNavigate={navigate} />
         </Panel>
         <Panel title="Due soon (next 7 days)" subtitle="Upcoming items with computable due/reference dates">
-          <QueueList items={model.queues.dueSoon} emptyText="No upcoming work orders detected in the next 7 days." onNavigate={navigate} />
+          <QueueList items={dueSoonItems} emptyText="No upcoming work orders detected in the next 7 days." onNavigate={navigate} />
         </Panel>
         <Panel title="Awaiting review" subtitle="Completed by mechanic and waiting for review (DONE)">
           <QueueList items={model.queues.awaitingReview} emptyText="No work orders are awaiting review." onNavigate={navigate} />
@@ -491,17 +521,17 @@ export default function Dashboard() {
             <thead className="bg-[#070b45] text-xs uppercase text-white">
               <tr>
                 {["Work Order", "Vehicle / Assignee", "Recorded Date", "Status"].map((heading) => (
-                  <th key={heading} className="px-4 py-3">{heading}</th>
+                  <th key={heading} className="px-3 py-2">{heading}</th>
                 ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--color-divider)]">
               {model.recentWorkOrders.map((item) => (
                 <tr key={item.id} className="hover:bg-[var(--color-input-bg)]">
-                  <td className="px-4 py-3 font-bold text-[var(--color-text-primary)]">{item.primary}</td>
-                  <td className="px-4 py-3 text-[var(--color-text-primary)]">{item.secondary}</td>
-                  <td className="px-4 py-3 text-[var(--color-text-secondary)]">{item.meta ?? "—"}</td>
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-2 font-bold text-[var(--color-text-primary)]">{item.primary}</td>
+                  <td className="px-3 py-2 text-[var(--color-text-primary)]">{item.secondary}</td>
+                  <td className="px-3 py-2 text-[var(--color-text-secondary)]">{item.meta ?? "—"}</td>
+                  <td className="px-3 py-2">
                     {item.status && (Object.values(MaintenanceStatus) as string[]).includes(item.status) ? (
                       <MaintenanceStatusBadge status={item.status as MaintenanceStatus} />
                     ) : (

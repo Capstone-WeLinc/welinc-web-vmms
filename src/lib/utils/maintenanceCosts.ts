@@ -46,7 +46,10 @@ const readPartDetails = (task: MaintenanceTask) => {
 export const getTaskExecutionCost = (task: MaintenanceTask) => {
   const legacyCost = readExecutionItems(task).reduce((total, item) => {
     if (!item || typeof item !== "object" || Array.isArray(item)) return total;
-    return total + parseCostValue((item as Record<string, unknown>).partsCost);
+    const detail = item as Record<string, unknown>;
+    const unitPrice = parseCostValue(detail.partsCost);
+    const quantity = parseCostValue(detail.quantity) || 1;
+    return total + Math.round((unitPrice * quantity + Number.EPSILON) * 100) / 100;
   }, 0);
   if (legacyCost > 0) return legacyCost;
 
@@ -54,7 +57,9 @@ export const getTaskExecutionCost = (task: MaintenanceTask) => {
     if (!item || typeof item !== "object" || Array.isArray(item)) return total;
     const details = item as Record<string, unknown>;
     if (typeof details.partsUsed !== "string" || !details.partsUsed.trim()) return total;
-    return total + parseCostValue(details.materialCost);
+    const unitPrice = parseCostValue(details.materialCost);
+    const quantity = parseCostValue(details.quantity) || 1;
+    return total + Math.round((unitPrice * quantity + Number.EPSILON) * 100) / 100;
   }, 0);
 };
 

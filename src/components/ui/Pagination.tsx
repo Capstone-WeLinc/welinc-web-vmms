@@ -17,6 +17,8 @@ export const Pagination = ({
   onPageChange,
   onPageSizeChange,
 }: PaginationProps) => {
+  if (totalPages <= 1 || totalItems <= pageSize) return null;
+
   const pages: Array<number | "start-ellipsis" | "end-ellipsis"> = (() => {
     if (totalPages <= 6) {
       return Array.from({ length: totalPages }, (_, index) => index + 1);

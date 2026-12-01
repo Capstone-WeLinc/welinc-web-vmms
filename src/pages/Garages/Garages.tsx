@@ -14,6 +14,7 @@ import {
   StatusBadge,
   ActionMenu,
   ToastNotification,
+  Pagination,
 } from "../../components/ui";
 import type { DataTableColumn } from "../../components/ui";
 import { Modal, FormInput } from "../../components/ui";
@@ -25,6 +26,8 @@ export default function Garages() {
   const [garages, setGarages] = useState<GarageFullRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [showModal, setShowModal] = useState(false);
   const [modalMode, setModalMode] = useState<"create" | "edit">("create");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -141,6 +144,9 @@ export default function Garages() {
   const filtered = garages.filter((g) =>
     g.name.toLowerCase().includes(search.toLowerCase()),
   );
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const pageRows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   const columns: DataTableColumn<GarageFullRecord>[] = [
     {
@@ -205,7 +211,7 @@ export default function Garages() {
           <SearchInput
             placeholder="Search garages by name…"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
             className="max-w-sm"
           />
         </div>
@@ -215,11 +221,14 @@ export default function Garages() {
         ) : (
           <DataTable<GarageFullRecord>
             columns={columns}
-            data={filtered}
+            data={pageRows}
             getRowKey={(g) => g.id}
             emptyMessage="No garages found."
           />
         )}
+        {!loading && filtered.length > pageSize && <div className="border-t border-[#dde4ef] px-5">
+          <Pagination page={currentPage} totalPages={totalPages} totalItems={filtered.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
+        </div>}
       </div>
 
       {/* Create / Edit Modal */}
