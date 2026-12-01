@@ -461,7 +461,6 @@ export default function WorkOrders() {
     1,
     Math.ceil(activeTasks.length / workOrdersPerPage),
   );
-  const awaitingWorkOrderReviewCount = tasks.filter((task) => isDoneStatus(task.status)).length;
   const activePage = Math.min(currentPage, totalPages);
   const paginatedTasks = activeTasks.slice(
     (activePage - 1) * workOrdersPerPage,
@@ -1534,14 +1533,6 @@ export default function WorkOrders() {
       />
 
       <MaintenanceStatusLegend />
-      {!selectedTask && (isAdmin || currentUser?.role === "OPERATIONS") && (
-        <div className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-3">
-          <span className="inline-flex min-w-8 items-center justify-center rounded-full bg-emerald-50 px-2.5 py-1 text-sm font-bold tabular-nums text-emerald-800">
-            {awaitingWorkOrderReviewCount}
-          </span>
-          <span className="text-sm font-medium text-[var(--color-text-secondary)]">Completed work orders awaiting review</span>
-        </div>
-      )}
 
       {!selectedTask ? (
         <section className="overflow-visible">
