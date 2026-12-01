@@ -157,6 +157,7 @@ export default function MaintenanceReports() {
   const [scheduledReportsError, setScheduledReportsError] = useState<string | null>(null);
   const [scheduledReportsReload, setScheduledReportsReload] = useState(0);
   const [scheduledReportsVisibleCount, setScheduledReportsVisibleCount] = useState(10);
+  const [scheduledReportsOpen, setScheduledReportsOpen] = useState(false);
 
   const selectedDateRange = useMemo(
     () => getManilaReportDateRange(timeFilter, customDateFrom, customDateTo),
@@ -783,22 +784,35 @@ export default function MaintenanceReports() {
         </>
       )}
       <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]" aria-labelledby="scheduled-report-history-title">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-divider)] px-5 py-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
           <div>
             <h2 id="scheduled-report-history-title" className="text-base font-bold text-[var(--color-text-primary)]">Scheduled report history</h2>
-            <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Daily operations and monthly cost snapshots, generated at 7:00 AM Manila time.</p>
+            <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+              {scheduledReports.length > 0 ? `${scheduledReports.length} saved reports · Latest: ${scheduledReports[0].periodKey}` : "Daily operations and monthly cost snapshots, generated at 7:00 AM Manila time."}
+            </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setScheduledReportsReload((value) => value + 1)}
-            disabled={scheduledReportsLoading}
-            className="inline-flex items-center gap-2 rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-semibold text-[var(--color-text-primary)] hover:bg-[var(--color-input-bg)] disabled:opacity-50"
-          >
-            <RefreshCw size={15} className={scheduledReportsLoading ? "animate-spin" : ""} aria-hidden="true" />
-            Refresh
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-expanded={scheduledReportsOpen}
+              aria-controls="scheduled-report-history-content"
+              onClick={() => setScheduledReportsOpen((open) => !open)}
+              className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-semibold text-[var(--color-text-primary)] hover:bg-[var(--color-input-bg)]"
+            >
+              {scheduledReportsOpen ? "Hide history" : "View history"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setScheduledReportsReload((value) => value + 1)}
+              disabled={scheduledReportsLoading}
+              className="inline-flex items-center gap-2 rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-semibold text-[var(--color-text-primary)] hover:bg-[var(--color-input-bg)] disabled:opacity-50"
+            >
+              <RefreshCw size={15} className={scheduledReportsLoading ? "animate-spin" : ""} aria-hidden="true" />
+              Refresh
+            </button>
+          </div>
         </div>
-        <div className="space-y-3 p-5">
+        {scheduledReportsOpen && <div id="scheduled-report-history-content" className="space-y-3 border-t border-[var(--color-divider)] p-5">
           {scheduledReportsLoading ? <p role="status" className="text-sm text-[var(--color-text-secondary)]">Loading scheduled reports...</p> : null}
           {scheduledReportsError ? <p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{scheduledReportsError}</p> : null}
           {!scheduledReportsLoading && !scheduledReportsError && scheduledReports.length === 0 ? (
@@ -846,7 +860,7 @@ export default function MaintenanceReports() {
               </div>
             </div>
           ) : null}
-        </div>
+        </div>}
       </section>
 
       {!loading && !dashboardError && !invalidCustomPeriod && (
@@ -930,7 +944,6 @@ export default function MaintenanceReports() {
                   setUpcomingDateTo(value);
                   setUpcomingPage(1);
                 }}
-                onApply={() => setUpcomingFilterOpen(false)}
                 onClear={() => {
                   setUpcomingStatusFilters([]);
                   setUpcomingVehicleFilter("All");
@@ -1017,17 +1030,19 @@ export default function MaintenanceReports() {
               },
             ]}
           />
-          <Pagination
-            page={Math.min(upcomingPage, upcomingTotalPages)}
-            totalPages={upcomingTotalPages}
-            totalItems={filteredUpcoming.length}
-            pageSize={upcomingPageSize}
-            onPageChange={setUpcomingPage}
-            onPageSizeChange={(pageSize) => {
-              setUpcomingPageSize(pageSize);
-              setUpcomingPage(1);
-            }}
-          />
+          {filteredUpcoming.length > upcomingPageSize && (
+            <Pagination
+              page={Math.min(upcomingPage, upcomingTotalPages)}
+              totalPages={upcomingTotalPages}
+              totalItems={filteredUpcoming.length}
+              pageSize={upcomingPageSize}
+              onPageChange={setUpcomingPage}
+              onPageSizeChange={(pageSize) => {
+                setUpcomingPageSize(pageSize);
+                setUpcomingPage(1);
+              }}
+            />
+          )}
         </div>
       </section>
 

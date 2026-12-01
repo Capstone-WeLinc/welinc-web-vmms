@@ -1,6 +1,6 @@
 import type { FuelFillUp } from '../types';
 import { Filter, Droplet, Eye, AlertTriangle, Download, FileSpreadsheet } from 'lucide-react';
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import { exportRowsToCsv, printRowsAsPdf } from '../../../lib/utils/frontendExport';
 import { exportRowsAsXlsx } from '../../../lib/utils/excelExport';
 import ViewFuelLogModal from './ViewFuelLogModal';
@@ -97,9 +97,11 @@ interface FuelLogProps {
   onExport?: (format: 'csv' | 'excel' | 'pdf' | 'print', filters: FuelReportExportFilters) => Promise<boolean>;
   exportDisabled?: boolean;
   onFilteredFillUpsChange?: (fillUps: FuelFillUp[]) => void;
+  initialSearch?: string;
+  initialFuelEntryId?: string;
 }
 
-export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onLogFillUp, stations = [], vehicles = [], onImportComplete, onExport, exportDisabled = false, onFilteredFillUpsChange }: FuelLogProps) {
+export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onLogFillUp, stations = [], vehicles = [], onImportComplete, onExport, exportDisabled = false, onFilteredFillUpsChange, initialSearch = '', initialFuelEntryId }: FuelLogProps) {
   const [search, setSearch] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [vehicleFilter, setVehicleFilter] = useState('All');
@@ -108,9 +110,9 @@ export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onL
   const [isViewOpen, setIsViewOpen] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [selectedViewRecord, setSelectedViewRecord] = useState<FuelFillUp | null>(null);
+  const autoOpenedRecordId = useRef<string | null>(null);
   const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
-
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [voidTargetIds, setVoidTargetIds] = useState<string[]>([]);
   const [voidReason, setVoidReason] = useState('');
@@ -149,6 +151,23 @@ export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onL
   const totalPages = Math.ceil(filteredFillUps.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const paginatedFillUps = filteredFillUps.slice(startIndex, startIndex + itemsPerPage);
+
+  useEffect(() => {
+    setSearch(initialSearch);
+    setVehicleFilter('All');
+    setStationFilter('');
+    setCurrentPage(1);
+    setSelectedIds([]);
+  }, [initialSearch]);
+
+  useEffect(() => {
+    if (!initialFuelEntryId || autoOpenedRecordId.current === initialFuelEntryId) return;
+    const record = fillUps.find((entry) => entry.id === initialFuelEntryId);
+    if (!record) return;
+    autoOpenedRecordId.current = initialFuelEntryId;
+    setSelectedViewRecord(record);
+    setIsViewOpen(true);
+  }, [fillUps, initialFuelEntryId]);
 
   const openVoidConfirmation = (ids: string[]) => {
     setVoidTargetIds(ids);
@@ -287,18 +306,6 @@ export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onL
             }}
           />
 
-          {/* Date Filter */}
-          <InputField
-            id="fuelDateFilter"
-            label="Date"
-            type="date"
-            value={dateFilter}
-            onChange={(e) => {
-              resetPagination();
-              setDateFilter(e.target.value);
-            }}
-          />
-
           {/* Station Filter */}
           <InputField
             id="fuelStationFilter"
@@ -308,6 +315,17 @@ export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onL
             onChange={(e) => {
               resetPagination();
               setStationFilter(e.target.value);
+            }}
+          />
+
+          <InputField
+            id="fuelDateFilter"
+            label="Date"
+            type="date"
+            value={dateFilter}
+            onChange={(e) => {
+              resetPagination();
+              setDateFilter(e.target.value);
             }}
           />
 
@@ -473,17 +491,19 @@ export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onL
       </div>
 
       <div className="pl-1">
-        <Pagination
-          page={Math.min(currentPage, Math.max(1, totalPages))}
-          totalPages={Math.max(1, totalPages)}
-          totalItems={filteredFillUps.length}
-          pageSize={itemsPerPage}
-          onPageChange={setCurrentPage}
-          onPageSizeChange={(pageSize) => {
-            setItemsPerPage(pageSize);
-            setCurrentPage(1);
-          }}
-        />
+        {filteredFillUps.length > itemsPerPage && (
+          <Pagination
+            page={Math.min(currentPage, Math.max(1, totalPages))}
+            totalPages={Math.max(1, totalPages)}
+            totalItems={filteredFillUps.length}
+            pageSize={itemsPerPage}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={(pageSize) => {
+              setItemsPerPage(pageSize);
+              setCurrentPage(1);
+            }}
+          />
+        )}
         <div className="text-xs text-[var(--color-text-secondary)]">
           {filteredFillUps.length !== fillUps.length && (
             <div>

@@ -40,15 +40,15 @@ export type StandardStatus =
   | string;
 
 export const tableShellClasses =
-  "overflow-visible bg-white";
+  "overflow-hidden rounded-xl border border-[#dde4ef] bg-white shadow-sm";
 export const tableClasses =
   "w-full border-collapse text-left text-sm text-[#141827]";
 export const tableHeadClasses =
   "bg-[#070b45] text-white";
 export const tableHeaderCellClasses =
-  "px-2.5 py-2 text-xs font-bold uppercase tracking-wide align-middle";
+  "px-3 py-2 text-xs font-bold uppercase tracking-wide align-middle";
 export const tableCellClasses =
-  "border-b border-[#dde4ef] px-2.5 py-2 align-middle text-sm";
+  "border-b border-[#dde4ef] px-3 py-2 align-middle text-sm";
 export const tableRowClasses =
   "transition-colors hover:bg-[#f8fafc]";
 export const checkboxClasses =
@@ -308,7 +308,6 @@ interface FilterPanelProps {
   dateTo: string;
   onDateFromChange: (value: string) => void;
   onDateToChange: (value: string) => void;
-  onApply?: () => void;
   onClear: () => void;
   className?: string;
   children?: ReactNode;
@@ -325,7 +324,6 @@ export const FilterDropdown = ({
   dateTo,
   onDateFromChange,
   onDateToChange,
-  onApply,
   onClear,
   className = "",
   children,
@@ -333,11 +331,30 @@ export const FilterDropdown = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const filterToastTimeoutRef = useRef<number | null>(null);
+  const [filterToastMessage, setFilterToastMessage] = useState<string | null>(null);
   const { position: panelPosition, preparePosition } = useFilterPanelPosition(
     open,
     buttonRef,
     panelRef,
   );
+
+  useEffect(() => () => {
+    if (filterToastTimeoutRef.current !== null) {
+      window.clearTimeout(filterToastTimeoutRef.current);
+    }
+  }, []);
+
+  const showFilterToast = (message: string) => {
+    setFilterToastMessage(message);
+    if (filterToastTimeoutRef.current !== null) {
+      window.clearTimeout(filterToastTimeoutRef.current);
+    }
+    filterToastTimeoutRef.current = window.setTimeout(() => {
+      setFilterToastMessage(null);
+      filterToastTimeoutRef.current = null;
+    }, 3000);
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -408,6 +425,7 @@ export const FilterDropdown = ({
             visibility: panelPosition ? "visible" : "hidden",
           }}
           onClick={(event) => event.stopPropagation()}
+          onChange={() => showFilterToast("Filters applied.")}
         >
           <h3 className="text-lg font-extrabold uppercase tracking-wide text-[#141827]">
             Filter By
@@ -470,7 +488,10 @@ export const FilterDropdown = ({
                   <DatePicker
                     className="mt-2"
                     value={field.value}
-                    onChange={field.onChange}
+                    onChange={(value) => {
+                      field.onChange(value);
+                      showFilterToast("Filters applied.");
+                    }}
                   />
                 </label>
               ))}
@@ -483,24 +504,23 @@ export const FilterDropdown = ({
             </div>
           ) : null}
 
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+          <div className="mt-5">
             <button
               type="button"
-              onClick={onApply}
-              className="h-10 rounded-lg bg-[#070b45] text-sm font-bold text-white transition hover:bg-[#11175f]"
-            >
-              Apply
-            </button>
-            <button
-              type="button"
-              onClick={onClear}
-              className="h-10 rounded-lg border-2 border-[#070b45] bg-white text-sm font-bold text-[#070b45] transition hover:bg-[#f6f8fc]"
+              onClick={() => {
+                onClear();
+                showFilterToast("Filters cleared.");
+              }}
+              className="h-10 w-full rounded-lg border-2 border-[#070b45] bg-white text-sm font-bold text-[#070b45] transition hover:bg-[#f6f8fc]"
             >
               Clear
             </button>
           </div>
         </div>,
         document.body,
+      )}
+      {filterToastMessage && (
+        <ToastNotification type="success" message={filterToastMessage} />
       )}
     </div>
   );
@@ -531,16 +551,10 @@ export function DataTable<T>({
   emptyMessage = "No records found.",
   minWidth = "760px",
   onRowClick,
-  density = "default",
 }: DataTableProps<T>) {
-  const headerCellClasses =
-    density === "compact"
-      ? "px-2 py-1.5 text-[11px] font-bold uppercase tracking-wide align-middle"
-      : tableHeaderCellClasses;
-  const bodyCellClasses =
-    density === "compact"
-      ? "border-b border-[#dde4ef] px-2 py-1 align-middle text-sm"
-      : tableCellClasses;
+  // Keep row spacing consistent even when a caller requests compact density.
+  const headerCellClasses = tableHeaderCellClasses;
+  const bodyCellClasses = tableCellClasses;
 
   return (
     <div className={`${tableShellClasses} overflow-x-auto`}>
@@ -560,7 +574,9 @@ export function DataTable<T>({
                 }`}
                 style={column.width ? { width: column.width } : undefined}
               >
-                {column.header}
+                {column.key.toLowerCase() === "actions" ? (
+                  <span className="sr-only">{column.header}</span>
+                ) : column.header}
               </th>
             ))}
           </tr>
@@ -570,9 +586,7 @@ export function DataTable<T>({
             <tr>
               <td
                 colSpan={columns.length}
-                className={`border-b border-[#dde4ef] px-4 text-center text-sm text-[#70747c] ${
-                  density === "compact" ? "py-5" : "py-8"
-                }`}
+                className="border-b border-[#dde4ef] px-3 py-6 text-center text-sm text-[#70747c]"
               >
                 {emptyMessage}
               </td>

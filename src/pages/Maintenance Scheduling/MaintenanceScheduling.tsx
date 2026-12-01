@@ -18,6 +18,7 @@ import {
   X as RejectIcon,
 } from "lucide-react";
 import PageHeader from "../../components/PageHeader/PageHeader";
+import { DetailField, DetailGrid, DetailSection } from "../../components/ui/DetailSection";
 import {
   Card,
   ActionMenu,
@@ -56,6 +57,7 @@ import {
   updateWorkOrderPriority,
   getMaintenanceScheduleExtensionHistory,
   getPendingMaintenanceScheduleExtensions,
+  getPendingMaintenanceScheduleExtensionCount,
   reviewMaintenanceScheduleExtension,
   type MaintenanceScheduleExtensionHistory,
   type PendingMaintenanceScheduleExtension,
@@ -63,6 +65,7 @@ import {
 import { getVehicles, type VehicleOption } from "../../lib/api/vehicleService";
 import { getGarages } from "../../lib/api/locationService";
 import { useBodyScrollLock } from "../../lib/hooks/useBodyScrollLock";
+import { philippineToday } from "../../lib/utils/scheduleStartDate";
 import {
   isInProgressWorkOrder,
   isInProgressStatus,
@@ -70,7 +73,10 @@ import {
   isOverdueStatus,
   isPendingStatus,
 } from "../../lib/utils/workOrders";
-import { getMaintenanceStatusClasses } from "../../lib/utils/maintenanceStatusPresentation";
+import {
+  getMaintenanceStatusClasses,
+  maintenanceStatusColors,
+} from "../../lib/utils/maintenanceStatusPresentation";
 
 type GarageOption = { id: string; name: string };
 type ToastState = {
@@ -81,8 +87,23 @@ type ToastState = {
 const formatExtensionTimestamp = (value: string) =>
   new Date(value).toLocaleString("en-PH", { timeZone: "Asia/Manila" });
 
+const formatExtensionDate = (value: string | null) => {
+  if (!value) return "Not recorded";
+  const date = new Date(`${value.slice(0, 10)}T00:00:00+08:00`);
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleDateString("en-PH", {
+        timeZone: "Asia/Manila",
+        dateStyle: "medium",
+      });
+};
+
 type ScheduleStatusAction = "request-cancel" | "approve-cancel" | "reject-cancel" | "activate";
 type ScheduleSortOrder =
+  | "CREATED_DATE_DESC"
+  | "CREATED_DATE_ASC"
+  | "WORK_ORDER_DESC"
+  | "WORK_ORDER_ASC"
   | "DUE_DATE_DESC"
   | "DUE_DATE_ASC"
   | "PRIORITY_DESC"
@@ -215,6 +236,8 @@ const getTaskStyle = (status: MaintenanceStatus) => {
   return `border ${getMaintenanceStatusClasses(status)}`;
 };
 
+const calendarLegendStatuses = Object.values(MaintenanceStatus) as MaintenanceStatus[];
+
 const getPendingCancellationRequest = (task: MaintenanceTask) =>
   task.logNumber
     ? undefined
@@ -236,6 +259,8 @@ const MaintenanceSchedulingCombined = () => {
   const [selectedCalendarDate, setSelectedCalendarDate] = useState(() =>
     formatDateStr(today.getFullYear(), today.getMonth(), today.getDate()),
   );
+  const [calendarCreatePromptDate, setCalendarCreatePromptDate] = useState<string | null>(null);
+  const calendarCreatePromptRef = useRef<HTMLDivElement | null>(null);
   const [viewMode, setViewMode] = useState<"calendar" | "list">("list");
   const [searchQuery, setSearchQuery] = useState(() => {
     const params = new URLSearchParams(location.search);
@@ -252,7 +277,7 @@ const MaintenanceSchedulingCombined = () => {
   const [dateToFilter, setDateToFilter] = useState("");
   const [showFilters, setShowFilters] = useState(false);
   const [sortOrder, setSortOrder] =
-    useState<ScheduleSortOrder>("DUE_DATE_DESC");
+    useState<ScheduleSortOrder>("CREATED_DATE_DESC");
   const [currentPage, setCurrentPage] = useState(1);
   const [handledLocationSearch, setHandledLocationSearch] =
     useState(locationSearchKey);
@@ -261,10 +286,14 @@ const MaintenanceSchedulingCombined = () => {
   const [predictions, setPredictions] = useState<MaintenancePrediction[]>([]);
   const [predictionsLoading, setPredictionsLoading] = useState(true);
   const [predictionsError, setPredictionsError] = useState("");
+  const [predictionsPage, setPredictionsPage] = useState(1);
+  const [predictionsPageSize, setPredictionsPageSize] = useState(5);
+  const [predictionsOpen, setPredictionsOpen] = useState(false);
   const [vehicles, setVehicles] = useState<VehicleOption[]>([]);
   const [garages, setGarages] = useState<GarageOption[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<MaintenanceTask | null>(null);
+  const [initialScheduleDueDate, setInitialScheduleDueDate] = useState<string | undefined>();
   const [selectedSchedules, setSelectedSchedules] = useState<MaintenanceTask[]>(
     [],
   );
@@ -284,6 +313,7 @@ const MaintenanceSchedulingCombined = () => {
   const [toast, setToast] = useState<ToastState | null>(null);
   const [savingPriorityId, setSavingPriorityId] = useState<string | null>(null);
   const [extensionQueueOpen, setExtensionQueueOpen] = useState(false);
+  const [pendingExtensionCount, setPendingExtensionCount] = useState<number | null>(null);
   const [extensionRequests, setExtensionRequests] = useState<
     PendingMaintenanceScheduleExtension[]
   >([]);
@@ -300,6 +330,24 @@ const MaintenanceSchedulingCombined = () => {
     error: string;
   } | null>(null);
   const extensionHistoryRequest = useRef(0);
+
+  useEffect(() => {
+    if (!calendarCreatePromptDate) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (!calendarCreatePromptRef.current?.contains(event.target as Node)) {
+        setCalendarCreatePromptDate(null);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setCalendarCreatePromptDate(null);
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [calendarCreatePromptDate]);
 
   if (handledLocationSearch !== locationSearchKey) {
     setHandledLocationSearch(locationSearchKey);
@@ -381,6 +429,25 @@ const MaintenanceSchedulingCombined = () => {
     }
   };
 
+  const refreshPendingExtensionCount = useCallback(async () => {
+    if (!isAdmin) {
+      setPendingExtensionCount(0);
+      return;
+    }
+    try {
+      setPendingExtensionCount(await getPendingMaintenanceScheduleExtensionCount());
+    } catch {
+      setPendingExtensionCount(null);
+    }
+  }, [isAdmin]);
+
+  useEffect(() => {
+    void refreshPendingExtensionCount();
+    if (!isAdmin) return;
+    const interval = window.setInterval(() => void refreshPendingExtensionCount(), 30_000);
+    return () => window.clearInterval(interval);
+  }, [isAdmin, refreshPendingExtensionCount]);
+
   const reviewExtension = async (
     request: PendingMaintenanceScheduleExtension,
     decision: "APPROVE" | "REJECT",
@@ -414,6 +481,7 @@ const MaintenanceSchedulingCombined = () => {
       setExtensionRequests((current) =>
         current.filter((entry) => entry.id !== request.id),
       );
+      setPendingExtensionCount((current) => current === null ? null : Math.max(0, current - 1));
       setExtensionReviewReasons((current) => {
         const next = { ...current };
         delete next[request.id];
@@ -482,6 +550,7 @@ const MaintenanceSchedulingCombined = () => {
     // A create query parameter opens a fresh schedule form.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setEditingTask(null);
+    setInitialScheduleDueDate(undefined);
     setIsModalOpen(true);
   }, [location.search, canSchedule]);
 
@@ -672,9 +741,25 @@ const MaintenanceSchedulingCombined = () => {
       );
     })
     .sort((left, right) => {
+      const createdDateComparison = (left.date ?? "").localeCompare(right.date ?? "");
+      const workOrderComparison = (left.workOrderNumber ?? "").localeCompare(right.workOrderNumber ?? "", undefined, { numeric: true });
       const dateComparison = (left.dueDate ?? "").localeCompare(
         right.dueDate ?? "",
       );
+      if (sortOrder === "CREATED_DATE_ASC" || sortOrder === "CREATED_DATE_DESC") {
+        const createdDateOrder = sortOrder === "CREATED_DATE_ASC"
+          ? createdDateComparison
+          : -createdDateComparison;
+        if (createdDateOrder !== 0) return createdDateOrder;
+        return workOrderComparison || right.id.localeCompare(left.id);
+      }
+      if (sortOrder === "WORK_ORDER_ASC" || sortOrder === "WORK_ORDER_DESC") {
+        const workOrderOrder = sortOrder === "WORK_ORDER_ASC"
+          ? workOrderComparison
+          : -workOrderComparison;
+        if (workOrderOrder !== 0) return workOrderOrder;
+        return createdDateComparison || right.id.localeCompare(left.id);
+      }
       if (sortOrder === "DUE_DATE_ASC" || sortOrder === "DUE_DATE_DESC") {
         const dueDateOrder =
           sortOrder === "DUE_DATE_ASC" ? dateComparison : -dateComparison;
@@ -707,8 +792,9 @@ const MaintenanceSchedulingCombined = () => {
         if (sortOrder === "BRANCH_DESC") comparison *= -1;
       }
       if (comparison !== 0) return comparison;
+      if (createdDateComparison !== 0) return -createdDateComparison;
       if (dateComparison !== 0) return -dateComparison;
-      return right.id.localeCompare(left.id);
+      return workOrderComparison || right.id.localeCompare(left.id);
     });
   const totalPages = Math.max(
     1,
@@ -731,6 +817,13 @@ const MaintenanceSchedulingCombined = () => {
   const completedCount = tasks.filter(
     (task) => task.status === MaintenanceStatus.COMPLETED,
   ).length;
+  const pendingCancellationReviewCount = isAdmin
+    ? tasks.reduce(
+        (count, task) =>
+          count + (task.cancellations ?? []).filter((request) => request.reviewStatus === "PENDING").length,
+        0,
+      )
+    : 0;
   const complianceCount = pendingCount + completedCount;
   const compliance = complianceCount
     ? Math.round((completedCount / complianceCount) * 100)
@@ -753,17 +846,10 @@ const MaintenanceSchedulingCombined = () => {
     },
   );
 
-  const selectedCalendarDateLabel = new Date(
-    `${selectedCalendarDate}T00:00:00`,
-  ).toLocaleDateString("en-PH", {
-    weekday: "long",
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
-  const selectedDaySchedules = filteredTasks.filter(
-    (task) => task.dueDate === selectedCalendarDate,
-  );
+  const handleCalendarDateSelection = (dateStr: string) => {
+    setSelectedCalendarDate(dateStr);
+    setCalendarCreatePromptDate(canSchedule ? dateStr : null);
+  };
   const currentMonthKey = formatDateStr(
     currentDate.getFullYear(),
     currentDate.getMonth(),
@@ -821,6 +907,15 @@ const MaintenanceSchedulingCombined = () => {
 
   const selectedSchedule =
     selectedSchedules[selectedSchedulePage] ?? selectedSchedules[0] ?? null;
+  const predictionTotalPages = Math.max(
+    1,
+    Math.ceil(predictions.length / predictionsPageSize),
+  );
+  const activePredictionsPage = Math.min(predictionsPage, predictionTotalPages);
+  const paginatedPredictions = predictions.slice(
+    (activePredictionsPage - 1) * predictionsPageSize,
+    activePredictionsPage * predictionsPageSize,
+  );
   const selectedScheduleId = selectedSchedule?.id;
   const currentExtensionHistory =
     extensionHistoryState?.scheduleId === selectedScheduleId
@@ -878,10 +973,148 @@ const MaintenanceSchedulingCombined = () => {
     }
   };
 
-  const getGarageName = (garageId?: string | null) => {
-    if (!garageId) return undefined;
-    return garages.find((garage) => garage.id === garageId)?.name ?? garageId;
+  const getGarageName = (garageId?: string | null, vehicleId?: string) => {
+    const garage = garageId
+      ? garages.find(
+          (entry) =>
+            entry.id === garageId ||
+            entry.name.toLocaleLowerCase() === garageId.toLocaleLowerCase(),
+        )
+      : undefined;
+    if (garage) return garage.name;
+
+    const branchGarageId = getVehicleOption(vehicleId)?.branchGarageId;
+    return (branchGarageId && garageNameById.get(branchGarageId)) || "Unassigned";
   };
+
+  const formatAccountType = (accountType?: string | null) => {
+    if (!accountType) return "";
+    if (accountType === "IN_HOUSE") return "In-house";
+    if (accountType === "OUTSOURCED") return "Outsourced";
+    return accountType
+      .replace(/_/g, " ")
+      .toLowerCase()
+      .replace(/\b\w/g, (letter) => letter.toUpperCase());
+  };
+
+  const selectedScheduleCurrentOdometer = selectedSchedule
+    ? getVehicleOption(selectedSchedule.vehicleId)?.odometer
+    : undefined;
+  const odometerOverdueBy = selectedSchedule?.triggerType === MaintenanceTriggerType.ODOMETER &&
+    selectedSchedule.status === MaintenanceStatus.OVERDUE &&
+    selectedSchedule.dueOdometer != null &&
+    selectedScheduleCurrentOdometer != null &&
+    selectedScheduleCurrentOdometer > selectedSchedule.dueOdometer
+      ? selectedScheduleCurrentOdometer - selectedSchedule.dueOdometer
+      : null;
+
+  const scheduleDetailGroups = selectedSchedule
+    ? [
+        {
+          title: "Schedule overview",
+          description: "Vehicle and upcoming service target.",
+          details: [
+            { label: "Vehicle", value: getVehiclePlateNumber(selectedSchedule.vehicleId) },
+            {
+              label: "Trigger",
+              value: selectedSchedule.triggerType
+                ? maintenanceTriggerTypeLabels[selectedSchedule.triggerType]
+                : "Not specified",
+            },
+            {
+              label: "Current Odometer",
+              value:
+                selectedSchedule.triggerType === MaintenanceTriggerType.ODOMETER && selectedScheduleCurrentOdometer != null
+                  ? `${selectedScheduleCurrentOdometer.toLocaleString("en-PH")} km`
+                  : undefined,
+            },
+            {
+              label:
+                selectedSchedule.triggerType === MaintenanceTriggerType.ODOMETER
+                  ? "Estimated Due Date"
+                  : "Due Date",
+              value: selectedSchedule.dueDate,
+            },
+            {
+              label: "Due Odometer",
+              value: selectedSchedule.dueOdometer != null
+                ? `${selectedSchedule.dueOdometer.toLocaleString("en-PH")} km`
+                : undefined,
+            },
+          ],
+        },
+        {
+          title: "Assignment and service",
+          description: "People and service details assigned to this schedule.",
+          details: [
+            { label: "Mechanic", value: selectedSchedule.assignedDriver },
+            { label: "Chief Mechanic", value: selectedSchedule.chiefMechanic || "Not assigned" },
+            { label: "Garage", value: getGarageName(selectedSchedule.garageId, selectedSchedule.vehicleId) },
+            { label: "Account Type", value: formatAccountType(selectedSchedule.accountType) },
+            { label: "Provider", value: selectedSchedule.outsourcedProvider },
+            { label: "System Affected", value: selectedSchedule.systemAffected },
+          ],
+        },
+        {
+          title: "Timing and odometer settings",
+          description: "Reference readings and intervals used to calculate when service is due.",
+          details: [
+            { label: "Date Created", value: selectedSchedule.date },
+            { label: "Start Date", value: selectedSchedule.startDate || "Not recorded" },
+            {
+              label: "Odometer Reading",
+              value:
+                selectedSchedule.triggerType === MaintenanceTriggerType.ODOMETER && selectedSchedule.odometerReading
+                  ? `${Number(selectedSchedule.odometerReading).toLocaleString("en-PH")} km`
+                  : undefined,
+            },
+            {
+              label: "Interval Type",
+              value:
+                selectedSchedule.triggerType === MaintenanceTriggerType.TIME
+                  ? `${timeIntervalFields(selectedSchedule).value} ${timeIntervalFields(selectedSchedule).unit.toLowerCase()}`
+                  : undefined,
+            },
+            {
+              label: "Interval",
+              value:
+                selectedSchedule.triggerType === MaintenanceTriggerType.ODOMETER && selectedSchedule.intervalKm
+                  ? `${Number(selectedSchedule.intervalKm).toLocaleString("en-PH")} km`
+                  : undefined,
+            },
+            {
+              label: "Buffer Distance",
+              value:
+                selectedSchedule.triggerType === MaintenanceTriggerType.ODOMETER && selectedSchedule.bufferDistanceKm
+                  ? `${Number(selectedSchedule.bufferDistanceKm).toLocaleString("en-PH")} km`
+                  : undefined,
+            },
+            {
+              label: "Starting Reference",
+              value:
+                selectedSchedule.triggerType === MaintenanceTriggerType.ODOMETER && selectedSchedule.startingReferenceReadingKm
+                  ? `${Number(selectedSchedule.startingReferenceReadingKm).toLocaleString("en-PH")} km`
+                  : undefined,
+            },
+            {
+              label: "Start Reference Date",
+              value:
+                selectedSchedule.triggerType === MaintenanceTriggerType.TIME
+                  ? selectedSchedule.startReferenceDate
+                  : undefined,
+            },
+          ],
+        },
+      ].map((group) => ({
+        ...group,
+        details: group.details.filter(
+          (detail) =>
+            detail.value !== undefined &&
+            detail.value !== null &&
+            String(detail.value).trim() !== "",
+        ),
+      }))
+    : [];
 
   const isInProgressScheduleLocked = (task: MaintenanceTask) =>
     isInProgressStatus(task.status);
@@ -895,7 +1128,10 @@ const MaintenanceSchedulingCombined = () => {
       });
       return;
     }
+    setSelectedSchedules([]);
+    setSelectedSchedulePage(0);
     setEditingTask(task);
+    setInitialScheduleDueDate(undefined);
     setIsModalOpen(true);
   };
 
@@ -972,25 +1208,63 @@ const MaintenanceSchedulingCombined = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="flex flex-col gap-6">
       <div className="fixed right-6 top-6 z-50 flex w-[340px] max-w-[calc(100vw-2rem)] flex-col gap-3">
         {toast && <ToastNotification type={toast.type} message={toast.message} />}
       </div>
 
-      <PageHeader
-        icon={CalendarIcon}
-        title="MAINTENANCE SCHEDULING"
-        subtitle="Manage and track fleet maintenance schedules and tasks"
-      />
-
-      <MaintenanceStatusLegend />
+      <div className="order-0 -mb-6">
+        <PageHeader
+          icon={CalendarIcon}
+          title="MAINTENANCE SCHEDULING"
+          subtitle="Manage and track fleet maintenance schedules and tasks"
+          action={(canSchedule || isAdmin) ? (
+            <div className="flex flex-wrap justify-end gap-2">
+              {isAdmin && (
+                <ActionButton
+                  variant={extensionQueueOpen ? "secondary" : "primary"}
+                  onClick={() => {
+                    const nextOpen = !extensionQueueOpen;
+                    setExtensionQueueOpen(nextOpen);
+                    if (nextOpen) {
+                      void loadPendingExtensions();
+                      void refreshPendingExtensionCount();
+                    }
+                  }}
+                >
+                  {extensionQueueOpen ? "Hide Extension Requests" : "Review Extensions"}
+                  {pendingExtensionCount !== null && pendingExtensionCount > 0 && (
+                    <span className="ml-2 inline-flex min-w-5 items-center justify-center rounded-full bg-white/20 px-1.5 py-0.5 text-xs font-bold tabular-nums">
+                      {pendingExtensionCount > 99 ? "99+" : pendingExtensionCount}
+                    </span>
+                  )}
+                </ActionButton>
+              )}
+              {canSchedule && (
+                <ActionButton
+                  variant="primary"
+                  className="flex items-center gap-2"
+                  onClick={() => {
+                    setEditingTask(null);
+                    setInitialScheduleDueDate(undefined);
+                    setIsModalOpen(true);
+                  }}
+                >
+                  <Plus className="h-4 w-4" />
+                  <span>Create Schedule</span>
+                </ActionButton>
+              )}
+            </div>
+          ) : undefined}
+        />
+      </div>
 
       {canSchedule && (
         <section
           aria-labelledby="maintenance-predictions-title"
-          className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]"
+          className="order-3 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-divider)] px-5 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
             <div>
               <h2
                 id="maintenance-predictions-title"
@@ -999,19 +1273,36 @@ const MaintenanceSchedulingCombined = () => {
                 Projected odometer due dates
               </h2>
               <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-                Read-only suggestions based on recent vehicle readings. They do not create or change schedules.
+                {predictions.length > 0 ? `${predictions.length} upcoming projections · ` : ""}Estimated from recent odometer readings.
               </p>
             </div>
-            <button
-              type="button"
-              disabled={predictionsLoading}
-              onClick={refreshMaintenancePredictions}
-              className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-medium text-[var(--color-text-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {predictionsLoading ? "Refreshing..." : "Refresh"}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {predictions.length > 0 && (
+                <span className="rounded-full bg-[var(--color-card-bg-hover)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text-secondary)]">
+                  {predictions.length} {predictions.length === 1 ? "projection" : "projections"}
+                </span>
+              )}
+              <button
+                type="button"
+                aria-expanded={predictionsOpen}
+                aria-controls="maintenance-predictions-content"
+                onClick={() => setPredictionsOpen((open) => !open)}
+                className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-medium text-[var(--color-text-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]"
+              >
+                {predictionsOpen ? "Hide" : "View projections"}
+              </button>
+              <button
+                type="button"
+                disabled={predictionsLoading}
+                onClick={refreshMaintenancePredictions}
+                className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-medium text-[var(--color-text-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {predictionsLoading ? "Refreshing..." : "Refresh"}
+              </button>
+            </div>
           </div>
 
+          {predictionsOpen && <div id="maintenance-predictions-content" className="border-t border-[var(--color-divider)]">
           {predictionsLoading && (
             <p role="status" className="px-5 py-4 text-sm text-[var(--color-text-secondary)]">
               Loading odometer projections...
@@ -1028,34 +1319,38 @@ const MaintenanceSchedulingCombined = () => {
             </p>
           )}
           {predictions.length > 0 && (
-            <div className="overflow-x-auto">
+            <>
+            <div className="hidden overflow-x-auto lg:block">
               <table className="min-w-[52rem] w-full text-left text-sm">
                 <caption className="sr-only">
                   Odometer-based maintenance schedules projected due within 30 days
                 </caption>
                 <thead className="bg-[var(--color-card-bg-hover)] text-xs uppercase tracking-wide text-[var(--color-text-secondary)]">
                   <tr>
-                    <th scope="col" className="px-5 py-3">Vehicle and schedule</th>
-                    <th scope="col" className="px-5 py-3">Odometer</th>
-                    <th scope="col" className="px-5 py-3">Projected due</th>
-                    <th scope="col" className="px-5 py-3">Reading history</th>
-                    <th scope="col" className="px-5 py-3">
+                    <th scope="col" className="px-3 py-2">Vehicle and schedule</th>
+                    <th scope="col" className="px-3 py-2">Odometer</th>
+                    <th scope="col" className="px-3 py-2">Projected due</th>
+                    <th scope="col" className="px-3 py-2">Reading history</th>
+                    <th scope="col" className="px-3 py-2">
                       <span className="sr-only">Action</span>
                     </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--color-divider)]">
-                  {predictions.map((prediction) => (
-                    <tr key={prediction.scheduleId}>
-                      <td className="px-5 py-4">
-                        <p className="font-semibold text-[var(--color-text-primary)]">
-                          {prediction.vehicleId}
-                        </p>
+                  {paginatedPredictions.map((prediction) => (
+                    <tr key={prediction.scheduleId} className="transition-colors hover:bg-[var(--color-card-bg-hover)]">
+                      <td className="px-3 py-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="font-semibold text-[var(--color-text-primary)]">
+                            {getVehiclePlateNumber(prediction.vehicleId)}
+                          </p>
+                          <MaintenanceStatusBadge status={prediction.status} />
+                        </div>
                         <p className="mt-1 text-[var(--color-text-secondary)]">
                           {prediction.title} · {prediction.workOrderNumber}
                         </p>
                       </td>
-                      <td className="whitespace-nowrap px-5 py-4 text-[var(--color-text-primary)]">
+                      <td className="whitespace-nowrap px-3 py-2 text-[var(--color-text-primary)]">
                         {prediction.currentOdometer.toLocaleString("en-PH")} km
                         <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
                           Due at {prediction.dueOdometer.toLocaleString("en-PH")} km
@@ -1064,7 +1359,8 @@ const MaintenanceSchedulingCombined = () => {
                           {prediction.remainingKm.toLocaleString("en-PH")} km remaining
                         </p>
                       </td>
-                      <td className="whitespace-nowrap px-5 py-4">
+                      <td className="whitespace-nowrap px-3 py-2">
+                        <span className="rounded-full border border-[var(--color-brand-primary)]/20 bg-[var(--color-brand-primary)]/5 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--color-brand-primary)]">Estimate</span>
                         <p className="font-semibold text-[var(--color-text-primary)]">
                           {new Date(`${prediction.estimatedDueDate}T00:00:00+08:00`).toLocaleDateString(
                             "en-PH",
@@ -1077,13 +1373,13 @@ const MaintenanceSchedulingCombined = () => {
                             : `Expected in ${prediction.daysUntilDue} days`}
                         </p>
                       </td>
-                      <td className="px-5 py-4 text-[var(--color-text-secondary)]">
-                        <p>{prediction.historyCount} readings</p>
+                      <td className="px-3 py-2 text-[var(--color-text-secondary)]">
+                        <p>{prediction.historyCount} readings · avg. {prediction.dailyRateKm.toLocaleString("en-PH")} km/day</p>
                         <p className="mt-1 text-xs">
                           {prediction.historyStartDate} to {prediction.historyEndDate}
                         </p>
                       </td>
-                      <td className="px-5 py-4 text-right">
+                      <td className="px-3 py-2 text-right">
                         <button
                           type="button"
                           onClick={() =>
@@ -1091,7 +1387,7 @@ const MaintenanceSchedulingCombined = () => {
                               `${location.pathname}?search=${encodeURIComponent(prediction.workOrderNumber ?? prediction.title ?? "")}`,
                             )
                           }
-                          aria-label={`Open ${prediction.vehicleId} ${prediction.title} schedule`}
+                          aria-label={`Open ${getVehiclePlateNumber(prediction.vehicleId)} ${prediction.title} schedule`}
                           className="whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-[var(--color-brand-primary)] underline underline-offset-4 transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]"
                         >
                           Open schedule
@@ -1102,46 +1398,77 @@ const MaintenanceSchedulingCombined = () => {
                 </tbody>
               </table>
             </div>
-          )}
-        </section>
-      )}
+            <div className="divide-y divide-[var(--color-divider)] lg:hidden">
+              {paginatedPredictions.map((prediction) => (
+                <article key={prediction.scheduleId} className="space-y-4 px-5 py-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-semibold text-[var(--color-text-primary)]">{getVehiclePlateNumber(prediction.vehicleId)}</h3>
+                        <MaintenanceStatusBadge status={prediction.status} />
+                      </div>
+                      <p className="mt-1 break-words text-sm text-[var(--color-text-secondary)]">{prediction.title} · {prediction.workOrderNumber}</p>
+                    </div>
+                    <span className="shrink-0 rounded-full border border-[var(--color-brand-primary)]/20 bg-[var(--color-brand-primary)]/5 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--color-brand-primary)]">Estimate</span>
+                  </div>
 
-      {(canSchedule || isAdmin) && (
-        <div className="mb-4 flex flex-wrap justify-end gap-3">
-          {isAdmin && (
-            <ActionButton
-              variant={extensionQueueOpen ? "secondary" : "primary"}
-              onClick={() => {
-                const nextOpen = !extensionQueueOpen;
-                setExtensionQueueOpen(nextOpen);
-                if (nextOpen) void loadPendingExtensions();
-              }}
-            >
-              {extensionQueueOpen ? "Hide Extension Requests" : "Review Extensions"}
-            </ActionButton>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="rounded-lg bg-[var(--color-card-bg-hover)] p-3">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]">Current reading</p>
+                      <p className="mt-1 text-sm font-semibold tabular-nums text-[var(--color-text-primary)]">{prediction.currentOdometer.toLocaleString("en-PH")} km</p>
+                    </div>
+                    <div className="rounded-lg bg-[var(--color-card-bg-hover)] p-3">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]">Due threshold</p>
+                      <p className="mt-1 text-sm font-semibold tabular-nums text-[var(--color-text-primary)]">{prediction.dueOdometer.toLocaleString("en-PH")} km</p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-end justify-between gap-3">
+                    <div>
+                      <p className="text-xs text-[var(--color-text-secondary)]">{prediction.remainingKm.toLocaleString("en-PH")} km remaining · {prediction.daysUntilDue === 0 ? "expected today" : `about ${prediction.daysUntilDue} days`}</p>
+                      <p className="mt-1 font-semibold text-[var(--color-text-primary)]">{new Date(`${prediction.estimatedDueDate}T00:00:00+08:00`).toLocaleDateString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium" })}</p>
+                      <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Based on {prediction.historyCount} readings from {prediction.historyStartDate} to {prediction.historyEndDate}.</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate(`${location.pathname}?search=${encodeURIComponent(prediction.workOrderNumber || prediction.title)}`)}
+                      aria-label={`Open ${getVehiclePlateNumber(prediction.vehicleId)} ${prediction.title} schedule`}
+                      className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-semibold text-[var(--color-brand-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]"
+                    >
+                      Open schedule
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+            {predictions.length > predictionsPageSize && (
+              <div className="border-t border-[var(--color-divider)] px-5 pb-2">
+                <Pagination
+                  page={activePredictionsPage}
+                  totalPages={predictionTotalPages}
+                  totalItems={predictions.length}
+                  pageSize={predictionsPageSize}
+                  pageSizeOptions={[5, 10, 20]}
+                  onPageChange={setPredictionsPage}
+                  onPageSizeChange={(pageSize) => {
+                    setPredictionsPageSize(pageSize);
+                    setPredictionsPage(1);
+                  }}
+                />
+              </div>
+            )}
+            </>
           )}
-          {canSchedule && (
-            <ActionButton
-              variant="primary"
-              className="flex items-center gap-2"
-              onClick={() => {
-                setEditingTask(null);
-                setIsModalOpen(true);
-              }}
-            >
-              <Plus className="w-4 h-4" />
-              <span>Create Schedule</span>
-            </ActionButton>
-          )}
-        </div>
+          </div>}
+        </section>
       )}
 
       {isAdmin && extensionQueueOpen && (
         <section
           aria-labelledby="schedule-extension-queue-title"
-          className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]"
+          className="order-2 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-divider)] px-5 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
             <div>
               <h2
                 id="schedule-extension-queue-title"
@@ -1153,9 +1480,24 @@ const MaintenanceSchedulingCombined = () => {
                 Review requests from assigned Mechanics. Rejections require a reason.
               </p>
             </div>
-            <span className="text-xs font-medium text-[var(--color-text-secondary)]">
-              Up to 50 requests per page
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-full bg-[var(--color-card-bg-hover)] px-2.5 py-1 text-xs font-semibold tabular-nums text-[var(--color-text-secondary)]">
+                {pendingExtensionCount === null
+                  ? `${extensionRequests.length} loaded`
+                  : `${pendingExtensionCount} pending ${pendingExtensionCount === 1 ? "request" : "requests"}`}
+              </span>
+              <button
+                type="button"
+                disabled={extensionQueueLoading}
+                onClick={() => {
+                  void loadPendingExtensions();
+                  void refreshPendingExtensionCount();
+                }}
+                className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-medium text-[var(--color-text-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {extensionQueueLoading ? "Refreshing..." : "Refresh"}
+              </button>
+            </div>
           </div>
 
           {extensionQueueError && (
@@ -1175,11 +1517,62 @@ const MaintenanceSchedulingCombined = () => {
           )}
 
           {extensionRequests.length > 0 && (
-            <div className="divide-y divide-[var(--color-divider)]">
+            <>
+            <div className="hidden overflow-x-auto lg:block">
+              <table className="min-w-[72rem] w-full text-left text-sm">
+                <caption className="sr-only">Pending maintenance schedule extension requests</caption>
+                <thead className="bg-[var(--color-card-bg-hover)] text-xs uppercase tracking-wide text-[var(--color-text-secondary)]">
+                  <tr>
+                    <th scope="col" className="px-3 py-2">Vehicle and schedule</th>
+                    <th scope="col" className="px-3 py-2">Current due</th>
+                    <th scope="col" className="px-3 py-2">Requested due</th>
+                    <th scope="col" className="px-3 py-2">Request details</th>
+                    <th scope="col" className="px-3 py-2">Review</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--color-divider)]">
+                  {extensionRequests.map((request) => (
+                    <tr key={request.id} className="align-top transition-colors hover:bg-[var(--color-card-bg-hover)]">
+                      <td className="min-w-56 px-3 py-2">
+                        <p className="font-semibold text-[var(--color-text-primary)]">{request.schedule.workOrderNumber ?? request.schedule.title}</p>
+                        <p className="mt-1 text-[var(--color-text-secondary)]">{getVehiclePlateNumber(request.schedule.vehicleId)} Â· {request.schedule.title}</p>
+                        <p className="mt-1 text-xs text-[var(--color-text-secondary)]">{maintenanceStatusLabels[request.schedule.status]}</p>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-2 text-[var(--color-text-secondary)]">{formatExtensionDate(request.schedule.targetDueDate)}</td>
+                      <td className="whitespace-nowrap px-3 py-2 font-semibold text-[var(--color-text-primary)]">{formatExtensionDate(request.requestedDueDate)}</td>
+                      <td className="min-w-64 px-3 py-2">
+                        <p className="text-[var(--color-text-primary)]">Requested by {request.actorName}</p>
+                        <p className="mt-1 text-xs text-[var(--color-text-secondary)]">{formatExtensionTimestamp(request.requestedAt)}</p>
+                        <p className="mt-2 max-w-sm whitespace-pre-wrap break-words text-[var(--color-text-secondary)]">{request.reason}</p>
+                      </td>
+                      <td className="w-80 min-w-80 px-3 py-2">
+                        <label htmlFor={`extension-review-reason-table-${request.id}`} className="block text-xs font-semibold text-[var(--color-text-secondary)]">
+                          Rejection reason (required to reject)
+                        </label>
+                        <textarea
+                          id={`extension-review-reason-table-${request.id}`}
+                          maxLength={2000}
+                          rows={2}
+                          value={extensionReviewReasons[request.id] ?? ""}
+                          disabled={extensionReviewingId === request.id}
+                          onChange={(event) => setExtensionReviewReasons((current) => ({ ...current, [request.id]: event.target.value }))}
+                          className="mt-2 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] focus:border-[var(--color-brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)]/20 disabled:opacity-60"
+                        />
+                        <div className="mt-2 flex flex-wrap justify-end gap-2">
+                          <ActionButton disabled={extensionReviewingId === request.id} onClick={() => void reviewExtension(request, "APPROVE")}>Approve</ActionButton>
+                          <ActionButton variant="danger" disabled={extensionReviewingId === request.id || !(extensionReviewReasons[request.id] ?? "").trim()} onClick={() => void reviewExtension(request, "REJECT")}>Reject</ActionButton>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="divide-y divide-[var(--color-divider)] lg:hidden">
               {extensionRequests.map((request) => (
                 <article
                   key={request.id}
-                  className="grid gap-4 px-5 py-4 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,0.8fr)]"
+                  className="space-y-4 px-5 py-4"
                 >
                   <div className="min-w-0 space-y-1">
                     <p className="font-semibold text-[var(--color-text-primary)]">
@@ -1200,7 +1593,7 @@ const MaintenanceSchedulingCombined = () => {
                       {request.reason}
                     </p>
                   </div>
-                  <div className="space-y-2">
+                  <div className="space-y-2 border-t border-[var(--color-divider)] pt-4">
                     <label
                       htmlFor={`extension-review-reason-${request.id}`}
                       className="block text-xs font-semibold text-[var(--color-text-secondary)]"
@@ -1243,6 +1636,7 @@ const MaintenanceSchedulingCombined = () => {
                 </article>
               ))}
             </div>
+            </>
           )}
 
           {extensionCursor && (
@@ -1259,7 +1653,7 @@ const MaintenanceSchedulingCombined = () => {
         </section>
       )}
 
-      <div className="space-y-6">
+      <div className="order-1 space-y-6">
         <div className="grid gap-4 grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
           <KpiCard
             icon={<TrendingUp size={20} strokeWidth={1.8} />}
@@ -1310,16 +1704,19 @@ const MaintenanceSchedulingCombined = () => {
             iconBackgroundColor="rgba(148, 163, 184, 0.12)"
           />
         </div>
+        {isAdmin && (
+          <div className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-3">
+            <span className="inline-flex min-w-8 items-center justify-center rounded-full bg-amber-50 px-2.5 py-1 text-sm font-bold tabular-nums text-amber-800">
+              {pendingCancellationReviewCount}
+            </span>
+            <span className="text-sm font-medium text-[var(--color-text-secondary)]">Cancellation requests awaiting review</span>
+          </div>
+        )}
 
         <section className="overflow-visible">
           <div className="mb-5 flex flex-col gap-5 border-b border-[var(--color-border)] pb-5 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <h2 className="text-lg font-bold text-[var(--color-text-primary)]">
-                Maintenance Schedules
-              </h2>
-              <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-                Pending, in-progress, and overdue scheduled items for the fleet.
-              </p>
+            <div className="flex min-h-10 flex-1 items-center">
+              {viewMode === "list" && <MaintenanceStatusLegend />}
             </div>
             <div className="flex flex-wrap items-center gap-3">
               <div className="inline-flex rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] p-1">
@@ -1384,12 +1781,11 @@ const MaintenanceSchedulingCombined = () => {
                   setDateToFilter(value);
                   setCurrentPage(1);
                 }}
-                onApply={() => setShowFilters(false)}
                 onClear={() => {
                   setSelectedStatusFilters([]);
                   setPriorityFilter("All");
                   setGarageBranchFilter("All");
-                  setSortOrder("DUE_DATE_DESC");
+                  setSortOrder("CREATED_DATE_DESC");
                   setDateFromFilter("");
                   setDateToFilter("");
                   setVehicleFilter("All");
@@ -1449,6 +1845,10 @@ const MaintenanceSchedulingCombined = () => {
                     label="Sort by"
                     id="sortOrderF"
                     options={[
+                      { value: "CREATED_DATE_DESC", label: "Date Created: Descending" },
+                      { value: "CREATED_DATE_ASC", label: "Date Created: Ascending" },
+                      { value: "WORK_ORDER_DESC", label: "Work Order No.: Descending" },
+                      { value: "WORK_ORDER_ASC", label: "Work Order No.: Ascending" },
                       { value: "DUE_DATE_DESC", label: "Due Date: Descending" },
                       { value: "DUE_DATE_ASC", label: "Due Date: Ascending" },
                       { value: "PRIORITY_DESC", label: "Priority: High to Low" },
@@ -1653,7 +2053,7 @@ const MaintenanceSchedulingCombined = () => {
                   },
                 ]}
               />
-              {filteredTasks.length > 0 ? (
+              {filteredTasks.length > schedulesPerPage ? (
                 <div>
                   <Pagination
                     page={activePage}
@@ -1672,17 +2072,17 @@ const MaintenanceSchedulingCombined = () => {
             </div>
           ) : (
             <Card padding="none" className="p-4 sm:p-5">
-              <div className="mb-4 flex items-center justify-between gap-2 rounded-xl border border-[var(--color-border)] bg-white px-3 py-2">
+              <div className="mb-4 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-xl border border-[var(--color-border)] bg-white px-3 py-2">
                 <button
                   type="button"
                   onClick={prevMonth}
-                  className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] p-2 text-[var(--color-text-secondary)] transition hover:bg-[var(--color-card-bg-hover)] hover:text-[var(--color-text-primary)]"
+                  className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] p-1.5 text-[var(--color-text-secondary)] transition hover:bg-[var(--color-card-bg-hover)] hover:text-[var(--color-text-primary)] sm:p-2"
                   aria-label="Previous month"
                 >
                   <ChevronLeft className="w-5 h-5" />
                 </button>
-                <div className="text-center">
-                  <h2 className="text-base font-bold text-[var(--color-text-primary)] sm:text-lg">
+                <div className="min-w-0 text-center">
+                  <h2 className="truncate text-sm font-bold text-[var(--color-text-primary)] sm:text-lg">
                     {monthName} {yearName}
                   </h2>
                   <p className="text-xs text-[var(--color-text-secondary)]">
@@ -1690,21 +2090,45 @@ const MaintenanceSchedulingCombined = () => {
                     {monthDueScheduleCount === 1 ? "schedule" : "schedules"} this month
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={goToToday}
-                  className="min-h-10 rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 text-sm font-medium text-[var(--color-text-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]"
-                >
-                  Today
-                </button>
-                <button
-                  type="button"
-                  onClick={nextMonth}
-                  className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] p-2 text-[var(--color-text-secondary)] transition hover:bg-[var(--color-card-bg-hover)] hover:text-[var(--color-text-primary)]"
-                  aria-label="Next month"
-                >
-                  <ChevronRight className="w-5 h-5" />
-                </button>
+                <div className="flex items-center gap-1.5 sm:gap-2">
+                  <button
+                    type="button"
+                    onClick={goToToday}
+                    className="min-h-9 rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-2 text-xs font-medium text-[var(--color-text-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] sm:min-h-10 sm:px-3 sm:text-sm"
+                  >
+                    Today
+                  </button>
+                  <button
+                    type="button"
+                    onClick={nextMonth}
+                    className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] p-1.5 text-[var(--color-text-secondary)] transition hover:bg-[var(--color-card-bg-hover)] hover:text-[var(--color-text-primary)] sm:p-2"
+                    aria-label="Next month"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+              <div
+                role="group"
+                aria-label="Calendar schedule status colors"
+                className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 py-2.5"
+              >
+                <span className="mr-1 text-sm font-semibold text-[var(--color-text-secondary)]">
+                  Legends
+                </span>
+                {calendarLegendStatuses.map((status) => (
+                  <span
+                    key={status}
+                    className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-semibold ${getMaintenanceStatusClasses(status)}`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: maintenanceStatusColors[status] }}
+                    />
+                    {maintenanceStatusLabels[status]}
+                  </span>
+                ))}
               </div>
               <div className="mb-1 grid grid-cols-7 gap-1 rounded-lg bg-[#070b45] px-1 py-2 text-center text-[11px] font-bold uppercase tracking-wide text-white sm:gap-2">
                 {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(
@@ -1740,9 +2164,13 @@ const MaintenanceSchedulingCombined = () => {
                   return (
                     <div
                       key={cell.dateStr ?? `blank-${idx}`}
-                      className={`min-h-16 rounded-lg border p-1 sm:min-h-20 sm:p-1.5 lg:min-h-32 lg:p-2 ${
+                      onClick={(event) => {
+                        if (!cell.dateStr || (event.target as HTMLElement).closest("button")) return;
+                        handleCalendarDateSelection(cell.dateStr);
+                      }}
+                      className={`relative min-h-16 rounded-lg border p-1 sm:min-h-20 sm:p-1.5 lg:min-h-32 lg:p-2 ${
                         cell.day
-                          ? `bg-white ${isSelected ? "border-[var(--color-brand-primary)] ring-1 ring-[var(--color-brand-primary)]/30" : isToday ? "border-[#070b45]" : "border-[#dde4ef]"}`
+                          ? `${calendarCreatePromptDate === cell.dateStr ? "z-20" : "z-0"} cursor-pointer bg-white transition-colors hover:border-[var(--color-brand-primary)] hover:bg-[var(--color-card-bg-hover)] ${isSelected ? "border-[var(--color-brand-primary)] ring-1 ring-[var(--color-brand-primary)]/30" : isToday ? "border-[#070b45]" : "border-[#dde4ef]"}`
                           : "bg-transparent border-transparent"
                       }`}
                     >
@@ -1757,7 +2185,7 @@ const MaintenanceSchedulingCombined = () => {
                               }`}
                               onClick={() =>
                                 cell.dateStr &&
-                                setSelectedCalendarDate(cell.dateStr)
+                                handleCalendarDateSelection(cell.dateStr)
                               }
                               className={`flex h-8 min-w-8 items-center justify-center rounded-full px-1 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] sm:h-9 sm:min-w-9 ${
                                 isSelected
@@ -1812,54 +2240,81 @@ const MaintenanceSchedulingCombined = () => {
                               </button>
                             ) : null}
                           </div>
+                          {calendarCreatePromptDate === cell.dateStr && (
+                            <div
+                              ref={calendarCreatePromptRef}
+                              role="dialog"
+                              aria-label={`Schedules for ${dateLabel}`}
+                              className={`absolute top-full z-30 mt-2 w-64 max-w-[calc(100vw-3rem)] rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4 text-left shadow-xl ${idx % 7 >= 3 ? "right-0" : "left-0"}`}
+                              onClick={(event) => event.stopPropagation()}
+                            >
+                              <div className="flex items-start justify-between gap-3">
+                                <div>
+                                  <p className="text-sm font-semibold text-[var(--color-text-primary)]">
+                                    {schedulesForDay.length ? "Schedules on this date" : "No schedules on this date"}
+                                  </p>
+                                  <p className="mt-1 text-xs text-[var(--color-text-secondary)]">{dateLabel}</p>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => setCalendarCreatePromptDate(null)}
+                                  className="rounded-md px-2 py-1 text-xs font-medium text-[var(--color-text-secondary)] hover:bg-[var(--color-card-bg-hover)]"
+                                  aria-label="Close schedule suggestion"
+                                >
+                                  Close
+                                </button>
+                              </div>
+                              {schedulesForDay.length > 0 && (
+                                <ul className="mt-3 max-h-40 divide-y divide-[var(--color-divider)] overflow-y-auto rounded-lg border border-[var(--color-border)]">
+                                  {schedulesForDay.map((task) => (
+                                    <li key={task.id}>
+                                      <button
+                                        type="button"
+                                        onClick={() => openScheduleDetails([task])}
+                                        className="w-full px-3 py-2 text-left hover:bg-[var(--color-card-bg-hover)]"
+                                      >
+                                        <span className="block truncate text-sm font-semibold text-[var(--color-text-primary)]">{task.title}</span>
+                                        <span className="mt-0.5 block truncate text-xs text-[var(--color-text-secondary)]">
+                                          {getVehiclePlateNumber(task.vehicleId)} · {task.workOrderNumber ?? "No work order"}
+                                        </span>
+                                      </button>
+                                    </li>
+                                  ))}
+                                </ul>
+                              )}
+                              {calendarCreatePromptDate < philippineToday() ? (
+                                <p className="mt-3 text-sm text-[var(--color-text-secondary)]">Past dates are available for review. New schedules must start today or later.</p>
+                              ) : (
+                                <>
+                                  <p className="mt-3 text-sm text-[var(--color-text-secondary)]">
+                                    {schedulesForDay.length
+                                      ? "Add another maintenance schedule for this date."
+                                      : "Would you like to plan maintenance for this date?"}
+                                  </p>
+                                  <Button
+                                    variant="primary"
+                                    size="sm"
+                                    className="mt-3 inline-flex w-full items-center justify-center gap-2"
+                                    onClick={() => {
+                                      setInitialScheduleDueDate(calendarCreatePromptDate);
+                                      setEditingTask(null);
+                                      setCalendarCreatePromptDate(null);
+                                      setIsModalOpen(true);
+                                    }}
+                                  >
+                                    <Plus className="h-4 w-4" aria-hidden="true" />
+                                    Create Schedule
+                                  </Button>
+                                </>
+                              )}
+                            </div>
+                          )}
                         </>
                       )}
                     </div>
                   );
                 })}
               </div>
-              <section
-                aria-labelledby="selected-calendar-day"
-                className="mt-4 border-t border-[var(--color-border)] pt-4 lg:hidden"
-              >
-                <h3
-                  id="selected-calendar-day"
-                  className="text-base font-semibold text-[var(--color-text-primary)]"
-                >
-                  Due schedules for {selectedCalendarDateLabel}
-                </h3>
-                {selectedDaySchedules.length ? (
-                  <ul className="mt-3 divide-y divide-[var(--color-border)]">
-                    {selectedDaySchedules.map((task) => (
-                      <li key={task.id} className="py-2 first:pt-0 last:pb-0">
-                        <button
-                          type="button"
-                          onClick={() => openScheduleDetails([task])}
-                          className="flex min-h-12 w-full items-center justify-between gap-3 rounded-lg px-2 py-2 text-left transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]"
-                        >
-                          <span className="min-w-0">
-                            <span className="block truncate text-sm font-semibold text-[var(--color-text-primary)]">
-                              {task.title}
-                            </span>
-                            <span className="mt-0.5 block truncate text-xs text-[var(--color-text-secondary)]">
-                              {getVehiclePlateNumber(task.vehicleId)} ·{" "}
-                              {task.workOrderNumber ?? "No work order"}
-                              {task.dueOdometer != null
-                                ? ` · ${task.dueOdometer.toLocaleString()} km`
-                                : ""}
-                            </span>
-                          </span>
-                          <MaintenanceStatusBadge status={task.status} />
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="mt-2 text-sm text-[var(--color-text-secondary)]">
-                    No due schedules on this day.
-                  </p>
-                )}
-              </section>
             </Card>
           )}
         </section>
@@ -1872,7 +2327,8 @@ const MaintenanceSchedulingCombined = () => {
             : "Maintenance Schedule Details"
         }
         size="lg"
-        className="flex max-h-[90vh] max-w-xl flex-col overflow-hidden"
+        className="flex !max-h-[calc(100dvh-5rem)] !max-w-5xl flex-col overflow-hidden"
+        overlayClassName="!top-16 !h-[calc(100dvh-4rem)]"
         onClose={closeScheduleDetails}
         footer={
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1922,191 +2378,129 @@ const MaintenanceSchedulingCombined = () => {
             <section
               className="overflow-hidden"
             >
-              <div className="flex items-center justify-between gap-4 border-b border-[var(--color-divider)] px-4 py-3">
-                <div>
-                  <h3 className="text-lg font-bold text-[var(--color-text-primary)]">
-                    {selectedSchedule.title}
+              <header className="flex flex-col gap-4 border-b border-[var(--color-divider)] pb-5 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0">
+                  <h3 className="break-words text-2xl font-bold text-[var(--color-text-primary)]">
+                    {selectedSchedule.workOrderNumber || "Work Order"}
                   </h3>
-                  <p className="text-sm text-[var(--color-text-secondary)]">
-                    {getVehiclePlateNumber(selectedSchedule.vehicleId)} - {selectedSchedule.date}
-                  </p>
+                  <p className="mt-1 break-words text-sm text-[var(--color-text-secondary)]">{selectedSchedule.title}</p>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <MaintenanceStatusBadge status={selectedSchedule.status} />
+                    <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${selectedSchedule.priority === MaintenancePriority.HIGH ? "bg-rose-100 text-rose-800" : selectedSchedule.priority === MaintenancePriority.LOW ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
+                      {maintenancePriorityLabels[selectedSchedule.priority ?? MaintenancePriority.MEDIUM]} priority
+                    </span>
+                  </div>
+                  {odometerOverdueBy != null && (
+                    <p className="mt-3 max-w-2xl text-sm text-[var(--color-text-secondary)]">
+                      Overdue by odometer: the current reading is {odometerOverdueBy.toLocaleString("en-PH")} km past the {selectedSchedule.dueOdometer?.toLocaleString("en-PH")} km service target.
+                    </p>
+                  )}
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
                   {canSchedule && !isInProgressScheduleLocked(selectedSchedule) ? (
                     <Button
                       size="sm"
                       onClick={() => {
-                        closeScheduleDetails();
                         openFullScheduleEdit(selectedSchedule);
                       }}
                     >
+                      <Edit2 size={14} aria-hidden="true" />
                       Edit
                     </Button>
                   ) : null}
                 </div>
-              </div>
+              </header>
 
-              <div className="grid gap-4 p-4 sm:grid-cols-2">
-                {[
-              {
-                label: "Work Order No.",
-                value: selectedSchedule.workOrderNumber ?? "N/A",
-              },
-              {
-                label: "Plate No.",
-                value: getVehiclePlateNumber(selectedSchedule.vehicleId),
-              },
-              { label: "Checklist Template", value: selectedSchedule.title },
-              { label: "Priority", value: selectedSchedule.priority ?? MaintenancePriority.MEDIUM },
-              {
-                label: "Trigger",
-                value:
-                  selectedSchedule.triggerType
-                    ? maintenanceTriggerTypeLabels[selectedSchedule.triggerType]
-                    : "Not specified",
-              },
-              { label: "Date Created", value: selectedSchedule.date },
-              { label: "Start Date", value: selectedSchedule.startDate || 'Not recorded' },
-              { label: "Due Date", value: selectedSchedule.dueDate },
-              { label: "Due Odometer", value: selectedSchedule.dueOdometer != null ? `${selectedSchedule.dueOdometer} km` : undefined },
-              { label: "Mechanic", value: selectedSchedule.assignedDriver },
-              {
-                label: "Chief Mechanic",
-                value: selectedSchedule.chiefMechanic || "Not Assigned",
-              },
-              { label: "Status", value: selectedSchedule.status },
-              { label: "Garage/Cluster", value: getGarageName(selectedSchedule.garageId) },
-              { label: "Account Type", value: selectedSchedule.accountType },
-              {
-                label: "Provider",
-                value: selectedSchedule.outsourcedProvider,
-              },
-              {
-                label: "System Affected",
-                value: selectedSchedule.systemAffected,
-              },
-              {
-                label: "Odometer Reading",
-                value:
-                  selectedSchedule.triggerType === MaintenanceTriggerType.ODOMETER &&
-                  selectedSchedule.odometerReading
-                  ? `${selectedSchedule.odometerReading} km`
-                  : undefined,
-              },
-              {
-                label: "Interval Type",
-                value:
-                  selectedSchedule.triggerType === MaintenanceTriggerType.TIME
-                    ? `${timeIntervalFields(selectedSchedule).value} ${timeIntervalFields(selectedSchedule).unit.toLowerCase()}`
-                    : undefined,
-              },
-              {
-                label: "Interval",
-                value:
-                  selectedSchedule.triggerType === MaintenanceTriggerType.ODOMETER &&
-                  selectedSchedule.intervalKm
-                  ? `${selectedSchedule.intervalKm} km`
-                  : undefined,
-              },
-              {
-                label: "Buffer Distance",
-                value:
-                  selectedSchedule.triggerType === MaintenanceTriggerType.ODOMETER &&
-                  selectedSchedule.bufferDistanceKm
-                  ? `${selectedSchedule.bufferDistanceKm} km`
-                  : undefined,
-              },
-              {
-                label: "Starting Reference",
-                value:
-                  selectedSchedule.triggerType === MaintenanceTriggerType.ODOMETER &&
-                  selectedSchedule.startingReferenceReadingKm
-                  ? `${selectedSchedule.startingReferenceReadingKm} km`
-                  : undefined,
-              },
-              {
-                label: "Start Reference Date",
-                value:
-                  selectedSchedule.triggerType === MaintenanceTriggerType.TIME
-                    ? selectedSchedule.startReferenceDate
-                    : undefined,
-              },
-            ]
-              .filter((detail) => detail.value)
-              .map((detail) => (
-                <div
-                  key={detail.label}
-                  className="rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] p-4"
-                >
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
-                    {detail.label}
-                  </p>
-                  <p className="mt-1 text-sm font-medium text-[var(--color-text-primary)]">
-                    {detail.label === "Status" ? (
-                      <MaintenanceStatusBadge status={selectedSchedule.status} />
-                    ) : detail.label === "Priority" ? (
-                      <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${detail.value === MaintenancePriority.HIGH ? "bg-rose-100 text-rose-800" : detail.value === MaintenancePriority.LOW ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
-                        {maintenancePriorityLabels[detail.value as MaintenancePriority]}
-                      </span>
-                    ) : (
-                      detail.value
-                    )}
-                  </p>
-                </div>
-              ))}
+              <div className="space-y-3">
+                {scheduleDetailGroups.map((group) => group.details.length > 0 && (
+                  <DetailSection key={group.title} title={group.title} description={group.description} headingLevel={3} className="!p-4">
+                    <DetailGrid className="mt-3">
+                      {group.details.map((detail) => (
+                        <DetailField
+                          key={detail.label}
+                          label={detail.label}
+                          value={detail.label === "Account Type" ? (
+                            <span className="inline-flex rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg-hover)] px-3 py-1.5 text-sm font-semibold text-[var(--color-text-primary)]">{detail.value}</span>
+                          ) : detail.value}
+                          valueClassName={detail.label === "Due Date" || detail.label === "Estimated Due Date" || detail.label === "Due Odometer" ? "text-[var(--color-brand-primary)]" : ""}
+                        />
+                      ))}
+                    </DetailGrid>
+                  </DetailSection>
+                ))}
 
-            {canEditPriority && selectedSchedule.status !== MaintenanceStatus.COMPLETED && selectedSchedule.status !== MaintenanceStatus.CANCELLED && (
-              <div className="border-t border-[var(--color-divider)] p-4">
-                <label htmlFor="schedule-detail-priority" className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">Change priority</label>
-                <select
-                  id="schedule-detail-priority"
-                  value={selectedSchedule.priority ?? MaintenancePriority.MEDIUM}
-                  disabled={savingPriorityId === selectedSchedule.id}
-                  onChange={(event) => void handlePriorityChange(selectedSchedule, event.target.value as MaintenancePriority)}
-                  className="w-full max-w-sm rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] p-2.5 text-sm text-[var(--color-text-primary)] disabled:opacity-60"
-                >
-                  {Object.values(MaintenancePriority).map((priority) => (
-                    <option key={priority} value={priority}>{maintenancePriorityLabels[priority]}</option>
-                  ))}
-                </select>
-              </div>
-            )}
-
-            {selectedSchedule.cancellations?.map((entry) => (
-              <div key={entry.id} className="rounded-xl border border-[var(--color-border)] p-4 sm:col-span-2">
-                <p className="font-semibold">
-                  {entry.reviewStatus === "PENDING"
-                    ? "Cancellation request awaiting Admin review"
-                    : entry.reviewStatus === "LEGACY" || !entry.reviewedByName
-                      ? "Cancellation history (no Admin review recorded)"
-                      : "Reviewed cancellation request"}
-                </p>
-                <p className="whitespace-pre-wrap">{entry.reason}</p>
-                <p className="text-sm">Requested by {entry.actorName} ({entry.actorEmail}) — {new Date(entry.createdAt).toLocaleString()}</p>
-                {entry.reviewedByName && (
-                  <p className="text-sm">
-                    {entry.reviewStatus === "APPROVED" ? "Approved" : "Rejected"} by {entry.reviewedByName}
-                    {entry.reviewedAt ? ` — ${new Date(entry.reviewedAt).toLocaleString()}` : ""}
-                  </p>
+                {canEditPriority && selectedSchedule.status !== MaintenanceStatus.COMPLETED && selectedSchedule.status !== MaintenanceStatus.CANCELLED && (
+                  <section aria-labelledby="schedule-detail-priority-title" className="flex flex-col gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg-hover)] p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <h4 id="schedule-detail-priority-title" className="text-sm font-semibold text-[var(--color-text-primary)]">Schedule priority</h4>
+                      <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Used to help prioritize the maintenance queue.</p>
+                    </div>
+                    <select
+                      id="schedule-detail-priority"
+                      aria-labelledby="schedule-detail-priority-title"
+                      value={selectedSchedule.priority ?? MaintenancePriority.MEDIUM}
+                      disabled={savingPriorityId === selectedSchedule.id}
+                      onChange={(event) => void handlePriorityChange(selectedSchedule, event.target.value as MaintenancePriority)}
+                      className="w-full max-w-xs rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2.5 text-sm text-[var(--color-text-primary)] disabled:opacity-60"
+                    >
+                      {Object.values(MaintenancePriority).map((priority) => (
+                        <option key={priority} value={priority}>{maintenancePriorityLabels[priority]}</option>
+                      ))}
+                    </select>
+                  </section>
                 )}
-                {entry.reviewReason && <p className="text-sm">Admin note: {entry.reviewReason}</p>}
-              </div>
-            ))}
-            <section
-              aria-labelledby="schedule-extension-history-title"
-              className="space-y-3 rounded-xl border border-[var(--color-border)] p-4 sm:col-span-2"
-            >
-              <div>
-                <h4
-                  id="schedule-extension-history-title"
-                  className="font-semibold text-[var(--color-text-primary)]"
-                >
-                  Extension and reschedule history
-                </h4>
-                <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
-                  Request decisions and date changes are retained for audit.
-                </p>
-              </div>
+
+            {Boolean(selectedSchedule.cancellations?.length) && (
+              <details className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
+                <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-brand-primary)]">
+                  <span>
+                    <span className="block text-sm font-semibold text-[var(--color-text-primary)]">Cancellation history</span>
+                    <span className="mt-0.5 block text-xs text-[var(--color-text-secondary)]">Requests and Admin decisions recorded for this schedule.</span>
+                  </span>
+                  <span className="rounded-full bg-[var(--color-card-bg-hover)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text-secondary)]">{selectedSchedule.cancellations?.length} records</span>
+                </summary>
+                <div className="space-y-3 border-t border-[var(--color-divider)] p-3">
+                  {selectedSchedule.cancellations?.map((entry) => (
+                    <article key={entry.id} className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <h5 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                          {entry.reviewStatus === "PENDING"
+                            ? "Cancellation request"
+                            : entry.reviewStatus === "LEGACY" || !entry.reviewedByName
+                              ? "Legacy cancellation"
+                              : "Reviewed cancellation request"}
+                        </h5>
+                        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${entry.reviewStatus === "PENDING" ? "bg-amber-500/10 text-amber-800" : entry.reviewStatus === "APPROVED" ? "bg-emerald-500/10 text-emerald-800" : entry.reviewStatus === "REJECTED" ? "bg-rose-500/10 text-rose-800" : "bg-[var(--color-card-bg-hover)] text-[var(--color-text-secondary)]"}`}>
+                          {entry.reviewStatus === "LEGACY" ? "No review recorded" : entry.reviewStatus}
+                        </span>
+                      </div>
+                      <p className="mt-3 whitespace-pre-wrap text-sm text-[var(--color-text-primary)]">{entry.reason}</p>
+                      <p className="mt-2 text-xs text-[var(--color-text-secondary)]">
+                        Requested by {entry.actorName} · {new Date(entry.createdAt).toLocaleString("en-PH", { timeZone: "Asia/Manila" })}
+                      </p>
+                      {entry.reviewedByName && (
+                        <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
+                          {entry.reviewStatus === "APPROVED" ? "Approved" : "Rejected"} by {entry.reviewedByName}
+                          {entry.reviewedAt ? ` · ${new Date(entry.reviewedAt).toLocaleString("en-PH", { timeZone: "Asia/Manila" })}` : ""}
+                        </p>
+                      )}
+                      {entry.reviewReason && <p className="mt-2 border-t border-[var(--color-divider)] pt-2 text-sm text-[var(--color-text-secondary)]">Admin note: {entry.reviewReason}</p>}
+                    </article>
+                  ))}
+                </div>
+              </details>
+            )}
+            <details className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
+              <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-brand-primary)]">
+                <span>
+                  <span className="block text-sm font-semibold text-[var(--color-text-primary)]">Extension and reschedule history</span>
+                  <span className="mt-0.5 block text-xs text-[var(--color-text-secondary)]">Request decisions and date changes are retained for audit.</span>
+                </span>
+                <span className="rounded-full bg-[var(--color-card-bg-hover)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text-secondary)]">
+                  {extensionHistoryLoading ? "Loading" : extensionHistory ? `${extensionHistory.requests.length + extensionHistory.rescheduleEvents.length} records` : "History"}
+                </span>
+              </summary>
+              <div className="space-y-3 border-t border-[var(--color-divider)] p-3">
               {extensionHistoryLoading && (
                 <p role="status" className="text-sm text-[var(--color-text-secondary)]">
                   Loading schedule history…
@@ -2186,16 +2580,13 @@ const MaintenanceSchedulingCombined = () => {
                     )}
                 </>
               )}
-            </section>
-            {selectedSchedule.notes && (
-              <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] p-4 sm:col-span-2">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
-                  Notes
-                </p>
-                <p className="mt-1 whitespace-pre-wrap text-sm text-[var(--color-text-primary)]">
-                  {selectedSchedule.notes}
-                </p>
               </div>
+            </details>
+            {selectedSchedule.notes && (
+              <details className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
+                <summary className="cursor-pointer rounded-xl px-4 py-3 text-sm font-semibold text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-brand-primary)]">Schedule notes</summary>
+                <p className="whitespace-pre-wrap border-t border-[var(--color-divider)] px-4 py-3 text-sm text-[var(--color-text-secondary)]">{selectedSchedule.notes}</p>
+              </details>
             )}
               </div>
             </section>
@@ -2205,10 +2596,12 @@ const MaintenanceSchedulingCombined = () => {
       <CreateSchedule
         isOpen={canSchedule && isModalOpen}
         editingTask={editingTask ?? undefined}
+        initialDueDate={initialScheduleDueDate}
         existingSchedules={tasks}
         onClose={() => {
           setIsModalOpen(false);
           setEditingTask(null);
+          setInitialScheduleDueDate(undefined);
         }}
         onSaved={async (task) => {
           // Update immediately, then refresh the entire collection so schedules
@@ -2231,6 +2624,7 @@ const MaintenanceSchedulingCombined = () => {
           refreshMaintenancePredictions();
           setIsModalOpen(false);
           setEditingTask(null);
+          setInitialScheduleDueDate(undefined);
         }}
       />
 

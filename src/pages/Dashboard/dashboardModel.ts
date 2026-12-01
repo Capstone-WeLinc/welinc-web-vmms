@@ -378,7 +378,7 @@ export function buildModel(args: {
       primary: anomaly.vehicle?.plateNumber || anomaly.vehicle?.model || "Unknown vehicle",
       secondary: anomaly.fillUp?.station?.name || "Fuel anomaly",
       status: String(anomaly.status),
-      href: "/fuel-management",
+      href: `/fuel-management?period=all&record=${encodeURIComponent(anomaly.fillUp?.id ?? anomaly.id)}`,
       ctaLabel: "Open fuel management",
       meta: anomaly.severity ? `${anomaly.severity} severity` : "Open",
     }));

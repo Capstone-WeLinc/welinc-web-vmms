@@ -8,6 +8,7 @@ import {
   Modal,
   SearchInput,
   StatusBadge,
+  Pagination,
 } from "../../components/ui";
 import type { DataTableColumn } from "../../components/ui";
 import PageHeader from "../../components/PageHeader/PageHeader";
@@ -26,7 +27,12 @@ export default function OutsourcedProviders() {
   const canManage = canManageSchedules(currentUser);
   const [providers, setProviders] = useState<OutsourcedProviderRecord[]>([]);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [name, setName] = useState("");
+  const [contactPerson, setContactPerson] = useState("");
+  const [phone, setPhone] = useState("");
+  const [address, setAddress] = useState("");
   const [editingProvider, setEditingProvider] = useState<OutsourcedProviderRecord | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [deleteTarget, setDeleteTarget] =
@@ -72,6 +78,9 @@ export default function OutsourcedProviders() {
 
   function openCreate() {
     setName("");
+    setContactPerson("");
+    setPhone("");
+    setAddress("");
     setEditingProvider(null);
     setError("");
     setShowModal(true);
@@ -79,6 +88,9 @@ export default function OutsourcedProviders() {
 
   function openEdit(provider: OutsourcedProviderRecord) {
     setName(provider.name);
+    setContactPerson(provider.contactPerson ?? "");
+    setPhone(provider.phone ?? "");
+    setAddress(provider.address ?? "");
     setEditingProvider(provider);
     setError("");
     setShowModal(true);
@@ -96,12 +108,25 @@ export default function OutsourcedProviders() {
     setError("");
     try {
       if (editingProvider) {
-        await updateOutsourcedProvider(editingProvider.id, { name: trimmedName });
+        await updateOutsourcedProvider(editingProvider.id, {
+          name: trimmedName,
+          contactPerson,
+          phone,
+          address,
+        });
       } else {
-        await createOutsourcedProvider(trimmedName);
+        await createOutsourcedProvider({
+          name: trimmedName,
+          contactPerson,
+          phone,
+          address,
+        });
       }
       setShowModal(false);
       setName("");
+      setContactPerson("");
+      setPhone("");
+      setAddress("");
       setEditingProvider(null);
       await refresh();
     } catch (e) {
@@ -151,12 +176,26 @@ export default function OutsourcedProviders() {
   const filteredProviders = providers.filter((provider) =>
     provider.name.toLowerCase().includes(search.trim().toLowerCase()),
   );
+  const totalPages = Math.max(1, Math.ceil(filteredProviders.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const pageProviders = filteredProviders.slice((currentPage - 1) * pageSize, currentPage * pageSize);
   const columns: DataTableColumn<OutsourcedProviderRecord>[] = [
     {
       key: "name",
       header: "Provider Name",
       width: "40%",
-      render: (provider) => <span className="font-bold text-[#141827]">{provider.name}</span>,
+      render: (provider) => (
+        <div className="space-y-1">
+          <p className="font-bold text-[#141827]">{provider.name}</p>
+          {(provider.contactPerson || provider.phone || provider.address) && (
+            <p className="text-xs leading-5 text-[#64748b]">
+              {[provider.contactPerson, provider.phone, provider.address]
+                .filter(Boolean)
+                .join(" | ")}
+            </p>
+          )}
+        </div>
+      ),
     },
     {
       key: "usageCount",
@@ -197,16 +236,16 @@ export default function OutsourcedProviders() {
               setOpenMenuId((current) => (current === provider.id ? null : provider.id));
             }}
             items={[
+              {
+                label: "Edit details",
+                icon: Pencil,
+                onClick: () => {
+                  setOpenMenuId(null);
+                  openEdit(provider);
+                },
+              },
               ...(!isUsed
                 ? [
-                    {
-                      label: "Edit",
-                      icon: Pencil,
-                      onClick: () => {
-                        setOpenMenuId(null);
-                        openEdit(provider);
-                      },
-                    },
                     {
                       label: "Delete",
                       icon: Trash2,
@@ -238,7 +277,7 @@ export default function OutsourcedProviders() {
       <PageHeader
         icon={Warehouse}
         title="OUTSOURCED PROVIDERS"
-        subtitle="Providers used by maintenance schedules can only be activated or deactivated."
+        subtitle="Manage provider contacts and availability. Names remain fixed after use in a schedule."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -274,7 +313,7 @@ export default function OutsourcedProviders() {
           <SearchInput
             placeholder="Search providers by name…"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => { setSearch(event.target.value); setPage(1); }}
             className="max-w-sm"
           />
         </div>
@@ -283,11 +322,14 @@ export default function OutsourcedProviders() {
         ) : (
           <DataTable<OutsourcedProviderRecord>
             columns={columns}
-            data={filteredProviders}
+            data={pageProviders}
             getRowKey={(provider) => provider.id}
             emptyMessage={providers.length ? "No providers match your search." : "No providers registered."}
           />
         )}
+        {!loading && filteredProviders.length > pageSize && <div className="border-t border-[#dde4ef] px-5">
+          <Pagination page={currentPage} totalPages={totalPages} totalItems={filteredProviders.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
+        </div>}
       </div>
 
       <Modal
@@ -309,6 +351,31 @@ export default function OutsourcedProviders() {
           onChange={(event) => setName(event.target.value)}
           placeholder="e.g. Northline Auto Services"
         />
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <FormInput
+            id="provider-contact-person"
+            label="Contact person (optional)"
+            value={contactPerson}
+            onChange={(event) => setContactPerson(event.target.value)}
+            placeholder="e.g. Maria Santos"
+          />
+          <FormInput
+            id="provider-phone"
+            label="Phone (optional)"
+            value={phone}
+            onChange={(event) => setPhone(event.target.value)}
+            placeholder="e.g. +63 912 345 6789"
+          />
+          <div className="sm:col-span-2">
+            <FormInput
+              id="provider-address"
+              label="Address (optional)"
+              value={address}
+              onChange={(event) => setAddress(event.target.value)}
+              placeholder="Shop street address"
+            />
+          </div>
+        </div>
         {error && <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       </Modal>
 

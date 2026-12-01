@@ -47,6 +47,7 @@ import {
   StatusBadge,
   ActionMenu,
   ToastNotification,
+  Pagination,
 } from "../../components/ui";
 import type { DataTableColumn } from "../../components/ui";
 import { useFilterPanelPosition } from "../../components/ui/filterPanelPosition";
@@ -120,6 +121,8 @@ export default function Vehicles() {
   const [garages, setGarages] = useState<GarageFullRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [garageFilter, setGarageFilter] = useState("all");
   const [vehicleSort, setVehicleSort] = useState<VehicleSortMode>("DATE_DESC");
   const [showFilters, setShowFilters] = useState(false);
@@ -191,6 +194,9 @@ export default function Vehicles() {
     useState(false);
   const [vehicleRegisterRequestsError, setVehicleRegisterRequestsError] =
     useState('');
+  const [registrationRequestsOpen, setRegistrationRequestsOpen] = useState(false);
+  const [retirementRequestsOpen, setRetirementRequestsOpen] = useState(false);
+  const [odometerReviewsOpen, setOdometerReviewsOpen] = useState(false);
   const [odometerReviewDecision, setOdometerReviewDecision] = useState<{
     review: PendingVrmsOdometerReview;
     decision: "CONFIRM" | "DISMISS";
@@ -1248,6 +1254,9 @@ export default function Vehicles() {
     garageFilter,
     vehicleSort,
   );
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const pageVehicles = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
   const columns: DataTableColumn<VehicleRecord>[] = [
     {
@@ -1405,13 +1414,17 @@ export default function Vehicles() {
 
       {isOperations && (
         <section aria-labelledby="vrms-register-requests-title" className="mb-5 overflow-hidden rounded-2xl border border-[#dde4ef] bg-white">
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#edf1f6] px-5 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
             <div>
               <h2 id="vrms-register-requests-title" className="text-base font-bold text-[#141827]">VRMS truck registration requests</h2>
-              <p className="mt-1 text-sm text-[#64748b]">Register each truck through VMMS. Matching the requested plate will clear it from this waiting list.</p>
+              <p className="mt-1 text-sm text-[#64748b]">{pendingVehicleRegisterRequests.length} waiting · Register trucks through VMMS to clear matching plates.</p>
             </div>
-            <button type="button" onClick={() => void loadPendingVehicleRegisterRequests()} className="rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] hover:bg-slate-50">Refresh</button>
+            <div className="flex items-center gap-2">
+              <button type="button" aria-expanded={registrationRequestsOpen} onClick={() => setRegistrationRequestsOpen((open) => !open)} className="rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] hover:bg-slate-50">{registrationRequestsOpen ? "Hide" : "View"}</button>
+              <button type="button" onClick={() => void loadPendingVehicleRegisterRequests()} className="rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] hover:bg-slate-50">Refresh</button>
+            </div>
           </div>
+          {registrationRequestsOpen && <div className="border-t border-[#edf1f6]">
           {vehicleRegisterRequestsLoading ? (
             <p role="status" className="px-5 py-5 text-sm text-[#64748b]">Loading vehicle registration requests...</p>
           ) : vehicleRegisterRequestsError ? (
@@ -1433,6 +1446,7 @@ export default function Vehicles() {
               ))}
             </ol>
           )}
+          </div>}
         </section>
       )}
 
@@ -1441,7 +1455,7 @@ export default function Vehicles() {
           aria-labelledby="vrms-retirement-requests-title"
           className="mb-5 overflow-hidden rounded-2xl border border-[#dde4ef] bg-white"
         >
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#edf1f6] px-5 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
             <div className="flex items-start gap-3">
               <span className="mt-0.5 rounded-lg bg-rose-50 p-2 text-rose-800">
                 <Truck className="h-4 w-4" aria-hidden="true" />
@@ -1454,15 +1468,17 @@ export default function Vehicles() {
                   VRMS retirement requests
                 </h2>
                 <p className="mt-1 text-sm text-[#64748b]">
-                  Approving deactivates the VMMS vehicle. Declines require a reason and are sent back to VRMS.
+                  Approval deactivates the vehicle; declines require a reason.
                 </p>
               </div>
             </div>
             <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-900">
-              {pendingRetirementRequests.length} loaded
+              {pendingRetirementRequests.length} pending
             </span>
+            <button type="button" aria-expanded={retirementRequestsOpen} onClick={() => setRetirementRequestsOpen((open) => !open)} className="rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] hover:bg-slate-50">{retirementRequestsOpen ? "Hide" : "View"}</button>
           </div>
 
+          {retirementRequestsOpen && <div className="border-t border-[#edf1f6]">
           {pendingRetirementRequestsLoading ? (
             <p role="status" className="px-5 py-5 text-sm text-[#64748b]">
               Loading pending retirement requests...
@@ -1566,6 +1582,7 @@ export default function Vehicles() {
               )}
             </>
           )}
+          </div>}
         </section>
       )}
 
@@ -1574,7 +1591,7 @@ export default function Vehicles() {
           aria-labelledby="vrms-odometer-review-title"
           className="mb-5 overflow-hidden rounded-2xl border border-[#dde4ef] bg-white"
         >
-          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#edf1f6] px-5 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
             <div className="flex items-start gap-3">
               <span className="mt-0.5 rounded-lg bg-amber-50 p-2 text-amber-800">
                 <Gauge className="h-4 w-4" aria-hidden="true" />
@@ -1587,16 +1604,17 @@ export default function Vehicles() {
                   VRMS odometer review
                 </h2>
                 <p className="mt-1 text-sm text-[#64748b]">
-                  Completed repair readings change the vehicle master only after
-                  Operations confirms them.
+                  Vehicle odometers update after Operations confirms readings.
                 </p>
               </div>
             </div>
             <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">
-              {pendingOdometerReviews.length} loaded
+              {pendingOdometerReviews.length} pending
             </span>
+            <button type="button" aria-expanded={odometerReviewsOpen} onClick={() => setOdometerReviewsOpen((open) => !open)} className="rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] hover:bg-slate-50">{odometerReviewsOpen ? "Hide" : "View"}</button>
           </div>
 
+          {odometerReviewsOpen && <div className="border-t border-[#edf1f6]">
           {pendingOdometerReviewsLoading ? (
             <div
               aria-label="Loading pending VRMS odometer reviews"
@@ -1753,6 +1771,7 @@ export default function Vehicles() {
               </button>
             </div>
           )}
+          </div>}
         </section>
       )}
 
@@ -1864,7 +1883,7 @@ export default function Vehicles() {
               <SearchInput
                 placeholder="Search by plate, make, model, or branch..."
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                 className="max-w-sm"
               />
             </div>
@@ -1916,7 +1935,7 @@ export default function Vehicles() {
                         <select
                           aria-label="Filter vehicles by garage branch"
                           value={garageFilter}
-                          onChange={(event) => setGarageFilter(event.target.value)}
+                          onChange={(event) => { setGarageFilter(event.target.value); setPage(1); showToast("Vehicle filter updated."); }}
                           className="h-10 min-w-0 w-full rounded-lg border border-[#c8ced8] bg-white px-3 text-sm"
                         >
                           <option value="all">All branches</option>
@@ -1928,7 +1947,7 @@ export default function Vehicles() {
                         <select
                           aria-label="Sort vehicles"
                           value={vehicleSort}
-                          onChange={(event) => setVehicleSort(event.target.value as VehicleSortMode)}
+                          onChange={(event) => { setVehicleSort(event.target.value as VehicleSortMode); setPage(1); showToast("Vehicle sort updated."); }}
                           className="h-10 min-w-0 w-full rounded-lg border border-[#c8ced8] bg-white px-3 text-sm"
                         >
                           <option value="DATE_DESC">Last Maintenance: Newest first</option>
@@ -1940,22 +1959,17 @@ export default function Vehicles() {
                       </label>
                     </div>
 
-                    <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                      <button
-                        type="button"
-                        onClick={() => setShowFilters(false)}
-                        className="h-10 rounded-lg bg-[#070b45] text-sm font-bold text-white transition hover:bg-[#11175f]"
-                      >
-                        Apply
-                      </button>
+                    <div className="mt-5">
                       <button
                         type="button"
                         onClick={() => {
                           setGarageFilter("all");
                           setVehicleSort("DATE_DESC");
+                          setPage(1);
                           setShowFilters(false);
+                          showToast("Vehicle filters cleared.");
                         }}
-                        className="h-10 rounded-lg border-2 border-[#070b45] bg-white text-sm font-bold text-[#070b45] transition hover:bg-[#f6f8fc]"
+                        className="h-10 w-full rounded-lg border-2 border-[#070b45] bg-white text-sm font-bold text-[#070b45] transition hover:bg-[#f6f8fc]"
                       >
                         Clear
                       </button>
@@ -1974,12 +1988,15 @@ export default function Vehicles() {
           <div className="overflow-x-auto">
           <DataTable<VehicleRecord>
             columns={columns}
-            data={filtered}
+            data={pageVehicles}
             getRowKey={(v) => v.id}
             emptyMessage="No vehicles found."
           />
           </div>
         )}
+        {!loading && filtered.length > pageSize && <div className="border-t border-[#dde4ef] px-5">
+          <Pagination page={currentPage} totalPages={totalPages} totalItems={filtered.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
+        </div>}
       </div>
 
       {/* Create / Edit Modal */}

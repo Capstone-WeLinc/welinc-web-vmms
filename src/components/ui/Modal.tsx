@@ -15,6 +15,7 @@ export interface ModalProps {
   confirmVariant?: 'primary' | 'danger' | 'warning';
   size?: 'sm' | 'md' | 'lg';
   className?: string;
+  overlayClassName?: string;
 }
 
 const Modal: React.FC<ModalProps> = ({
@@ -30,6 +31,7 @@ const Modal: React.FC<ModalProps> = ({
   confirmVariant = 'primary',
   size = 'md',
   className = '',
+  overlayClassName = '',
 }) => {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -82,7 +84,7 @@ const Modal: React.FC<ModalProps> = ({
 
   return (
     <div
-      className="modal-overlay p-4"
+      className={`modal-overlay ${overlayClassName}`.trim()}
       onClick={(e) => {
         if (e.target === e.currentTarget) {
           onClose();

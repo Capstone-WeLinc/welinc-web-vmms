@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Calendar, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { useFilterPanelPosition } from "./filterPanelPosition";
 
 interface DatePickerProps {
   value: string;
@@ -20,12 +21,6 @@ const formatLocalDate = (date: Date) => {
 const getInitialMonth = (value: string) =>
   value ? new Date(value.replace(/-/g, "/")) : new Date();
 
-interface CalendarPosition {
-  top: number;
-  left: number;
-  maxHeight: number;
-}
-
 export default function DatePicker({
   value,
   onChange,
@@ -40,43 +35,11 @@ export default function DatePicker({
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const calendarRef = useRef<HTMLDivElement | null>(null);
-  const [calendarPosition, setCalendarPosition] =
-    useState<CalendarPosition | null>(null);
-
-  const updateCalendarPosition = useCallback(() => {
-    const trigger = triggerRef.current;
-    const calendar = calendarRef.current;
-    if (!trigger || !calendar) return;
-
-    const triggerRect = trigger.getBoundingClientRect();
-    const margin = 8;
-    const gap = 8;
-    const width = Math.min(window.innerWidth * 0.92, 390);
-    const left = Math.min(
-      Math.max(margin, triggerRect.left),
-      Math.max(margin, window.innerWidth - width - margin),
-    );
-    const calendarHeight = Math.min(
-      calendar.scrollHeight || 400,
-      window.innerHeight - margin * 2,
-    );
-    const spaceBelow = Math.max(
-      0,
-      window.innerHeight - triggerRect.bottom - gap - margin,
-    );
-    const spaceAbove = Math.max(0, triggerRect.top - gap - margin);
-    const placeBelow =
-      calendarHeight <= spaceBelow || spaceBelow >= spaceAbove;
-    const maxHeight = Math.min(
-      calendarHeight,
-      placeBelow ? spaceBelow : spaceAbove,
-    );
-    const top = placeBelow
-      ? triggerRect.bottom + gap
-      : triggerRect.top - gap - maxHeight;
-
-    setCalendarPosition({ top, left, maxHeight });
-  }, []);
+  const { position: calendarPosition, preparePosition } = useFilterPanelPosition(
+    open,
+    triggerRef,
+    calendarRef,
+  );
 
   useEffect(() => {
     // Keep the visible month aligned when a form changes the selected date.
@@ -95,25 +58,19 @@ export default function DatePicker({
         !calendarRef.current?.contains(target)
       ) {
         setOpen(false);
-        setCalendarPosition(null);
       }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
     };
 
     document.addEventListener("mousedown", handlePointerDown);
-    return () => document.removeEventListener("mousedown", handlePointerDown);
-  }, [open]);
-
-  useLayoutEffect(() => {
-    if (!open) return;
-
-    updateCalendarPosition();
-    window.addEventListener("resize", updateCalendarPosition);
-    window.addEventListener("scroll", updateCalendarPosition, true);
+    document.addEventListener("keydown", handleKeyDown);
     return () => {
-      window.removeEventListener("resize", updateCalendarPosition);
-      window.removeEventListener("scroll", updateCalendarPosition, true);
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [open, updateCalendarPosition]);
+  }, [open]);
 
   const year = calendarMonth.getFullYear();
   const month = calendarMonth.getMonth();
@@ -131,7 +88,6 @@ export default function DatePicker({
   const selectDay = (day: number) => {
     onChange(formatLocalDate(new Date(year, month, day)));
     setOpen(false);
-    setCalendarPosition(null);
   };
 
   return (
@@ -143,7 +99,7 @@ export default function DatePicker({
         aria-expanded={open}
         onClick={() => {
           if (!disabled) {
-            setCalendarPosition(null);
+            if (!open) preparePosition();
             setOpen((current) => !current);
           }
         }}
@@ -176,42 +132,42 @@ export default function DatePicker({
       {open && typeof document !== "undefined" ? createPortal(
         <div
           ref={calendarRef}
-          className="fixed z-[80] w-[min(92vw,390px)] overflow-y-auto rounded-xl border border-[#e0e5ee] bg-white p-6 animate-in fade-in zoom-in-95 duration-150"
+          className="fixed z-[80] w-[min(92vw,430px)] overflow-y-auto rounded-xl border border-[#e0e5ee] bg-white p-5 shadow-xl animate-in fade-in zoom-in-95 duration-150"
           style={{
             top: calendarPosition?.top ?? 0,
             left: calendarPosition?.left ?? 0,
-            maxHeight: calendarPosition?.maxHeight ?? 400,
+            maxHeight: calendarPosition?.maxHeight ?? 320,
             visibility: calendarPosition ? "visible" : "hidden",
           }}
           onMouseDown={(event) => event.stopPropagation()}
           onClick={(event) => event.stopPropagation()}
         >
-          <div className="mb-7 flex items-center justify-between">
+          <div className="mb-4 flex items-center justify-between">
             <button
               type="button"
               onClick={() => navigateMonth(-1)}
-              className="flex h-12 w-12 items-center justify-center rounded-full border border-[#d8dee8] text-[#5f6672] transition hover:border-[#070b45] hover:text-[#070b45]"
+              className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#d8dee8] text-[#5f6672] transition hover:border-[#070b45] hover:bg-[#f6f8fc] hover:text-[#070b45]"
               aria-label="Previous month"
             >
-              <ChevronLeft className="h-6 w-6" />
+              <ChevronLeft className="h-5 w-5" />
             </button>
-            <p className="text-xl font-extrabold text-[#141827]">{label}</p>
+            <p className="text-base font-bold text-[#141827]">{label}</p>
             <button
               type="button"
               onClick={() => navigateMonth(1)}
-              className="flex h-12 w-12 items-center justify-center rounded-full border border-[#d8dee8] text-[#5f6672] transition hover:border-[#070b45] hover:text-[#070b45]"
+              className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#d8dee8] text-[#5f6672] transition hover:border-[#070b45] hover:bg-[#f6f8fc] hover:text-[#070b45]"
               aria-label="Next month"
             >
-              <ChevronRight className="h-6 w-6" />
+              <ChevronRight className="h-5 w-5" />
             </button>
           </div>
 
-          <div className="mb-4 grid grid-cols-7 text-center text-sm font-semibold uppercase text-[#707782]">
+          <div className="mb-2 grid grid-cols-7 text-center text-xs font-semibold uppercase text-[#707782]">
             {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
               <div key={day}>{day}</div>
             ))}
           </div>
-          <div className="grid grid-cols-7 gap-y-3 text-center text-base text-[#20242c]">
+          <div className="grid grid-cols-7 gap-y-1 text-center text-sm text-[#20242c]">
             {Array.from({ length: firstDayOfWeek }).map((_, index) => (
               <div key={`blank-${index}`} />
             ))}
@@ -224,7 +180,7 @@ export default function DatePicker({
                   key={day}
                   type="button"
                   onClick={() => selectDay(day)}
-                  className={`mx-auto flex h-10 w-10 items-center justify-center rounded-full transition ${
+                  className={`mx-auto flex h-9 w-9 items-center justify-center rounded-full transition ${
                     selected
                       ? "bg-[#070b45] font-bold text-white"
                       : "hover:bg-[#eef2ff] hover:text-[#070b45]"

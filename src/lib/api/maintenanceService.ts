@@ -14,6 +14,7 @@ export {
   getMaintenancePredictions,
   getMaintenanceScheduleExtensionHistory,
   getPendingMaintenanceScheduleExtensions,
+  getPendingMaintenanceScheduleExtensionCount,
   getWorkOrders,
   saveChecklistTemplates,
   updateMaintenanceSchedule,

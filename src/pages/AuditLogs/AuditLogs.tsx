@@ -99,17 +99,17 @@ export default function AuditLogs() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[850px] text-left text-sm">
               <thead className="bg-[var(--color-page-bg)] text-xs uppercase tracking-wide text-[var(--color-text-secondary)]">
-                <tr>{["Date and time", "Type", "Actor", "Action", "Record", "Change / details"].map((label) => <th key={label} className="px-4 py-3 font-semibold">{label}</th>)}</tr>
+                <tr>{["Date and time", "Type", "Actor", "Action", "Record", "Change / details"].map((label) => <th key={label} className="px-3 py-2 font-semibold">{label}</th>)}</tr>
               </thead>
               <tbody className="divide-y divide-[var(--color-border)]">
                 {filteredRecords.map((record) => (
                   <tr key={record.id} className="align-top text-[var(--color-text-primary)]">
-                    <td className="whitespace-nowrap px-4 py-3">{dateTime(record.createdAt)}</td>
-                    <td className="px-4 py-3">{record.category.replaceAll("_", " ")}</td>
-                    <td className="px-4 py-3">{record.actor}</td>
-                    <td className="px-4 py-3 font-medium">{record.action.replaceAll("_", " ")}</td>
-                    <td className="px-4 py-3">{record.entity}</td>
-                    <td className="max-w-sm px-4 py-3">
+                    <td className="whitespace-nowrap px-3 py-2">{dateTime(record.createdAt)}</td>
+                    <td className="px-3 py-2">{record.category.replaceAll("_", " ")}</td>
+                    <td className="px-3 py-2">{record.actor}</td>
+                    <td className="px-3 py-2 font-medium">{record.action.replaceAll("_", " ")}</td>
+                    <td className="px-3 py-2">{record.entity}</td>
+                    <td className="max-w-sm px-3 py-2">
                       {record.previousValue !== null || record.newValue !== null ? (
                         <span>{record.details}: {record.previousValue ?? "—"} → {record.newValue ?? "—"}</span>
                       ) : record.details ?? "—"}

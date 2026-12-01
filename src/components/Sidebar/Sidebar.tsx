@@ -1,41 +1,43 @@
-﻿import type { UserRecord } from "../../lib/mocks/vmmsMocks";
-import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { createPortal } from "react-dom";
-import { NavLink, useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { NavLink, useLocation } from "react-router-dom";
 import {
-  canSeeVmmsNavigationPath,
-} from "../../lib/utils/permissions";
-import { Button, ConfirmationModal, Modal } from "../ui";
-import { PORTAL_URL, signOut } from "../../lib/session/session";
-import {
-  LayoutDashboard,
-  LogOut,
-  Users,
-  CalendarClock,
-  Wrench,
-  ClipboardList,
-  ClipboardCheck,
   BrainCircuit,
+  Building2,
+  CalendarClock,
+  ChevronDown,
+  CircleDollarSign,
+  ClipboardCheck,
+  ClipboardList,
   FileBarChart2,
   Fuel,
-  CircleDollarSign,
-  Truck,
-  Warehouse,
-  ChevronDown,
-  ChevronUp,
-  Compass,
-  Building2,
-  FolderKanban,
-  House,
-  Layers,
-  ShieldCheck,
+  LayoutDashboard,
   ScrollText,
   Settings2,
+  Truck,
+  Users,
+  Warehouse,
+  Wrench,
+  X,
   type LucideIcon,
 } from "lucide-react";
+import type { UserRecord } from "../../lib/mocks/vmmsMocks";
+import { getFuelAnomalies } from "../../lib/api/fuelService";
+import {
+  getMaintenanceSchedules,
+  getPendingMaintenanceScheduleExtensionCount,
+  getPendingVrmsOdometerReviewCount,
+  getPendingVrmsRetirementRequestCount,
+  getPendingVrmsVehicleRegisterRequests,
+} from "../../lib/api/vmmsApi";
+import { canManageVehicles, canSeeVmmsNavigationPath } from "../../lib/utils/permissions";
+import { MaintenanceStatus } from "../../types/maintenance";
 
 interface SidebarProps {
   currentUser?: UserRecord | null;
+  collapsed: boolean;
+  onToggleCollapsed: () => void;
+  mobileOpen?: boolean;
+  onMobileClose?: () => void;
 }
 
 interface NavItem {
@@ -54,7 +56,7 @@ interface NavGroup {
 const navGroups: NavGroup[] = [
   {
     category: "Overview",
-    icon: Compass,
+    icon: LayoutDashboard,
     items: [
       { label: "Dashboard", icon: LayoutDashboard, path: "/dashboard" },
       { label: "Analytics", icon: BrainCircuit, path: "/ai-analytics" },
@@ -66,12 +68,12 @@ const navGroups: NavGroup[] = [
     items: [
       { label: "Fleet Vehicles", icon: Truck, path: "/vehicles" },
       { label: "Service Garages", icon: Warehouse, path: "/garages" },
-      { label: "Outsourced Providers", icon: Warehouse, path: "/outsourced-providers" },
+      { label: "Outsourced Providers", icon: Building2, path: "/outsourced-providers" },
     ],
   },
   {
     category: "Operations",
-    icon: FolderKanban,
+    icon: CalendarClock,
     items: [
       { label: "Scheduling", icon: CalendarClock, path: "/maintenance-scheduling" },
       { label: "Work Orders", icon: Wrench, path: "/work-orders" },
@@ -82,7 +84,7 @@ const navGroups: NavGroup[] = [
   },
   {
     category: "Finance",
-    icon: Layers,
+    icon: CircleDollarSign,
     items: [
       { label: "Fuel Management", icon: Fuel, path: "/fuel-management" },
       { label: "Maintenance Costing", icon: CircleDollarSign, path: "/maintenance-costing" },
@@ -90,7 +92,7 @@ const navGroups: NavGroup[] = [
   },
   {
     category: "Administration",
-    icon: ShieldCheck,
+    icon: Settings2,
     items: [
       { label: "Settings", icon: Settings2, path: "/settings" },
       {
@@ -104,413 +106,352 @@ const navGroups: NavGroup[] = [
   },
 ];
 
-const roleLabelMap: Record<string, string> = {
-  ADMIN: "Administrator",
+const roleLabels: Record<UserRecord["role"], string> = {
+  ADMIN: "Admin",
   OPERATIONS: "Operations",
-  MECHANIC: "Mechanic",
   CHIEF_MECHANIC: "Chief Mechanic",
+  MECHANIC: "Mechanic",
 };
 
-const asideBaseClasses =
-  "group/sidebar fixed inset-y-0 left-0 z-50 flex w-16 flex-col overflow-hidden border-r border-white/[0.08] bg-[#0f1445] text-white transition-[width,box-shadow] duration-300 ease-out hover:w-60";
-const headerClasses =
-  "flex h-16 shrink-0 items-center gap-0 border-b border-white/[0.08] px-3 transition-all duration-300 group-hover/sidebar:gap-2.5";
-const labelRevealClasses =
-  "max-w-0 min-w-0 translate-x-2 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-300 ease-out group-hover/sidebar:max-w-[160px] group-hover/sidebar:translate-x-0 group-hover/sidebar:opacity-100";
-const navClasses =
-  "flex min-h-0 flex-1 flex-col overflow-y-auto overflow-x-hidden py-3 px-2 space-y-2.5 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.18)_transparent] [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-white/10 hover:[&::-webkit-scrollbar-thumb]:bg-white/20 [&::-webkit-scrollbar-thumb]:rounded-full";
-const footerClasses = "shrink-0 border-t border-white/[0.08] bg-black/15 px-3 py-3";
-const baseButtonClasses =
-  "mx-auto flex h-9 w-9 items-center justify-center gap-0 rounded-lg text-sm font-medium transition-all duration-200 group-hover/sidebar:mx-0 group-hover/sidebar:w-full group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-3.5";
+const linkClasses = (collapsed: boolean) =>
+  `flex h-10 w-full items-center rounded-md text-sm font-medium tracking-tight outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-white/70 ${collapsed ? "justify-center px-0" : "justify-start gap-3 px-2.5"}`;
 
-const getNavLinkClass = (isActive: boolean) => {
-  const base =
-    "mx-auto flex h-10 w-10 items-center justify-center gap-0 rounded-md text-sm font-medium tracking-tight transition-colors duration-200 group-hover/sidebar:mx-0 group-hover/sidebar:w-[calc(100%-0.5rem)] group-hover/sidebar:ml-1.5 group-hover/sidebar:justify-start group-hover/sidebar:gap-3 group-hover/sidebar:px-3 outline-none focus-visible:ring-2 focus-visible:ring-white/70";
-  if (isActive) {
-    return `${base} bg-white/[0.13] font-semibold text-white`;
-  }
-  return `${base} text-white/[0.72] hover:bg-white/[0.08] hover:text-white`;
-};
-
-const isItemActive = (itemPath: string, currentPath: string) => {
-  if (itemPath === "/dashboard") {
-    return currentPath === "/dashboard" || currentPath === "/";
-  }
-  return currentPath === itemPath || (itemPath !== "/" && currentPath.startsWith(itemPath + "/"));
-};
-
-export default function Sidebar({ currentUser }: SidebarProps) {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
-  const [isSignOutErrorOpen, setIsSignOutErrorOpen] = useState(false);
-  const [isSigningOut, setIsSigningOut] = useState(false);
-  const [accountMenuPath, setAccountMenuPath] = useState(location.pathname);
-  const [accountMenuExpanded, setAccountMenuExpanded] = useState(false);
-  const [accountMenuPosition, setAccountMenuPosition] = useState<{
-    left: number;
-    bottom: number;
-  } | null>(null);
-  if (accountMenuPath !== location.pathname) {
-    setAccountMenuPath(location.pathname);
-    setAccountMenuExpanded(false);
-    setAccountMenuPosition(null);
-  }
-  const isAccountMenuOpen =
-    accountMenuPath === location.pathname && accountMenuExpanded;
-  const accountMenuRef = useRef<HTMLDivElement | null>(null);
-  const accountMenuPanelRef = useRef<HTMLDivElement | null>(null);
-
-  const visibleGroups = useMemo(() => {
-    return navGroups
-      .map((group) => ({
-        ...group,
-        items: group.items.filter((item) =>
-          canSeeVmmsNavigationPath(item.path, currentUser),
-        ),
-      }))
-      .filter((group) => group.items.length > 0);
-  }, [currentUser]);
-
-  const findActiveGroupCategory = useCallback(
-    (pathname: string): string | null => {
-      for (const group of visibleGroups) {
-        if (group.items.some((item) => isItemActive(item.path, pathname))) {
-          return group.category;
-        }
-      }
-      return null;
-    },
-    [visibleGroups],
-  );
-
-  // Initialize expanded group based on active route
-  const [expandedCategory, setExpandedCategory] = useState<string | null>(() => {
-    return findActiveGroupCategory(location.pathname) ?? visibleGroups[0]?.category ?? null;
-  });
-
-  const lastPathRef = useRef(location.pathname);
-
-  // Automatically expand the group containing the active page ONLY when route changes
-  useEffect(() => {
-    if (lastPathRef.current !== location.pathname) {
-      lastPathRef.current = location.pathname;
-      const activeCategory = findActiveGroupCategory(location.pathname);
-      if (activeCategory) {
-        // Route changes should expand the matching group while preserving manual toggles otherwise.
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setExpandedCategory(activeCategory);
-      }
-    }
-  }, [location.pathname, findActiveGroupCategory]);
-
-  const toggleGroup = (category: string) => {
-    setExpandedCategory((prev) => (prev === category ? null : category));
-  };
-
-  useEffect(() => {
-    if (!isAccountMenuOpen) return;
-
-    const onPointerDown = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (accountMenuRef.current?.contains(target) || accountMenuPanelRef.current?.contains(target)) {
-        return;
-      }
-      setAccountMenuExpanded(false);
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setAccountMenuExpanded(false);
-    };
-
-    document.addEventListener("mousedown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [isAccountMenuOpen]);
-
-  useEffect(() => {
-    if (!isAccountMenuOpen) return;
-
-    const updatePosition = () => {
-      const rect = accountMenuRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      setAccountMenuPosition({
-        left: rect.left,
-        bottom: Math.max(8, window.innerHeight - rect.top + 8),
-      });
-    };
-
-    updatePosition();
-    window.addEventListener("resize", updatePosition);
-    window.addEventListener("scroll", updatePosition, true);
-    return () => {
-      window.removeEventListener("resize", updatePosition);
-      window.removeEventListener("scroll", updatePosition, true);
-    };
-  }, [isAccountMenuOpen]);
-
-  const handleSignOut = async () => {
-    if (isSigningOut) return;
-    setIsSigningOut(true);
-    const result = await signOut();
-    setIsSigningOut(false);
-    setIsLogoutModalOpen(false);
-    if (result === "failed") setIsSignOutErrorOpen(true);
-  };
-
-  const retrySignOut = () => {
-    setIsSignOutErrorOpen(false);
-    void handleSignOut();
-  };
-
-  const handleBackToHome = () => {
-    setAccountMenuExpanded(false);
-    window.location.assign(PORTAL_URL ? `${PORTAL_URL}/` : "/");
-  };
-
-  const currentRole = currentUser ? roleLabelMap[currentUser.role] ?? currentUser.role : "Administrator";
-  const currentInitials = currentUser
-    ? currentUser.name
-        .split(" ")
-        .map((part) => part[0])
-        .join("")
-        .slice(0, 2)
-        .toUpperCase()
-    : "AD";
-  const showBackToHome = currentUser?.role !== "OPERATIONS";
-
+function WeLincMark({ size = "size-9" }: { size?: string }) {
   return (
-    <>
-      <aside className={asideBaseClasses} data-sidebar-mode="hover-expand">
-        <div className={headerClasses}>
-          <span
-            role="img"
-            aria-label="WeLinc Logistics"
-            className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#e8b800] text-sm font-bold text-[#0f1445]"
-          >
-            W
-          </span>
-          <div className={labelRevealClasses}>
-            <p className="text-sm font-bold leading-5 text-white">WeLinc Logistics</p>
-            <p className="mt-0.5 text-[10px] font-medium leading-3 text-white/55">
-              Vehicle Maintenance (VMMS)
-            </p>
-          </div>
-        </div>
-
-        <nav className={navClasses}>
-          {visibleGroups.map((group, groupIdx) => {
-            const isExpanded = expandedCategory === group.category;
-            const hasActiveChild = group.items.some((item) => isItemActive(item.path, location.pathname));
-            const GroupIcon = group.icon;
-            const groupId = `nav-group-${group.category.toLowerCase().replace(/[^a-z0-9]/g, "-")}`;
-
-            return (
-              <div key={group.category} className="space-y-1">
-                {/* Subtle separator between groups */}
-                {groupIdx > 0 && (
-                  <div className="mx-2 my-1 border-t border-white/[0.08]" />
-                )}
-
-                {/* Collapsible Group Header Button */}
-                <button
-                  type="button"
-                  onClick={() => toggleGroup(group.category)}
-                  className={`group/header relative mx-auto flex h-10 w-10 cursor-pointer items-center justify-center rounded-md text-left transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 group-hover/sidebar:mx-0 group-hover/sidebar:h-auto group-hover/sidebar:w-full group-hover/sidebar:justify-between group-hover/sidebar:px-2.5 group-hover/sidebar:py-1.5 ${
-                    isExpanded || hasActiveChild
-                      ? "text-white/85"
-                      : "text-white/[0.72] hover:bg-white/[0.08] hover:text-white"
-                  }`}
-                  aria-expanded={isExpanded}
-                  aria-controls={groupId}
-                  title={`${group.category} (${isExpanded ? "Expanded - Click to collapse" : "Collapsed - Click to expand"})`}
-                >
-                  <div className="flex items-center gap-0 group-hover/sidebar:gap-2.5 min-w-0">
-                    <GroupIcon
-                      className={`h-4.5 w-4.5 shrink-0 transition-colors ${
-                        isExpanded || hasActiveChild
-                          ? "text-white/85"
-                          : "text-white/70 group-hover/header:text-white"
-                      }`}
-                      strokeWidth={2}
-                    />
-                    <span className="hidden select-none truncate text-[10px] font-semibold uppercase tracking-wider text-white/55 transition-all duration-200 group-hover/sidebar:inline">
-                      {group.category}
-                    </span>
-                  </div>
-
-                  {/* Active dot indicator in collapsed rail mode */}
-                  {hasActiveChild && !isExpanded && (
-                    <span className="absolute right-1 top-1 size-2 rounded-full bg-[#e8b800] group-hover/sidebar:hidden" />
-                  )}
-
-                  {/* Chevron Icon in expanded sidebar mode */}
-                  <ChevronDown
-                    className={`hidden h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-hover/sidebar:inline ${
-                      isExpanded
-                        ? "rotate-0 text-white/70"
-                        : "-rotate-90 text-white/55 group-hover/header:text-white"
-                    }`}
-                    strokeWidth={2.2}
-                  />
-                </button>
-
-                {/* Animated Collapsible Child Nav Items */}
-                <div
-                  id={groupId}
-                  className={`grid transition-[grid-template-rows,opacity] duration-250 ease-in-out ${
-                    isExpanded
-                      ? "grid-rows-[1fr] opacity-100"
-                      : "grid-rows-[0fr] opacity-0 pointer-events-none"
-                  }`}
-                >
-                  <div className="overflow-hidden">
-                    <ul className="m-0 list-none space-y-0.5 p-0 pt-0.5">
-                      {group.items.map((item) => (
-                        <li key={item.path}>
-                          {item.externalHref ? (
-                            <a href={item.externalHref} target="_blank" rel="noreferrer" title={item.label} className={getNavLinkClass(false)}>
-                              <item.icon className="h-4.5 w-4.5 shrink-0" strokeWidth={1.9} />
-                              <span className={labelRevealClasses}>{item.label}</span>
-                            </a>
-                          ) : (
-                            <NavLink
-                              to={item.path}
-                              title={item.label}
-                              className={({ isActive }) => getNavLinkClass(isActive)}
-                            >
-                              <item.icon className="h-4.5 w-4.5 shrink-0" strokeWidth={1.9} />
-                              <span className={labelRevealClasses}>{item.label}</span>
-                            </NavLink>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </nav>
-
-        <div className={footerClasses}>
-          {showBackToHome && (
-            <button
-              className={`${baseButtonClasses} mb-1 text-white/70 hover:bg-white/[0.08] hover:text-white`}
-              onClick={handleBackToHome}
-              title="Back to home"
-              type="button"
-            >
-              <House size={18} strokeWidth={1.8} />
-              <span className={labelRevealClasses}>Back to home</span>
-            </button>
-          )}
-
-          <div ref={accountMenuRef} className="relative mt-1">
-            {isAccountMenuOpen && accountMenuPosition && createPortal(
-              <div
-                ref={accountMenuPanelRef}
-                role="menu"
-                aria-label="Account menu"
-                className="fixed z-[70] w-56 rounded-lg border border-white/[0.12] bg-[#1a2158] p-1.5 shadow-lg"
-                style={{ left: accountMenuPosition.left, bottom: accountMenuPosition.bottom }}
-              >
-                <div className="border-b border-white/[0.08] px-2.5 py-2">
-                  <p className="truncate text-sm font-semibold text-white">
-                    {currentUser ? currentUser.name : "Admin User"}
-                  </p>
-                  <p className="truncate text-xs text-white/60">
-                    {currentUser?.email ?? currentRole}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="mt-1 flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-white/80 transition-colors hover:bg-white/[0.08] hover:text-white"
-                  onClick={() => {
-                    setAccountMenuExpanded(false);
-                    navigate("/profile");
-                  }}
-                >
-                  <Users size={16} strokeWidth={1.8} aria-hidden="true" />
-                  <span>Profile</span>
-                </button>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-red-300 transition-colors hover:bg-red-500/15 hover:text-red-200"
-                  onClick={() => {
-                    setAccountMenuExpanded(false);
-                    setIsLogoutModalOpen(true);
-                  }}
-                >
-                  <LogOut size={16} strokeWidth={1.8} aria-hidden="true" />
-                  <span>Sign out</span>
-                </button>
-              </div>,
-              document.body,
-            )}
-
-            <button
-              type="button"
-              onClick={() => {
-                setAccountMenuPosition(null);
-                setAccountMenuExpanded(!isAccountMenuOpen);
-              }}
-              aria-label={`Account menu for ${currentUser ? currentUser.name : "Admin User"}`}
-              aria-expanded={isAccountMenuOpen}
-              className="flex w-full items-center justify-center gap-0 rounded-md p-1.5 transition-colors duration-200 hover:bg-white/[0.08] group-hover/sidebar:justify-start group-hover/sidebar:gap-3"
-              title={currentUser ? currentUser.name : "Account"}
-            >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/[0.12] text-xs font-bold text-white">
-                {currentInitials}
-              </div>
-              <div className={labelRevealClasses}>
-                <p className="max-w-[140px] truncate text-xs font-semibold leading-4 text-white">
-                  {currentUser ? currentUser.name : "Admin User"}
-                </p>
-                <p className="text-[10px] font-medium leading-3 text-white/55">{currentRole}</p>
-              </div>
-              <ChevronUp
-                size={14}
-                className={`ml-auto hidden text-white/55 transition-transform group-hover/sidebar:block ${isAccountMenuOpen ? "" : "rotate-180"}`}
-                aria-hidden="true"
-              />
-            </button>
-          </div>
-        </div>
-      </aside>
-
-      <ConfirmationModal
-        isOpen={isLogoutModalOpen}
-        title="Confirm Sign Out"
-        message="Are you sure you want to sign out of your account?"
-        onConfirm={handleSignOut}
-        onCancel={() => setIsLogoutModalOpen(false)}
-        confirmLabel="Sign Out"
-        variant="danger"
-      />
-
-      <Modal
-        isOpen={isSignOutErrorOpen}
-        title="Couldn't sign out"
-        message="VMMS could not reach the sign-in service, so your session may still be active. Check your connection and try again."
-        onClose={() => setIsSignOutErrorOpen(false)}
-        size="sm"
-        footer={
-          <div className="flex justify-end gap-3">
-            <Button variant="secondary" onClick={() => setIsSignOutErrorOpen(false)}>
-              Stay here
-            </Button>
-            <Button onClick={retrySignOut}>Try again</Button>
-          </div>
-        }
-      />
-
-    </>
+    <span aria-hidden="true" className={`flex ${size} shrink-0 items-center justify-center rounded-lg bg-[#252a54]`}>
+      <svg viewBox="0 0 24 20" width="20" height="17" fill="none">
+        <path d="M3 17 9 3M9 17l6-14M15 17l6-14" stroke="#f4c400" strokeWidth="3.5" strokeLinecap="square" />
+      </svg>
+    </span>
   );
 }
 
+function SidebarIdentity({ user, collapsed }: { user?: UserRecord | null; collapsed: boolean }) {
+  const role = user ? roleLabels[user.role] : "Fleet maintenance";
 
+  return (
+    <div
+      role="group"
+      aria-label={collapsed ? `VMMS, ${role}` : undefined}
+      title={collapsed ? `VMMS · ${role}` : undefined}
+      className={`flex w-full items-center gap-2.5 px-1 py-1.5 text-white ${collapsed ? "justify-center px-0" : ""}`}
+    >
+      <WeLincMark />
+      {!collapsed && (
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-sm font-bold leading-5">VMMS</span>
+          <span className="truncate text-[11px] font-normal text-white/65">{role}</span>
+        </span>
+      )}
+    </div>
+  );
+}
+
+function SidebarNavigation({
+  groups,
+  collapsed,
+  onNavigate,
+  attentionCounts,
+  onExpandForGroup,
+}: {
+  groups: NavGroup[];
+  collapsed: boolean;
+  onNavigate?: () => void;
+  attentionCounts: Record<string, number>;
+  onExpandForGroup?: () => void;
+}) {
+  const { pathname } = useLocation();
+  const [manualOpen, setManualOpen] = useState<{
+    pathname: string;
+    categories: string[];
+  }>({ pathname: "", categories: [] });
+  const activeCategory = groups.find((group) =>
+    group.items.some((item) => {
+      const itemPath = item.path.split("?")[0];
+      return pathname === itemPath || pathname.startsWith(`${itemPath}/`);
+    }),
+  )?.category;
+  const openCategories = manualOpen.pathname === pathname
+    ? manualOpen.categories
+    : [activeCategory ?? groups[0]?.category].filter((category): category is string => Boolean(category));
+  const groupId = (category: string) => `sidebar-group-${category.toLowerCase().replace(/\s+/g, "-")}`;
+
+  return (
+    <nav aria-label="Main" className="flex flex-col gap-0.5">
+      {groups.map((group, groupIndex) => {
+        const GroupIcon = group.icon;
+        const groupAttentionCount = group.items.reduce((sum, item) => sum + (attentionCounts[item.path] ?? 0), 0);
+        return (
+        <section key={group.category}>
+          {collapsed ? (
+            <button
+              type="button"
+              title={group.category}
+              aria-label={groupAttentionCount > 0 ? `${group.category}, ${groupAttentionCount} items need action` : group.category}
+              onClick={() => {
+                setManualOpen({ pathname, categories: [...new Set([...openCategories, group.category])] });
+                onExpandForGroup?.();
+              }}
+              className={`relative flex size-10 w-full items-center justify-center rounded-lg outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/70 ${activeCategory === group.category ? "bg-white/[0.13] text-white" : "text-white/[0.72] hover:bg-white/[0.08] hover:text-white"} ${groupIndex > 0 ? "mt-1" : ""}`}
+            >
+              <GroupIcon aria-hidden="true" className="size-5" strokeWidth={1.9} />
+              {groupAttentionCount > 0 && (
+                <span aria-hidden="true" className="absolute -right-1 -top-1 inline-flex min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 py-0.5 text-[9px] font-bold leading-none text-white">
+                  {groupAttentionCount > 99 ? "99+" : groupAttentionCount}
+                </span>
+              )}
+            </button>
+          ) : (
+            <button
+              type="button"
+              aria-expanded={openCategories.includes(group.category)}
+              aria-controls={groupId(group.category)}
+              onClick={() => {
+                const nextOpenCategories = openCategories.includes(group.category)
+                  ? openCategories.filter((category) => category !== group.category)
+                  : [...openCategories, group.category];
+                setManualOpen({ pathname, categories: nextOpenCategories });
+              }}
+              className={`flex min-h-10 w-full items-center justify-between rounded-md px-2.5 text-left text-[10px] font-semibold uppercase tracking-wider text-white/65 outline-none transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:ring-2 focus-visible:ring-white/70 ${groupIndex > 0 ? "mt-1" : ""}`}
+            >
+              {group.category}
+              <ChevronDown
+                aria-hidden="true"
+                className={`size-3.5 transition-transform ${openCategories.includes(group.category) ? "rotate-180" : ""}`}
+              />
+            </button>
+          )}
+          <ul
+            id={groupId(group.category)}
+            hidden={collapsed || !openCategories.includes(group.category)}
+            style={{ display: !collapsed && openCategories.includes(group.category) ? "flex" : "none" }}
+            className="m-0 list-none flex-col gap-0.5 p-0"
+          >
+            {group.items.map((item) => {
+              const Icon = item.icon;
+              const attentionCount = attentionCounts[item.path] ?? 0;
+              const className = ({ isActive }: { isActive: boolean }) =>
+                `${linkClasses(collapsed)} ${isActive ? "bg-white/[0.13] font-semibold text-white" : "text-white/[0.72] hover:bg-white/[0.08] hover:text-white"}`;
+              const content = (
+                <>
+                  <Icon aria-hidden="true" className="size-4.5 shrink-0" strokeWidth={1.9} />
+                  {!collapsed && (
+                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                  )}
+                  {!collapsed && attentionCount > 0 && (
+                    <>
+                      <span aria-hidden="true" className="ml-auto inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                        {attentionCount > 99 ? "99+" : attentionCount}
+                      </span>
+                      <span className="sr-only">{attentionCount} items need action</span>
+                    </>
+                  )}
+                  {collapsed && <span className="sr-only">{item.label}</span>}
+                </>
+              );
+              return (
+                <li key={item.path}>
+                  {item.externalHref ? (
+                    <a href={item.externalHref} target="_blank" rel="noreferrer" title={item.label} onClick={onNavigate} className={`${linkClasses(collapsed)} text-white/[0.72] hover:bg-white/[0.08] hover:text-white`}>
+                      {content}
+                    </a>
+                  ) : (
+                    <NavLink to={item.path} end={item.path === "/dashboard"} title={collapsed ? item.label : undefined} onClick={onNavigate} className={className}>
+                      {content}
+                    </NavLink>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+        );
+      })}
+    </nav>
+  );
+}
+
+function SidebarFooter({
+  collapsed,
+  onToggle,
+  showToggle = true,
+}: {
+  collapsed: boolean;
+  onToggle?: () => void;
+  showToggle?: boolean;
+}) {
+  return (
+    <div className={`relative flex min-h-16 w-full shrink-0 items-center border-t border-white/[0.12] bg-black/15 px-3 py-2.5 ${collapsed ? "justify-center px-2" : ""}`}>
+      {!collapsed && (
+        <span className="flex min-w-0 flex-1 items-center gap-3 pr-12">
+          <WeLincMark />
+          <span className="truncate text-sm font-semibold text-white">WeLinc Logistics</span>
+        </span>
+      )}
+      {showToggle && (
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-expanded={!collapsed}
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          className={`absolute right-3 top-1/2 z-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-lg border border-white/35 bg-[#252a54] text-white outline-none transition-colors hover:border-white/65 hover:bg-[#343a70] focus-visible:ring-2 focus-visible:ring-white/80 ${collapsed ? "left-1/2 right-auto -translate-x-1/2" : ""}`}
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0" fill="none">
+            <rect x="3.5" y="4" width="17" height="16" rx="2" stroke="currentColor" strokeWidth="1.8" />
+            <path d="M9 4.5v15" stroke="currentColor" strokeWidth="1.8" />
+            <path
+              d={collapsed ? "m14 9 3 3-3 3" : "m15 9-3 3 3 3"}
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </button>
+      )}
+    </div>
+  );
+}
+
+export default function Sidebar({
+  currentUser,
+  collapsed,
+  onToggleCollapsed,
+  mobileOpen = false,
+  onMobileClose,
+}: SidebarProps) {
+  const visibleGroups = useMemo(
+    () =>
+      navGroups
+        .map((group) => ({
+          ...group,
+          items: group.items.filter((item) => canSeeVmmsNavigationPath(item.path, currentUser)),
+        }))
+        .filter((group) => group.items.length > 0),
+    [currentUser],
+  );
+  const userId = currentUser?.id ?? null;
+  const canViewOperationsQueues = Boolean(currentUser && ["ADMIN", "OPERATIONS"].includes(currentUser.role));
+  const canViewFuelQueue = Boolean(currentUser && ["ADMIN", "OPERATIONS", "CHIEF_MECHANIC"].includes(currentUser.role));
+  const isAdmin = currentUser?.role === "ADMIN";
+  const canViewVehicleQueue = canManageVehicles(currentUser);
+  const [attentionSnapshot, setAttentionSnapshot] = useState<{
+    userId: string | null;
+    counts: Record<string, number>;
+  }>({ userId: null, counts: {} });
+  const attentionCounts = attentionSnapshot.userId === userId ? attentionSnapshot.counts : {};
+
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    const refreshCounts = async () => {
+      const [schedulesResult, anomaliesResult, registrationsResult, retirementsResult, odometerResult, extensionsResult] = await Promise.allSettled([
+        canViewOperationsQueues ? getMaintenanceSchedules() : Promise.resolve(null),
+        canViewFuelQueue ? getFuelAnomalies() : Promise.resolve(null),
+        canViewVehicleQueue ? getPendingVrmsVehicleRegisterRequests() : Promise.resolve(null),
+        canViewVehicleQueue ? getPendingVrmsRetirementRequestCount() : Promise.resolve(null),
+        canViewVehicleQueue ? getPendingVrmsOdometerReviewCount() : Promise.resolve(null),
+        isAdmin ? getPendingMaintenanceScheduleExtensionCount() : Promise.resolve(0),
+      ]);
+      if (!active) return;
+
+      setAttentionSnapshot((current) => {
+        const counts = current.userId === userId ? { ...current.counts } : {};
+        if (schedulesResult.status === "fulfilled" && schedulesResult.value) {
+          const schedules = schedulesResult.value;
+          const dueCount = schedules.filter((task) => task.status === MaintenanceStatus.DUE).length;
+          const overdueCount = schedules.filter((task) => task.status === MaintenanceStatus.OVERDUE).length;
+          const isCompletedTask = (status: MaintenanceStatus) =>
+            status === MaintenanceStatus.DONE || status === MaintenanceStatus.COMPLETED;
+          const completedCount = schedules.filter((task) => isCompletedTask(task.status)).length;
+          const pendingCancellationCount = isAdmin
+            ? schedules.reduce((total, task) => total + (isCompletedTask(task.status)
+              ? 0
+              : (task.cancellations ?? []).filter((request) => request.reviewStatus === "PENDING").length), 0)
+            : 0;
+          const pendingLogReviewCount = isAdmin
+            ? schedules.reduce((total, task) => total +
+              (isCompletedTask(task.status)
+                ? (task.cancellations ?? []).filter((request) => request.reviewStatus === "PENDING").length
+                : 0) +
+              (task.maintenanceLogUnlockRequests ?? []).filter((request) => request.reviewStatus === "PENDING").length, 0)
+            : 0;
+          counts["/maintenance-scheduling"] = dueCount + overdueCount + pendingCancellationCount +
+            (isAdmin && extensionsResult.status === "fulfilled" ? extensionsResult.value : 0);
+          counts["/work-orders"] = completedCount;
+          if (isAdmin) counts["/maintenance-logs"] = pendingLogReviewCount;
+        }
+        if (anomaliesResult.status === "fulfilled" && anomaliesResult.value) {
+          counts["/fuel-management"] = anomaliesResult.value.filter((anomaly) => String(anomaly.status).toUpperCase() === "OPEN").length;
+        }
+        if (
+          canViewVehicleQueue &&
+          registrationsResult.status === "fulfilled" &&
+          registrationsResult.value &&
+          retirementsResult.status === "fulfilled" &&
+          retirementsResult.value !== null &&
+          odometerResult.status === "fulfilled" &&
+          odometerResult.value !== null
+        ) {
+          counts["/vehicles"] = registrationsResult.value.length + retirementsResult.value + odometerResult.value;
+        }
+        return { userId, counts };
+      });
+    };
+    void refreshCounts();
+    const interval = window.setInterval(() => void refreshCounts(), 30_000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [canViewFuelQueue, canViewOperationsQueues, canViewVehicleQueue, isAdmin, userId]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onMobileClose?.();
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [mobileOpen, onMobileClose]);
+
+  return (
+    <>
+      <aside className={`fixed inset-y-0 left-0 z-20 hidden flex-col bg-[#0f1445] text-white transition-[width] duration-300 ease-out xl:flex ${collapsed ? "w-16" : "w-60"}`}>
+        <div className={`shrink-0 pt-3 ${collapsed ? "px-2" : "px-3"}`}>
+          <SidebarIdentity user={currentUser} collapsed={collapsed} />
+          <hr aria-hidden="true" className="mx-0.5 mt-3.5 border-white/[0.12]" />
+        </div>
+        <div className={`sidebar-scrollbar-hidden flex-1 overflow-x-hidden overflow-y-auto py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${collapsed ? "px-2" : "px-3"}`}>
+          <SidebarNavigation
+            groups={visibleGroups}
+            collapsed={collapsed}
+            attentionCounts={attentionCounts}
+            onExpandForGroup={() => onToggleCollapsed()}
+          />
+        </div>
+        <SidebarFooter collapsed={collapsed} onToggle={onToggleCollapsed} />
+      </aside>
+
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 xl:hidden" role="presentation">
+          <button type="button" aria-label="Close navigation" onClick={onMobileClose} className="absolute inset-0 bg-slate-950/40" />
+          <aside role="dialog" aria-modal="true" aria-label="VMMS navigation" className="absolute inset-y-0 left-0 flex w-72 max-w-[calc(100vw-2rem)] flex-col bg-[#0f1445] text-white shadow-2xl">
+            <div className="flex shrink-0 items-center gap-2 pt-3 pr-2 pl-3">
+              <div className="min-w-0 flex-1"><SidebarIdentity user={currentUser} collapsed={false} /></div>
+              <button type="button" aria-label="Close menu" onClick={onMobileClose} className="flex size-10 shrink-0 items-center justify-center rounded-lg text-white outline-none hover:bg-white/[0.08] focus-visible:ring-2 focus-visible:ring-white/70">
+                <X aria-hidden="true" className="size-5" />
+              </button>
+            </div>
+            <hr aria-hidden="true" className="mx-3.5 mt-3.5 border-white/[0.12]" />
+            <div className="flex-1 overflow-y-auto px-3 py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <SidebarNavigation groups={visibleGroups} collapsed={false} onNavigate={onMobileClose} attentionCounts={attentionCounts} />
+            </div>
+        <SidebarFooter collapsed={false} showToggle={false} />
+          </aside>
+        </div>
+      )}
+    </>
+  );
+}

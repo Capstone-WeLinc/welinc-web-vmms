@@ -474,6 +474,9 @@ export async function getSystems() {
 export interface OutsourcedProviderRecord {
   id: string;
   name: string;
+  contactPerson: string | null;
+  phone: string | null;
+  address: string | null;
   isActive: boolean;
   usageCount: number;
 }
@@ -488,14 +491,24 @@ export async function getOutsourcedProviders() {
   return fetchJSON<OutsourcedProviderRecord[]>("/config/outsourced-providers");
 }
 
-export async function createOutsourcedProvider(name: string) {
+export type OutsourcedProviderValues = {
+  name: string;
+  contactPerson?: string;
+  phone?: string;
+  address?: string;
+};
+
+export async function createOutsourcedProvider(values: OutsourcedProviderValues) {
   return fetchJSON<OutsourcedProviderMutationRecord>("/config/outsourced-providers", {
     method: "POST",
-    body: JSON.stringify({ name }),
+    body: JSON.stringify(values),
   });
 }
 
-export async function updateOutsourcedProvider(id: string, values: { name?: string; isActive?: boolean }) {
+export async function updateOutsourcedProvider(
+  id: string,
+  values: Partial<OutsourcedProviderValues> & { isActive?: boolean },
+) {
   return fetchJSON<OutsourcedProviderMutationRecord>(
     `/config/outsourced-providers/${encodeURIComponent(id)}`,
     {
@@ -983,6 +996,19 @@ export async function getPendingMaintenanceScheduleExtensions(
   );
 }
 
+export async function getPendingMaintenanceScheduleExtensionCount(): Promise<number> {
+  let cursor: string | null = null;
+  let count = 0;
+
+  do {
+    const page = await getPendingMaintenanceScheduleExtensions(cursor);
+    count += page.items.length;
+    cursor = page.nextCursor;
+  } while (cursor);
+
+  return count;
+}
+
 export async function reviewMaintenanceScheduleExtension(
   scheduleId: string,
   requestId: string,
@@ -1453,6 +1479,17 @@ export async function getPendingVrmsOdometerReviews(
   );
 }
 
+export async function getPendingVrmsOdometerReviewCount(): Promise<number> {
+  let cursor: string | null = null;
+  let count = 0;
+  do {
+    const page = await getPendingVrmsOdometerReviews(cursor ?? undefined);
+    count += page.items.length;
+    cursor = page.nextCursor;
+  } while (cursor);
+  return count;
+}
+
 export async function getPendingVrmsRetirementRequests(
   cursor?: string,
 ): Promise<PendingVrmsRetirementRequestPage> {
@@ -1463,6 +1500,17 @@ export async function getPendingVrmsRetirementRequests(
   return fetchJSON<PendingVrmsRetirementRequestPage>(
     `/integrations/vrms/retirement-requests/pending${query}`,
   );
+}
+
+export async function getPendingVrmsRetirementRequestCount(): Promise<number> {
+  let cursor: string | null = null;
+  let count = 0;
+  do {
+    const page = await getPendingVrmsRetirementRequests(cursor ?? undefined);
+    count += page.items.length;
+    cursor = page.nextCursor;
+  } while (cursor);
+  return count;
 }
 
 export async function getPendingVrmsVehicleRegisterRequests(): Promise<PendingVrmsVehicleRegisterRequest[]> {

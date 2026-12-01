@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Droplet, TrendingUp, AlertTriangle, BarChart3, Settings2 } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import KpiCard from '../../components/ui/KpiCard';
@@ -34,13 +35,26 @@ function currentMonthPeriod() {
 }
 
 export default function FuelManagement() {
+  const location = useLocation();
+  const fuelSearchParams = new URLSearchParams(location.search);
+  const targetSearch = fuelSearchParams.get('search') ?? '';
+  const targetDate = fuelSearchParams.get('date') ?? '';
+  const targetRecordId = fuelSearchParams.get('record') ?? '';
+  const requestedView = fuelSearchParams.get('view');
+  const allRecordsRequested = fuelSearchParams.get('period') === 'all';
+  const targetFilterKey = `${targetSearch}|${targetDate}|${targetRecordId}`;
+  const targetFilterInitialized = useRef<string | null>(null);
   const role = useAuthStore((state) => state.currentUser?.role);
   const canView = role === 'ADMIN' || role === 'OPERATIONS' || role === 'CHIEF_MECHANIC';
   const isChiefMechanic = role === 'CHIEF_MECHANIC';
   const canWrite = role === 'OPERATIONS';
   const canAcknowledge = role === 'ADMIN';
   const canRefer = role === 'ADMIN' || isChiefMechanic;
-  const [activeTab, setActiveTab] = useState<Tab>('fuel-log');
+  const [activeTab, setActiveTab] = useState<Tab>(() =>
+    requestedView === 'anomaly-detection' || requestedView === 'efficiency-trends'
+      ? requestedView
+      : 'fuel-log',
+  );
   const [showLogForm, setShowLogForm] = useState(false);
   const [showStationConfig, setShowStationConfig] = useState(false);
   const [fillUps, setFillUps] = useState<FuelFillUp[]>([]);
@@ -59,10 +73,15 @@ export default function FuelManagement() {
   const [referringAnomalyId, setReferringAnomalyId] = useState<string | null>(null);
   const [retryingReferralId, setRetryingReferralId] = useState<string | null>(null);
 
-  const initialPeriod = useMemo(() => currentMonthPeriod(), []);
+  const initialPeriod = useMemo(
+    () => allRecordsRequested ? { from: '', to: '' } : currentMonthPeriod(),
+    [allRecordsRequested],
+  );
   const manilaToday = getManilaDateKey(new Date())!;
   const [manilaYear, manilaMonth] = manilaToday.split('-').map(Number);
-  const [periodType, setPeriodType] = useState<MaintenanceCostPeriodType>('monthly');
+  const [periodType, setPeriodType] = useState<MaintenanceCostPeriodType | 'all'>(() =>
+    allRecordsRequested ? 'all' : 'monthly',
+  );
   const [periodYear, setPeriodYear] = useState(manilaYear);
   const [periodMonth, setPeriodMonth] = useState(manilaMonth);
   const [twoMonthBlock, setTwoMonthBlock] = useState(Math.floor((manilaMonth - 1) / 2) + 1);
@@ -90,13 +109,43 @@ export default function FuelManagement() {
         setAnomalies(await getFuelAnomalies());
         return;
       }
-      const [entries, stationRows, vehicleRows, anomalyRows, threshold] = await Promise.all([getFuelEntries(period.from, period.to), getFuelStations(), getVehicles(), getFuelAnomalies(), getFuelAnomalyThreshold()]);
+      const anomalyRows = await getFuelAnomalies();
+      const shouldApplyTargetFilter = Boolean(
+        (targetSearch || targetDate || targetRecordId) && targetFilterInitialized.current !== targetFilterKey,
+      );
+      const filterDate = shouldApplyTargetFilter && /^\d{4}-\d{2}-\d{2}$/.test(targetDate)
+        ? targetDate
+        : undefined;
+      const useAllRecords = (period.from === '' && period.to === '') ||
+        Boolean(targetRecordId && shouldApplyTargetFilter);
+      const [entries, stationRows, vehicleRows, threshold] = await Promise.all([
+        filterDate
+          ? getFuelEntries(filterDate, filterDate)
+          : useAllRecords
+            ? getFuelEntries()
+            : getFuelEntries(period.from || undefined, period.to || undefined),
+        getFuelStations(),
+        getVehicles(),
+        getFuelAnomalyThreshold(),
+      ]);
       setFillUps(entries); setStations(stationRows); setVehicles(vehicleRows as FuelVehicle[]); setAnomalies(anomalyRows); setAnomalyThreshold(threshold.thresholdPercent); setThresholdDraft(String(threshold.thresholdPercent));
-      setAppliedPeriod(period);
+      if (filterDate && shouldApplyTargetFilter) {
+        const targetPeriod = { from: filterDate, to: filterDate };
+        setFrom(filterDate);
+        setTo(filterDate);
+        setPeriodType('custom');
+        setAppliedPeriod(targetPeriod);
+      } else if (useAllRecords) {
+        setPeriodType('all');
+        setAppliedPeriod({ from: '', to: '' });
+      } else {
+        setAppliedPeriod(period);
+      }
+      if (shouldApplyTargetFilter) targetFilterInitialized.current = targetFilterKey;
       setDataStale(false);
     } catch (error) { setPageError(error instanceof Error ? error.message : 'Unable to load fuel records.'); setDataStale(true); }
     finally { if (showLoading) setLoading(false); }
-  }, [canView, isChiefMechanic]);
+  }, [canView, isChiefMechanic, targetDate, targetFilterKey, targetSearch, targetRecordId]);
   const refresh = useCallback((showLoading = false) => load(appliedPeriod, showLoading), [appliedPeriod, load]);
   useEffect(() => {
     if (!canView) {
@@ -106,6 +155,9 @@ export default function FuelManagement() {
     const initialLoad = window.setTimeout(() => void load(initialPeriod), 0);
     return () => window.clearTimeout(initialLoad);
   }, [canView, initialPeriod, load]);
+  useEffect(() => {
+    setPeriodType(allRecordsRequested ? 'all' : 'monthly');
+  }, [allRecordsRequested]);
   useEffect(() => {
     if (!canView) return undefined;
     const intervalId = window.setInterval(() => { void load(appliedPeriod, false); }, 60_000);
@@ -242,6 +294,11 @@ export default function FuelManagement() {
 
   const applyPeriod = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (periodType === 'all') {
+      setPageError('');
+      void load({ from: '', to: '' });
+      return;
+    }
     const period = getMaintenanceCostPeriod(periodType, periodYear, periodMonth, periodHalf, from, to, twoMonthBlock);
     if (!period) { setPageError('Choose a valid date range.'); return; }
     void load(period);
@@ -254,6 +311,13 @@ export default function FuelManagement() {
     return { vehicleId, vehicleName: first.vehicleName, model: first.vehicleModel, avgEfficiency: efficiency.averageEfficiency, fillUps: efficiency.validCycleCount, trend: 'normal' as const };
   }), [kpiFilteredFillUps]);
   const anomalyCards = useMemo(() => anomalies.filter((item) => item.status === 'OPEN').map((item) => ({ id: item.id, vehicleId: item.vehicle.plateNumber, vehicleName: item.vehicle.plateNumber, model: item.vehicle.model, efficiency: item.efficiency, status: 'Anomaly' as const, fleetAvg: item.rollingAverage, recommendation: item.note ?? 'Review the fuel entry and add an operations resolution note.' })), [anomalies]);
+  useEffect(() => {
+    if (requestedView === 'anomaly-detection' || requestedView === 'efficiency-trends') {
+      setActiveTab(requestedView);
+    } else if (targetSearch || targetDate || targetRecordId) {
+      setActiveTab('fuel-log');
+    }
+  }, [location.search, requestedView, targetDate, targetRecordId, targetSearch]);
 
   if (!canView) {
     return <div className="space-y-6"><PageHeader icon={Droplet} title="Fuel Management" subtitle="Fuel tracking and reports" /><p role="status" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5 text-sm text-[var(--color-text-secondary)]">Fuel Management on the web is available to Admin, Operations, and Chief Mechanic.</p></div>;
@@ -266,6 +330,7 @@ export default function FuelManagement() {
           icon={Droplet}
           title="Fuel Anomaly Referrals"
           subtitle="Review open fuel anomalies and refer them to VRMS."
+          action={<span className="inline-flex items-center rounded-full border border-[var(--color-brand-warning)]/25 bg-[var(--color-brand-warning)]/10 px-3 py-1.5 text-sm font-semibold text-[var(--color-brand-warning)]">{anomalyCards.length} open</span>}
         />
         {pageError && <div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-700">{pageError}</div>}
         {loading ? (
@@ -345,8 +410,8 @@ export default function FuelManagement() {
       <div className="flex flex-wrap items-end justify-between gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4">
         <form className="flex flex-wrap items-end gap-3" onSubmit={applyPeriod}>
           <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">Period
-            <select aria-label="Fuel period" value={periodType} onChange={(event) => setPeriodType(event.target.value as MaintenanceCostPeriodType)} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]">
-              <option value="monthly">Monthly</option><option value="bimonthly">Every 2 months</option><option value="semiannual">Semi-annually</option><option value="annual">Annually</option><option value="custom">Custom range</option>
+            <select aria-label="Fuel period" value={periodType} onChange={(event) => setPeriodType(event.target.value as MaintenanceCostPeriodType | 'all')} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]">
+              <option value="all">All records</option><option value="monthly">Monthly</option><option value="bimonthly">Every 2 months</option><option value="semiannual">Semi-annually</option><option value="annual">Annually</option><option value="custom">Custom range</option>
             </select>
           </label>
           {periodType === 'monthly' && <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">Month
@@ -381,7 +446,6 @@ export default function FuelManagement() {
           icon={<Droplet size={20} strokeWidth={1.8} />}
           value={totalFillUps.toString()}
           label="Total Fill-ups"
-          hint={`${appliedFrom} to ${appliedTo}`}
           color="#3b82f6"
           iconBackgroundColor="rgba(59, 130, 246, 0.12)"
         />
@@ -389,7 +453,6 @@ export default function FuelManagement() {
           icon={<BarChart3 size={20} strokeWidth={1.8} />}
           value={`${totalLiters.toLocaleString()}L`}
           label="Total Liters"
-          hint="Filtered range metrics"
           color="#10b981"
           iconBackgroundColor="rgba(16, 185, 129, 0.12)"
         />
@@ -397,7 +460,6 @@ export default function FuelManagement() {
           icon={<AlertTriangle size={20} strokeWidth={1.8} />}
           value={`₱${totalCost.toLocaleString()}`}
           label="Total Fuel Cost"
-          hint="Filtered range spent"
           color="#ef4444"
           iconBackgroundColor="rgba(239, 68, 68, 0.12)"
         />
@@ -405,12 +467,12 @@ export default function FuelManagement() {
           icon={<TrendingUp size={20} strokeWidth={1.8} />}
           value={avgEfficiency === null ? 'Insufficient Data' : `${avgEfficiency.toFixed(1)} km/L`}
           label="Avg Efficiency"
-          hint="Filtered range avg"
+          hint="Valid full-tank cycles"
           color="#10b981"
           iconBackgroundColor="rgba(16, 185, 129, 0.12)"
         />
       </div>
-      {!loading && !pageError && kpiFilteredFillUps.length === 0 && <div role="status" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5 text-sm text-[var(--color-text-secondary)]">No fuel records for {appliedFrom} to {appliedTo}. Choose another period or have Operations log a fill-up.</div>}
+      {!loading && !pageError && kpiFilteredFillUps.length === 0 && <div role="status" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5 text-sm text-[var(--color-text-secondary)]">{periodType === 'all' ? 'No fuel records are available.' : `No fuel records for ${appliedFrom} to ${appliedTo}.`} Choose another period or have Operations log a fill-up.</div>}
       {dataStale && !pageError && <p role="status" className="text-sm text-amber-700">Refreshing fuel records. Exports are temporarily disabled until the refresh completes.</p>}
       {fuelExporting && <p role="status" className="text-sm text-[var(--color-text-secondary)]">Authorizing fuel report export…</p>}
 
@@ -428,6 +490,7 @@ export default function FuelManagement() {
               <button
                 key={tab.id}
                 type="button"
+                aria-label={tab.label}
                 aria-pressed={isActive}
                 onClick={() => setActiveTab(tab.id)}
                 className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-lg border px-3 py-2 text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-warning)] ${
@@ -438,6 +501,11 @@ export default function FuelManagement() {
               >
                 <Icon className="mr-2 h-4 w-4" strokeWidth={1.8} />
                 {tab.label}
+                {tab.id === 'anomaly-detection' && (
+                  <span className={`ml-2 inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-bold tabular-nums ${isActive ? 'bg-white/20 text-white' : 'bg-[var(--color-brand-warning)]/15 text-[var(--color-brand-warning)]'}`}>
+                    {anomalyCards.length}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -457,6 +525,12 @@ export default function FuelManagement() {
             vehicles={vehicles}
             onImportComplete={canWrite ? handleImportComplete : undefined}
             onFilteredFillUpsChange={handleFilteredFillUpsChange}
+            initialSearch={targetSearch}
+            initialFuelEntryId={targetRecordId
+              ? fillUps.find((entry) => entry.id === targetRecordId)?.id ??
+                anomalies.find((anomaly) => anomaly.id === targetRecordId)?.fillUp.id ??
+                targetRecordId
+              : undefined}
             onExport={async (format, filters: FuelReportExportFilters) => {
               if (fuelExporting) return false;
               setPageError('');
@@ -484,21 +558,47 @@ export default function FuelManagement() {
             <EfficiencyTrendsWithFilters vehicles={efficiencyByVehicle} fleetAvg={avgEfficiency} />
           </div>
         )}
-        {activeTab === 'anomaly-detection' && <div className="space-y-3">{anomalyCards.length === 0 ? <p className="text-sm text-[var(--color-text-secondary)]">No open fuel anomalies.</p> : anomalyCards.map((anomaly) => {
+        {activeTab === 'anomaly-detection' && <div className="space-y-4">{anomalyCards.length === 0 ? <p className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5 text-sm text-[var(--color-text-secondary)]">No open fuel anomalies.</p> : anomalyCards.map((anomaly) => {
           const record = anomalies.find((item) => item.id === anomaly.id)!;
           const ageDays = getFuelAnomalyAgeDays(record.createdAt);
           return (
-            <div key={record.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4">
-              <div>
-                <strong>{anomaly.vehicleName} - {anomaly.efficiency.toFixed(1)} km/L</strong>
-                <div className="text-sm">Rolling average {anomaly.fleetAvg.toFixed(1)} km/L - {record.severity}</div>
-                <div className="text-sm">Status: {record.status}</div>
-                <div className="text-sm">First detected: {formatFuelAnomalyDetectedAt(record.createdAt)}</div>
-                <div className="text-sm">Age: {ageDays === null ? 'Unavailable' : `${ageDays} ${ageDays === 1 ? 'day' : 'days'}`}</div>
-                <div className="text-sm">{record.note || 'No resolution note recorded'}</div>
-                <div className="mt-2 flex flex-wrap gap-2">
+            <article key={record.id} className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-divider)] px-4 py-3">
+                <div className="min-w-0">
+                  <h3 className="font-semibold text-[var(--color-text-primary)]">{anomaly.vehicleName}</h3>
+                  <p className="mt-0.5 text-sm text-[var(--color-text-secondary)]">{anomaly.model || 'Vehicle model unavailable'}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-full border border-[var(--color-brand-danger)]/25 bg-[var(--color-brand-danger)]/10 px-2.5 py-1 text-xs font-semibold text-[var(--color-brand-danger)]">{record.severity}</span>
+                  <span className="rounded-full border border-[var(--color-brand-warning)]/25 bg-[var(--color-brand-warning)]/10 px-2.5 py-1 text-xs font-semibold text-[var(--color-brand-warning)]">Status: {record.status}</span>
+                </div>
+              </div>
+              <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
+                <div className="rounded-lg bg-[var(--color-input-bg)] px-3 py-2.5">
+                  <p className="text-xs font-medium text-[var(--color-text-secondary)]">Fuel efficiency</p>
+                  <p className="mt-1 font-semibold tabular-nums text-[var(--color-text-primary)]">{anomaly.efficiency.toFixed(1)} km/L</p>
+                </div>
+                <div className="rounded-lg bg-[var(--color-input-bg)] px-3 py-2.5">
+                  <p className="text-xs font-medium text-[var(--color-text-secondary)]">Rolling fleet average</p>
+                  <p className="mt-1 font-semibold tabular-nums text-[var(--color-text-primary)]">{anomaly.fleetAvg.toFixed(1)} km/L</p>
+                </div>
+                <div className="rounded-lg bg-[var(--color-input-bg)] px-3 py-2.5">
+                  <p className="text-xs font-medium text-[var(--color-text-secondary)]">First detected</p>
+                  <p className="mt-1 font-semibold text-[var(--color-text-primary)]">First detected: {formatFuelAnomalyDetectedAt(record.createdAt)}</p>
+                </div>
+                <div className="rounded-lg bg-[var(--color-input-bg)] px-3 py-2.5">
+                  <p className="text-xs font-medium text-[var(--color-text-secondary)]">Age</p>
+                  <p className="mt-1 font-semibold text-[var(--color-text-primary)]">Age: {ageDays === null ? 'Unavailable' : `${ageDays} ${ageDays === 1 ? 'day' : 'days'}`}</p>
+                </div>
+                <div className="sm:col-span-2 xl:col-span-4">
+                  <p className="text-xs font-medium text-[var(--color-text-secondary)]">Resolution note</p>
+                  <p className="mt-1 whitespace-pre-wrap text-sm text-[var(--color-text-primary)]">{record.note || 'No resolution note recorded.'}</p>
+                </div>
+                {Boolean(record.attachments?.length) && <div className="sm:col-span-2 xl:col-span-4">
+                  <p className="text-xs font-medium text-[var(--color-text-secondary)]">Attachments</p>
+                  <div className="mt-1.5 flex flex-wrap gap-2">
                   {record.attachments?.map((attachment) => (
-                    <button key={attachment.id} className="text-xs underline" onClick={async () => {
+                    <button key={attachment.id} type="button" className="rounded-md border border-[var(--color-border)] px-2.5 py-1.5 text-xs font-medium text-[var(--color-brand-primary)] underline underline-offset-2 hover:bg-[var(--color-card-bg-hover)]" onClick={async () => {
                       const file = await getFuelAnomalyAttachment(record.id, attachment.id);
                       const url = URL.createObjectURL(file);
                       const link = document.createElement('a');
@@ -508,9 +608,11 @@ export default function FuelManagement() {
                       URL.revokeObjectURL(url);
                     }}>{attachment.name}</button>
                   ))}
+                  </div>
                 </div>
+                }
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2 border-t border-[var(--color-divider)] bg-[var(--color-input-bg)]/50 px-4 py-3">
                 {canRefer && !record.repairReferral && (
                   <button
                     type="button"
@@ -571,7 +673,7 @@ export default function FuelManagement() {
                   }} className="rounded-lg border px-3 py-2 text-sm">Acknowledge</button>
                 )}
               </div>
-            </div>
+            </article>
           );
         })}</div>}
       </div>

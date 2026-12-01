@@ -7,6 +7,7 @@ import SessionExpiryNotice from './components/session/SessionExpiryNotice';
 import { useBackend } from './lib/api/httpClient';
 import { useAuthStore } from './store/authStore';
 import { bootSession, PORTAL_URL } from './lib/session/session';
+import { useSidebarCollapsed } from './lib/hooks/useSidebarCollapsed';
 
 const Dashboard = lazy(() => import('./pages/Dashboard/Dashboard'));
 const SchedulingPage = lazy(() => import('./pages/Maintenance Scheduling/MaintenanceScheduling'));
@@ -27,8 +28,10 @@ const Settings = lazy(() => import('./pages/Settings/Settings'));
 export default function App() {
   const { pathname } = useLocation();
   const [adminCodeRequired, setAdminCodeRequired] = useState(false);
+  const [isMobileNavigationOpen, setIsMobileNavigationOpen] = useState(false);
   const authenticated = useAuthStore((state) => state.authenticated);
   const currentUser = useAuthStore((state) => state.currentUser);
+  const { collapsed: sidebarCollapsed, toggle: toggleSidebar } = useSidebarCollapsed(currentUser?.id);
   const sessionStatus = useAuthStore((state) => state.status);
 
   useEffect(() => {
@@ -78,10 +81,16 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[var(--color-page-bg)] text-[var(--color-text-primary)] transition-colors duration-300">
       <a href="#vmms-main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[100] focus:rounded focus:bg-white focus:p-3 focus:text-black">Skip to main content</a>
-      <Sidebar currentUser={currentUser} />
-      <div className="ml-16 flex min-h-screen min-w-0 flex-col transition-all duration-300 ease-in-out">
-        <Navbar />
-        <main id="vmms-main" tabIndex={-1} className="flex-1 px-4 py-6 sm:px-6 lg:px-8">
+      <Sidebar
+        currentUser={currentUser}
+        collapsed={sidebarCollapsed}
+        onToggleCollapsed={toggleSidebar}
+        mobileOpen={isMobileNavigationOpen}
+        onMobileClose={() => setIsMobileNavigationOpen(false)}
+      />
+      <div className={`${sidebarCollapsed ? 'xl:ml-16' : 'xl:ml-60'} flex min-h-screen min-w-0 flex-col transition-all duration-300 ease-in-out`}>
+        <Navbar onMenuClick={() => setIsMobileNavigationOpen(true)} />
+        <main id="vmms-main" tabIndex={-1} className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
           {adminCodeRequired && (
             <div role="alert" className="mb-5 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
               Confirm your sign in in the portal to continue.{' '}
@@ -103,6 +112,7 @@ export default function App() {
               <Route path="/dashboard" element={<Dashboard />} />
               <Route path="/maintenance-scheduling" element={<SchedulingPage />} />
               <Route path="/work-orders" element={<WorkOrders />} />
+              <Route path="/maintenance-logs/:logId" element={<MaintenanceLogs />} />
               <Route path="/maintenance-logs" element={<MaintenanceLogs />} />
               <Route path="/checklist-templates" element={<ChecklistTemplates />} />
               <Route path="/inspection-checklists" element={<Navigate to="/checklist-templates" replace />} />
