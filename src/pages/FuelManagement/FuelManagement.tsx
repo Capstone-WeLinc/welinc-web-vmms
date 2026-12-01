@@ -438,6 +438,7 @@ export default function FuelManagement() {
           </>}
           <button type="submit" disabled={loading} className="rounded-lg bg-[#070b45] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Apply Period</button>
         </form>
+        <div className="text-sm text-[var(--color-text-secondary)]">Showing {appliedFrom} to {appliedTo}</div>
       </div>
       {/* KPI Cards */}
       <div className={kpiGridClasses}>
@@ -489,6 +490,7 @@ export default function FuelManagement() {
               <button
                 key={tab.id}
                 type="button"
+                aria-label={tab.label}
                 aria-pressed={isActive}
                 onClick={() => setActiveTab(tab.id)}
                 className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-lg border px-3 py-2 text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-warning)] ${
@@ -568,7 +570,7 @@ export default function FuelManagement() {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded-full border border-[var(--color-brand-danger)]/25 bg-[var(--color-brand-danger)]/10 px-2.5 py-1 text-xs font-semibold text-[var(--color-brand-danger)]">{record.severity}</span>
-                  <span className="rounded-full border border-[var(--color-brand-warning)]/25 bg-[var(--color-brand-warning)]/10 px-2.5 py-1 text-xs font-semibold text-[var(--color-brand-warning)]">{record.status}</span>
+                  <span className="rounded-full border border-[var(--color-brand-warning)]/25 bg-[var(--color-brand-warning)]/10 px-2.5 py-1 text-xs font-semibold text-[var(--color-brand-warning)]">Status: {record.status}</span>
                 </div>
               </div>
               <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -582,11 +584,11 @@ export default function FuelManagement() {
                 </div>
                 <div className="rounded-lg bg-[var(--color-input-bg)] px-3 py-2.5">
                   <p className="text-xs font-medium text-[var(--color-text-secondary)]">First detected</p>
-                  <p className="mt-1 font-semibold text-[var(--color-text-primary)]">{formatFuelAnomalyDetectedAt(record.createdAt)}</p>
+                  <p className="mt-1 font-semibold text-[var(--color-text-primary)]">First detected: {formatFuelAnomalyDetectedAt(record.createdAt)}</p>
                 </div>
                 <div className="rounded-lg bg-[var(--color-input-bg)] px-3 py-2.5">
                   <p className="text-xs font-medium text-[var(--color-text-secondary)]">Age</p>
-                  <p className="mt-1 font-semibold text-[var(--color-text-primary)]">{ageDays === null ? 'Unavailable' : `${ageDays} ${ageDays === 1 ? 'day' : 'days'}`}</p>
+                  <p className="mt-1 font-semibold text-[var(--color-text-primary)]">Age: {ageDays === null ? 'Unavailable' : `${ageDays} ${ageDays === 1 ? 'day' : 'days'}`}</p>
                 </div>
                 <div className="sm:col-span-2 xl:col-span-4">
                   <p className="text-xs font-medium text-[var(--color-text-secondary)]">Resolution note</p>

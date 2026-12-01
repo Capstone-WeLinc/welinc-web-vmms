@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render as renderWithTestingLibrary, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import FuelManagement from './FuelManagement';
 import type { FuelFillUp } from './types';
 import {
@@ -24,6 +25,9 @@ import {
 } from './fuelAnomalyTime';
 
 const authMock = vi.hoisted(() => ({ role: 'ADMIN' }));
+
+const render = (ui: Parameters<typeof renderWithTestingLibrary>[0]) =>
+  renderWithTestingLibrary(ui, { wrapper: MemoryRouter });
 
 vi.mock('../../store/authStore', () => ({
   useAuthStore: (selector: (state: { currentUser: { role: string } }) => unknown) => selector({ currentUser: { role: authMock.role } }),

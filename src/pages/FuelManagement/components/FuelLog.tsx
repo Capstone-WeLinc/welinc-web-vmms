@@ -105,6 +105,7 @@ export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onL
   const [search, setSearch] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [vehicleFilter, setVehicleFilter] = useState('All');
+  const [dateFilter, setDateFilter] = useState('');
   const [stationFilter, setStationFilter] = useState('');
   const [isViewOpen, setIsViewOpen] = useState(false);
   const [showImport, setShowImport] = useState(false);
@@ -132,8 +133,8 @@ export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onL
   }, [fillUps]);
 
   const filteredFillUps = useMemo(() => {
-    return filterFuelFillUps(fillUps, { search, vehicleId: vehicleFilter, station: stationFilter });
-  }, [fillUps, search, vehicleFilter, stationFilter]);
+    return filterFuelFillUps(fillUps, { search, vehicleId: vehicleFilter, date: dateFilter, station: stationFilter });
+  }, [fillUps, search, vehicleFilter, dateFilter, stationFilter]);
   const selectableFillUps = useMemo(() => filteredFillUps.filter((fillUp) => !fillUp.isVoided), [filteredFillUps]);
 
   useEffect(() => {
@@ -211,6 +212,7 @@ export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onL
 
   const exportFilters: FuelReportExportFilters = {
     ...(vehicleFilter !== 'All' ? { vehicleId: vehicleFilter } : {}),
+    ...(dateFilter ? { entryDate: dateFilter } : {}),
     searchApplied: Boolean(search.trim()),
     stationFilterApplied: Boolean(stationFilter.trim()),
   };
@@ -313,6 +315,17 @@ export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onL
             onChange={(e) => {
               resetPagination();
               setStationFilter(e.target.value);
+            }}
+          />
+
+          <InputField
+            id="fuelDateFilter"
+            label="Date"
+            type="date"
+            value={dateFilter}
+            onChange={(e) => {
+              resetPagination();
+              setDateFilter(e.target.value);
             }}
           />
 
@@ -499,6 +512,7 @@ export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onL
                   resetPagination();
                   setSearch('');
                   setVehicleFilter('All');
+                  setDateFilter('');
                   setStationFilter('');
                 }}
                 className="text-[var(--color-brand-primary)] hover:text-[var(--color-brand-primary-dark)] transition text-left cursor-pointer font-medium"
