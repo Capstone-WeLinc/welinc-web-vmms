@@ -101,6 +101,7 @@ export interface AnalyticsDataHealthResponse {
   };
   semanticIndex: {
     state: "verified" | "empty" | "incomplete" | "unavailable";
+    searchMode?: "semantic" | "keyword_fallback";
     eligibleRecords: number | null;
     indexedRecords: number | null;
     coveragePercentage: number | null;
@@ -358,6 +359,7 @@ export async function getAnalyticsDataHealth(): Promise<AnalyticsDataHealthRespo
       },
       semanticIndex: {
         state: "unavailable",
+        searchMode: "keyword_fallback",
         eligibleRecords: null,
         indexedRecords: null,
         coveragePercentage: null,

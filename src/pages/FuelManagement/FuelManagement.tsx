@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Droplet, TrendingUp, AlertTriangle, BarChart3, Settings2 } from 'lucide-react';
 import Button from '../../components/ui/Button';
+import DatePeriodFilter from '../../components/ui/DatePeriodFilter';
 import KpiCard from '../../components/ui/KpiCard';
 import PageHeader from '../../components/PageHeader/PageHeader';
 import FuelLog from './components/FuelLog';
@@ -20,8 +21,18 @@ import {
   getFuelAnomalyAgeDays,
 } from './fuelAnomalyTime';
 import { getManilaDateKey, getManilaReportDateRange } from '../../lib/utils/reportDateRange';
+import { useDatePeriodDefault } from '../../lib/utils/datePeriodDefaults';
+import { useAutoRefresh } from '../../lib/hooks/useAutoRefresh';
 
 type Tab = 'fuel-log' | 'efficiency-trends' | 'anomaly-detection';
+const FUEL_PERIOD_OPTIONS = [
+  { value: 'monthly', label: 'Monthly' },
+  { value: 'bimonthly', label: 'Every 2 months' },
+  { value: 'semiannual', label: 'Semi-annually' },
+  { value: 'annual', label: 'Annually' },
+  { value: 'custom', label: 'Custom range' },
+  { value: 'all', label: 'All records' },
+];
 const MAX_FUEL_ANOMALY_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 const FUEL_ANOMALY_ATTACHMENT_TYPES: Record<string, string> = {
   '.pdf': 'application/pdf',
@@ -45,6 +56,11 @@ export default function FuelManagement() {
   const targetFilterKey = `${targetSearch}|${targetDate}|${targetRecordId}`;
   const targetFilterInitialized = useRef<string | null>(null);
   const role = useAuthStore((state) => state.currentUser?.role);
+  const currentUserId = useAuthStore((state) => state.currentUser?.id ?? state.currentUser?.email);
+  const datePeriodDefault = useDatePeriodDefault(
+    `vmms-date-period:${currentUserId ?? 'guest'}:fuel-management`,
+    FUEL_PERIOD_OPTIONS.map((option) => option.value),
+  );
   const canView = role === 'ADMIN' || role === 'OPERATIONS' || role === 'CHIEF_MECHANIC';
   const isChiefMechanic = role === 'CHIEF_MECHANIC';
   const canWrite = role === 'OPERATIONS';
@@ -73,21 +89,32 @@ export default function FuelManagement() {
   const [referringAnomalyId, setReferringAnomalyId] = useState<string | null>(null);
   const [retryingReferralId, setRetryingReferralId] = useState<string | null>(null);
 
-  const initialPeriod = useMemo(
-    () => allRecordsRequested ? { from: '', to: '' } : currentMonthPeriod(),
-    [allRecordsRequested],
-  );
   const manilaToday = getManilaDateKey(new Date())!;
   const [manilaYear, manilaMonth] = manilaToday.split('-').map(Number);
   const [periodType, setPeriodType] = useState<MaintenanceCostPeriodType | 'all'>(() =>
-    allRecordsRequested ? 'all' : 'monthly',
+    allRecordsRequested
+      ? 'all'
+      : (datePeriodDefault.savedDefault?.value as MaintenanceCostPeriodType | 'all' | undefined) ?? 'monthly',
   );
   const [periodYear, setPeriodYear] = useState(manilaYear);
   const [periodMonth, setPeriodMonth] = useState(manilaMonth);
   const [twoMonthBlock, setTwoMonthBlock] = useState(Math.floor((manilaMonth - 1) / 2) + 1);
   const [periodHalf, setPeriodHalf] = useState<MaintenanceCostHalf>(manilaMonth < 7 ? 'first' : 'second');
-  const [from, setFrom] = useState(initialPeriod.from);
-  const [to, setTo] = useState(initialPeriod.to);
+  const [from, setFrom] = useState(() => datePeriodDefault.savedDefault?.from ?? currentMonthPeriod().from);
+  const [to, setTo] = useState(() => datePeriodDefault.savedDefault?.to ?? currentMonthPeriod().to);
+  const initialPeriod = useMemo(() => {
+    if (allRecordsRequested || periodType === 'all') return { from: '', to: '' };
+    if (periodType === 'custom') return { from, to };
+    return getMaintenanceCostPeriod(
+      periodType,
+      periodYear,
+      periodMonth,
+      periodHalf,
+      from,
+      to,
+      twoMonthBlock,
+    ) ?? currentMonthPeriod();
+  }, [allRecordsRequested, from, periodHalf, periodMonth, periodType, periodYear, to, twoMonthBlock]);
   const [appliedPeriod, setAppliedPeriod] = useState(initialPeriod);
   const appliedFrom = appliedPeriod.from;
   const appliedTo = appliedPeriod.to;
@@ -102,7 +129,9 @@ export default function FuelManagement() {
     if (!canView) { setPageError('Fuel Management is available to Admin, Operations, and Chief Mechanic on the web.'); setLoading(false); return; }
     if (!useBackend) { setPageError('Fuel management requires the VMMS backend. Configure VITE_API_BASE_URL to use persisted fuel records.'); setLoading(false); return; }
     if (showLoading) setLoading(true);
-    else setDataStale(true);
+    else {
+      setDataStale(true);
+    }
     setPageError('');
     try {
       if (isChiefMechanic) {
@@ -144,9 +173,12 @@ export default function FuelManagement() {
       if (shouldApplyTargetFilter) targetFilterInitialized.current = targetFilterKey;
       setDataStale(false);
     } catch (error) { setPageError(error instanceof Error ? error.message : 'Unable to load fuel records.'); setDataStale(true); }
-    finally { if (showLoading) setLoading(false); }
+    finally {
+      if (showLoading) setLoading(false);
+    }
   }, [canView, isChiefMechanic, targetDate, targetFilterKey, targetSearch, targetRecordId]);
   const refresh = useCallback((showLoading = false) => load(appliedPeriod, showLoading), [appliedPeriod, load]);
+  const refreshPage = useCallback(() => load(appliedPeriod, false), [appliedPeriod, load]);
   useEffect(() => {
     if (!canView) {
       return;
@@ -156,13 +188,9 @@ export default function FuelManagement() {
     return () => window.clearTimeout(initialLoad);
   }, [canView, initialPeriod, load]);
   useEffect(() => {
-    setPeriodType(allRecordsRequested ? 'all' : 'monthly');
+    if (allRecordsRequested) setPeriodType('all');
   }, [allRecordsRequested]);
-  useEffect(() => {
-    if (!canView) return undefined;
-    const intervalId = window.setInterval(() => { void load(appliedPeriod, false); }, 60_000);
-    return () => window.clearInterval(intervalId);
-  }, [appliedPeriod, canView, load]);
+  useAutoRefresh(refreshPage, { enabled: canView && !showLogForm && !showStationConfig && !fuelExporting && !savingThreshold });
 
   // Layout className constants (interaction/layout only)
   const containerClasses = 'space-y-6 relative';
@@ -311,11 +339,22 @@ export default function FuelManagement() {
     return { vehicleId, vehicleName: first.vehicleName, model: first.vehicleModel, avgEfficiency: efficiency.averageEfficiency, fillUps: efficiency.validCycleCount, trend: 'normal' as const };
   }), [kpiFilteredFillUps]);
   const anomalyCards = useMemo(() => anomalies.filter((item) => item.status === 'OPEN').map((item) => ({ id: item.id, vehicleId: item.vehicle.plateNumber, vehicleName: item.vehicle.plateNumber, model: item.vehicle.model, efficiency: item.efficiency, status: 'Anomaly' as const, fleetAvg: item.rollingAverage, recommendation: item.note ?? 'Review the fuel entry and add an operations resolution note.' })), [anomalies]);
+  const targetedAnomalyId = anomalies.find((anomaly) =>
+    anomaly.id === targetRecordId || anomaly.fillUp.id === targetRecordId,
+  )?.id;
   useEffect(() => {
-    if (requestedView === 'anomaly-detection' || requestedView === 'efficiency-trends') {
-      setActiveTab(requestedView);
-    } else if (targetSearch || targetDate || targetRecordId) {
+    if (!isChiefMechanic || loading || !targetedAnomalyId) return;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(`fuel-anomaly-${targetedAnomalyId}`)
+        ?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [isChiefMechanic, loading, targetRecordId, targetedAnomalyId]);
+  useEffect(() => {
+    if (targetSearch || targetDate || targetRecordId) {
       setActiveTab('fuel-log');
+    } else if (requestedView === 'anomaly-detection' || requestedView === 'efficiency-trends') {
+      setActiveTab(requestedView);
     }
   }, [location.search, requestedView, targetDate, targetRecordId, targetSearch]);
 
@@ -342,7 +381,15 @@ export default function FuelManagement() {
             {anomalyCards.map((anomaly) => {
               const record = anomalies.find((item) => item.id === anomaly.id)!;
               return (
-                <article key={record.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4">
+                <article
+                  id={`fuel-anomaly-${record.id}`}
+                  key={record.id}
+                  className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4 ${
+                    targetedAnomalyId === record.id
+                      ? 'border-amber-400 bg-amber-50/70 ring-2 ring-amber-300'
+                      : 'border-[var(--color-border)] bg-[var(--color-card-bg)]'
+                  }`}
+                >
                   <div>
                     <strong>{anomaly.vehicleName} - {anomaly.efficiency.toFixed(1)} km/L</strong>
                     <p className="text-sm">Rolling average {anomaly.fleetAvg.toFixed(1)} km/L - {record.severity}</p>
@@ -387,18 +434,22 @@ export default function FuelManagement() {
         icon={Droplet}
         title="Fuel Management"
         subtitle="Consumption tracking, efficiency analysis, and anomaly detection"
-        action={canWrite ? (
-          <Button
-            type="button"
-            variant="secondary"
-            size="md"
-            icon={<Settings2 size={16} aria-hidden="true" />}
-            onClick={() => setShowStationConfig(true)}
-            className="min-h-11 w-full sm:w-auto"
-          >
-            Configure fuel stations
-          </Button>
-        ) : undefined}
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            {canWrite && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="md"
+                icon={<Settings2 size={16} aria-hidden="true" />}
+                onClick={() => setShowStationConfig(true)}
+                className="min-h-11 w-full sm:w-auto"
+              >
+                Configure fuel stations
+              </Button>
+            )}
+          </div>
+        }
       />
       {pageError && <div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-700">{pageError}</div>}
       {loading && <div className="text-sm text-[var(--color-text-secondary)]">Loading fuel records...</div>}
@@ -409,11 +460,33 @@ export default function FuelManagement() {
       </form>
       <div className="flex flex-wrap items-end justify-between gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4">
         <form className="flex flex-wrap items-end gap-3" onSubmit={applyPeriod}>
-          <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">Period
-            <select aria-label="Fuel period" value={periodType} onChange={(event) => setPeriodType(event.target.value as MaintenanceCostPeriodType | 'all')} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]">
-              <option value="all">All records</option><option value="monthly">Monthly</option><option value="bimonthly">Every 2 months</option><option value="semiannual">Semi-annually</option><option value="annual">Annually</option><option value="custom">Custom range</option>
-            </select>
-          </label>
+          <DatePeriodFilter
+            label="Fuel period"
+            value={periodType}
+            options={FUEL_PERIOD_OPTIONS}
+            onChange={(value) => {
+              const next = value as MaintenanceCostPeriodType | 'all';
+              setPeriodType(next);
+              if (next !== 'custom') datePeriodDefault.saveDefault({ value: next });
+              else if (from && to && from <= to) datePeriodDefault.saveDefault({ value: next, from, to });
+            }}
+            customRange={{
+              from,
+              to,
+              onFromChange: (value) => {
+                setFrom(value);
+                if (periodType === 'custom' && value && to && value <= to) {
+                  datePeriodDefault.saveDefault({ value: periodType, from: value, to });
+                }
+              },
+              onToChange: (value) => {
+                setTo(value);
+                if (periodType === 'custom' && from && value && from <= value) {
+                  datePeriodDefault.saveDefault({ value: periodType, from, to: value });
+                }
+              },
+            }}
+          >
           {periodType === 'monthly' && <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">Month
             <input aria-label="Fuel month" type="month" value={`${periodYear}-${String(periodMonth).padStart(2, '0')}`} onChange={(event) => { const [year, month] = event.target.value.split('-').map(Number); if (year && month) { setPeriodYear(year); setPeriodMonth(month); } }} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]" />
           </label>}
@@ -432,10 +505,7 @@ export default function FuelManagement() {
             <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">Year<input aria-label="Fuel year" type="number" min="1900" max="9999" value={periodYear} onChange={(event) => setPeriodYear(Number(event.target.value))} className="w-28 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]" /></label>
           </>}
           {periodType === 'annual' && <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">Year<input aria-label="Fuel year" type="number" min="1900" max="9999" value={periodYear} onChange={(event) => setPeriodYear(Number(event.target.value))} className="w-28 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]" /></label>}
-          {periodType === 'custom' && <>
-            <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">From<input aria-label="Fuel period start" type="date" value={from} onChange={(event) => setFrom(event.target.value)} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]" /></label>
-            <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">To<input aria-label="Fuel period end" type="date" value={to} onChange={(event) => setTo(event.target.value)} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]" /></label>
-          </>}
+          </DatePeriodFilter>
           <button type="submit" disabled={loading} className="rounded-lg bg-[#070b45] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">Apply Period</button>
         </form>
         <div className="text-sm text-[var(--color-text-secondary)]">Showing {appliedFrom} to {appliedTo}</div>
@@ -526,10 +596,9 @@ export default function FuelManagement() {
             onImportComplete={canWrite ? handleImportComplete : undefined}
             onFilteredFillUpsChange={handleFilteredFillUpsChange}
             initialSearch={targetSearch}
-            initialFuelEntryId={targetRecordId
+            targetFuelEntryId={targetRecordId
               ? fillUps.find((entry) => entry.id === targetRecordId)?.id ??
-                anomalies.find((anomaly) => anomaly.id === targetRecordId)?.fillUp.id ??
-                targetRecordId
+                anomalies.find((anomaly) => anomaly.id === targetRecordId)?.fillUp.id
               : undefined}
             onExport={async (format, filters: FuelReportExportFilters) => {
               if (fuelExporting) return false;

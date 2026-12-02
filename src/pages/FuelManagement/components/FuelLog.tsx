@@ -1,6 +1,6 @@
 import type { FuelFillUp } from '../types';
 import { Filter, Droplet, Eye, AlertTriangle, Download, FileSpreadsheet } from 'lucide-react';
-import { useEffect, useState, useMemo, useRef } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { exportRowsToCsv, printRowsAsPdf } from '../../../lib/utils/frontendExport';
 import { exportRowsAsXlsx } from '../../../lib/utils/excelExport';
 import ViewFuelLogModal from './ViewFuelLogModal';
@@ -98,10 +98,10 @@ interface FuelLogProps {
   exportDisabled?: boolean;
   onFilteredFillUpsChange?: (fillUps: FuelFillUp[]) => void;
   initialSearch?: string;
-  initialFuelEntryId?: string;
+  targetFuelEntryId?: string;
 }
 
-export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onLogFillUp, stations = [], vehicles = [], onImportComplete, onExport, exportDisabled = false, onFilteredFillUpsChange, initialSearch = '', initialFuelEntryId }: FuelLogProps) {
+export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onLogFillUp, stations = [], vehicles = [], onImportComplete, onExport, exportDisabled = false, onFilteredFillUpsChange, initialSearch = '', targetFuelEntryId }: FuelLogProps) {
   const [search, setSearch] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [vehicleFilter, setVehicleFilter] = useState('All');
@@ -110,7 +110,6 @@ export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onL
   const [isViewOpen, setIsViewOpen] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [selectedViewRecord, setSelectedViewRecord] = useState<FuelFillUp | null>(null);
-  const autoOpenedRecordId = useRef<string | null>(null);
   const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -155,19 +154,32 @@ export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onL
   useEffect(() => {
     setSearch(initialSearch);
     setVehicleFilter('All');
+    setDateFilter('');
     setStationFilter('');
     setCurrentPage(1);
     setSelectedIds([]);
-  }, [initialSearch]);
+  }, [initialSearch, targetFuelEntryId]);
 
   useEffect(() => {
-    if (!initialFuelEntryId || autoOpenedRecordId.current === initialFuelEntryId) return;
-    const record = fillUps.find((entry) => entry.id === initialFuelEntryId);
-    if (!record) return;
-    autoOpenedRecordId.current = initialFuelEntryId;
-    setSelectedViewRecord(record);
-    setIsViewOpen(true);
-  }, [fillUps, initialFuelEntryId]);
+    if (!targetFuelEntryId) return;
+    const targetIndex = filteredFillUps.findIndex(
+      (entry) => entry.id === targetFuelEntryId,
+    );
+    if (targetIndex < 0) return;
+    setCurrentPage(Math.floor(targetIndex / itemsPerPage) + 1);
+  }, [filteredFillUps, itemsPerPage, targetFuelEntryId]);
+
+  useEffect(() => {
+    if (!targetFuelEntryId || !paginatedFillUps.some((entry) => entry.id === targetFuelEntryId)) {
+      return;
+    }
+    const frame = window.requestAnimationFrame(() => {
+      document
+        .querySelector('#fuel-log-table .fuel-entry-target-row')
+        ?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [paginatedFillUps, targetFuelEntryId]);
 
   const openVoidConfirmation = (ids: string[]) => {
     setVoidTargetIds(ids);
@@ -364,6 +376,9 @@ export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onL
         <DataTable
           data={paginatedFillUps}
           getRowKey={(fillUp) => fillUp.id}
+          getRowClassName={(fillUp) => fillUp.id === targetFuelEntryId
+            ? 'fuel-entry-target-row bg-[var(--color-brand-warning)]/10 outline outline-1 outline-[var(--color-brand-warning)]'
+            : ''}
           minWidth="1120px"
           emptyMessage="No records found matching your filters."
           columns={[

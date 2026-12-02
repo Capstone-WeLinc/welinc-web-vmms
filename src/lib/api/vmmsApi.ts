@@ -669,6 +669,19 @@ export async function getChecklistTemplates() {
   );
 }
 
+export interface ChecklistTemplateRevision {
+  id: string;
+  type: string;
+  version: number;
+  isActive: boolean;
+  items: ChecklistItemTemplate[];
+}
+
+export async function getChecklistTemplateRevisions(): Promise<ChecklistTemplateRevision[]> {
+  if (!useBackend) return [];
+  return fetchJSON<ChecklistTemplateRevision[]>("/checklists/snapshot");
+}
+
 export async function getChecklistTemplateId(type: string): Promise<string | undefined> {
   if (!useBackend) return undefined;
   const template = await fetchJSON<{ id: string; items: ChecklistItemTemplate[] } | null>(

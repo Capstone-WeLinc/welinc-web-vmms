@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type MouseEvent } from "react";
-import { Check, Pencil, Plus, RefreshCw, Trash2, Warehouse, X } from "lucide-react";
+import { Check, Pencil, Plus, Trash2, Warehouse, X } from "lucide-react";
 import {
   ActionMenu,
   ConfirmationModal,
@@ -13,6 +13,7 @@ import {
 import type { DataTableColumn } from "../../components/ui";
 import PageHeader from "../../components/PageHeader/PageHeader";
 import { useAuthStore } from "../../store/authStore";
+import { useAutoRefresh } from "../../lib/hooks/useAutoRefresh";
 import { canManageSchedules } from "../../lib/utils/permissions";
 import {
   createOutsourcedProvider,
@@ -43,38 +44,21 @@ export default function OutsourcedProviders() {
   const [error, setError] = useState("");
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
-  const refresh = useCallback(async () => {
-    setLoading(true);
+  const refresh = useCallback(async (showLoading = true) => {
+    if (showLoading) setLoading(true);
     try {
       setProviders(await getOutsourcedProviders());
       setError("");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unable to load providers.");
+      if (showLoading) setError(e instanceof Error ? e.message : "Unable to load providers.");
     } finally {
-      setLoading(false);
+      if (showLoading) setLoading(false);
     }
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    getOutsourcedProviders()
-      .then((records) => {
-        if (active) setProviders(records);
-      })
-      .catch((e: unknown) => {
-        if (active) {
-          setError(
-            e instanceof Error ? e.message : "Unable to load providers.",
-          );
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+  useAutoRefresh(() => refresh(false), { enabled: !showModal && !deleteTarget && !saving && !busyProviderId });
+
+  useEffect(() => { void refresh(); }, [refresh]);
 
   function openCreate() {
     setName("");
@@ -280,14 +264,6 @@ export default function OutsourcedProviders() {
         subtitle="Manage provider contacts and availability. Names remain fixed after use in a schedule."
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => void refresh()}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#c8ced8] bg-white px-4 py-2.5 text-sm font-semibold text-[#141827] transition hover:bg-slate-50"
-            >
-              <RefreshCw size={16} />
-              Refresh
-            </button>
             {canManage && (
               <button
                 type="button"

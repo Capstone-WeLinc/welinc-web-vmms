@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useRef, useId } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef, useId } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   Wrench,
@@ -22,6 +22,7 @@ import {
   SearchInput,
   ToastNotification,
 } from "../../components/ui";
+import { useAutoRefresh } from "../../lib/hooks/useAutoRefresh";
 import {
   MaintenanceIntervalType,
   MaintenancePriority,
@@ -248,50 +249,49 @@ export default function WorkOrders() {
   const [executions, setExecutions] = useState<Map<string, ExecutionRecord>>(
     () => new Map(Object.entries(initialProgress.executions || {})),
   );
+  const applyLoadedWorkOrders = useCallback((loadedTasks: MaintenanceTask[]) => {
+    setTasks(loadedTasks);
+    setChecklists((current) => {
+      const next = new Map(current);
+      loadedTasks.forEach((task) => {
+        const progress = mapWorkOrderProgress(task.workOrderProgress);
+        if (progress?.checklist) next.set(task.id, progress.checklist);
+      });
+      return next;
+    });
+    setExecutions((current) => {
+      const next = new Map(current);
+      loadedTasks.forEach((task) => {
+        const progress = mapWorkOrderProgress(task.workOrderProgress);
+        if (progress?.execution) next.set(task.id, progress.execution);
+      });
+      return next;
+    });
+    setSelectedTask((current) => current ? loadedTasks.find((task) => task.id === current.id) ?? null : null);
+  }, []);
+
+  const refreshWorkOrders = useCallback(async (showLoading = true) => {
+    const [tasksResult, templatesResult, garagesResult, vehiclesResult, userResult] = await Promise.allSettled([
+      getWorkOrders(),
+      getChecklistTemplates(),
+      getGarages(),
+      getVehicles(),
+      getCurrentUser(),
+    ]);
+    if (tasksResult.status === "fulfilled") {
+      applyLoadedWorkOrders(tasksResult.value);
+    } else if (showLoading) setToast({ type: "error", message: "Unable to refresh work orders. Showing the last loaded list." });
+    if (templatesResult.status === "fulfilled") setTemplates(templatesResult.value);
+    if (garagesResult.status === "fulfilled") setGarages(garagesResult.value);
+    if (vehiclesResult.status === "fulfilled") setVehicles(vehiclesResult.value);
+    if (userResult.status === "fulfilled") setCurrentUser(userResult.value);
+  }, [applyLoadedWorkOrders]);
 
   useEffect(() => {
-    const loadWorkOrders = () => {
-      getWorkOrders()
-        .then((loadedTasks) => {
-          setTasks(loadedTasks);
-          setChecklists((current) => {
-            const next = new Map(current);
-            loadedTasks.forEach((task) => {
-              const progress = mapWorkOrderProgress(task.workOrderProgress);
-              if (progress?.checklist) next.set(task.id, progress.checklist);
-            });
-            return next;
-          });
-          setExecutions((current) => {
-            const next = new Map(current);
-            loadedTasks.forEach((task) => {
-              const progress = mapWorkOrderProgress(task.workOrderProgress);
-              if (progress?.execution) next.set(task.id, progress.execution);
-            });
-            return next;
-          });
-          setSelectedTask((current) =>
-            current
-              ? loadedTasks.find((task) => task.id === current.id) ?? null
-              : null,
-          );
-        })
-        .catch(() => {
-          // Keep the last successfully loaded work orders.
-        });
-    };
+    void refreshWorkOrders();
+  }, [refreshWorkOrders]);
 
-    loadWorkOrders();
-    getChecklistTemplates()
-      .then(setTemplates)
-      .catch(() => setTemplates(defaultChecklistTemplates));
-    getGarages().then(setGarages).catch(() => setGarages([]));
-    getVehicles().then(setVehicles).catch(() => setVehicles([]));
-    getCurrentUser().then(setCurrentUser).catch(() => setCurrentUser(null));
-
-    window.addEventListener("focus", loadWorkOrders);
-    return () => window.removeEventListener("focus", loadWorkOrders);
-  }, []);
+  useAutoRefresh(() => refreshWorkOrders(false), { enabled: !selectedTask });
 
   const [searchQuery, setSearchQuery] = useState(() => {
     const params = new URLSearchParams(location.search);

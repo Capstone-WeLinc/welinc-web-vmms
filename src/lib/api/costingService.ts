@@ -76,7 +76,7 @@ export async function auditMaintenanceCostingPdfExport(
 export async function auditMaintenanceReportExport(
   from: string,
   to: string,
-  format: 'PDF' | 'CSV' | 'XLS',
+  format: 'PDF' | 'CSV' | 'XLS' | 'XLSX',
 ) {
   return fetchJSON<{ recorded: boolean }>('/maintenance-costing/export/report', {
     method: 'POST',

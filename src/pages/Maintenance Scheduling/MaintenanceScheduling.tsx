@@ -34,6 +34,7 @@ import {
   ToastNotification,
 } from "../../components/ui";
 import KpiCard from "../../components/ui/KpiCard";
+import { useAutoRefresh } from "../../lib/hooks/useAutoRefresh";
 import CreateSchedule from "./CreateSchedule";
 import { useAuthStore } from "../../store/authStore";
 import { canEditWorkOrderPriority, canManageSchedules } from "../../lib/utils/permissions";
@@ -361,22 +362,21 @@ const MaintenanceSchedulingCombined = () => {
 
   useBodyScrollLock(Boolean(pendingAction));
 
-  const refreshMaintenancePredictions = () => {
+  const refreshMaintenancePredictions = async () => {
     setPredictionsLoading(true);
-    void getMaintenancePredictions()
-      .then((loadedPredictions) => {
-        setPredictions(loadedPredictions);
-        setPredictionsError("");
-      })
-      .catch((error: unknown) => {
-        setPredictions([]);
-        setPredictionsError(
-          error instanceof Error
-            ? error.message
-            : "Could not load maintenance predictions.",
-        );
-      })
-      .finally(() => setPredictionsLoading(false));
+    try {
+      setPredictions(await getMaintenancePredictions());
+      setPredictionsError("");
+    } catch (error: unknown) {
+      setPredictions([]);
+      setPredictionsError(
+        error instanceof Error
+          ? error.message
+          : "Could not load maintenance predictions.",
+      );
+    } finally {
+      setPredictionsLoading(false);
+    }
   };
 
   const loadMaintenanceSchedules = async () => {
@@ -440,6 +440,27 @@ const MaintenanceSchedulingCombined = () => {
       setPendingExtensionCount(null);
     }
   }, [isAdmin]);
+
+  const refreshPage = async (showError = true) => {
+    const results = await Promise.allSettled([
+      loadMaintenanceSchedules(),
+      getVehicles(false).then(setVehicles),
+      getGarages().then(setGarages),
+      canSchedule ? refreshMaintenancePredictions() : Promise.resolve(),
+      isAdmin ? refreshPendingExtensionCount() : Promise.resolve(),
+      isAdmin && extensionQueueOpen ? loadPendingExtensions() : Promise.resolve(),
+    ]);
+    if (showError && results[0].status === "rejected") {
+      setToast({
+        type: "error",
+        message: results[0].reason instanceof Error
+          ? results[0].reason.message
+          : "Unable to refresh maintenance schedules.",
+      });
+    }
+  };
+
+  useAutoRefresh(() => refreshPage(false), { enabled: !isModalOpen && !pendingAction && !actionSaving });
 
   useEffect(() => {
     void refreshPendingExtensionCount();
@@ -1218,8 +1239,9 @@ const MaintenanceSchedulingCombined = () => {
           icon={CalendarIcon}
           title="MAINTENANCE SCHEDULING"
           subtitle="Manage and track fleet maintenance schedules and tasks"
-          action={(canSchedule || isAdmin) ? (
+          action={(
             <div className="flex flex-wrap justify-end gap-2">
+              {(canSchedule || isAdmin) && <>
               {isAdmin && (
                 <ActionButton
                   variant={extensionQueueOpen ? "secondary" : "primary"}
@@ -1254,8 +1276,9 @@ const MaintenanceSchedulingCombined = () => {
                   <span>Create Schedule</span>
                 </ActionButton>
               )}
+              </>}
             </div>
-          ) : undefined}
+          )}
         />
       </div>
 
@@ -1273,15 +1296,15 @@ const MaintenanceSchedulingCombined = () => {
                 Projected odometer due dates
               </h2>
               <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-                {predictions.length > 0 ? `${predictions.length} upcoming projections · ` : ""}Estimated from recent odometer readings.
+                Estimates from recent odometer readings, due within 30 days.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              {predictions.length > 0 && (
-                <span className="rounded-full bg-[var(--color-card-bg-hover)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text-secondary)]">
-                  {predictions.length} {predictions.length === 1 ? "projection" : "projections"}
-                </span>
-              )}
+              <span className={`rounded-full px-3 py-1 text-xs font-semibold ${predictions.length > 0 ? "bg-amber-50 text-amber-900" : "bg-slate-100 text-slate-700"}`}>
+                {predictions.length > 0
+                  ? `${predictions.length} ${predictions.length === 1 ? "projection" : "projections"}`
+                  : predictionsLoading ? "Loading..." : predictionsError ? "Unavailable" : "0 projections"}
+              </span>
               <button
                 type="button"
                 aria-expanded={predictionsOpen}
@@ -1289,15 +1312,7 @@ const MaintenanceSchedulingCombined = () => {
                 onClick={() => setPredictionsOpen((open) => !open)}
                 className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-medium text-[var(--color-text-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]"
               >
-                {predictionsOpen ? "Hide" : "View projections"}
-              </button>
-              <button
-                type="button"
-                disabled={predictionsLoading}
-                onClick={refreshMaintenancePredictions}
-                className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-medium text-[var(--color-text-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {predictionsLoading ? "Refreshing..." : "Refresh"}
+                {predictionsOpen ? "Hide" : "View"}
               </button>
             </div>
           </div>
@@ -1310,7 +1325,7 @@ const MaintenanceSchedulingCombined = () => {
           )}
           {predictionsError && (
             <div role="alert" className="px-5 py-4 text-sm text-red-700">
-              {predictionsError} Use Refresh to try again.
+              {predictionsError} This section will retry automatically.
             </div>
           )}
           {!predictionsLoading && !predictionsError && predictions.length === 0 && (
@@ -1486,17 +1501,6 @@ const MaintenanceSchedulingCombined = () => {
                   ? `${extensionRequests.length} loaded`
                   : `${pendingExtensionCount} pending ${pendingExtensionCount === 1 ? "request" : "requests"}`}
               </span>
-              <button
-                type="button"
-                disabled={extensionQueueLoading}
-                onClick={() => {
-                  void loadPendingExtensions();
-                  void refreshPendingExtensionCount();
-                }}
-                className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-medium text-[var(--color-text-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {extensionQueueLoading ? "Refreshing..." : "Refresh"}
-              </button>
             </div>
           </div>
 
