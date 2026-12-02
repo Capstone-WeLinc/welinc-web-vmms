@@ -28,6 +28,10 @@ const authMock = vi.hoisted(() => ({ role: 'ADMIN' }));
 
 const render = (ui: Parameters<typeof renderWithTestingLibrary>[0]) =>
   renderWithTestingLibrary(ui, { wrapper: MemoryRouter });
+const selectFuelPeriod = async (user: ReturnType<typeof userEvent.setup>, option: string) => {
+  await user.click(screen.getByRole('button', { name: 'Fuel period' }));
+  await user.click(screen.getByRole('button', { name: new RegExp(`^${option}$`) }));
+};
 
 vi.mock('../../store/authStore', () => ({
   useAuthStore: (selector: (state: { currentUser: { role: string } }) => unknown) => selector({ currentUser: { role: authMock.role } }),
@@ -147,7 +151,7 @@ describe('Fuel Management period and log filters', () => {
     render(<FuelManagement />);
 
     await waitFor(() => expect(getFuelEntries).toHaveBeenCalled());
-    await user.selectOptions(screen.getByLabelText('Fuel period'), 'monthly');
+    await selectFuelPeriod(user, 'Monthly');
     fireEvent.change(screen.getByLabelText('Fuel month'), { target: { value: '2026-11' } });
     await user.click(screen.getByRole('button', { name: 'Apply Period' }));
     await waitFor(() => expect(getFuelEntries).toHaveBeenLastCalledWith('2026-11-01', '2026-11-30'));
@@ -227,7 +231,7 @@ describe('Fuel Management period and log filters', () => {
     render(<FuelManagement />);
 
     await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('3'));
-    await user.selectOptions(screen.getByLabelText('Fuel period'), 'monthly');
+    await selectFuelPeriod(user, 'Monthly');
     fireEvent.change(screen.getByLabelText('Fuel month'), { target: { value: '2026-11' } });
     await user.click(screen.getByRole('button', { name: 'Apply Period' }));
     await waitFor(() => expect(getFuelEntries).toHaveBeenLastCalledWith('2026-11-01', '2026-11-30'));
@@ -275,7 +279,7 @@ describe('Fuel Management period and log filters', () => {
     render(<FuelManagement />);
 
     await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('3'));
-    await user.selectOptions(screen.getByLabelText('Fuel period'), 'monthly');
+    await selectFuelPeriod(user, 'Monthly');
     fireEvent.change(screen.getByLabelText('Fuel month'), { target: { value: '2026-11' } });
     await user.click(screen.getByRole('button', { name: 'Apply Period' }));
     await waitFor(() => expect(getFuelEntries).toHaveBeenLastCalledWith('2026-11-01', '2026-11-30'));
@@ -323,7 +327,7 @@ describe('Fuel Management period and log filters', () => {
     render(<FuelManagement />);
 
     await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('3'));
-    await user.selectOptions(screen.getByLabelText('Fuel period'), 'monthly');
+    await selectFuelPeriod(user, 'Monthly');
     fireEvent.change(screen.getByLabelText('Fuel month'), { target: { value: '2026-11' } });
     await user.click(screen.getByRole('button', { name: 'Apply Period' }));
     await waitFor(() => expect(getFuelEntries).toHaveBeenLastCalledWith('2026-11-01', '2026-11-30'));
@@ -363,7 +367,7 @@ describe('Fuel Management period and log filters', () => {
     render(<FuelManagement />);
 
     await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('3'));
-    await user.selectOptions(screen.getByLabelText('Fuel period'), 'monthly');
+    await selectFuelPeriod(user, 'Monthly');
     fireEvent.change(screen.getByLabelText('Fuel month'), { target: { value: '2026-11' } });
     await user.click(screen.getByRole('button', { name: 'Apply Period' }));
     await waitFor(() => expect(getFuelEntries).toHaveBeenLastCalledWith('2026-11-01', '2026-11-30'));
@@ -418,7 +422,7 @@ describe('Fuel Management period and log filters', () => {
     render(<FuelManagement />);
 
     await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('3'));
-    await user.selectOptions(screen.getByLabelText('Fuel period'), 'monthly');
+    await selectFuelPeriod(user, 'Monthly');
     fireEvent.change(screen.getByLabelText('Fuel month'), { target: { value: '2026-11' } });
     await user.click(screen.getByRole('button', { name: 'Apply Period' }));
     await waitFor(() => expect(getFuelEntries).toHaveBeenLastCalledWith('2026-11-01', '2026-11-30'));
