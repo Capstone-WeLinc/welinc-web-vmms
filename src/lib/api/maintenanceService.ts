@@ -9,6 +9,7 @@ export {
   voidMaintenanceLog,
   deleteMaintenanceSchedule,
   getChecklistTemplates,
+  getChecklistTemplateRevisions,
   getChecklistTemplateId,
   getMaintenanceSchedules,
   getMaintenancePredictions,
@@ -45,4 +46,5 @@ export type {
   MaintenanceStatus,
   MaintenanceTask,
   ChecklistTemplateName,
+  ChecklistTemplateRevision,
 } from "./vmmsApi";

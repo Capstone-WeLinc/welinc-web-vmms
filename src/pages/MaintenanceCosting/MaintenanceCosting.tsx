@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CalendarDays, CircleDollarSign, Download, Truck } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, CalendarDays, CircleDollarSign, Truck } from 'lucide-react';
 import PageHeader from '../../components/PageHeader/PageHeader';
 import KpiCard from '../../components/ui/KpiCard';
-import { Pagination } from '../../components/ui';
+import { DatePeriodFilter, ExportButton, Pagination } from '../../components/ui';
 import { printRowsAsPdf } from '../../lib/utils/frontendExport';
 import {
   getMaintenanceCostPeriod,
@@ -12,6 +12,7 @@ import {
 } from '../../lib/utils/maintenanceCostingPeriod';
 import { getMaintenanceCostBreakdown } from '../../lib/utils/maintenanceCostingAnalysis';
 import { useAuthStore } from '../../store/authStore';
+import { useDatePeriodDefault } from '../../lib/utils/datePeriodDefaults';
 import {
   auditMaintenanceCostingPdfExport,
   exportMaintenanceCostingXlsx,
@@ -32,6 +33,15 @@ function currentMonthPeriod() {
     '',
   )!;
 }
+
+const COST_PERIOD_OPTIONS = [
+  { value: 'monthly', label: 'Monthly' },
+  { value: 'bimonthly', label: 'Every 2 months' },
+  { value: 'semiannual', label: 'Semi-annually' },
+  { value: 'annual', label: 'Annually' },
+  { value: 'custom', label: 'Custom range' },
+  { value: 'all-time', label: 'All time' },
+];
 
 const formatCurrency = (value: number) => new Intl.NumberFormat('en-PH', {
   style: 'currency', currency: 'PHP', maximumFractionDigits: 2,
@@ -88,18 +98,27 @@ function CostBreakdownTable({
 
 export default function MaintenanceCosting() {
   const currentUser = useAuthStore((state) => state.currentUser);
+  const datePeriodDefault = useDatePeriodDefault(
+    `vmms-date-period:${currentUser?.id ?? currentUser?.email ?? 'guest'}:maintenance-costing`,
+    COST_PERIOD_OPTIONS.map((option) => option.value),
+  );
   const isAdmin = currentUser?.role === 'ADMIN';
   const initialPeriod = useMemo(() => currentMonthPeriod(), []);
-  const [from, setFrom] = useState(initialPeriod.from);
-  const [to, setTo] = useState(initialPeriod.to);
+  const [from, setFrom] = useState(() => datePeriodDefault.savedDefault?.from ?? initialPeriod.from);
+  const [to, setTo] = useState(() => datePeriodDefault.savedDefault?.to ?? initialPeriod.to);
   const now = new Date();
-  const [periodType, setPeriodType] = useState<MaintenanceCostPeriodType | 'all-time'>('monthly');
+  const [periodType, setPeriodType] = useState<MaintenanceCostPeriodType | 'all-time'>(
+    () => (datePeriodDefault.savedDefault?.value as MaintenanceCostPeriodType | 'all-time' | undefined) ?? 'monthly',
+  );
   const [periodYear, setPeriodYear] = useState(now.getFullYear());
   const [periodMonth, setPeriodMonth] = useState(now.getMonth() + 1);
   const [twoMonthBlock, setTwoMonthBlock] = useState(Math.floor(now.getMonth() / 2) + 1);
   const [periodHalf, setPeriodHalf] = useState<MaintenanceCostHalf>(now.getMonth() < 6 ? 'first' : 'second');
-  const [appliedPeriod, setAppliedPeriod] = useState(initialPeriod);
-  const [appliedPeriodType, setAppliedPeriodType] = useState<MaintenanceCostPeriodType | 'all-time'>('monthly');
+  const initialAppliedPeriod = periodType === 'all-time'
+    ? initialPeriod
+    : getMaintenanceCostPeriod(periodType, periodYear, periodMonth, periodHalf, from, to, twoMonthBlock) ?? initialPeriod;
+  const [appliedPeriod, setAppliedPeriod] = useState(initialAppliedPeriod);
+  const [appliedPeriodType, setAppliedPeriodType] = useState<MaintenanceCostPeriodType | 'all-time'>(periodType);
   const [data, setData] = useState<MaintenanceCostingDashboard | null>(null);
   const [comparisonData, setComparisonData] = useState<MaintenanceCostingDashboard | null>(null);
   const [selectedTruckId, setSelectedTruckId] = useState<string | null>(null);
@@ -114,9 +133,18 @@ export default function MaintenanceCosting() {
   const [lastSuccessfulRefresh, setLastSuccessfulRefresh] = useState<Date | null>(null);
   const [savingThreshold, setSavingThreshold] = useState(false);
   const [exportingXlsx, setExportingXlsx] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
   const [dashboardError, setDashboardError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const initialLoadStarted = useRef(false);
+
+  useEffect(() => {
+    const closeExportMenu = () => setIsExportMenuOpen(false);
+    document.addEventListener('click', closeExportMenu);
+    return () => document.removeEventListener('click', closeExportMenu);
+  }, []);
 
   const load = useCallback(async (
     period: { from: string; to: string },
@@ -158,9 +186,11 @@ export default function MaintenanceCosting() {
   }, []);
 
   useEffect(() => {
-    const initialLoad = window.setTimeout(() => void load(initialPeriod, 'monthly'), 0);
+    if (initialLoadStarted.current) return;
+    initialLoadStarted.current = true;
+    const initialLoad = window.setTimeout(() => void load(appliedPeriod, appliedPeriodType), 0);
     return () => window.clearTimeout(initialLoad);
-  }, [initialPeriod, load]);
+  }, [appliedPeriod, appliedPeriodType, load]);
 
   useEffect(() => {
     const refresh = () => void load(appliedPeriod, appliedPeriodType, false);
@@ -238,6 +268,7 @@ export default function MaintenanceCosting() {
   const exportPdf = () => {
     if (!data || stale || refreshing || appliedPeriodType === 'all-time') return;
     setError(null);
+    setExportingPdf(true);
     const trucks = selectedTruck ? [selectedTruck] : data.trucks;
     const headers = ['Truck Plate', 'Make', 'Model', 'Current Garage', 'Completed Maintenance Cost', 'High-Cost Flag', 'Recurring High-Cost Candidate'];
     const rows = trucks.map((truck) => [
@@ -249,20 +280,27 @@ export default function MaintenanceCosting() {
       truck.flagged ? 'Yes' : 'No',
       truck.recurringHighCost ? 'Yes' : 'No',
     ]);
-    printRowsAsPdf(
+    const opened = printRowsAsPdf(
       `Maintenance Costing (${appliedPeriod.from} to ${appliedPeriod.to})`,
       headers,
       rows,
-      () => {
-        void auditMaintenanceCostingPdfExport(
-          appliedPeriod.from,
-          appliedPeriod.to,
-          selectedTruck?.vehicleId,
-        ).catch(() => {
-          setError('The PDF was generated, but its audit record could not be saved.');
-        });
+      () => setExportingPdf(false),
+      async () => {
+        try {
+          await auditMaintenanceCostingPdfExport(
+            appliedPeriod.from,
+            appliedPeriod.to,
+            selectedTruck?.vehicleId,
+          );
+          return true;
+        } catch {
+          setError('Unable to record the PDF export. No PDF was generated; please retry.');
+          setExportingPdf(false);
+          return false;
+        }
       },
     );
+    if (!opened) setExportingPdf(false);
   };
 
   const exportXlsx = async () => {
@@ -301,17 +339,35 @@ export default function MaintenanceCosting() {
 
       <div className="flex flex-wrap items-end justify-between gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4">
         <form className="flex flex-wrap items-end gap-3" onSubmit={applyPeriod}>
-          <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">
-            Period
-            <select aria-label="Maintenance cost period" value={periodType} onChange={(event) => setPeriodType(event.target.value as MaintenanceCostPeriodType | 'all-time')} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]">
-              <option value="monthly">Monthly</option>
-              <option value="bimonthly">Every 2 months</option>
-              <option value="semiannual">Semi-annually</option>
-              <option value="annual">Annually</option>
-              <option value="custom">Custom range</option>
-              <option value="all-time">All time</option>
-            </select>
-          </label>
+          <DatePeriodFilter
+            label="Maintenance cost period"
+            value={periodType}
+            options={COST_PERIOD_OPTIONS}
+            onChange={(value) => {
+              const next = value as MaintenanceCostPeriodType | 'all-time';
+              setPeriodType(next);
+              if (next !== 'custom') datePeriodDefault.saveDefault({ value: next });
+              else if (from && to && from <= to) datePeriodDefault.saveDefault({ value: next, from, to });
+            }}
+            customRange={{
+              from,
+              to,
+              fromLabel: 'Cost period start',
+              toLabel: 'Cost period end',
+              onFromChange: (value) => {
+                setFrom(value);
+                if (periodType === 'custom' && value && to && value <= to) {
+                  datePeriodDefault.saveDefault({ value: periodType, from: value, to });
+                }
+              },
+              onToChange: (value) => {
+                setTo(value);
+                if (periodType === 'custom' && from && value && from <= value) {
+                  datePeriodDefault.saveDefault({ value: periodType, from, to: value });
+                }
+              },
+            }}
+          >
           {periodType === 'monthly' && (
             <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">
               Month
@@ -357,39 +413,28 @@ export default function MaintenanceCosting() {
               <input aria-label="Cost year" type="number" min="1900" max="9999" value={periodYear} onChange={(event) => setPeriodYear(Number(event.target.value))} className="w-28 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]" />
             </label>
           )}
-          {periodType === 'custom' && (
-            <>
-              <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">
-                From
-                <input aria-label="Cost period start" type="date" value={from} onChange={(event) => setFrom(event.target.value)} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]" />
-              </label>
-              <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">
-                To
-                <input aria-label="Cost period end" type="date" value={to} onChange={(event) => setTo(event.target.value)} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]" />
-              </label>
-            </>
-          )}
+          </DatePeriodFilter>
           <button type="submit" className="rounded-lg bg-[#070b45] px-4 py-2 text-sm font-bold text-white">Apply Period</button>
         </form>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={exportPdf}
-            disabled={!data || loading || refreshing || stale || appliedPeriodType === 'all-time'}
-            title={appliedPeriodType === 'all-time' ? 'Choose a bounded period to export.' : stale ? 'Refresh the costing data before exporting.' : undefined}
-            className="inline-flex items-center gap-2 rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm font-bold text-[var(--color-text-primary)] disabled:opacity-50"
-          >
-            <Download size={16} /> Export PDF
-          </button>
-          <button
-            type="button"
-            onClick={() => void exportXlsx()}
-            disabled={!data || loading || refreshing || stale || exportingXlsx || appliedPeriodType === 'all-time'}
-            title={appliedPeriodType === 'all-time' ? 'Choose a bounded period to export.' : stale ? 'Refresh the costing data before exporting.' : undefined}
-            className="inline-flex items-center gap-2 rounded-lg bg-[#070b45] px-4 py-2 text-sm font-bold text-white disabled:opacity-50"
-          >
-            <Download size={16} /> {exportingXlsx ? 'Preparing Excel…' : 'Export Excel (.xlsx)'}
-          </button>
+        <div className="flex flex-wrap gap-2" title={appliedPeriodType === 'all-time' ? 'Choose a bounded period to export.' : stale ? 'Refresh the costing data before exporting.' : undefined}>
+          <ExportButton
+            open={isExportMenuOpen}
+            disabled={!data || loading || refreshing || stale || exportingXlsx || exportingPdf || appliedPeriodType === 'all-time'}
+            onToggle={(event) => {
+              event.stopPropagation();
+              setIsExportMenuOpen((current) => !current);
+            }}
+            onPdf={() => {
+              setIsExportMenuOpen(false);
+              exportPdf();
+            }}
+            onExcel={() => {
+              setIsExportMenuOpen(false);
+              void exportXlsx();
+            }}
+          />
+          {exportingPdf && <span role="status" className="self-center text-sm text-[var(--color-text-secondary)]">Authorizing PDF export…</span>}
+          {exportingXlsx && <span role="status" className="self-center text-sm text-[var(--color-text-secondary)]">Preparing Excel export…</span>}
         </div>
       </div>
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { RefreshCw, ScrollText, X } from "lucide-react";
+import { ScrollText, X } from "lucide-react";
 import PageHeader from "../../components/PageHeader/PageHeader";
+import { useAutoRefresh } from "../../lib/hooks/useAutoRefresh";
 import { getAuditLogs, type AuditLogRecord } from "../../lib/api/vmmsApi";
 
 const dateTime = (value: string) => new Date(value).toLocaleString("en-PH", {
@@ -14,18 +15,23 @@ export default function AuditLogs() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (showLoading = true) => {
+    if (showLoading) setLoading(true);
     setError(false);
     try {
       setRecords(await getAuditLogs());
+      setError(false);
     } catch {
-      setError(true);
-      setRecords([]);
+      if (showLoading) {
+        setError(true);
+        setRecords([]);
+      }
     } finally {
       setLoading(false);
     }
   }, []);
+
+  useAutoRefresh(() => load(false));
 
   useEffect(() => {
     const initialLoad = window.setTimeout(() => void load(), 0);
@@ -80,10 +86,6 @@ export default function AuditLogs() {
               <option value="maintenance_costing">Maintenance costing</option>
             </select>
           </div>
-          <button type="button" onClick={() => void load()} disabled={loading}
-            className="inline-flex items-center justify-center gap-2 rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-page-bg)] disabled:opacity-50">
-            <RefreshCw size={15} className={loading ? "animate-spin" : ""} /> Refresh
-          </button>
         </div>
 
         {error ? (

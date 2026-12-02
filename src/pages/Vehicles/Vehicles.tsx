@@ -1,6 +1,6 @@
 ﻿import { useState, useEffect, useCallback, useRef, type ChangeEvent, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
-import { Eye, FileSpreadsheet, Filter, Gauge, Plus, Settings2, Truck } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, Eye, FileSpreadsheet, Filter, Gauge, Plus, Settings2, Truck } from "lucide-react";
 import {
   getVehicleRecords,
   createVehicleRecord,
@@ -54,6 +54,7 @@ import { useFilterPanelPosition } from "../../components/ui/filterPanelPosition"
 import { Modal, FormInput } from "../../components/ui";
 import PageHeader from "../../components/PageHeader/PageHeader";
 import { useAuthStore } from "../../store/authStore";
+import { useAutoRefresh } from "../../lib/hooks/useAutoRefresh";
 import { canManageVehicles, canSeeVmmsWebNavigation } from "../../lib/utils/permissions";
 import { filterAndSortVehiclesByBranch, type VehicleSortMode } from "../../lib/utils/vehicleBranches";
 
@@ -69,6 +70,26 @@ type VehicleForm = {
   isActive: boolean;
 };
 
+type VehicleStatusFilter =
+  | "ALL"
+  | VehicleRecord["status"]
+  | "INACTIVE";
+
+type VehicleDetailsSection = "overview" | "maintenance" | "workOrders" | "repairs" | "audit";
+
+const vehicleStatusFilters: Array<{
+  value: VehicleStatusFilter;
+  label: string;
+  matches: (vehicle: VehicleRecord) => boolean;
+}> = [
+  { value: "ALL", label: "All vehicles", matches: () => true },
+  { value: "AVAILABLE", label: "Available", matches: (vehicle) => vehicle.isActive && vehicle.status === "AVAILABLE" },
+  { value: "IN_TRANSIT", label: "In transit", matches: (vehicle) => vehicle.isActive && vehicle.status === "IN_TRANSIT" },
+  { value: "UNDER_MAINTENANCE", label: "Under maintenance", matches: (vehicle) => vehicle.isActive && vehicle.status === "UNDER_MAINTENANCE" },
+  { value: "UNDER_REPAIR", label: "Under repair", matches: (vehicle) => vehicle.isActive && vehicle.status === "UNDER_REPAIR" },
+  { value: "INACTIVE", label: "Inactive vehicles", matches: (vehicle) => !vehicle.isActive },
+];
+
 const emptyForm = (): VehicleForm => ({
   plateNumber: "",
   make: "",
@@ -80,13 +101,6 @@ const emptyForm = (): VehicleForm => ({
   garageId: "",
   isActive: true,
 });
-
-const formatMaintenanceDate = (value: string | null): string => {
-  if (!value) return "No completed maintenance";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Unknown";
-  return date.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
-};
 
 const formatRepairDate = (value: string | null): string => {
   if (!value) return "Unknown";
@@ -124,7 +138,8 @@ export default function Vehicles() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [garageFilter, setGarageFilter] = useState("all");
-  const [vehicleSort, setVehicleSort] = useState<VehicleSortMode>("DATE_DESC");
+  const [statusFilter, setStatusFilter] = useState<VehicleStatusFilter>("ALL");
+  const [vehicleSort, setVehicleSort] = useState<VehicleSortMode>("NONE");
   const [showFilters, setShowFilters] = useState(false);
   const filterPanelRef = useRef<HTMLDivElement>(null);
   const filterButtonRef = useRef<HTMLButtonElement>(null);
@@ -138,6 +153,14 @@ export default function Vehicles() {
   const [vehicleSaveConfirmMode, setVehicleSaveConfirmMode] = useState<"create" | "edit" | null>(null);
   const [initialEditForm, setInitialEditForm] = useState<ReturnType<typeof emptyForm> | null>(null);
   const [vehicleDetails, setVehicleDetails] = useState<VehicleRecord | null>(null);
+  const [vehicleDetailsSection, setVehicleDetailsSection] = useState<VehicleDetailsSection>("overview");
+  const vehicleDetailsNavRef = useRef<HTMLDivElement>(null);
+  const [canSlideDetailsLeft, setCanSlideDetailsLeft] = useState(false);
+  const [canSlideDetailsRight, setCanSlideDetailsRight] = useState(false);
+  const [showAllVehicleAuditEntries, setShowAllVehicleAuditEntries] = useState(false);
+  const [vehicleDetailsDefaults, setVehicleDetailsDefaults] = useState<VehicleMaintenanceDefaults | null>(null);
+  const [vehicleDetailsDefaultsLoading, setVehicleDetailsDefaultsLoading] = useState(false);
+  const [vehicleDetailsDefaultsError, setVehicleDetailsDefaultsError] = useState(false);
   const [auditEntries, setAuditEntries] = useState<VehicleAuditEntry[]>([]);
   const [auditLoading, setAuditLoading] = useState(false);
   const [auditError, setAuditError] = useState(false);
@@ -197,6 +220,7 @@ export default function Vehicles() {
   const [registrationRequestsOpen, setRegistrationRequestsOpen] = useState(false);
   const [retirementRequestsOpen, setRetirementRequestsOpen] = useState(false);
   const [odometerReviewsOpen, setOdometerReviewsOpen] = useState(false);
+  const [requestsAndReviewsExpanded, setRequestsAndReviewsExpanded] = useState(false);
   const [odometerReviewDecision, setOdometerReviewDecision] = useState<{
     review: PendingVrmsOdometerReview;
     decision: "CONFIRM" | "DISMISS";
@@ -261,8 +285,8 @@ export default function Vehicles() {
     setTimeout(() => setToast(null), 3500);
   };
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (showLoading = true) => {
+    if (showLoading) setLoading(true);
     try {
       const [data, garageData] = await Promise.all([
         getVehicleRecords(),
@@ -271,9 +295,9 @@ export default function Vehicles() {
       setVehicles(data);
       setGarages(garageData.filter((garage) => garage.isActive));
     } catch {
-      showToast("Failed to load vehicles.", "error");
+      if (showLoading) showToast("Failed to load vehicles.", "error");
     } finally {
-      setLoading(false);
+      if (showLoading) setLoading(false);
     }
   }, []);
 
@@ -362,6 +386,17 @@ export default function Vehicles() {
     }
   }, [isOperations]);
 
+  const refreshPage = useCallback(async () => {
+    await Promise.all([
+      load(false),
+      loadPendingOdometerReviews(),
+      loadPendingRetirementRequests(),
+      loadPendingVehicleRegisterRequests(),
+    ]);
+  }, [load, loadPendingOdometerReviews, loadPendingRetirementRequests, loadPendingVehicleRegisterRequests]);
+
+  useAutoRefresh(refreshPage, { enabled: !showModal && !deleteId && !saving && !vehicleDetails });
+
   useEffect(() => {
     const initialLoad = window.setTimeout(() => void load(), 0);
     return () => window.clearTimeout(initialLoad);
@@ -403,6 +438,11 @@ export default function Vehicles() {
   const openVehicleDetails = (vehicle: VehicleRecord) => {
     repairHistoryRequestId.current += 1;
     setRepairHistoryState(null);
+    setAuditEntries([]);
+    setAuditError(false);
+    setShowAllVehicleAuditEntries(false);
+    setVehicleDetailsSection("overview");
+    setVehicleDetailsDefaults(null);
     setVehicleDetails(vehicle);
   };
 
@@ -410,7 +450,59 @@ export default function Vehicles() {
     repairHistoryRequestId.current += 1;
     setRepairHistoryState(null);
     setVehicleDetails(null);
+    setVehicleDetailsDefaults(null);
   };
+
+  const activeMaintenanceWorkOrders = maintenanceWorkOrders.filter(keepsVehicleUnderMaintenance);
+  const visibleVehicleAuditEntries = showAllVehicleAuditEntries
+    ? auditEntries
+    : auditEntries.slice(0, 10);
+  const nextMaintenanceSchedule = maintenanceWorkOrders
+    .filter((schedule) =>
+      ["PENDING", "DUE", "OVERDUE"].includes(schedule.status) &&
+      !keepsVehicleUnderMaintenance(schedule),
+    )
+    .sort((a, b) => {
+      const urgency = { OVERDUE: 0, DUE: 1, PENDING: 2 } as const;
+      const statusOrder = (urgency[a.status as keyof typeof urgency] ?? 3) -
+        (urgency[b.status as keyof typeof urgency] ?? 3);
+      if (statusOrder !== 0) return statusOrder;
+      const aDate = a.dueDate ?? a.targetDueDate;
+      const bDate = b.dueDate ?? b.targetDueDate;
+      if (aDate && bDate) return aDate.localeCompare(bDate);
+      if (aDate) return -1;
+      if (bDate) return 1;
+      return (a.dueOdometer ?? Number.MAX_SAFE_INTEGER) -
+        (b.dueOdometer ?? Number.MAX_SAFE_INTEGER);
+    })[0] ?? null;
+
+  useEffect(() => {
+    const viewport = vehicleDetailsNavRef.current;
+    if (!vehicleDetails || !viewport) return;
+
+    viewport.scrollLeft = 0;
+    const updateSliderControls = () => {
+      setCanSlideDetailsLeft(viewport.scrollLeft > 1);
+      setCanSlideDetailsRight(
+        viewport.scrollLeft + viewport.clientWidth < viewport.scrollWidth - 1,
+      );
+    };
+    const observer = typeof ResizeObserver === "undefined"
+      ? null
+      : new ResizeObserver(updateSliderControls);
+    observer?.observe(viewport);
+    if (viewport.firstElementChild) observer?.observe(viewport.firstElementChild);
+    viewport.addEventListener("scroll", updateSliderControls, { passive: true });
+    window.addEventListener("resize", updateSliderControls);
+    const initialUpdate = window.requestAnimationFrame(updateSliderControls);
+
+    return () => {
+      window.cancelAnimationFrame(initialUpdate);
+      observer?.disconnect();
+      viewport.removeEventListener("scroll", updateSliderControls);
+      window.removeEventListener("resize", updateSliderControls);
+    };
+  }, [vehicleDetails]);
 
   useEffect(() => {
     if (!vehicleDetailsId || !canViewAudit) {
@@ -445,17 +537,13 @@ export default function Vehicles() {
     setMaintenanceWorkOrdersLoading(true);
     setMaintenanceWorkOrdersError(false);
     getMaintenanceSchedules({
-      statuses: ["IN_PROGRESS", "DONE", "OVERDUE"],
+          statuses: ["PENDING", "DUE", "OVERDUE", "IN_PROGRESS", "DONE"],
     })
       .then((schedules) => {
         if (!active) return;
         const vehicleIdentifiers = [vehicleDetailsId, vehicleDetailsPlateNumber];
         setMaintenanceWorkOrders(
-          schedules.filter(
-            (schedule) =>
-              vehicleIdentifiers.includes(schedule.vehicleId) &&
-              keepsVehicleUnderMaintenance(schedule),
-          ),
+          schedules.filter((schedule) => vehicleIdentifiers.includes(schedule.vehicleId)),
         );
       })
       .catch(() => {
@@ -469,6 +557,28 @@ export default function Vehicles() {
       active = false;
     };
   }, [vehicleDetailsId, vehicleDetailsPlateNumber]);
+
+  useEffect(() => {
+    if (!vehicleDetailsId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setVehicleDetailsDefaults(null);
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setVehicleDetailsDefaultsError(false);
+      return;
+    }
+
+    let active = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setVehicleDetailsDefaultsLoading(true);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setVehicleDetailsDefaultsError(false);
+    getVehicleMaintenanceDefaults(vehicleDetailsId)
+      .then((defaults) => { if (active) setVehicleDetailsDefaults(defaults); })
+      .catch(() => { if (active) setVehicleDetailsDefaultsError(true); })
+      .finally(() => { if (active) setVehicleDetailsDefaultsLoading(false); });
+
+    return () => { active = false; };
+  }, [vehicleDetailsId]);
 
   useEffect(() => {
     if (!vehicleDetailsId) return;
@@ -967,6 +1077,9 @@ export default function Vehicles() {
         },
       );
       setMaintenanceDefaults(saved);
+      if (vehicleDetailsId === maintenanceDefaultsVehicle.id) {
+        setVehicleDetailsDefaults(saved);
+      }
       setMaintenanceDefaultsVehicle(null);
       showToast("Vehicle maintenance defaults saved.");
     } catch (error) {
@@ -1246,14 +1359,23 @@ export default function Vehicles() {
   const filtered = filterAndSortVehiclesByBranch(
     vehicles.filter(
       (v) =>
-        v.plateNumber.toLowerCase().includes(search.toLowerCase()) ||
-        (v.make ?? "").toLowerCase().includes(search.toLowerCase()) ||
-        v.model.toLowerCase().includes(search.toLowerCase()) ||
-        (v.garageName ?? "").toLowerCase().includes(search.toLowerCase()),
+        vehicleStatusFilters.find((filter) => filter.value === statusFilter)?.matches(v) &&
+        (v.plateNumber.toLowerCase().includes(search.toLowerCase()) ||
+          (v.make ?? "").toLowerCase().includes(search.toLowerCase()) ||
+          v.model.toLowerCase().includes(search.toLowerCase()) ||
+          (v.garageName ?? "").toLowerCase().includes(search.toLowerCase())),
     ),
     garageFilter,
     vehicleSort,
   );
+  const pendingReviewCount = pendingVehicleRegisterRequests.length +
+    pendingRetirementRequests.length +
+    pendingOdometerReviews.length;
+  const pendingReviewQueuesLoading = vehicleRegisterRequestsLoading ||
+    pendingRetirementRequestsLoading ||
+    pendingOdometerReviewsLoading;
+  const activeVehicleFilterCount =
+    Number(statusFilter !== "ALL") + Number(garageFilter !== "all");
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const pageVehicles = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -1290,12 +1412,6 @@ export default function Vehicles() {
       header: "Odometer",
       width: "10%",
       render: (v) => <span className="text-[#344158]">{Number(v.odometer).toLocaleString()} km</span>,
-    },
-    {
-      key: "lastMaintenanceDate",
-      header: "Last Maintenance",
-      width: "13%",
-      render: (v) => <span className="text-[#344158]">{formatMaintenanceDate(v.lastMaintenanceDate)}</span>,
     },
     {
       key: "status",
@@ -1356,8 +1472,9 @@ export default function Vehicles() {
         title="FLEET VEHICLES"
         subtitle="Manage company trucks and logistics vehicles."
         action={
-          canManage ? (
-            <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {canManage ? (
+            <div className="flex flex-wrap items-center justify-end gap-2">
               <input
                 ref={importInputRef}
                 type="file"
@@ -1372,57 +1489,113 @@ export default function Vehicles() {
                 className="hidden"
                 onChange={handleOdometerImportFile}
               />
-              <button
-                type="button"
-                onClick={() => importInputRef.current?.click()}
-                disabled={importing}
-                className="flex items-center gap-2 rounded-xl border border-[#c8ced8] bg-white px-4 py-2.5 text-sm font-semibold text-[#141827] transition hover:bg-slate-50 disabled:opacity-60"
-              >
-                <FileSpreadsheet className="h-4 w-4" />
-                {importing ? "Working…" : "Import vehicles"}
-              </button>
-              <button
-                type="button"
-                onClick={() => odometerImportInputRef.current?.click()}
-                disabled={importing}
-                className="flex items-center gap-2 rounded-xl border border-[#c8ced8] bg-white px-4 py-2.5 text-sm font-semibold text-[#141827] transition hover:bg-slate-50 disabled:opacity-60"
-              >
-                <Gauge className="h-4 w-4" />
-                {importing ? "Working…" : "Bulk odometer update"}
-              </button>
-              <button
-                type="button"
-                onClick={openManualBulkOdometer}
-                disabled={importing || manualBulkOdometerSaving || vehicles.length === 0}
-                className="flex items-center gap-2 rounded-xl border border-[#c8ced8] bg-white px-4 py-2.5 text-sm font-semibold text-[#141827] transition hover:bg-slate-50 disabled:opacity-60"
-              >
-                <Gauge className="h-4 w-4" />
-                Manual odometer update
-              </button>
+              <details className="group relative">
+                <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl border border-[#c8ced8] bg-white px-4 py-2.5 text-sm font-semibold text-[#141827] transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45] [&::-webkit-details-marker]:hidden">
+                  Fleet tools
+                  <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <div className="absolute right-0 z-30 mt-2 grid w-64 gap-1 rounded-xl border border-[#dde4ef] bg-white p-2 shadow-lg">
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.currentTarget.closest("details")?.removeAttribute("open");
+                      importInputRef.current?.click();
+                    }}
+                    disabled={importing}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-[#141827] transition hover:bg-slate-50 disabled:opacity-60"
+                  >
+                    <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
+                    {importing ? "Working…" : "Import vehicles"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.currentTarget.closest("details")?.removeAttribute("open");
+                      odometerImportInputRef.current?.click();
+                    }}
+                    disabled={importing}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-[#141827] transition hover:bg-slate-50 disabled:opacity-60"
+                  >
+                    <Gauge className="h-4 w-4" aria-hidden="true" />
+                    {importing ? "Working…" : "Bulk odometer update"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.currentTarget.closest("details")?.removeAttribute("open");
+                      openManualBulkOdometer();
+                    }}
+                    disabled={importing || manualBulkOdometerSaving || vehicles.length === 0}
+                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-[#141827] transition hover:bg-slate-50 disabled:opacity-60"
+                  >
+                    <Gauge className="h-4 w-4" aria-hidden="true" />
+                    Manual odometer update
+                  </button>
+                </div>
+              </details>
               <button
                 id="create-vehicle-btn"
                 onClick={openCreate}
-                className="flex items-center gap-2 rounded-xl bg-[#070b45] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#11175f]"
+                className="flex items-center gap-2 rounded-xl bg-[#070b45] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#11175f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]"
               >
                 <Plus className="h-4 w-4" />
                 Create Vehicle
               </button>
             </div>
-          ) : undefined
+            ) : null}
+          </div>
         }
       />
 
       {isOperations && (
+        <div className="mb-3 mt-5">
+          <button
+            type="button"
+            aria-expanded={requestsAndReviewsExpanded}
+            aria-controls="vrms-review-queues"
+            onClick={() => setRequestsAndReviewsExpanded((expanded) => !expanded)}
+            className="flex w-full items-center justify-between gap-4 rounded-xl border border-[#dde4ef] bg-white px-4 py-3 text-left transition hover:border-[#b8c4d6] hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]"
+          >
+            <span className="min-w-0">
+              <span className="block text-sm font-bold text-[#141827]">VRMS requests &amp; reviews</span>
+              <span className="mt-0.5 block text-sm text-[#64748b]">Registration, retirement, and odometer review queues</span>
+            </span>
+            <span className="flex shrink-0 items-center gap-3">
+              {(pendingReviewQueuesLoading || pendingReviewCount > 0) && (
+                <span className={`rounded-full px-3 py-1 text-xs font-semibold ${pendingReviewCount > 0 ? "bg-amber-50 text-amber-900" : "bg-slate-100 text-slate-600"}`}>
+                  {pendingReviewQueuesLoading ? "Checking queues..." : `${pendingReviewCount} pending`}
+                </span>
+              )}
+              <span className="text-sm font-semibold text-[#344158]">
+                {requestsAndReviewsExpanded ? "Hide queues" : "View queues"}
+              </span>
+              <ChevronDown className={`h-4 w-4 text-[#64748b] transition-transform ${requestsAndReviewsExpanded ? "rotate-180" : ""}`} aria-hidden="true" />
+            </span>
+          </button>
+        </div>
+      )}
+
+      {isOperations && requestsAndReviewsExpanded && (
+        <div id="vrms-review-queues">
         <section aria-labelledby="vrms-register-requests-title" className="mb-5 overflow-hidden rounded-2xl border border-[#dde4ef] bg-white">
-          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-            <div>
-              <h2 id="vrms-register-requests-title" className="text-base font-bold text-[#141827]">VRMS truck registration requests</h2>
-              <p className="mt-1 text-sm text-[#64748b]">{pendingVehicleRegisterRequests.length} waiting · Register trucks through VMMS to clear matching plates.</p>
+          <div className="grid grid-cols-[minmax(0,1fr)_6.5rem_auto] items-center gap-3 px-5 py-3">
+            <div className="flex min-w-0 items-start gap-3">
+              <span className="mt-0.5 rounded-lg bg-blue-50 p-2 text-blue-800">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <h2 id="vrms-register-requests-title" className="text-base font-bold text-[#141827]">Truck registration requests</h2>
+                <p className="mt-1 text-sm text-[#64748b]">Register requested trucks through VMMS to clear matching plates.</p>
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              <button type="button" aria-expanded={registrationRequestsOpen} onClick={() => setRegistrationRequestsOpen((open) => !open)} className="rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] hover:bg-slate-50">{registrationRequestsOpen ? "Hide" : "View"}</button>
-              <button type="button" onClick={() => void loadPendingVehicleRegisterRequests()} className="rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] hover:bg-slate-50">Refresh</button>
-            </div>
+            <span className="justify-self-center whitespace-nowrap rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-900">
+                {vehicleRegisterRequestsLoading
+                  ? "Loading..."
+                  : vehicleRegisterRequestsError
+                    ? "Unavailable"
+                    : `${pendingVehicleRegisterRequests.length} pending`}
+            </span>
+            <button type="button" aria-expanded={registrationRequestsOpen} onClick={() => setRegistrationRequestsOpen((open) => !open)} className="justify-self-end rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] hover:bg-slate-50">{registrationRequestsOpen ? "Hide" : "View"}</button>
           </div>
           {registrationRequestsOpen && <div className="border-t border-[#edf1f6]">
           {vehicleRegisterRequestsLoading ? (
@@ -1447,20 +1620,18 @@ export default function Vehicles() {
             </ol>
           )}
           </div>}
-        </section>
-      )}
+          </section>
 
-      {isOperations && (
         <section
           aria-labelledby="vrms-retirement-requests-title"
           className="mb-5 overflow-hidden rounded-2xl border border-[#dde4ef] bg-white"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-            <div className="flex items-start gap-3">
+          <div className="grid grid-cols-[minmax(0,1fr)_6.5rem_auto] items-center gap-3 px-5 py-3">
+            <div className="flex min-w-0 items-start gap-3">
               <span className="mt-0.5 rounded-lg bg-rose-50 p-2 text-rose-800">
                 <Truck className="h-4 w-4" aria-hidden="true" />
               </span>
-              <div>
+              <div className="min-w-0">
                 <h2
                   id="vrms-retirement-requests-title"
                   className="text-base font-bold text-[#141827]"
@@ -1472,10 +1643,10 @@ export default function Vehicles() {
                 </p>
               </div>
             </div>
-            <span className="rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-900">
+            <span className="justify-self-center whitespace-nowrap rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-900">
               {pendingRetirementRequests.length} pending
             </span>
-            <button type="button" aria-expanded={retirementRequestsOpen} onClick={() => setRetirementRequestsOpen((open) => !open)} className="rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] hover:bg-slate-50">{retirementRequestsOpen ? "Hide" : "View"}</button>
+            <button type="button" aria-expanded={retirementRequestsOpen} onClick={() => setRetirementRequestsOpen((open) => !open)} className="justify-self-end rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] hover:bg-slate-50">{retirementRequestsOpen ? "Hide" : "View"}</button>
           </div>
 
           {retirementRequestsOpen && <div className="border-t border-[#edf1f6]">
@@ -1583,20 +1754,18 @@ export default function Vehicles() {
             </>
           )}
           </div>}
-        </section>
-      )}
+          </section>
 
-      {isOperations && (
         <section
           aria-labelledby="vrms-odometer-review-title"
           className="mb-5 overflow-hidden rounded-2xl border border-[#dde4ef] bg-white"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-            <div className="flex items-start gap-3">
+          <div className="grid grid-cols-[minmax(0,1fr)_6.5rem_auto] items-center gap-3 px-5 py-3">
+            <div className="flex min-w-0 items-start gap-3">
               <span className="mt-0.5 rounded-lg bg-amber-50 p-2 text-amber-800">
                 <Gauge className="h-4 w-4" aria-hidden="true" />
               </span>
-              <div>
+              <div className="min-w-0">
                 <h2
                   id="vrms-odometer-review-title"
                   className="text-base font-bold text-[#141827]"
@@ -1608,10 +1777,10 @@ export default function Vehicles() {
                 </p>
               </div>
             </div>
-            <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">
+            <span className="justify-self-center whitespace-nowrap rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">
               {pendingOdometerReviews.length} pending
             </span>
-            <button type="button" aria-expanded={odometerReviewsOpen} onClick={() => setOdometerReviewsOpen((open) => !open)} className="rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] hover:bg-slate-50">{odometerReviewsOpen ? "Hide" : "View"}</button>
+            <button type="button" aria-expanded={odometerReviewsOpen} onClick={() => setOdometerReviewsOpen((open) => !open)} className="justify-self-end rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] hover:bg-slate-50">{odometerReviewsOpen ? "Hide" : "View"}</button>
           </div>
 
           {odometerReviewsOpen && <div className="border-t border-[#edf1f6]">
@@ -1772,7 +1941,8 @@ export default function Vehicles() {
             </div>
           )}
           </div>}
-        </section>
+          </section>
+        </div>
       )}
 
       {/* Table Card */}
@@ -1898,18 +2068,20 @@ export default function Vehicles() {
                     setShowFilters((current) => !current);
                   }}
                   aria-expanded={showFilters}
-                  aria-label="Filter and sort vehicles"
-                  className="inline-flex items-center gap-2"
+                  aria-label="Filters and sorting"
+                  className={`inline-flex h-11 items-center gap-2 rounded-xl border px-3 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45] ${
+                    showFilters || activeVehicleFilterCount > 0
+                      ? "border-[#070b45] bg-[#f6f8fc] text-[#070b45]"
+                      : "border-[#d8dee8] bg-white text-[#344158] hover:border-[#070b45] hover:bg-slate-50"
+                  }`}
                 >
-                  <span
-                    className={`flex h-11 w-11 items-center justify-center rounded-xl border transition ${
-                      showFilters
-                        ? "border-[#070b45] bg-[#f6f8fc]"
-                        : "border-[#d8dee8] bg-[#f6f8fc] hover:border-[#070b45]"
-                    }`}
-                  >
-                    <Filter className="h-5 w-5 text-[#63728a]" strokeWidth={2.4} />
-                  </span>
+                  <Filter className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
+                  <span>Filters</span>
+                  {activeVehicleFilterCount > 0 && (
+                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#070b45] px-1 text-xs text-white">
+                      {activeVehicleFilterCount}
+                    </span>
+                  )}
                 </button>
 
                 {showFilters && typeof document !== "undefined" && createPortal(
@@ -1925,13 +2097,31 @@ export default function Vehicles() {
                     onClick={(event) => event.stopPropagation()}
                   >
                     <h3 className="text-lg font-extrabold uppercase tracking-wide text-[#141827]">
-                      Filter By
+                      Filters &amp; sort
                     </h3>
                     <div className="my-4 h-px bg-[#dde3eb]" />
 
                     <div className="grid gap-3 sm:grid-cols-2">
                       <label className="grid gap-1 text-xs font-semibold text-[#344158]">
-                        Filter by branch
+                        Status
+                        <select
+                          aria-label="Filter vehicles by status"
+                          value={statusFilter}
+                          onChange={(event) => {
+                            setStatusFilter(event.target.value as VehicleStatusFilter);
+                            setPage(1);
+                          }}
+                          className="h-10 min-w-0 w-full rounded-lg border border-[#c8ced8] bg-white px-3 text-sm"
+                        >
+                          {vehicleStatusFilters.map((filter) => (
+                            <option key={filter.value} value={filter.value}>
+                              {filter.label} ({vehicles.filter(filter.matches).length})
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="grid gap-1 text-xs font-semibold text-[#344158]">
+                        Branch
                         <select
                           aria-label="Filter vehicles by garage branch"
                           value={garageFilter}
@@ -1946,15 +2136,19 @@ export default function Vehicles() {
                         Sort by
                         <select
                           aria-label="Sort vehicles"
-                          value={vehicleSort}
-                          onChange={(event) => { setVehicleSort(event.target.value as VehicleSortMode); setPage(1); showToast("Vehicle sort updated."); }}
+                          value={vehicleSort === "NONE" ? "" : vehicleSort}
+                          onChange={(event) => {
+                            const nextSort = event.target.value;
+                            if (nextSort !== "BRANCH_ASC" && nextSort !== "BRANCH_DESC") return;
+                            setVehicleSort(nextSort);
+                            setPage(1);
+                            showToast("Vehicle sort updated.");
+                          }}
                           className="h-10 min-w-0 w-full rounded-lg border border-[#c8ced8] bg-white px-3 text-sm"
                         >
-                          <option value="DATE_DESC">Last Maintenance: Newest first</option>
-                          <option value="DATE_ASC">Last Maintenance: Oldest first</option>
+                          <option value="" disabled hidden>Choose a branch sort</option>
                           <option value="BRANCH_ASC">Branch A to Z</option>
                           <option value="BRANCH_DESC">Branch Z to A</option>
-                          <option value="NONE">Default order</option>
                         </select>
                       </label>
                     </div>
@@ -1964,7 +2158,8 @@ export default function Vehicles() {
                         type="button"
                         onClick={() => {
                           setGarageFilter("all");
-                          setVehicleSort("DATE_DESC");
+                          setStatusFilter("ALL");
+                          setVehicleSort("NONE");
                           setPage(1);
                           setShowFilters(false);
                           showToast("Vehicle filters cleared.");
@@ -2476,11 +2671,67 @@ export default function Vehicles() {
           </div>
         )}
         size="lg"
-        className="!p-0 flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden"
+        className="!max-w-4xl !p-0 flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden"
       >
         {vehicleDetails && (
           <>
-            <dl className="divide-y divide-[#dde4ef]">
+            <div className="sticky top-0 z-10 -mx-6 -mt-4 mb-4 flex items-center gap-2 border-b border-[#dde4ef] bg-white px-3 py-3">
+              <button
+                type="button"
+                aria-label="Slide to previous detail sections"
+                title="Previous sections"
+                disabled={!canSlideDetailsLeft}
+                onClick={() => vehicleDetailsNavRef.current?.scrollBy({ left: -220, behavior: "smooth" })}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#c8ced8] text-[#344158] transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <div
+                ref={vehicleDetailsNavRef}
+                className="min-w-0 flex-1 overflow-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                role="group"
+                aria-label="Vehicle detail sections"
+              >
+                <div className="flex w-max gap-2">
+              {[
+                { id: "overview" as const, label: "Overview" },
+                { id: "maintenance" as const, label: "Maintenance" },
+                { id: "workOrders" as const, label: `Work orders${activeMaintenanceWorkOrders.length ? ` (${activeMaintenanceWorkOrders.length})` : ""}` },
+                { id: "repairs" as const, label: `Repair history${repairHistory?.items.length ? ` (${repairHistory.items.length})` : ""}` },
+                ...(canViewAudit ? [{ id: "audit" as const, label: `Audit history${auditEntries.length ? ` (${auditEntries.length})` : ""}` }] : []),
+              ].map((section) => (
+                <button
+                  key={section.id}
+                  type="button"
+                  aria-pressed={vehicleDetailsSection === section.id}
+                  onClick={() => setVehicleDetailsSection(section.id)}
+                  className={`shrink-0 rounded-lg px-3 py-2 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45] ${
+                    vehicleDetailsSection === section.id
+                      ? "bg-[#070b45] text-white"
+                      : "text-[#344158] hover:bg-slate-100"
+                  }`}
+                >
+                  {section.label}
+                </button>
+              ))}
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Slide to next detail sections"
+                title="Next sections"
+                disabled={!canSlideDetailsRight}
+                onClick={() => vehicleDetailsNavRef.current?.scrollBy({ left: 220, behavior: "smooth" })}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#c8ced8] text-[#344158] transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-35"
+              >
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="max-h-[calc(100dvh-12rem)] overflow-y-auto overscroll-contain pr-1">
+            {vehicleDetailsSection === "overview" && <>
+            <h3 className="mb-2 text-sm font-bold text-[#141827]">Vehicle information</h3>
+            <dl className="grid gap-x-6 sm:grid-cols-2">
               {[
                 { label: "Plate Number", value: vehicleDetails.plateNumber },
                 { label: "Make", value: vehicleDetails.make || "Not recorded" },
@@ -2490,18 +2741,117 @@ export default function Vehicles() {
                 { label: "Truck Size/Category", value: vehicleDetails.truckSizeCategory || "Not recorded" },
                 { label: "Garage Branch", value: vehicleDetails.garageName || "Unassigned" },
                 { label: "Odometer Reading", value: `${Number(vehicleDetails.odometer).toLocaleString()} km` },
-                { label: "Last Maintenance Date", value: formatMaintenanceDate(vehicleDetails.lastMaintenanceDate) },
                 { label: "Vehicle Status", value: <StatusBadge status={vehicleDetails.status.replace(/_/g, " ")} /> },
                 { label: "Fleet Status", value: <StatusBadge status={vehicleDetails.isActive ? "Active" : "Inactive"} /> },
               ].map(({ label, value }) => (
-                <div key={label} className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-[minmax(10rem,0.8fr)_2fr] sm:gap-4">
+                <div key={label} className="border-b border-[#edf1f6] py-3">
                   <dt className="text-xs font-semibold uppercase tracking-wide text-[#64748b]">{label}</dt>
-                  <dd className="break-words text-sm font-semibold text-[#141827]">{value}</dd>
+                  <dd className="mt-1 break-words text-sm font-semibold text-[#141827]">{value}</dd>
                 </div>
               ))}
             </dl>
+            </>}
 
-            <section
+            {vehicleDetailsSection === "maintenance" && <div className="space-y-6">
+              <section aria-labelledby="vehicle-next-maintenance-title">
+                <h3 id="vehicle-next-maintenance-title" className="text-sm font-bold text-[#141827]">Next scheduled maintenance</h3>
+                {maintenanceWorkOrdersLoading ? (
+                  <p className="py-4 text-sm text-[#64748b]" role="status">Loading maintenance schedules…</p>
+                ) : maintenanceWorkOrdersError ? (
+                  <p className="py-4 text-sm text-red-700" role="alert">Could not load maintenance schedules. Close and reopen this vehicle to retry.</p>
+                ) : !nextMaintenanceSchedule ? (
+                  <p className="mt-2 rounded-lg bg-slate-50 p-4 text-sm text-[#64748b]">No pending, due, or overdue maintenance schedule was found.</p>
+                ) : (
+                  <div className="mt-2 rounded-lg border border-[#dde4ef] p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="font-semibold text-[#141827]">{nextMaintenanceSchedule.title}</p>
+                        {nextMaintenanceSchedule.workOrderNumber && <p className="mt-1 text-xs text-[#64748b]">{nextMaintenanceSchedule.workOrderNumber}</p>}
+                      </div>
+                      <StatusBadge status={nextMaintenanceSchedule.status.replace(/_/g, " ")} />
+                    </div>
+                    <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+                      {(nextMaintenanceSchedule.dueDate ?? nextMaintenanceSchedule.targetDueDate) && (
+                        <div>
+                          <dt className="text-xs text-[#64748b]">Due date</dt>
+                          <dd className="mt-1 font-semibold text-[#141827]">{formatRepairDate(nextMaintenanceSchedule.dueDate ?? nextMaintenanceSchedule.targetDueDate ?? null)}</dd>
+                        </div>
+                      )}
+                      {nextMaintenanceSchedule.dueOdometer != null && (
+                        <div>
+                          <dt className="text-xs text-[#64748b]">Due odometer</dt>
+                          <dd className="mt-1 font-semibold text-[#141827]">
+                            {nextMaintenanceSchedule.dueOdometer.toLocaleString()} km
+                            <span className="ml-1 font-normal text-[#64748b]">
+                              ({nextMaintenanceSchedule.dueOdometer >= Number(vehicleDetails.odometer)
+                                ? `${(nextMaintenanceSchedule.dueOdometer - Number(vehicleDetails.odometer)).toLocaleString()} km remaining`
+                                : `${(Number(vehicleDetails.odometer) - nextMaintenanceSchedule.dueOdometer).toLocaleString()} km past due`})
+                            </span>
+                          </dd>
+                        </div>
+                      )}
+                    </dl>
+                  </div>
+                )}
+              </section>
+
+              <section className="border-t border-[#dde4ef] pt-5" aria-labelledby="vehicle-maintenance-defaults-title">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 id="vehicle-maintenance-defaults-title" className="text-sm font-bold text-[#141827]">Vehicle maintenance defaults</h3>
+                    <p className="mt-1 text-xs text-[#64748b]">Applied to future odometer-based schedules; existing schedule thresholds stay unchanged.</p>
+                  </div>
+                  {canManage && vehicleDetails.isActive && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void openMaintenanceDefaults(vehicleDetails);
+                        closeVehicleDetails();
+                      }}
+                      className="rounded-lg border border-[#c8ced8] px-3 py-2 text-xs font-semibold text-[#344158] hover:bg-slate-50"
+                    >
+                      Edit defaults
+                    </button>
+                  )}
+                </div>
+                {vehicleDetailsDefaultsLoading ? (
+                  <p className="py-4 text-sm text-[#64748b]" role="status">Loading vehicle defaults…</p>
+                ) : vehicleDetailsDefaultsError ? (
+                  <p className="py-4 text-sm text-red-700" role="alert">Could not load vehicle maintenance defaults.</p>
+                ) : vehicleDetailsDefaults ? (
+                  <>
+                    <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+                      <div className="rounded-lg bg-slate-50 p-3">
+                        <dt className="text-xs text-[#64748b]">Base interval</dt>
+                        <dd className="mt-1 text-sm font-semibold text-[#141827]">{vehicleDetailsDefaults.baseIntervalKm == null ? "Not configured" : `${vehicleDetailsDefaults.baseIntervalKm.toLocaleString()} km`}</dd>
+                      </div>
+                      <div className="rounded-lg bg-slate-50 p-3">
+                        <dt className="text-xs text-[#64748b]">Base buffer</dt>
+                        <dd className="mt-1 text-sm font-semibold text-[#141827]">{vehicleDetailsDefaults.baseBufferDistanceKm == null ? "Not configured" : `${vehicleDetailsDefaults.baseBufferDistanceKm.toLocaleString()} km`}</dd>
+                      </div>
+                    </dl>
+                    <div className="mt-3">
+                      <h4 className="text-xs font-semibold uppercase tracking-wide text-[#64748b]">Checklist-type overrides</h4>
+                      {vehicleDetailsDefaults.categories.filter((category) => category.intervalKm != null && category.bufferDistanceKm != null).length === 0 ? (
+                        <p className="mt-1 text-sm text-[#64748b]">No overrides; applicable schedules use the base default or custom values.</p>
+                      ) : (
+                        <ul className="mt-2 divide-y divide-[#edf1f6]">
+                          {vehicleDetailsDefaults.categories.filter((category) => category.intervalKm != null && category.bufferDistanceKm != null).map((category) => (
+                            <li key={category.checklistTemplateId} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
+                              <span className="font-medium text-[#344158]">{category.type}</span>
+                              <span className="text-[#141827]">{category.intervalKm?.toLocaleString()} km interval · {category.bufferDistanceKm?.toLocaleString()} km buffer</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </>
+                ) : null}
+              </section>
+
+            </div>}
+
+            {vehicleDetailsSection === "workOrders" && <section
               className="mt-6 border-t border-[#dde4ef] pt-5"
               aria-labelledby="vehicle-maintenance-work-orders-title"
             >
@@ -2522,13 +2872,13 @@ export default function Vehicles() {
                 <p className="py-4 text-sm text-red-700" role="alert">
                   Could not load maintenance work orders. Try closing and reopening this vehicle.
                 </p>
-              ) : maintenanceWorkOrders.length === 0 ? (
+              ) : activeMaintenanceWorkOrders.length === 0 ? (
                 <p className="py-4 text-sm text-[#64748b]">
                   No active maintenance work orders were found for this vehicle.
                 </p>
               ) : (
                 <ul className="mt-2 divide-y divide-[#dde4ef]">
-                  {maintenanceWorkOrders.map((workOrder) => (
+                  {activeMaintenanceWorkOrders.map((workOrder) => (
                     <li
                       key={workOrder.id}
                       className="flex flex-wrap items-start justify-between gap-3 py-3"
@@ -2540,6 +2890,12 @@ export default function Vehicles() {
                         <p className="mt-1 break-words text-sm text-[#344158]">
                           {workOrder.title}
                         </p>
+                        <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs text-[#64748b]">
+                          <div><dt className="inline font-semibold">Assigned mechanic: </dt><dd className="inline">{workOrder.assignedMechanicEmail || workOrder.assignedDriver || "Unassigned"}</dd></div>
+                          <div><dt className="inline font-semibold">Scheduled: </dt><dd className="inline">{formatRepairDate(workOrder.date)}</dd></div>
+                          {workOrder.priority && <div><dt className="inline font-semibold">Priority: </dt><dd className="inline">{workOrder.priority}</dd></div>}
+                          {workOrder.odometerReading && <div><dt className="inline font-semibold">Service reading: </dt><dd className="inline">{workOrder.odometerReading} km</dd></div>}
+                        </dl>
                       </div>
                       <StatusBadge
                         status={
@@ -2552,9 +2908,9 @@ export default function Vehicles() {
                   ))}
                 </ul>
               )}
-            </section>
+            </section>}
 
-            <section
+            {vehicleDetailsSection === "repairs" && <section
               className="mt-6 border-t border-[#dde4ef] pt-5"
               aria-labelledby="vehicle-repair-history-title"
             >
@@ -2653,9 +3009,9 @@ export default function Vehicles() {
                     : "Load older repairs"}
                 </button>
               )}
-            </section>
+            </section>}
 
-            {canViewAudit && (
+            {canViewAudit && vehicleDetailsSection === "audit" && (
               <section className="mt-6 border-t border-[#dde4ef] pt-5" aria-labelledby="vehicle-audit-title">
                 <h3 id="vehicle-audit-title" className="text-sm font-bold uppercase tracking-wide text-[#141827]">Audit History</h3>
                 {auditLoading ? (
@@ -2666,7 +3022,7 @@ export default function Vehicles() {
                   <p className="py-4 text-sm text-[#64748b]">No vehicle edits have been recorded.</p>
                 ) : (
                   <ol className="mt-2 divide-y divide-[#dde4ef]">
-                    {auditEntries.map((entry) => (
+                    {visibleVehicleAuditEntries.map((entry) => (
                       <li key={entry.id} className="py-3">
                         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                           <span className="text-sm font-semibold text-[#141827]">{entry.fieldName.replace(/([A-Z])/g, " $1")}</span>
@@ -2680,8 +3036,18 @@ export default function Vehicles() {
                     ))}
                   </ol>
                 )}
+                {auditEntries.length > 10 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllVehicleAuditEntries((current) => !current)}
+                    className="mt-3 rounded-lg border border-[#c8ced8] px-3 py-2 text-sm font-semibold text-[#344158] hover:bg-slate-50"
+                  >
+                    {showAllVehicleAuditEntries ? "Show latest 10" : `Show all ${auditEntries.length} entries`}
+                  </button>
+                )}
               </section>
             )}
+            </div>
           </>
         )}
       </Modal>

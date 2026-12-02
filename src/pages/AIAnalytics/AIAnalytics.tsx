@@ -13,12 +13,14 @@ import {
   AlertOctagon,
   Car,
   Clock,
+  ChevronDown,
   Layers,
   Wrench,
   CheckCircle2,
 } from "lucide-react";
 import PageHeader from "../../components/PageHeader/PageHeader";
 import { Card, Button, Badge, KpiCard } from "../../components/ui";
+import { useAutoRefresh } from "../../lib/hooks/useAutoRefresh";
 import {
   getAnalyticsDataHealth,
   getAnalyticsOverview,
@@ -436,6 +438,7 @@ function TrendBars({ items }: { items: Array<{ monthKey: string; scheduledCount?
 
 export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTab?: "overview" | "vehicles" | "alerts" | "report" }) {
   const currentUser = useAuthStore((state) => state.currentUser);
+  const isAdmin = currentUser?.role === "ADMIN";
   const canViewSchedulePredictions = canManageSchedules(currentUser);
   const [activeTab, setActiveTab] = useState<"overview" | "vehicles" | "alerts" | "report">(initialTab);
   const [overview, setOverview] = useState<AnalyticsOverviewResponse | null>(null);
@@ -478,10 +481,10 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
   const [alertSeverityFilter, setAlertSeverityFilter] = useState<"ALL" | "HIGH" | "MEDIUM" | "LOW">("ALL");
 
   const initialLoadStarted = useRef(false);
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const loadData = useCallback(async (showLoading = true) => {
+    if (showLoading) setLoading(true);
     setError(null);
-    if (canViewSchedulePredictions) {
+    if (showLoading && canViewSchedulePredictions) {
       setSchedulePredictions(null);
       setSchedulePredictionsError(null);
     }
@@ -564,11 +567,13 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
     } catch (err: unknown) {
       console.error("Failed to load analytics data:", err);
       const message = err instanceof Error ? err.message : "Failed to connect to analytics service.";
-      setError(message);
+      if (showLoading) setError(message);
     } finally {
-      setLoading(false);
+      if (showLoading) setLoading(false);
     }
   }, [canViewSchedulePredictions]);
+
+  useAutoRefresh(() => loadData(false));
 
   useEffect(() => {
     if (
@@ -966,82 +971,74 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
           subtitle="Real-time operational analytics, predictive maintenance forecasts, and risk assessment"
         />
 
-        {(hasLoaded || (error && !loading)) && (
-          <div className="flex items-center gap-2">
-            <Button variant="primary" size="sm" onClick={handleRefreshAnalytics} disabled={loading}>
-              <RefreshCw className={`mr-2 h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-              <span>{loading ? "Loading..." : "Refresh analytics"}</span>
-            </Button>
-          </div>
-        )}
       </div>
 
       {dataHealth && (
-        <Card
-          className="border border-[var(--color-border)] p-4"
+        <section
+          aria-label="Analytics snapshot freshness"
           aria-live="polite"
+          className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-3"
         >
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-sm font-semibold text-[var(--color-text-primary)]">
-                  Analytics data health
-                </h2>
-                <span
-                  className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                    dataHealth.state === "current"
-                      ? "bg-emerald-500/10 text-emerald-600"
-                      : dataHealth.state === "stale"
-                        ? "bg-amber-500/10 text-amber-600"
-                        : "bg-rose-500/10 text-rose-600"
-                  }`}
-                >
-                  {dataHealth.state}
-                </span>
-              </div>
-              <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
-                Snapshot age: {formatAge(dataHealth.ageSeconds)}
-                {dataHealth.reason ? ` · ${dataHealth.reason.replace(/_/g, " ")}` : ""}
-              </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
+              <span className="font-semibold text-[var(--color-text-primary)]">Report data</span>
+              <Badge
+                variant={dataHealth.state === "current" ? "success" : dataHealth.state === "stale" ? "warning" : "danger"}
+                size="sm"
+                className="capitalize"
+              >
+                {dataHealth.state}
+              </Badge>
+              <span className="text-[var(--color-text-secondary)]">
+                Updated {formatDateTime(dataHealth.generatedAt)}
+                {dataHealth.ageSeconds !== null ? ` · ${formatAge(dataHealth.ageSeconds)} old` : ""}
+              </span>
             </div>
-            <div className="grid gap-x-6 gap-y-1 text-xs text-[var(--color-text-secondary)] sm:grid-cols-2">
-              <p>Generated: {formatDateTime(dataHealth.generatedAt)}</p>
-              <p>Source updated: {formatDateTime(dataHealth.sourceMaxUpdatedAt)}</p>
-              <p>
-                Vehicles: {dataHealth.sourceCoverage.vehicles.mart ?? "—"}/
-                {dataHealth.sourceCoverage.vehicles.source ?? "—"} in sync
-              </p>
-              <p>
-                Schedules: {dataHealth.sourceCoverage.schedules.mart ?? "—"}/
-                {dataHealth.sourceCoverage.schedules.source ?? "—"} in sync
-              </p>
-              <p>
-                Source parity: {dataHealth.sourceCoverage.state}
-                {dataHealth.sourceCoverage.statusesMatch === false
-                  ? " · status totals differ"
-                  : ""}
-              </p>
-              <p>
-                Maintenance-cost parity:{" "}
-                {dataHealth.sourceCoverage.maintenanceCostMatches === null
-                  ? "unavailable"
-                  : dataHealth.sourceCoverage.maintenanceCostMatches
-                    ? "verified"
-                    : "mismatch"}
-              </p>
-              <p>
-                Semantic index:{" "}
-                {dataHealth.semanticIndex.state === "empty"
-                  ? "empty (no eligible records)"
-                  : dataHealth.semanticIndex.coveragePercentage === null
-                    ? dataHealth.semanticIndex.state
-                    : `${dataHealth.semanticIndex.state}: ${dataHealth.semanticIndex.coveragePercentage}% (${dataHealth.semanticIndex.indexedRecords}/${dataHealth.semanticIndex.eligibleRecords})`}
-              </p>
-            </div>
+            {isAdmin && (
+              <details className="group min-w-0">
+                <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-semibold text-[var(--color-text-secondary)] hover:bg-[var(--color-input-bg)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]">
+                  System diagnostics
+                  <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <div className="mt-3 grid gap-3 border-t border-[var(--color-divider)] pt-3 text-xs text-[var(--color-text-secondary)] sm:grid-cols-2 lg:grid-cols-3">
+                  <p>Snapshot becomes stale after: {formatAge(dataHealth.maxAgeMinutes * 60)}</p>
+                  <p>Source updated: {formatDateTime(dataHealth.sourceMaxUpdatedAt)}</p>
+                  <p>
+                    Vehicles: {dataHealth.sourceCoverage.vehicles.mart ?? "—"}/
+                    {dataHealth.sourceCoverage.vehicles.source ?? "—"} in sync
+                  </p>
+                  <p>
+                    Schedules: {dataHealth.sourceCoverage.schedules.mart ?? "—"}/
+                    {dataHealth.sourceCoverage.schedules.source ?? "—"} in sync
+                  </p>
+                  <p>
+                    Source parity: {dataHealth.sourceCoverage.state}
+                    {dataHealth.sourceCoverage.statusesMatch === false ? " · status totals differ" : ""}
+                  </p>
+                  <p>
+                    Maintenance-cost parity: {dataHealth.sourceCoverage.maintenanceCostMatches === null
+                      ? "unavailable"
+                      : dataHealth.sourceCoverage.maintenanceCostMatches ? "verified" : "mismatch"}
+                  </p>
+                  <p>
+                    Semantic index: {dataHealth.semanticIndex.state === "empty"
+                      ? "empty (no eligible records)"
+                      : dataHealth.semanticIndex.coveragePercentage === null
+                        ? `${dataHealth.semanticIndex.state} · ${dataHealth.semanticIndex.searchMode ?? "keyword_fallback"}`
+                        : `${dataHealth.semanticIndex.state}: ${dataHealth.semanticIndex.coveragePercentage}% (${dataHealth.semanticIndex.indexedRecords}/${dataHealth.semanticIndex.eligibleRecords}) · ${dataHealth.semanticIndex.searchMode ?? "keyword_fallback"}`}
+                  </p>
+                  {dataHealth.reason && <p>Snapshot note: {dataHealth.reason.replace(/_/g, " ")}</p>}
+                  {dataHealth.semanticIndex.state === "incomplete" && (
+                    <p className="sm:col-span-2 lg:col-span-3">
+                      Semantic indexing retries in the background. Check analytics service logs for migration or Gemini quota errors if coverage stops increasing.
+                    </p>
+                  )}
+                </div>
+              </details>
+            )}
           </div>
-        </Card>
+        </section>
       )}
-
       {error && hasLoaded && !loading && (
         <p
           role="alert"

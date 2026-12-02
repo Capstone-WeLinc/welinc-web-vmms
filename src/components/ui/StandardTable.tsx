@@ -538,6 +538,7 @@ interface DataTableProps<T> {
   columns: DataTableColumn<T>[];
   data: T[];
   getRowKey: (row: T) => string;
+  getRowClassName?: (row: T) => string;
   emptyMessage?: ReactNode;
   minWidth?: string;
   onRowClick?: (row: T) => void;
@@ -548,6 +549,7 @@ export function DataTable<T>({
   columns,
   data,
   getRowKey,
+  getRowClassName,
   emptyMessage = "No records found.",
   minWidth = "760px",
   onRowClick,
@@ -595,7 +597,7 @@ export function DataTable<T>({
             data.map((row) => (
               <tr
                 key={getRowKey(row)}
-                className={`${tableRowClasses} ${onRowClick ? "cursor-pointer" : ""}`}
+                className={`${tableRowClasses} ${onRowClick ? "cursor-pointer" : ""} ${getRowClassName?.(row) ?? ""}`}
                 tabIndex={onRowClick ? 0 : undefined}
                 onKeyDown={onRowClick ? (event) => {
                   if (event.target === event.currentTarget && event.key === "Enter") {

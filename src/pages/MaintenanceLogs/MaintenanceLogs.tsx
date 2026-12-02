@@ -40,6 +40,7 @@ import {
   StatusBadge,
   ToastNotification,
 } from "../../components/ui";
+import { useAutoRefresh } from "../../lib/hooks/useAutoRefresh";
 
 type MaintenanceClass = "Preventive" | "Repair";
 type MaintenanceStatus = "Completed" | "Cancelled" | "Flagged";
@@ -464,47 +465,38 @@ export default function MaintenanceLogs() {
     }).finally(() => setIsSavingLogAction(false));
   };
 
-  useEffect(() => {
-    let isMounted = true;
-
-    Promise.allSettled([
+  const loadLogs = useCallback(async (showLoading = true) => {
+    if (showLoading) setIsLoading(true);
+    const [userResult, logsResult, garagesResult, vehiclesResult] = await Promise.allSettled([
       getCurrentUser(),
       getMaintenanceSchedules({ includeDeleted: true }),
       getGarages(),
       getVehicles(),
-    ])
-      .then(([userResult, logsResult, garagesResult, vehiclesResult]) => {
-        if (!isMounted) return;
-
-        setCurrentUser(userResult.status === "fulfilled" ? userResult.value : null);
-        const garageNames =
-          garagesResult.status === "fulfilled"
-            ? Object.fromEntries(garagesResult.value.map((garage) => [garage.id, garage.name]))
-            : {};
-        const loadedVehicles =
-          vehiclesResult.status === "fulfilled" ? vehiclesResult.value : [];
-        if (logsResult.status === "fulfilled") {
-          setLogs(
-            logsResult.value
-              .map((task) => mapScheduleToLog(task, garageNames, loadedVehicles))
-              .filter((log): log is MaintenanceLog => Boolean(log)),
-          );
-        } else {
-          setLogs([]);
-          showToast({
-            type: "error",
-            message: "Unable to load maintenance logs from the backend.",
-          });
-        }
-      })
-      .finally(() => {
-        if (isMounted) setIsLoading(false);
-      });
-
-    return () => {
-      isMounted = false;
-    };
+    ]);
+    setCurrentUser(userResult.status === "fulfilled" ? userResult.value : null);
+    const garageNames = garagesResult.status === "fulfilled"
+      ? Object.fromEntries(garagesResult.value.map((garage) => [garage.id, garage.name]))
+      : {};
+    const loadedVehicles = vehiclesResult.status === "fulfilled" ? vehiclesResult.value : [];
+    if (logsResult.status === "fulfilled") {
+      setLogs(
+        logsResult.value
+          .map((task) => mapScheduleToLog(task, garageNames, loadedVehicles))
+          .filter((log): log is MaintenanceLog => Boolean(log)),
+      );
+    } else {
+      if (showLoading) setToast({ type: "error", message: "Unable to load maintenance logs from the backend." });
+    }
+    if (showLoading) setIsLoading(false);
   }, []);
+
+  useAutoRefresh(() => loadLogs(false), {
+    enabled: !isSavingLogAction && !isSavingEdit && !editingLog && !pendingLogConfirmation,
+  });
+
+  useEffect(() => {
+    void loadLogs();
+  }, [loadLogs]);
 
   useEffect(() => {
     const closeMenus = () => {

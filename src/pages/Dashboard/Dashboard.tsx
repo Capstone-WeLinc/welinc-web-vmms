@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   ClipboardList,
   LayoutDashboard,
-  RefreshCw,
   Timer,
   Truck,
   Wrench,
@@ -14,6 +13,7 @@ import {
 import PageHeader from "../../components/PageHeader/PageHeader";
 import MaintenanceStatusBadge from "../../components/ui/MaintenanceStatusBadge";
 import KpiCard from "../../components/ui/KpiCard";
+import DatePeriodFilter from "../../components/ui/DatePeriodFilter";
 import { getVmmsDashboardData, type VmmsDashboardData } from "../../lib/api/dashboardService";
 import { getFuelAnomalies, type FuelAnomalyRecord } from "../../lib/api/fuelService";
 import { getMaintenancePredictions } from "../../lib/api/vmmsApi";
@@ -23,6 +23,7 @@ import {
   maintenanceStatusLabels,
 } from "../../types/maintenance";
 import { canEditWorkOrderPriority, canManageSchedules, isMechanicRole } from "../../lib/utils/permissions";
+import { useDatePeriodDefault } from "../../lib/utils/datePeriodDefaults";
 import {
   buildModel,
   formatPhp,
@@ -35,6 +36,12 @@ import {
 
 const EMPTY_DATA: VmmsDashboardData = { schedules: [], vehicles: [], garages: [] };
 const REFRESH_MS = 30_000;
+const DASHBOARD_PERIOD_OPTIONS = [
+  { value: "all", label: "All records" },
+  { value: "today", label: "Today" },
+  { value: "month", label: "This month" },
+  { value: "custom", label: "Custom range" },
+];
 
 const breakdownColors: Record<MaintenanceStatus, string> = {
   [MaintenanceStatus.PENDING]: "#64748b",
@@ -118,6 +125,10 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const currentUser = useAuthStore((state) => state.currentUser);
+  const datePeriodDefault = useDatePeriodDefault(
+    `vmms-date-period:${currentUser?.id ?? currentUser?.email ?? "guest"}:dashboard`,
+    DASHBOARD_PERIOD_OPTIONS.map((option) => option.value),
+  );
   const isMechanic = isMechanicRole(currentUser);
   const canSeeOpsPanels = canEditWorkOrderPriority(currentUser);
   const canViewSchedulePredictions = canManageSchedules(currentUser);
@@ -126,14 +137,19 @@ export default function Dashboard() {
   const [fuelAnomalies, setFuelAnomalies] = useState<FuelAnomalyRecord[]>([]);
   const [schedulePredictions, setSchedulePredictions] = useState<Awaited<ReturnType<typeof getMaintenancePredictions>>>([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [, setLastUpdated] = useState<Date | null>(null);
   const hasLoadedOnce = useRef(false);
 
   const filters = useMemo(
-    () => normalizeFilters(searchParams.get("range"), searchParams.get("from"), searchParams.get("to")),
-    [searchParams],
+    () => searchParams.has("range")
+      ? normalizeFilters(searchParams.get("range"), searchParams.get("from"), searchParams.get("to"))
+      : normalizeFilters(
+          datePeriodDefault.savedDefault?.value ?? null,
+          datePeriodDefault.savedDefault?.from ?? null,
+          datePeriodDefault.savedDefault?.to ?? null,
+        ),
+    [datePeriodDefault.savedDefault, searchParams],
   );
 
   const updateFilters = useCallback(
@@ -152,7 +168,6 @@ export default function Dashboard() {
   const loadDashboard = useCallback(
     async (showLoading = true) => {
       if (showLoading && !hasLoadedOnce.current) setLoading(true);
-      else setRefreshing(true);
       setError(null);
       try {
         const [dashboardData, anomalyRows, predictions] = await Promise.all([
@@ -179,7 +194,6 @@ export default function Dashboard() {
         );
       } finally {
         setLoading(false);
-        setRefreshing(false);
       }
     },
     [canSeeOpsPanels, canViewSchedulePredictions],
@@ -294,49 +308,44 @@ export default function Dashboard() {
         subtitle={isMechanic ? "Your assigned maintenance workload" : "Vehicle maintenance operations overview"}
         action={
           <div className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label="Dashboard period"
+            <DatePeriodFilter
+              label="Dashboard period"
               value={filters.range}
-              onChange={(event) =>
-                updateFilters({
+              options={DASHBOARD_PERIOD_OPTIONS}
+              onChange={(value) => {
+                const next: DashboardFilters = {
                   ...filters,
-                  range: event.target.value as DashboardRange,
-                  ...(event.target.value !== "custom" ? { from: "", to: "" } : {}),
-                })
-              }
-              className="h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 text-sm text-[var(--color-text-primary)]"
-            >
-              <option value="all">All records</option>
-              <option value="today">Today</option>
-              <option value="month">This month</option>
-              <option value="custom">Custom range</option>
-            </select>
-            {filters.range === "custom" ? (
-              <>
-                <input
-                  type="date"
-                  aria-label="From date"
-                  value={filters.from}
-                  onChange={(event) => updateFilters({ ...filters, from: event.target.value })}
-                  className="h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 text-sm text-[var(--color-text-primary)]"
-                />
-                <input
-                  type="date"
-                  aria-label="To date"
-                  value={filters.to}
-                  onChange={(event) => updateFilters({ ...filters, to: event.target.value })}
-                  className="h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 text-sm text-[var(--color-text-primary)]"
-                />
-              </>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => void loadDashboard(false)}
-              className="inline-flex h-11 items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 text-sm font-semibold text-[var(--color-text-primary)] hover:border-[var(--color-brand-primary)]"
-            >
-              <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
-              Refresh
-            </button>
+                  range: value as DashboardRange,
+                  ...(value !== "custom" ? { from: "", to: "" } : {}),
+                };
+                updateFilters(next);
+                if (next.range !== "custom") {
+                  datePeriodDefault.saveDefault({ value: next.range });
+                } else if (next.from && next.to && next.from <= next.to) {
+                  datePeriodDefault.saveDefault({ value: next.range, from: next.from, to: next.to });
+                }
+              }}
+              customRange={{
+                from: filters.from,
+                to: filters.to,
+                fromLabel: "From date",
+                toLabel: "To date",
+                onFromChange: (from) => {
+                  const next = { ...filters, from };
+                  updateFilters(next);
+                  if (next.from && next.to && next.from <= next.to) {
+                    datePeriodDefault.saveDefault({ value: next.range, from: next.from, to: next.to });
+                  }
+                },
+                onToChange: (to) => {
+                  const next = { ...filters, to };
+                  updateFilters(next);
+                  if (next.from && next.to && next.from <= next.to) {
+                    datePeriodDefault.saveDefault({ value: next.range, from: next.from, to: next.to });
+                  }
+                },
+              }}
+            />
           </div>
         }
       />

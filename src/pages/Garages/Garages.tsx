@@ -19,6 +19,7 @@ import {
 import type { DataTableColumn } from "../../components/ui";
 import { Modal, FormInput } from "../../components/ui";
 import PageHeader from "../../components/PageHeader/PageHeader";
+import { useAutoRefresh } from "../../lib/hooks/useAutoRefresh";
 
 const emptyForm = (): Omit<GarageFullRecord, "id"> => ({ name: "", isActive: true });
 
@@ -45,17 +46,19 @@ export default function Garages() {
     setTimeout(() => setToast(null), 3500);
   };
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (showLoading = true) => {
+    if (showLoading) setLoading(true);
     try {
       const data = await getGarageRecords();
       setGarages(data);
     } catch {
-      showToast("Failed to load garages.", "error");
+      if (showLoading) showToast("Failed to load garages.", "error");
     } finally {
-      setLoading(false);
+      if (showLoading) setLoading(false);
     }
   }, []);
+
+  useAutoRefresh(() => load(false), { enabled: !showModal && !deleteId && !saving });
 
   useEffect(() => {
     const initialLoad = window.setTimeout(() => void load(), 0);
@@ -194,14 +197,16 @@ export default function Garages() {
         title="SERVICE GARAGES"
         subtitle="Manage maintenance garages and service shop hubs."
         action={
-          <button
-            id="create-garage-btn"
-            onClick={openCreate}
-            className="flex items-center gap-2 rounded-xl bg-[#070b45] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#11175f]"
-          >
-            <Plus className="h-4 w-4" />
-            Create Garage
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              id="create-garage-btn"
+              onClick={openCreate}
+              className="flex items-center gap-2 rounded-xl bg-[#070b45] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#11175f]"
+            >
+              <Plus className="h-4 w-4" />
+              Create Garage
+            </button>
+          </div>
         }
       />
 

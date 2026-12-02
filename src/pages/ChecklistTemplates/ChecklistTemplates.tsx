@@ -20,34 +20,53 @@ import {
   ToastNotification,
 } from "../../components/ui";
 import {
+  getChecklistTemplateRevisions,
   getChecklistTemplates,
-  getMaintenanceSchedules,
   saveChecklistTemplates,
 } from "../../lib/api/maintenanceService";
 import { useBodyScrollLock } from "../../lib/hooks/useBodyScrollLock";
-import type { MaintenanceTask } from "../../types/maintenance";
+import { useAutoRefresh } from "../../lib/hooks/useAutoRefresh";
+import { useAuthStore } from "../../store/authStore";
 
 type ChecklistTemplateName = string;
+const MAX_TEMPLATE_NAME_LENGTH = 80;
+const MAX_CHECKLIST_ITEM_TEXT_LENGTH = 180;
+const MAX_CHECKLIST_GUIDANCE_LENGTH = 500;
 
 interface ChecklistItemTemplate {
   id: string;
   text: string;
+  instruction?: string | null;
+  expectedResult?: string | null;
+  requiresNote?: boolean;
+  requiresPhoto?: boolean;
 }
 
 const containerClasses = "space-y-6";
 
+function revisionSummary(revisions: Awaited<ReturnType<typeof getChecklistTemplateRevisions>>) {
+  const summary: Record<string, { version: number; historyCount: number }> = {};
+  for (const revision of revisions) {
+    const current = summary[revision.type] ?? { version: 0, historyCount: 0 };
+    if (revision.isActive) current.version = revision.version;
+    else current.historyCount += 1;
+    summary[revision.type] = current;
+  }
+  return summary;
+}
+
 export default function ChecklistTemplates() {
   const itemsPerPage = 8;
+  const isAdmin = useAuthStore((state) => state.currentUser?.role === "ADMIN");
   const [templates, setTemplates] = useState<
     Record<ChecklistTemplateName, ChecklistItemTemplate[]>
   >({});
-  const [maintenanceSchedules, setMaintenanceSchedules] = useState<
-    MaintenanceTask[]
-  >([]);
+  const [activeVersions, setActiveVersions] = useState<Record<string, { version: number; historyCount: number }>>({});
   const [selectedType, setSelectedType] = useState<ChecklistTemplateName>("");
   const [editingItems, setEditingItems] = useState<ChecklistItemTemplate[]>([]);
   const [isAddingType, setIsAddingType] = useState(false);
   const [newTypeName, setNewTypeName] = useState("");
+  const [newTypeNameError, setNewTypeNameError] = useState("");
   const [isAddTypeConfirmOpen, setIsAddTypeConfirmOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [itemFilter, setItemFilter] = useState("");
@@ -55,21 +74,19 @@ export default function ChecklistTemplates() {
   const [checklistPage, setChecklistPage] = useState(1);
   const [editingType, setEditingType] = useState<string | null>(null);
   const [editingTypeValue, setEditingTypeValue] = useState<string>("");
+  const [editingTypeError, setEditingTypeError] = useState("");
   const [isEditingChecklist, setIsEditingChecklist] = useState(false);
+  const [isPublishingChecklist, setIsPublishingChecklist] = useState(false);
+  const [draftTemplateType, setDraftTemplateType] = useState<string | null>(null);
+  const [draftPreviousTemplateType, setDraftPreviousTemplateType] = useState<string | null>(null);
   const [draggedItemId, setDraggedItemId] = useState<string | null>(null);
   const [confirmDeleteType, setConfirmDeleteType] = useState<string | null>(null);
-  const [blockedDeleteType, setBlockedDeleteType] = useState<string | null>(
-    null,
-  );
   const [confirmDeleteItem, setConfirmDeleteItem] = useState<ChecklistItemTemplate | null>(null);
   const [duplicateType, setDuplicateType] = useState<string | null>(null);
   const [duplicateTypeSource, setDuplicateTypeSource] = useState<string | null>(
     null,
   );
   const [openTemplateActionMenuId, setOpenTemplateActionMenuId] = useState<
-    string | null
-  >(null);
-  const [openItemActionMenuId, setOpenItemActionMenuId] = useState<
     string | null
   >(null);
   const [toast, setToast] = useState<{
@@ -80,53 +97,64 @@ export default function ChecklistTemplates() {
   useBodyScrollLock(
     Boolean(
       confirmDeleteType ||
-        blockedDeleteType ||
         confirmDeleteItem ||
         duplicateType,
     ),
   );
 
-  const getTemplateUsageCount = (type: string) =>
-    maintenanceSchedules.filter(
-      (schedule) =>
-        schedule.title.trim().toLowerCase() === type.trim().toLowerCase(),
-    ).length;
+  useEffect(() => {
+    void Promise.all([
+      getChecklistTemplates()
+        .then((loadedTemplates) => {
+          setTemplates(loadedTemplates);
+          const availableTypes = Object.keys(loadedTemplates);
+          const initialType = availableTypes.length > 0 ? availableTypes[0] : "";
+          setSelectedType(initialType as ChecklistTemplateName);
+          setEditingItems(initialType ? [...loadedTemplates[initialType]] : []);
+        })
+        .catch(() => {
+          setTemplates({});
+          setSelectedType("");
+          setEditingItems([]);
+        }),
+      getChecklistTemplateRevisions()
+        .then((revisions) => setActiveVersions(revisionSummary(revisions)))
+        .catch(() => setActiveVersions({})),
+    ]);
 
-  const templateHasMaintenanceSchedule = (type: string) =>
-    getTemplateUsageCount(type) > 0;
+  }, []);
 
-  const showStructureLockedMessage = () => {
-    setToast({
-      type: "error",
-      message:
-        "Checklist items cannot be modified because this template has already been used.",
-    });
+  const refreshTemplates = async (showLoading = true) => {
+    const [templatesResult, revisionsResult] = await Promise.allSettled([
+      getChecklistTemplates(),
+      getChecklistTemplateRevisions(),
+    ]);
+    if (templatesResult.status === "fulfilled") {
+      const loadedTemplates = templatesResult.value;
+      setTemplates(loadedTemplates);
+      const nextType = selectedType && loadedTemplates[selectedType]
+        ? selectedType
+        : (Object.keys(loadedTemplates)[0] as ChecklistTemplateName | undefined) ?? "";
+      setSelectedType(nextType);
+      setEditingItems(nextType ? [...loadedTemplates[nextType]] : []);
+      setTemplatePage((current) => Math.min(current, Math.max(1, Math.ceil(Object.keys(loadedTemplates).length / itemsPerPage))));
+    } else {
+      if (showLoading) setToast({ type: "error", message: "Unable to load checklist templates." });
+    }
+    if (revisionsResult.status === "fulfilled") {
+      setActiveVersions(revisionSummary(revisionsResult.value));
+    } else {
+      if (showLoading) setToast({ type: "warning", message: "Templates loaded, but revision history could not be refreshed." });
+    }
   };
 
-  useEffect(() => {
-    getChecklistTemplates()
-      .then((loadedTemplates) => {
-        setTemplates(loadedTemplates);
-        const availableTypes = Object.keys(loadedTemplates);
-        const initialType = availableTypes.length > 0 ? availableTypes[0] : "";
-        setSelectedType(initialType as ChecklistTemplateName);
-        setEditingItems(initialType ? [...loadedTemplates[initialType]] : []);
-      })
-      .catch(() => {
-        setTemplates({});
-        setSelectedType("");
-        setEditingItems([]);
-      });
-
-    getMaintenanceSchedules()
-      .then(setMaintenanceSchedules)
-      .catch(() => setMaintenanceSchedules([]));
-  }, []);
+  useAutoRefresh(() => refreshTemplates(false), {
+    enabled: !isEditingChecklist && !isAddingType && !editingType && !isAddTypeConfirmOpen && !confirmDeleteType && !confirmDeleteItem && !duplicateType,
+  });
 
   useEffect(() => {
     const closeActionMenus = () => {
       setOpenTemplateActionMenuId(null);
-      setOpenItemActionMenuId(null);
     };
     document.addEventListener("click", closeActionMenus);
     return () => document.removeEventListener("click", closeActionMenus);
@@ -139,29 +167,46 @@ export default function ChecklistTemplates() {
   }, [toast]);
 
   const handleAddItem = () => {
-    if (!selectedType || !isEditingChecklist) return;
-    if (templateHasMaintenanceSchedule(selectedType)) {
-      showStructureLockedMessage();
-      return;
-    }
+    if (!selectedType || !isEditingChecklist || isPublishingChecklist) return;
     const newItem: ChecklistItemTemplate = {
       id: Date.now().toString(),
       text: "",
+      instruction: "",
+      expectedResult: "",
+      requiresNote: false,
+      requiresPhoto: false,
     };
     setEditingItems((items) => [...items, newItem]);
     setChecklistPage(Math.ceil((editingItems.length + 1) / itemsPerPage));
   };
 
-  const handleUpdateItem = (id: string, text: string) => {
+  const handleUpdateItem = (id: string, changes: Partial<ChecklistItemTemplate>) => {
+    if (isPublishingChecklist) return;
     setEditingItems((items) =>
-      items.map((item) => (item.id === id ? { ...item, text } : item)),
+      items.map((item) => (item.id === id ? { ...item, ...changes } : item)),
     );
   };
 
   const handleDeleteItem = (item: ChecklistItemTemplate) => {
+    if (isPublishingChecklist) return;
     const isUnsavedItem = !(
       templates[selectedType] ?? []
     ).some((savedItem) => savedItem.id === item.id);
+    const remainingItems = editingItems.filter(
+      (currentItem) => currentItem.id !== item.id,
+    );
+    const hasRemainingNamedItem = remainingItems.some(
+      (currentItem) => currentItem.text.trim() !== "",
+    );
+    const canRemoveBlankDraft = isUnsavedItem && item.text.trim() === "";
+
+    if (!hasRemainingNamedItem && !canRemoveBlankDraft) {
+      setToast({
+        type: "warning",
+        message: "A checklist template must contain at least one named item.",
+      });
+      return;
+    }
 
     if (isUnsavedItem && item.text.trim() === "") {
       setEditingItems((items) =>
@@ -174,11 +219,7 @@ export default function ChecklistTemplates() {
   };
 
   const handleReorderItems = (draggedId: string, targetId: string) => {
-    if (!isEditingChecklist) return;
-    if (templateHasMaintenanceSchedule(selectedType)) {
-      showStructureLockedMessage();
-      return;
-    }
+    if (!isEditingChecklist || isPublishingChecklist) return;
 
     setEditingItems((items) => {
       const fromIndex = items.findIndex((item) => item.id === draggedId);
@@ -196,37 +237,86 @@ export default function ChecklistTemplates() {
   };
 
   const handleCancelEditChecklist = () => {
-    if (!selectedType) return;
+    if (!selectedType || isPublishingChecklist) return;
+
+    if (draftTemplateType === selectedType) {
+      const nextTemplates = { ...templates };
+      delete nextTemplates[selectedType];
+      const nextType = draftPreviousTemplateType && nextTemplates[draftPreviousTemplateType]
+        ? draftPreviousTemplateType
+        : Object.keys(nextTemplates)[0] ?? "";
+      setTemplates(nextTemplates);
+      setSelectedType(nextType);
+      setEditingItems(nextType ? [...nextTemplates[nextType]] : []);
+      setDraftTemplateType(null);
+      setDraftPreviousTemplateType(null);
+      setIsEditingChecklist(false);
+      return;
+    }
 
     setEditingItems([...templates[selectedType] ?? []]);
     setIsEditingChecklist(false);
   };
 
-  const handleSave = () => {
-    if (!canSaveTemplate) return;
-    if (templateHasMaintenanceSchedule(selectedType)) {
-      showStructureLockedMessage();
-      return;
-    }
+  const handleSave = async () => {
+    if (!canSaveTemplate || isPublishingChecklist) return;
 
-    const saveableItems = editingItems.filter(
-      (item) => item.text.trim() !== "",
-    );
+    const saveableItems = editingItems
+      .filter((item) => item.text.trim() !== "")
+      .map((item) => ({
+        ...item,
+        text: item.text.trim(),
+        instruction: item.instruction?.trim() ?? "",
+        expectedResult: item.expectedResult?.trim() ?? "",
+      }));
     const newTemplates = {
       ...templates,
       [selectedType]: saveableItems,
     };
-    setEditingItems(saveableItems);
-    setTemplates(newTemplates);
-    saveChecklistTemplates(newTemplates).catch((error) => {
-      console.error("Failed to save templates", error);
-    });
-    setIsEditingChecklist(false);
+    setIsPublishingChecklist(true);
+    try {
+      const publishedTemplates = await saveChecklistTemplates(newTemplates);
+      const savedTemplates = {
+        ...newTemplates,
+        [selectedType]: publishedTemplates[selectedType] ?? saveableItems,
+      };
+      setTemplates(savedTemplates);
+      setEditingItems(savedTemplates[selectedType]);
+      setIsEditingChecklist(false);
+      setDraftTemplateType(null);
+      setDraftPreviousTemplateType(null);
+
+      try {
+        setActiveVersions(revisionSummary(await getChecklistTemplateRevisions()));
+        setToast({ type: "success", message: `Published a new ${selectedType} checklist version. Existing work orders retain their assigned version.` });
+      } catch (error) {
+        console.error("Checklist published, but version history could not be refreshed", error);
+        setToast({ type: "warning", message: `Published the ${selectedType} checklist, but could not refresh its version history.` });
+      }
+    } catch (error) {
+      console.error("Failed to publish checklist changes", error);
+      setToast({
+        type: "error",
+        message: error instanceof Error
+          ? `Could not publish checklist changes: ${error.message}`
+          : "Could not publish checklist changes. Please retry.",
+      });
+    } finally {
+      setIsPublishingChecklist(false);
+    }
   };
 
   const handleRequestAddType = () => {
     const trimmed = newTypeName.trim();
-    if (!trimmed) return;
+    if (!trimmed) {
+      setNewTypeNameError("Template name is required.");
+      return;
+    }
+    if (trimmed.length > MAX_TEMPLATE_NAME_LENGTH) {
+      setNewTypeNameError(`Template names must be ${MAX_TEMPLATE_NAME_LENGTH} characters or fewer.`);
+      return;
+    }
+    setNewTypeNameError("");
 
     const existingType = Object.keys(templates).find(
       (type) => type.toLowerCase() === trimmed.toLowerCase(),
@@ -259,9 +349,8 @@ export default function ChecklistTemplates() {
 
     const newTemplates = { [trimmed]: [], ...templates };
     setTemplates(newTemplates);
-    saveChecklistTemplates(newTemplates).catch((error) => {
-      console.error("Failed to save templates", error);
-    });
+    setDraftPreviousTemplateType(selectedType || null);
+    setDraftTemplateType(trimmed);
     setNewTypeName("");
     setIsAddingType(false);
     setIsAddTypeConfirmOpen(false);
@@ -269,18 +358,15 @@ export default function ChecklistTemplates() {
     setTemplatePage(1);
     setChecklistPage(1);
     setEditingItems([]);
+    setIsEditingChecklist(true);
   };
 
   const replaceDuplicateType = () => {
     if (!duplicateType) return;
-    if (templateHasMaintenanceSchedule(duplicateType)) {
-      showStructureLockedMessage();
-      return;
-    }
 
     const replacementItems = duplicateTypeSource
       ? (templates[duplicateTypeSource] ?? [])
-      : [];
+      : (templates[duplicateType] ?? []);
     const newTemplates = { ...templates, [duplicateType]: replacementItems };
     if (duplicateTypeSource && duplicateTypeSource !== duplicateType) {
       delete newTemplates[duplicateTypeSource];
@@ -300,11 +386,6 @@ export default function ChecklistTemplates() {
   };
 
   const performDeleteType = (typeToDelete: string) => {
-    if (templateHasMaintenanceSchedule(typeToDelete)) {
-      setConfirmDeleteType(null);
-      return;
-    }
-
     const newTemplates = { ...templates };
     delete newTemplates[typeToDelete];
     setTemplates(newTemplates);
@@ -330,6 +411,14 @@ export default function ChecklistTemplates() {
     const nextItems = editingItems.filter(
       (item) => item.id !== confirmDeleteItem.id,
     );
+    if (!nextItems.some((item) => item.text.trim() !== "")) {
+      setConfirmDeleteItem(null);
+      setToast({
+        type: "warning",
+        message: "A checklist template must contain at least one named item.",
+      });
+      return;
+    }
     setEditingItems(nextItems);
 
     if (selectedType) {
@@ -361,13 +450,18 @@ export default function ChecklistTemplates() {
   const handleSubmitEditType = (oldType: string) => {
     const trimmed = editingTypeValue.trim();
     if (!trimmed) {
-      handleCancelEditType();
+      setEditingTypeError("Template name is required.");
+      return;
+    }
+    if (trimmed.length > MAX_TEMPLATE_NAME_LENGTH) {
+      setEditingTypeError(`Template names must be ${MAX_TEMPLATE_NAME_LENGTH} characters or fewer.`);
       return;
     }
     if (trimmed === oldType) {
       handleCancelEditType();
       return;
     }
+    setEditingTypeError("");
     const existingType = Object.keys(templates).find(
       (type) =>
         type !== oldType && type.toLowerCase() === trimmed.toLowerCase(),
@@ -397,7 +491,19 @@ export default function ChecklistTemplates() {
   const hasSelectedTemplate =
     selectedType !== "" &&
     Object.prototype.hasOwnProperty.call(templates, selectedType);
-  const canSaveTemplate = hasSelectedTemplate;
+  const hasNamedChecklistItem = editingItems.some(
+    (item) => item.text.trim() !== "",
+  );
+  const allChecklistItemsNamed = editingItems.length > 0 &&
+    editingItems.every((item) => item.text.trim() !== "");
+  const allOptionalGuidanceValid = editingItems.every((item) => {
+    const instruction = item.instruction ?? "";
+    const expectedResult = item.expectedResult ?? "";
+    return (!instruction || Boolean(instruction.trim())) &&
+      (!expectedResult || Boolean(expectedResult.trim()));
+  });
+  const canSaveTemplate =
+    hasSelectedTemplate && allChecklistItemsNamed && allOptionalGuidanceValid;
   const hasTemplateSearch = searchTerm.trim().length > 0;
   const visibleTemplates = Object.keys(templates).filter((type) =>
     type.toLowerCase().includes(searchTerm.trim().toLowerCase()),
@@ -427,13 +533,23 @@ export default function ChecklistTemplates() {
 
   const selectTemplate = (type: string) => {
     if (editingType === type) return;
+    if (isEditingChecklist) return;
+    if (draftTemplateType === type) return;
+    let availableTemplates = templates;
+    if (draftTemplateType) {
+      availableTemplates = { ...templates };
+      delete availableTemplates[draftTemplateType];
+      setTemplates(availableTemplates);
+      setDraftTemplateType(null);
+      setDraftPreviousTemplateType(null);
+    }
     const changedTemplate = selectedType !== type;
     setSelectedType(type);
     setChecklistPage(1);
     setIsEditingChecklist(false);
     setEditingItems(
-      Object.prototype.hasOwnProperty.call(templates, type)
-        ? [...templates[type]]
+      Object.prototype.hasOwnProperty.call(availableTemplates, type)
+        ? [...availableTemplates[type]]
         : [],
     );
     if (changedTemplate) {
@@ -469,14 +585,21 @@ export default function ChecklistTemplates() {
             placeholder="Search templates..."
           />
 
-          {isAddingType ? (
+          {isAddingType && isAdmin ? (
             <div className="flex w-full flex-col gap-2 rounded-xl border border-[#d8dee8] bg-white p-3">
               <input
                 type="text"
                 value={newTypeName}
-                onChange={(event) => setNewTypeName(event.target.value)}
+                required
+                maxLength={MAX_TEMPLATE_NAME_LENGTH}
+                aria-invalid={Boolean(newTypeNameError)}
+                aria-describedby={`new-template-name-count${newTypeNameError ? " new-template-name-error" : ""}`}
+                onChange={(event) => {
+                  setNewTypeName(event.target.value);
+                  setNewTypeNameError("");
+                }}
                 placeholder="Type name..."
-                className="h-10 rounded-lg border border-[#cbd3df] bg-white px-3 text-sm text-[#141827] outline-none transition focus:border-[#070b45] focus:ring-2 focus:ring-[#070b45]/10"
+                className={`h-10 rounded-lg border bg-white px-3 text-sm text-[#141827] outline-none transition focus:ring-2 focus:ring-[#070b45]/10 ${newTypeNameError ? "border-red-600 focus:border-red-700" : "border-[#cbd3df] focus:border-[#070b45]"}`}
                 autoFocus
                 onKeyDown={(event) => {
                   if (event.key === "Enter") handleRequestAddType();
@@ -486,6 +609,10 @@ export default function ChecklistTemplates() {
                   }
                 }}
               />
+              <span id="new-template-name-count" className="text-right text-[11px] text-[#64748b]">
+                {newTypeName.trim().length}/{MAX_TEMPLATE_NAME_LENGTH}
+              </span>
+              {newTypeNameError ? <p id="new-template-name-error" className="text-xs text-red-700">{newTypeNameError}</p> : null}
               <div className="grid grid-cols-2 gap-2">
                 <ActionButton
                   variant="secondary"
@@ -501,10 +628,15 @@ export default function ChecklistTemplates() {
               </div>
             </div>
           ) : (
-            <ActionButton className="w-full" onClick={() => setIsAddingType(true)}>
-              <Plus className="h-4 w-4" />
-              Add New Type
-            </ActionButton>
+            isAdmin ? (
+              <ActionButton className="w-full" onClick={() => {
+                setNewTypeNameError("");
+                setIsAddingType(true);
+              }}>
+                <Plus className="h-4 w-4" />
+                Add New Type
+              </ActionButton>
+            ) : null
           )}
         </div>
 
@@ -525,18 +657,31 @@ export default function ChecklistTemplates() {
               width: "58%",
               render: (type) =>
                 editingType === type ? (
-                  <input
-                    type="text"
-                    value={editingTypeValue}
-                    onClick={(event) => event.stopPropagation()}
-                    onChange={(event) => setEditingTypeValue(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") handleSubmitEditType(type);
-                      if (event.key === "Escape") handleCancelEditType();
-                    }}
-                    className="h-9 w-full rounded-lg border border-[#cbd3df] bg-white px-3 text-sm font-semibold text-[#141827] outline-none focus:border-[#070b45]"
-                    autoFocus
-                  />
+                  <div className="grid gap-1">
+                    <input
+                      type="text"
+                      value={editingTypeValue}
+                      required
+                      maxLength={MAX_TEMPLATE_NAME_LENGTH}
+                      aria-invalid={Boolean(editingTypeError)}
+                      aria-describedby={`edit-template-name-count${editingTypeError ? " edit-template-name-error" : ""}`}
+                      onClick={(event) => event.stopPropagation()}
+                      onChange={(event) => {
+                        setEditingTypeValue(event.target.value);
+                        setEditingTypeError("");
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") handleSubmitEditType(type);
+                        if (event.key === "Escape") handleCancelEditType();
+                      }}
+                      className={`h-9 w-full rounded-lg border bg-white px-3 text-sm font-semibold text-[#141827] outline-none focus:border-[#070b45] ${editingTypeError ? "border-red-600" : "border-[#cbd3df]"}`}
+                      autoFocus
+                    />
+                    <span id="edit-template-name-count" className="text-right text-[11px] font-normal text-[#64748b]">
+                      {editingTypeValue.trim().length}/{MAX_TEMPLATE_NAME_LENGTH}
+                    </span>
+                    {editingTypeError ? <span id="edit-template-name-error" className="text-xs font-normal text-red-700">{editingTypeError}</span> : null}
+                  </div>
                 ) : (
                   <div className="flex flex-wrap items-center gap-2">
                     <span
@@ -592,7 +737,7 @@ export default function ChecklistTemplates() {
                       <X className="h-4 w-4" />
                     </button>
                   </div>
-                ) : (
+                ) : isAdmin ? (
                   <ActionMenu
                     open={openTemplateActionMenuId === type}
                     onToggle={(event) => {
@@ -616,16 +761,12 @@ export default function ChecklistTemplates() {
                         danger: true,
                         onClick: () => {
                           setOpenTemplateActionMenuId(null);
-                          if (templateHasMaintenanceSchedule(type)) {
-                            setBlockedDeleteType(type);
-                          } else {
-                            setConfirmDeleteType(type);
-                          }
+                          setConfirmDeleteType(type);
                         },
                       },
                     ]}
                   />
-                ),
+                ) : null,
             },
           ]}
         />
@@ -644,54 +785,69 @@ export default function ChecklistTemplates() {
       </section>
 
       <section className="min-w-0 space-y-5">
-        {hasSelectedTemplate ? (
-          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-[#070b45] bg-[#eef2ff] px-4 py-3 text-[#070b45]">
-            <CheckCircle2 className="h-5 w-5" />
-            <span className="text-sm font-bold uppercase tracking-wide">
-              Current Template
-            </span>
-            <span className="text-sm font-semibold">{selectedType}</span>
-          </div>
-        ) : null}
-
         <div className="flex flex-col gap-4 border-b border-[#dde4ef] pb-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h2 className="text-lg font-bold text-[#141827]">
-              {hasSelectedTemplate ? selectedType : "Checklist Items"}
-            </h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-lg font-bold text-[#141827]">
+                {hasSelectedTemplate ? selectedType : "Checklist Items"}
+              </h2>
+              {activeVersions[selectedType]?.version ? (
+                <span className="rounded-full bg-[#eef2ff] px-2.5 py-1 text-xs font-semibold text-[#344158]">
+                  v{activeVersions[selectedType].version} · {activeVersions[selectedType].historyCount} prior
+                </span>
+              ) : null}
+            </div>
             <p className="mt-1 text-sm text-[#6f7790]">
-              Configure the checklist items mechanics must complete.
+              Set instructions, expected results, and evidence mechanics must provide before completing execution.
             </p>
+            {!isAdmin ? (
+              <p className="mt-2 text-xs font-medium text-[#64748b]">
+                Checklist templates are read-only. An Admin can publish template changes.
+              </p>
+            ) : null}
+            {isAdmin && isEditingChecklist && !hasNamedChecklistItem ? (
+              <p role="status" className="mt-2 text-xs font-medium text-amber-800">
+                Add at least one named checklist item before publishing.
+              </p>
+            ) : null}
+            {isAdmin && isEditingChecklist && hasNamedChecklistItem && !allChecklistItemsNamed ? (
+              <p role="status" className="mt-2 text-xs font-medium text-amber-800">
+                Every checklist item needs a name before publishing.
+              </p>
+            ) : null}
+            {isAdmin && isEditingChecklist && allChecklistItemsNamed && !allOptionalGuidanceValid ? (
+              <p role="status" className="mt-2 text-xs font-medium text-amber-800">
+                Optional guidance must contain text or be cleared before publishing.
+              </p>
+            ) : null}
           </div>
-          <div className="flex flex-wrap items-center gap-3">
-            {isEditingChecklist ? (
-              <ActionButton variant="secondary" onClick={handleCancelEditChecklist}>
-                Cancel Edit
+          <div className="flex min-w-0 flex-wrap items-center gap-2 lg:flex-nowrap">
+            {isAdmin && isEditingChecklist ? (
+              <ActionButton variant="secondary" className="shrink-0 px-3" onClick={handleCancelEditChecklist} disabled={isPublishingChecklist}>
+                Cancel
               </ActionButton>
             ) : null}
-            <ActionButton
+            {isAdmin ? <ActionButton
+              className="shrink-0 px-3"
               onClick={() => {
                 if (isEditingChecklist) {
-                  handleSave();
+                  void handleSave();
                 } else {
-                  if (templateHasMaintenanceSchedule(selectedType)) {
-                    showStructureLockedMessage();
-                    return;
-                  }
                   setIsEditingChecklist(true);
                 }
               }}
-              disabled={!hasSelectedTemplate || (!canSaveTemplate && isEditingChecklist)}
+              disabled={!hasSelectedTemplate || (!canSaveTemplate && isEditingChecklist) || isPublishingChecklist}
             >
-              {isEditingChecklist ? "Save Checklist" : "Edit Checklist"}
-            </ActionButton>
-            <ActionButton
+              {isPublishingChecklist ? "Publishing…" : isEditingChecklist ? "Publish" : "Edit Checklist"}
+            </ActionButton> : null}
+            {isAdmin && isEditingChecklist ? <ActionButton
+              className="shrink-0 px-3"
               onClick={handleAddItem}
-              disabled={!hasSelectedTemplate || !isEditingChecklist}
+              disabled={isPublishingChecklist}
             >
               <Plus className="h-4 w-4" />
-              Add Item
-            </ActionButton>
+              Add item
+            </ActionButton> : null}
           </div>
         </div>
 
@@ -710,98 +866,173 @@ export default function ChecklistTemplates() {
           </p>
         </div>
 
-        <DataTable
-          data={paginatedItems}
-          getRowKey={(item) => item.id}
-          minWidth="100%"
-          emptyMessage={
-            hasChecklistItemSearch
+        {paginatedItems.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-[#cbd3df] px-5 py-8 text-center text-sm text-[#6f7790]">
+            {hasChecklistItemSearch
               ? "No checklist items match your filter."
               : hasSelectedTemplate
-                ? "This template has no checklist items."
-                : "Select or create a checklist template."
-          }
-          columns={[
-            {
-              key: "order",
-              header: "item no.",
-              width: "10%",
-              render: (item) =>
-                (activeChecklistPage - 1) * itemsPerPage +
-                filteredItems.findIndex((current) => current.id === item.id) +
-                1,
-            },
-            {
-              key: "item",
-              header: "Checklist Item",
-              width: "72%",
-              render: (item) =>
-                isEditingChecklist ? (
-                  <div
-                    draggable
-                    onDragStart={() => setDraggedItemId(item.id)}
-                    onDragEnd={() => setDraggedItemId(null)}
-                    onDragOver={(event) => event.preventDefault()}
-                    onDrop={(event) => {
-                      event.preventDefault();
-                      if (!draggedItemId || draggedItemId === item.id) {
-                        setDraggedItemId(null);
-                        return;
-                      }
-                      handleReorderItems(draggedItemId, item.id);
-                      setDraggedItemId(null);
-                    }}
-                    className={`flex items-center gap-3 ${
-                      draggedItemId === item.id ? "text-[#070b45]" : ""
-                    }`}
-                  >
-                    <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-[#6f7790]" />
-                    <input
-                      type="text"
-                      value={item.text}
-                      onChange={(event) =>
-                        handleUpdateItem(item.id, event.target.value)
-                      }
-                      placeholder="Enter checklist task description..."
-                      className="h-9 w-full rounded-lg border border-[#cbd3df] bg-white px-3 text-sm text-[#141827] outline-none focus:border-[#070b45]"
-                    />
+                ? "This template has no checklist items. Add an item before publishing."
+                : "Select or create a checklist template."}
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {paginatedItems.map((item, index) => (
+              <article
+                key={item.id}
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  if (!draggedItemId || draggedItemId === item.id) {
+                    setDraggedItemId(null);
+                    return;
+                  }
+                  handleReorderItems(draggedItemId, item.id);
+                  setDraggedItemId(null);
+                }}
+                className={`min-w-0 rounded-xl border p-4 transition-colors ${
+                  draggedItemId === item.id
+                    ? "border-[#070b45] bg-[#f5f6ff]"
+                    : "border-[#dde4ef] bg-white"
+                }`}
+              >
+                <div className="flex min-w-0 items-start gap-3">
+                  <span className="mt-1 inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-md bg-slate-100 px-2 text-xs font-semibold tabular-nums text-[#536078]">
+                    {(activeChecklistPage - 1) * itemsPerPage + index + 1}
+                  </span>
+                  {isAdmin && isEditingChecklist ? (
+                    <span
+                      draggable={!isPublishingChecklist}
+                      onDragStart={() => setDraggedItemId(item.id)}
+                      onDragEnd={() => setDraggedItemId(null)}
+                      className="mt-2 shrink-0 cursor-grab text-[#6f7790] active:cursor-grabbing"
+                      aria-label="Drag to reorder"
+                    >
+                      <GripVertical className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                  ) : null}
+                  <div className="min-w-0 flex-1">
+                    {isEditingChecklist ? (
+                      <>
+                        <input
+                          type="text"
+                          value={item.text}
+                          required
+                          maxLength={MAX_CHECKLIST_ITEM_TEXT_LENGTH}
+                          aria-invalid={!item.text.trim()}
+                          aria-describedby={`checklist-item-${item.id}-name-count${!item.text.trim() ? ` checklist-item-${item.id}-error` : ""}`}
+                          onChange={(event) => handleUpdateItem(item.id, { text: event.target.value })}
+                          placeholder="Checklist item name"
+                          className={`h-10 w-full min-w-0 rounded-lg border bg-white px-3 text-sm font-semibold text-[#141827] outline-none focus:border-[#070b45] ${!item.text.trim() ? "border-red-600" : "border-[#cbd3df]"}`}
+                        />
+                        <span id={`checklist-item-${item.id}-name-count`} className="mt-1 block text-right text-[11px] text-[#64748b]">{item.text.trim().length}/{MAX_CHECKLIST_ITEM_TEXT_LENGTH}</span>
+                        {!item.text.trim() ? <span id={`checklist-item-${item.id}-error`} className="mt-1 block text-xs font-medium text-red-700">Checklist item name is required.</span> : null}
+                      </>
+                    ) : (
+                      <h3 className="font-semibold text-[#141827]">{item.text || "Untitled checklist item"}</h3>
+                    )}
+                  </div>
+                  {isAdmin ? (
+                    <button
+                      type="button"
+                      aria-label={`Delete ${item.text || "checklist item"}`}
+                      title="Delete checklist item"
+                      disabled={isPublishingChecklist}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        handleDeleteItem(item);
+                      }}
+                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#64748b] transition hover:bg-red-50 hover:text-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  ) : null}
+                </div>
+
+                {isEditingChecklist ? (
+                  <div className="mt-3 ml-[4.25rem] grid min-w-0 items-start gap-3 lg:grid-cols-2">
+                    <label className="flex min-w-0 flex-col gap-1.5 self-start text-xs font-semibold text-[#536078]">
+                      <span className="flex items-baseline gap-1.5">
+                        Mechanic instruction <span className="font-normal">(optional)</span>
+                      </span>
+                      <textarea
+                        value={item.instruction ?? ""}
+                        onChange={(event) => handleUpdateItem(item.id, { instruction: event.target.value })}
+                        rows={4}
+                        maxLength={MAX_CHECKLIST_GUIDANCE_LENGTH}
+                        aria-invalid={Boolean(item.instruction && !item.instruction.trim())}
+                        aria-describedby={`checklist-item-${item.id}-instruction-limit${item.instruction && !item.instruction.trim() ? ` checklist-item-${item.id}-instruction-error` : ""}`}
+                        placeholder="Explain how to perform this check"
+                        className={`h-24 min-h-24 max-h-48 w-full resize-y rounded-lg border bg-white px-3 py-2 text-sm font-normal text-[#141827] outline-none focus:border-[#070b45] ${item.instruction && !item.instruction.trim() ? "border-red-600" : "border-[#cbd3df]"}`}
+                      />
+                      {item.instruction && !item.instruction.trim() ? <span id={`checklist-item-${item.id}-instruction-error`} className="text-xs font-medium text-red-700">Enter instruction text or clear this optional field.</span> : null}
+                      <span id={`checklist-item-${item.id}-instruction-limit`} className="text-right text-[11px] font-normal text-[#64748b]">{(item.instruction ?? "").length}/{MAX_CHECKLIST_GUIDANCE_LENGTH}</span>
+                    </label>
+                    <label className="flex min-w-0 flex-col gap-1.5 self-start text-xs font-semibold text-[#536078]">
+                      <span className="flex items-baseline gap-1.5">
+                        Expected result <span className="font-normal">(optional)</span>
+                      </span>
+                      <textarea
+                        value={item.expectedResult ?? ""}
+                        onChange={(event) => handleUpdateItem(item.id, { expectedResult: event.target.value })}
+                        rows={4}
+                        maxLength={MAX_CHECKLIST_GUIDANCE_LENGTH}
+                        aria-invalid={Boolean(item.expectedResult && !item.expectedResult.trim())}
+                        aria-describedby={`checklist-item-${item.id}-expected-limit${item.expectedResult && !item.expectedResult.trim() ? ` checklist-item-${item.id}-expected-error` : ""}`}
+                        placeholder="Describe a passing result"
+                        className={`h-24 min-h-24 max-h-48 w-full resize-y rounded-lg border bg-white px-3 py-2 text-sm font-normal text-[#141827] outline-none focus:border-[#070b45] ${item.expectedResult && !item.expectedResult.trim() ? "border-red-600" : "border-[#cbd3df]"}`}
+                      />
+                      {item.expectedResult && !item.expectedResult.trim() ? <span id={`checklist-item-${item.id}-expected-error`} className="text-xs font-medium text-red-700">Enter an expected result or clear this optional field.</span> : null}
+                      <span id={`checklist-item-${item.id}-expected-limit`} className="text-right text-[11px] font-normal text-[#64748b]">{(item.expectedResult ?? "").length}/{MAX_CHECKLIST_GUIDANCE_LENGTH}</span>
+                    </label>
+                    <fieldset className="grid min-w-0 gap-2 border-t border-[#edf1f6] pt-3 lg:col-span-2 sm:grid-cols-2">
+                      <legend className="text-xs font-semibold text-[#536078]">Required during mechanic execution</legend>
+                      <label className={`flex min-w-0 cursor-pointer items-center justify-between gap-4 rounded-xl border px-3 py-2.5 transition-colors ${item.requiresNote ? "border-[#070b45] bg-[#f5f6ff]" : "border-[#dde4ef] bg-white hover:bg-slate-50"}`}>
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold text-[#344158]">Require note</span>
+                          <span className="mt-0.5 block text-xs font-normal text-[#64748b]">Mechanic adds a note before submitting.</span>
+                        </span>
+                        <input
+                          type="checkbox"
+                          role="switch"
+                          checked={Boolean(item.requiresNote)}
+                          onChange={(event) => handleUpdateItem(item.id, { requiresNote: event.target.checked })}
+                          disabled={isPublishingChecklist}
+                          className="peer sr-only"
+                        />
+                        <span aria-hidden="true" className="relative h-6 w-11 shrink-0 rounded-full bg-slate-300 transition-colors after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-transform after:content-[''] peer-checked:bg-[#070b45] peer-checked:after:translate-x-5 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#070b45]" />
+                      </label>
+                      <label className={`flex min-w-0 cursor-pointer items-center justify-between gap-4 rounded-xl border px-3 py-2.5 transition-colors ${item.requiresPhoto ? "border-[#070b45] bg-[#f5f6ff]" : "border-[#dde4ef] bg-white hover:bg-slate-50"}`}>
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold text-[#344158]">Require photo</span>
+                          <span className="mt-0.5 block text-xs font-normal text-[#64748b]">Mechanic uploads a photo before submitting.</span>
+                        </span>
+                        <input
+                          type="checkbox"
+                          role="switch"
+                          checked={Boolean(item.requiresPhoto)}
+                          onChange={(event) => handleUpdateItem(item.id, { requiresPhoto: event.target.checked })}
+                          disabled={isPublishingChecklist}
+                          className="peer sr-only"
+                        />
+                        <span aria-hidden="true" className="relative h-6 w-11 shrink-0 rounded-full bg-slate-300 transition-colors after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-transform after:content-[''] peer-checked:bg-[#070b45] peer-checked:after:translate-x-5 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#070b45]" />
+                      </label>
+                    </fieldset>
                   </div>
                 ) : (
-                  <span className="text-[#141827]">
-                    {item.text || "Untitled checklist item"}
-                  </span>
-                ),
-            },
-            {
-              key: "actions",
-              header: "Actions",
-              width: "20%",
-              align: "center",
-              render: (item) => (
-                <ActionMenu
-                  open={openItemActionMenuId === item.id}
-                  onToggle={(event) => {
-                    event.stopPropagation();
-                    setOpenItemActionMenuId((current) =>
-                      current === item.id ? null : item.id,
-                    );
-                  }}
-                  items={[
-                    {
-                      label: "Delete",
-                      icon: Trash2,
-                      danger: true,
-                      onClick: () => {
-                        setOpenItemActionMenuId(null);
-                        handleDeleteItem(item);
-                      },
-                    },
-                  ]}
-                />
-              ),
-            },
-          ]}
-        />
+                  <div className="ml-10 mt-2 space-y-1 text-sm text-[#64748b]">
+                    {item.instruction ? <p>{item.instruction}</p> : null}
+                    {item.expectedResult ? <p><span className="font-semibold text-[#536078]">Expected:</span> {item.expectedResult}</p> : null}
+                    {item.requiresNote || item.requiresPhoto ? (
+                      <p className="text-xs font-semibold text-[#536078]">
+                        Required evidence: {[item.requiresNote ? "note" : null, item.requiresPhoto ? "photo" : null].filter(Boolean).join(" and ")}
+                      </p>
+                    ) : null}
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
+        )}
 
         {filteredItems.length > itemsPerPage ? (
           <Pagination
@@ -849,46 +1080,6 @@ export default function ChecklistTemplates() {
         onConfirm={handleConfirmAddType}
         onCancel={() => setIsAddTypeConfirmOpen(false)}
       />
-
-      {blockedDeleteType && (
-        <div className="modal-overlay z-[60] px-4 backdrop-blur-sm">
-          <div className="modal-content w-full max-w-md rounded-xl p-6">
-            <h3 className="mb-3 text-lg font-bold text-[var(--color-text-primary)]">
-              Template Cannot Be Deleted
-            </h3>
-            <p className="text-sm text-[var(--color-text-secondary)]">
-              <span className="font-semibold text-[var(--color-text-primary)]">
-                {blockedDeleteType}
-              </span>{" "}
-              Checklist Template cannot be deleted because it is currently
-              being used by active records.
-            </p>
-            <dl className="mt-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] p-4 text-sm">
-              <div className="flex justify-between gap-4">
-                <dt className="text-[var(--color-text-secondary)]">Usage count</dt>
-                <dd className="font-semibold text-[var(--color-text-primary)]">
-                  {getTemplateUsageCount(blockedDeleteType)}
-                </dd>
-              </div>
-              <div className="mt-2 flex justify-between gap-4">
-                <dt className="text-[var(--color-text-secondary)]">Maintenance schedules</dt>
-                <dd className="font-semibold text-[var(--color-text-primary)]">
-                  {getTemplateUsageCount(blockedDeleteType)}
-                </dd>
-              </div>
-            </dl>
-            <div className="mt-6 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setBlockedDeleteType(null)}
-                className="rounded-xl bg-[var(--color-brand-primary)] px-4 py-2 text-sm font-medium text-[var(--color-brand-surface)] transition hover:bg-[var(--color-brand-primary)]/90"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {duplicateType && (
         <div className="modal-overlay z-[60] px-4 backdrop-blur-sm">
