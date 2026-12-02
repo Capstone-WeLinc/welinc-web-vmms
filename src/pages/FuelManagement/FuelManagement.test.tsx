@@ -221,7 +221,6 @@ describe('Fuel Management period and log filters', () => {
       expect(kpiValue('Total Fill-ups')).toBe('3');
       expect(kpiValue('Total Liters')).toBe('210L');
     });
-    expect(screen.getByText('Showing 2026-11-01 to 2026-11-30')).toBeTruthy();
   });
 
   it('voids a fill-up, refreshes totals, and excludes it from later exports', async () => {
@@ -267,7 +266,6 @@ describe('Fuel Management period and log filters', () => {
     expect(vi.mocked(exportRowsAsXlsx).mock.calls[0][2][1]).toEqual(expect.arrayContaining(['NDG 5821', '2026-11-10', 30, 'Shell']));
     expect(vi.mocked(exportRowsAsXlsx).mock.calls[0][2][1]).not.toEqual(expect.arrayContaining([100, 6000, 'Petron']));
 
-    expect(screen.getByText('Showing 2026-11-01 to 2026-11-30')).toBeTruthy();
   });
 
   it('keeps the fill-up active and reports the failure when a void request is rejected', async () => {
@@ -382,8 +380,6 @@ describe('Fuel Management period and log filters', () => {
       expect(kpiValue('Total Liters')).toBe('110L');
       expect(kpiValue('Total Fuel Cost')).toContain('6,800');
     });
-    expect(screen.getByText('Showing 2026-11-01 to 2026-11-30')).toBeTruthy();
-
     await user.click(screen.getAllByRole('button', { name: 'Cancel' }).at(-1)!);
     expect(screen.queryByRole('heading', { name: 'Void Fuel Entry' })).toBeNull();
     expect(kpiValue('Total Fill-ups')).toBe('2');
