@@ -5,6 +5,7 @@ import { printRowsAsPdf, exportRowsToCsv } from '../../../lib/utils/frontendExpo
 import { exportRowsAsXlsx } from '../../../lib/utils/excelExport';
 import { excludeVoidedFuelFillUps, formatFuelExportDate, summarizeFuelFillUps } from '../fuelReportData';
 import type { FuelReportExportFilters } from '../../../lib/api/fuelService';
+import { tableCellClasses, tableClasses, tableHeadClasses, tableHeaderCellClasses, tableRowClasses } from '../../../components/ui/StandardTable';
 
 interface FuelCostSummaryProps {
   fillUps: FuelFillUp[];
@@ -176,26 +177,26 @@ export default function FuelCostSummary({ fillUps = [], onExport, exportDisabled
 
       </div>
 
-      <div id="fuel-cost-summary-table" className="overflow-auto overscroll-contain rounded-[14px] border border-[var(--color-border)] bg-[var(--color-card-bg)] lg:max-h-[min(40rem,calc(100vh-12rem))]">
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr className="sticky top-0 z-10 border-b border-[var(--color-border)] bg-[var(--color-card-bg)] text-[var(--color-text-secondary)]">
-              <th className="px-4 py-3.5 font-semibold text-xs uppercase tracking-wider">Vehicle</th>
-              <th className="px-4 py-3.5 font-semibold text-xs uppercase tracking-wider">Model</th>
-              <th className="px-4 py-3.5 font-semibold text-xs uppercase tracking-wider text-center">Total Fill-Ups</th>
-              <th className="px-4 py-3.5 font-semibold text-xs uppercase tracking-wider text-center">Total Liters</th>
-              <th className="px-4 py-3.5 font-semibold text-xs uppercase tracking-wider text-center">Avg Price/L</th>
-              <th className="px-4 py-3.5 font-semibold text-xs uppercase tracking-wider text-center">Total Fuel Cost</th>
-              <th className="px-4 py-3.5 font-semibold text-xs uppercase tracking-wider text-center">Valid Cycles</th>
-              <th className="px-4 py-3.5 font-semibold text-xs uppercase tracking-wider text-right">Avg Efficiency</th>
+      <div id="fuel-cost-summary-table" className="overflow-x-auto overscroll-x-contain rounded-xl border border-[#dde4ef] bg-white shadow-sm">
+        <table aria-label="Fuel cost by vehicle" className={tableClasses} style={{ minWidth: '1100px', tableLayout: 'fixed' }}>
+          <thead className={tableHeadClasses}>
+            <tr>
+              <th scope="col" className={tableHeaderCellClasses} style={{ width: '16%' }}>Vehicle</th>
+              <th scope="col" className={tableHeaderCellClasses} style={{ width: '17%' }}>Model</th>
+              <th scope="col" className={`${tableHeaderCellClasses} text-right`} style={{ width: '9%' }}>Fill-ups</th>
+              <th scope="col" className={`${tableHeaderCellClasses} text-right`} style={{ width: '10%' }}>Liters</th>
+              <th scope="col" className={`${tableHeaderCellClasses} text-right`} style={{ width: '11%' }}>Avg price/L</th>
+              <th scope="col" className={`${tableHeaderCellClasses} text-right`} style={{ width: '13%' }}>Fuel cost</th>
+              <th scope="col" className={`${tableHeaderCellClasses} text-right`} style={{ width: '9%' }}>Cycles</th>
+              <th scope="col" className={`${tableHeaderCellClasses} text-right`} style={{ width: '15%' }}>Avg efficiency</th>
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-[var(--color-divider)]">
+          <tbody>
             {paginatedSummaryData.length === 0 ? (
               <tr>
-                <td colSpan={8} className="px-4 py-8 text-center text-sm text-[var(--color-text-secondary)]">
-                  No operational records parsed for this timeline.
+                <td colSpan={8} className={`${tableCellClasses} py-8 text-center text-[#70747c]`}>
+                  No fuel records match this period and filters.
                 </td>
               </tr>
             ) : (
@@ -204,15 +205,15 @@ export default function FuelCostSummary({ fillUps = [], onExport, exportDisabled
                 const calculatedAvgEfficiency = item.averageEfficiency;
 
                 return (
-                  <tr key={item.vehicleId} className="hover:bg-[var(--color-card-bg-hover)] transition-colors">
-                    <td className="px-4 py-3 font-semibold text-[var(--color-text-primary)] font-mono">{item.vehicleName || item.vehicleId}</td>
-                    <td className="px-4 py-3 text-[var(--color-text-secondary)]">{item.model}</td>
-                    <td className="px-4 py-3 text-center text-[var(--color-text-secondary)] font-mono">{item.fillUpsCount}</td>
-                    <td className="px-4 py-3 text-center text-[var(--color-text-secondary)] font-mono">{item.totalLiters.toLocaleString()}L</td>
-                    <td className="px-4 py-3 text-center text-[var(--color-text-secondary)] font-mono">₱{calculatedAvgPrice.toFixed(2)}</td>
-                    <td className="px-4 py-3 text-center text-[var(--color-text-primary)] font-semibold font-mono">₱{item.totalCost.toLocaleString()}</td>
-                    <td className="px-4 py-3 text-center text-[var(--color-text-secondary)] font-mono">{item.efficiencyCount}</td>
-                    <td className={`px-4 py-3 text-right font-semibold font-mono ${calculatedAvgEfficiency != null && calculatedAvgEfficiency >= 8.0 ? 'text-[var(--color-brand-success)]' : 'text-[var(--color-brand-danger)]'}`}>
+                  <tr key={item.vehicleId} className={`${tableRowClasses} even:bg-[#fafbfd]`}>
+                    <td className={`${tableCellClasses} font-semibold font-mono`}>{item.vehicleName || item.vehicleId}</td>
+                    <td className={tableCellClasses}>{item.model}</td>
+                    <td className={`${tableCellClasses} text-right font-mono tabular-nums`}>{item.fillUpsCount}</td>
+                    <td className={`${tableCellClasses} text-right font-mono tabular-nums`}>{item.totalLiters.toLocaleString()} L</td>
+                    <td className={`${tableCellClasses} text-right font-mono tabular-nums`}>₱{calculatedAvgPrice.toFixed(2)}</td>
+                    <td className={`${tableCellClasses} text-right font-semibold font-mono tabular-nums`}>₱{item.totalCost.toLocaleString()}</td>
+                    <td className={`${tableCellClasses} text-right font-mono tabular-nums`}>{item.efficiencyCount}</td>
+                    <td className={`${tableCellClasses} text-right font-semibold font-mono tabular-nums ${calculatedAvgEfficiency != null && calculatedAvgEfficiency >= 8.0 ? 'text-[var(--color-brand-success)]' : 'text-[var(--color-brand-danger)]'}`}>
                       {calculatedAvgEfficiency == null ? 'Insufficient Data' : `${calculatedAvgEfficiency.toFixed(1)} km/L`}
                     </td>
                   </tr>
@@ -221,14 +222,14 @@ export default function FuelCostSummary({ fillUps = [], onExport, exportDisabled
             )}
 
             {summaryData.length > 0 && (
-              <tr className="border-t border-[var(--color-border)] bg-[var(--color-card-bg)]/50 font-semibold">
-                <td colSpan={2} className="px-4 py-4 text-[var(--color-text-primary)]">Fleet Total</td>
-                <td className="px-4 py-4 text-center text-[var(--color-text-primary)] font-mono">{fleetTotals.fillUps}</td>
-                <td className="px-4 py-4 text-center text-[var(--color-text-primary)] font-mono">{fleetTotals.liters.toLocaleString()}L</td>
-                <td className="px-4 py-4 text-center text-[var(--color-text-secondary)] font-mono">₱{fleetTotals.avgPricePerLiter.toFixed(2)}</td>
-                <td className="px-4 py-4 text-center text-[var(--color-text-primary)] font-mono">₱{fleetTotals.totalCost.toLocaleString()}</td>
-                <td className="px-4 py-4 text-center text-[var(--color-text-secondary)] font-mono">{fleetTotals.efficiencyCount}</td>
-                <td className="px-4 py-4 text-right text-[var(--color-brand-primary)] font-mono">{fleetTotals.avgEfficiency === null ? 'Insufficient Data' : `${fleetTotals.avgEfficiency.toFixed(1)} km/L`}</td>
+              <tr className="border-t-2 border-[#c8d2e0] bg-[#eef3fa] font-semibold">
+                <td colSpan={2} className={`${tableCellClasses} font-bold`}>Fleet total</td>
+                <td className={`${tableCellClasses} text-right font-mono tabular-nums`}>{fleetTotals.fillUps}</td>
+                <td className={`${tableCellClasses} text-right font-mono tabular-nums`}>{fleetTotals.liters.toLocaleString()} L</td>
+                <td className={`${tableCellClasses} text-right font-mono tabular-nums`}>₱{fleetTotals.avgPricePerLiter.toFixed(2)}</td>
+                <td className={`${tableCellClasses} text-right font-mono tabular-nums`}>₱{fleetTotals.totalCost.toLocaleString()}</td>
+                <td className={`${tableCellClasses} text-right font-mono tabular-nums`}>{fleetTotals.efficiencyCount}</td>
+                <td className={`${tableCellClasses} text-right font-mono tabular-nums text-[var(--color-brand-primary)]`}>{fleetTotals.avgEfficiency === null ? 'Insufficient data' : `${fleetTotals.avgEfficiency.toFixed(1)} km/L`}</td>
               </tr>
             )}
           </tbody>

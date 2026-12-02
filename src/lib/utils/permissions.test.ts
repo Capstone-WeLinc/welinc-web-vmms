@@ -23,7 +23,7 @@ describe("VMMS navigation permissions", () => {
     const user = { role: "CHIEF_MECHANIC" };
     expect(canSeeVmmsNavigationPath("/work-orders", user)).toBe(true);
     expect(canSeeVmmsNavigationPath("/fuel-management", user)).toBe(true);
-    expect(canSeeVmmsNavigationPath("/maintenance-reports", user)).toBe(false);
+    expect(canSeeVmmsNavigationPath("/reports", user)).toBe(false);
     expect(canSeeVmmsNavigationPath("/maintenance-costing", user)).toBe(false);
   });
 });

@@ -1,0 +1,352 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { Droplet, PhilippinePeso, TrendingUp, Truck } from "lucide-react";
+import { DataTable, DatePeriodFilter, KpiCard } from "../../components/ui";
+import FleetWideFuelReport from "../FuelManagement/components/FleetWideFuelReport";
+import FuelCostSummary from "../FuelManagement/components/FuelCostSummary";
+import {
+  getFuelReport,
+  recordFuelReportExport,
+  type FuelReport,
+  type FuelReportExportFilters,
+  type FuelReportExportView,
+} from "../../lib/api/fuelService";
+import { useAutoRefresh } from "../../lib/hooks/useAutoRefresh";
+import { exportRowsAsXlsx } from "../../lib/utils/excelExport";
+import { exportRowsToCsv, printRowsAsPdf } from "../../lib/utils/frontendExport";
+import {
+  excludeVoidedFuelFillUps,
+  summarizeFuelEfficiency,
+} from "../FuelManagement/fuelReportData";
+import {
+  getManilaDateKey,
+  getManilaReportDateRange,
+  isValidTimeFilter,
+} from "../../lib/utils/reportDateRange";
+import { timeFilterOptions, type TimeFilterValue } from "../../lib/utils/timeFilters";
+import { useAuthStore } from "../../store/authStore";
+import { useDatePeriodDefault } from "../../lib/utils/datePeriodDefaults";
+
+type FuelReportTab = "fleet-wide" | "per-vehicle" | "anomaly-log";
+
+const formatCurrency = (value: number) => new Intl.NumberFormat("en-PH", {
+  style: "currency",
+  currency: "PHP",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+}).format(value);
+
+const fuelAnomalyDropPercent = (efficiency: number, rollingAverage: number) =>
+  rollingAverage > 0
+    ? Math.max(0, ((rollingAverage - efficiency) / rollingAverage) * 100)
+    : 0;
+
+export default function FuelReports() {
+  const currentUser = useAuthStore((state) => state.currentUser);
+  const datePeriodDefault = useDatePeriodDefault(
+    `vmms-date-period:${currentUser?.id ?? currentUser?.email ?? "guest"}:fuel-reports`,
+    timeFilterOptions.map((option) => option.value),
+  );
+  const [timeFilter, setTimeFilter] = useState<TimeFilterValue>(
+    () => (datePeriodDefault.savedDefault?.value as TimeFilterValue | undefined) ?? "all",
+  );
+  const [customDateFrom, setCustomDateFrom] = useState(() => datePeriodDefault.savedDefault?.from ?? "");
+  const [customDateTo, setCustomDateTo] = useState(() => datePeriodDefault.savedDefault?.to ?? "");
+  const [fuelReport, setFuelReport] = useState<FuelReport | null>(null);
+  const [fuelLoading, setFuelLoading] = useState(true);
+  const [fuelError, setFuelError] = useState<string | null>(null);
+  const [fuelRefreshError, setFuelRefreshError] = useState<string | null>(null);
+  const [fuelReportReload, setFuelReportReload] = useState(0);
+  const silentReportReloadRef = useRef(false);
+  const [fuelExportError, setFuelExportError] = useState<string | null>(null);
+  const [fuelExporting, setFuelExporting] = useState(false);
+  const [fuelReportTab, setFuelReportTab] = useState<FuelReportTab>("fleet-wide");
+
+  const selectedDateRange = useMemo(
+    () => getManilaReportDateRange(timeFilter, customDateFrom, customDateTo),
+    [customDateFrom, customDateTo, timeFilter],
+  );
+  const invalidCustomPeriod = !isValidTimeFilter(timeFilter, customDateFrom, customDateTo);
+
+  const refreshReport = useCallback(() => {
+    silentReportReloadRef.current = Boolean(fuelReport);
+    setFuelReportReload((value) => value + 1);
+  }, [fuelReport]);
+  useAutoRefresh(refreshReport, { enabled: !invalidCustomPeriod });
+
+  useEffect(() => {
+    let active = true;
+    const background = silentReportReloadRef.current;
+    silentReportReloadRef.current = false;
+    if (invalidCustomPeriod) {
+      setFuelReport(null);
+      setFuelError("Choose a valid date range to load fuel reports.");
+      setFuelExportError(null);
+      setFuelLoading(false);
+      return () => { active = false; };
+    }
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!background) {
+      setFuelLoading(true);
+      setFuelReport(null);
+      setFuelError(null);
+      setFuelRefreshError(null);
+      setFuelExportError(null);
+    }
+    getFuelReport(selectedDateRange?.from, selectedDateRange?.to)
+      .then((result) => {
+        if (active) {
+          setFuelReport(result);
+          setFuelError(null);
+          setFuelRefreshError(null);
+        }
+      })
+      .catch((error) => {
+        if (active) {
+          const message = error instanceof Error ? error.message : "Unable to load fuel reports.";
+          if (background) setFuelRefreshError(message);
+          else setFuelError(message);
+        }
+      })
+      .finally(() => { if (active) setFuelLoading(false); });
+    return () => { active = false; };
+  }, [fuelReportReload, invalidCustomPeriod, selectedDateRange]);
+
+  const fuelAnomalies = fuelReport?.anomalies ?? [];
+  const filteredFuelFillUps = useMemo(
+    () => excludeVoidedFuelFillUps(fuelReport?.entries ?? []),
+    [fuelReport],
+  );
+  const monthlyFuelSpend = useMemo(() => {
+    const months = new Map<string, { month: string; liters: number; cost: number; fillUps: number }>();
+    for (const entry of filteredFuelFillUps) {
+      const dateKey = getManilaDateKey(entry.date);
+      if (!dateKey) continue;
+      const monthKey = dateKey.slice(0, 7);
+      const month = months.get(monthKey) ?? { month: monthKey, liters: 0, cost: 0, fillUps: 0 };
+      month.liters += entry.liters;
+      month.cost += entry.totalCost;
+      month.fillUps += 1;
+      months.set(monthKey, month);
+    }
+    return [...months.values()].sort((left, right) => left.month.localeCompare(right.month));
+  }, [filteredFuelFillUps]);
+  const monthlyFuelSpendMax = Math.max(1, ...monthlyFuelSpend.map((month) => month.cost));
+  const fuelReportPeriodLabel = timeFilter === "custom"
+    ? `${customDateFrom || "..."} - ${customDateTo || "..."}`
+    : timeFilterOptions.find((option) => option.value === timeFilter)?.label ?? "All Time";
+  const fuelReportSummary = useMemo(() => {
+    const efficiency = summarizeFuelEfficiency(filteredFuelFillUps);
+    return {
+      fillUps: filteredFuelFillUps.length,
+      liters: filteredFuelFillUps.reduce((total, entry) => total + entry.liters, 0),
+      cost: filteredFuelFillUps.reduce((total, entry) => total + entry.totalCost, 0),
+      anomalies: fuelAnomalies.length,
+      openAnomalies: fuelAnomalies.filter((anomaly) => anomaly.status === "OPEN").length,
+      resolvedAnomalies: fuelAnomalies.filter((anomaly) => anomaly.status === "RESOLVED").length,
+      ...efficiency,
+    };
+  }, [filteredFuelFillUps, fuelAnomalies]);
+  const fuelReportUnavailable = fuelLoading || !fuelReport || invalidCustomPeriod;
+
+  const exportFuelReport = useCallback(async (
+    format: "csv" | "excel" | "pdf" | "print",
+    view: FuelReportExportView,
+    filters: FuelReportExportFilters = {},
+  ) => {
+    if (!fuelReport || fuelLoading || fuelError || fuelRefreshError || invalidCustomPeriod || fuelExporting) return false;
+    setFuelExportError(null);
+    setFuelExporting(true);
+    try {
+      await recordFuelReportExport({
+        format,
+        from: selectedDateRange?.from ?? fuelReport.reportPeriod.from ?? undefined,
+        to: selectedDateRange?.to ?? fuelReport.reportPeriod.to ?? undefined,
+        view,
+        filters: { periodPreset: timeFilter.toUpperCase(), ...filters },
+      });
+      return true;
+    } catch (error) {
+      setFuelExportError(error instanceof Error ? error.message : "Unable to authorize the fuel report export.");
+      return false;
+    } finally {
+      setFuelExporting(false);
+    }
+  }, [fuelError, fuelExporting, fuelLoading, fuelRefreshError, fuelReport, invalidCustomPeriod, selectedDateRange, timeFilter]);
+
+  const anomalyExportHeaders = ["Vehicle", "Fill-up Date", "Station", "Detected At", "Efficiency km/L", "Rolling Average km/L", "Drop from Average %", "Severity", "Status", "Note"];
+  const anomalyExportRows = fuelAnomalies.map((item) => [
+    item.vehicle.plateNumber,
+    item.fillUp.entryDate ?? item.fillUp.date ?? "Unavailable",
+    item.fillUp.station.name,
+    new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" }).format(new Date(item.createdAt)),
+    item.efficiency,
+    item.rollingAverage,
+    fuelAnomalyDropPercent(item.efficiency, item.rollingAverage).toFixed(1),
+    item.severity,
+    item.status,
+    item.note ?? "No note",
+  ]);
+
+  return (
+    <div className="space-y-6 pt-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-3">
+        <p className="text-sm text-[var(--color-text-secondary)]">Fuel report period: <span className="font-semibold text-[var(--color-text-primary)]">{fuelReportPeriodLabel}</span></p>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <DatePeriodFilter
+            label="Report period"
+            value={timeFilter}
+            onChange={(value: string) => {
+              const next = value as TimeFilterValue;
+              setTimeFilter(next);
+              if (next !== "custom") datePeriodDefault.saveDefault({ value: next });
+              else if (customDateFrom && customDateTo && customDateFrom <= customDateTo) {
+                datePeriodDefault.saveDefault({ value: next, from: customDateFrom, to: customDateTo });
+              }
+            }}
+            options={timeFilterOptions}
+            customRange={{
+              from: customDateFrom,
+              to: customDateTo,
+              fromLabel: "Fuel report custom date from",
+              toLabel: "Fuel report custom date to",
+              onFromChange: (value) => {
+                setCustomDateFrom(value);
+                if (timeFilter === "custom" && value && customDateTo && value <= customDateTo) {
+                  datePeriodDefault.saveDefault({ value: timeFilter, from: value, to: customDateTo });
+                }
+              },
+              onToChange: (value) => {
+                setCustomDateTo(value);
+                if (timeFilter === "custom" && customDateFrom && value && customDateFrom <= value) {
+                  datePeriodDefault.saveDefault({ value: timeFilter, from: customDateFrom, to: value });
+                }
+              },
+            }}
+          />
+        </div>
+      </div>
+
+      {invalidCustomPeriod && (
+        <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          Choose a valid custom date range. Both dates are required, and the start must not be after the end.
+        </p>
+      )}
+      {fuelLoading && <p role="status" className="rounded-lg border border-[var(--color-border)] p-4 text-sm text-[var(--color-text-secondary)]">Loading fuel reports for {fuelReportPeriodLabel}…</p>}
+      {fuelError && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-700">
+          <span>{fuelError}</span>
+          <button type="button" onClick={refreshReport} disabled={fuelLoading} className="rounded-md border border-red-300 px-3 py-1.5 font-semibold disabled:opacity-50">Retry</button>
+        </div>
+      )}
+      {fuelRefreshError && fuelReport && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+          <span>Could not refresh the fuel report. The last loaded report is still shown. {fuelRefreshError}</span>
+          <button type="button" onClick={refreshReport} className="rounded-md border border-amber-400 px-3 py-1.5 font-semibold">Retry</button>
+        </div>
+      )}
+      {fuelExporting && <p role="status" className="text-sm text-[var(--color-text-secondary)]">Authorizing fuel report export…</p>}
+      {fuelExportError && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-700">{fuelExportError}</p>}
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
+        <KpiCard size="comfortable" label="Fill-ups" value={fuelLoading && !fuelReport ? "Loading…" : fuelError && !fuelReport ? "Unavailable" : fuelReportSummary.fillUps} icon={<Droplet size={20} />} color="#2563eb" hint={fuelReportPeriodLabel} />
+        <KpiCard size="comfortable" label="Fuel volume" value={fuelLoading && !fuelReport ? "Loading…" : fuelError && !fuelReport ? "Unavailable" : `${fuelReportSummary.liters.toLocaleString()} L`} icon={<Truck size={20} />} color="#059669" hint="Selected report period" />
+        <KpiCard size="comfortable" label="Fuel cost" value={fuelLoading && !fuelReport ? "Loading…" : fuelError && !fuelReport ? "Unavailable" : formatCurrency(fuelReportSummary.cost)} icon={<PhilippinePeso size={20} />} color="#d97706" hint="Selected report period" />
+        <KpiCard size="comfortable" label="Average efficiency" value={fuelLoading && !fuelReport ? "Loading…" : fuelError && !fuelReport ? "Unavailable" : fuelReportSummary.averageEfficiency === null ? "Insufficient data" : `${fuelReportSummary.averageEfficiency.toFixed(1)} km/L`} icon={<TrendingUp size={20} />} color="#10b981" hint={`${fuelReportSummary.validCycleCount} full-tank cycles`} />
+        <KpiCard size="comfortable" label="Anomalies" value={fuelLoading && !fuelReport ? "Loading…" : fuelError && !fuelReport ? "Unavailable" : fuelReportSummary.anomalies} icon={<Droplet size={20} />} color="#b45309" hint={`${fuelReportSummary.openAnomalies} open · ${fuelReportSummary.resolvedAnomalies} resolved`} />
+      </div>
+
+      {!fuelLoading && !fuelError && monthlyFuelSpend.length > 0 && (
+        <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5" aria-labelledby="fuel-monthly-spend-title">
+          <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 id="fuel-monthly-spend-title" className="text-base font-bold text-[var(--color-text-primary)]">Monthly fuel spend</h2>
+              <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Compare spend and volume for the selected report period.</p>
+            </div>
+            <span className="text-xs text-[var(--color-text-secondary)]">Highest month: {formatCurrency(monthlyFuelSpendMax)}</span>
+          </div>
+          <div className="space-y-3" role="list" aria-label="Monthly fuel spending">
+            {monthlyFuelSpend.map((month) => (
+              <div key={month.month} role="listitem" className="grid grid-cols-[5.5rem_minmax(0,1fr)_auto] items-center gap-3 text-sm">
+                <span className="font-medium text-[var(--color-text-secondary)]">
+                  {new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", month: "short", year: "numeric" }).format(new Date(`${month.month}-01T00:00:00.000Z`))}
+                </span>
+                <div className="h-3 overflow-hidden rounded-full bg-[var(--color-card-bg-hover)]" aria-label={`${formatCurrency(month.cost)}, ${month.fillUps} fill-ups, ${Math.round(month.liters).toLocaleString()} liters`}>
+                  <div className="h-full rounded-full bg-[var(--color-brand-primary)]" style={{ width: `${Math.max(2, (month.cost / monthlyFuelSpendMax) * 100)}%` }} />
+                </div>
+                <span className="min-w-28 text-right font-semibold tabular-nums text-[var(--color-text-primary)]">{formatCurrency(month.cost)}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+      {fuelReport && !fuelReport.entries.length && !fuelReport.anomalies.length && <p role="status" className="rounded-lg border border-[var(--color-border)] p-4 text-sm text-[var(--color-text-secondary)]">No fuel entries or anomalies were found for {fuelReportPeriodLabel}.</p>}
+
+      <section className="space-y-6" aria-label="Fuel report details">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm text-[var(--color-text-secondary)]">Fuel cost and anomaly reporting for the selected period: {fuelReportPeriodLabel}.</p>
+          <div className="flex flex-wrap gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] p-1" role="group" aria-label="Fuel reports">
+            {([
+              ["fleet-wide", "Fleet-wide cost"],
+              ["per-vehicle", "Per-vehicle summary"],
+              ["anomaly-log", "Anomaly logs"],
+            ] as const).map(([tab, label]) => (
+              <button key={tab} type="button" aria-pressed={fuelReportTab === tab} onClick={() => setFuelReportTab(tab)} className={`${fuelReportTab === tab ? "bg-[var(--color-brand-primary)] text-white" : "text-[var(--color-text-secondary)]"} whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium`}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="min-h-[15.625rem] pt-2">
+          {fuelReportTab === "fleet-wide" && (
+            <div className="space-y-3">
+              <h3 className="text-base font-bold text-[var(--color-text-primary)]">Fleet-wide fuel costs</h3>
+              <FleetWideFuelReport fillUps={filteredFuelFillUps} exportDisabled={fuelReportUnavailable || fuelExporting} onExport={(format, filters) => exportFuelReport(format, "FLEET_WIDE", filters)} />
+            </div>
+          )}
+          {fuelReportTab === "per-vehicle" && (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-base font-bold text-[var(--color-text-primary)]">Fuel cost by vehicle</h3>
+                <div className="rounded bg-[var(--color-card-bg-hover)] px-2 py-0.5 font-mono text-xs text-[var(--color-text-secondary)]">{fuelReportPeriodLabel}</div>
+              </div>
+              <FuelCostSummary fillUps={filteredFuelFillUps} exportDisabled={fuelReportUnavailable || fuelExporting} onExport={(format, filters) => exportFuelReport(format, "PER_VEHICLE", filters)} />
+            </div>
+          )}
+          {fuelReportTab === "anomaly-log" && (
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h3 className="text-base font-bold text-[var(--color-text-primary)]">Fuel anomaly log</h3>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" disabled={fuelReportUnavailable || fuelExporting || fuelAnomalies.length === 0} onClick={async () => { if (await exportFuelReport("csv", "ANOMALY_LOG")) exportRowsToCsv("fuel-anomalies.csv", anomalyExportHeaders, anomalyExportRows); }} className="rounded-md border px-3 py-2 text-sm disabled:opacity-50">Export CSV</button>
+                  <button type="button" disabled={fuelReportUnavailable || fuelExporting || fuelAnomalies.length === 0} onClick={async () => { if (await exportFuelReport("excel", "ANOMALY_LOG")) exportRowsAsXlsx(`fuel-anomalies-${getManilaDateKey(new Date())}.xlsx`, "Fuel Anomalies", [anomalyExportHeaders, ...anomalyExportRows]); }} className="rounded-md border px-3 py-2 text-sm disabled:opacity-50">Export Excel</button>
+                  <button type="button" disabled={fuelReportUnavailable || fuelExporting || fuelAnomalies.length === 0} onClick={() => { printRowsAsPdf("Fuel Anomaly Log", anomalyExportHeaders, anomalyExportRows, undefined, () => exportFuelReport("pdf", "ANOMALY_LOG")); }} className="rounded-md border px-3 py-2 text-sm disabled:opacity-50">Export PDF</button>
+                </div>
+              </div>
+              <DataTable
+                data={fuelAnomalies}
+                getRowKey={(item) => item.id}
+                minWidth="1300px"
+                emptyMessage={fuelReportUnavailable ? "Fuel anomaly data is unavailable for this period." : "No anomaly history for this period."}
+                columns={[
+                  { key: "vehicle", header: "Vehicle", width: "9%", render: (item) => <span className="font-semibold">{item.vehicle.plateNumber}</span> },
+                  { key: "fill-up", header: "Fill-up date", width: "9%", render: (item) => item.fillUp.entryDate ?? item.fillUp.date ?? "Unavailable" },
+                  { key: "station", header: "Station", width: "11%", render: (item) => item.fillUp.station.name },
+                  { key: "detected", header: "Detected at", width: "12%", render: (item) => <><span className="block">{getManilaDateKey(item.createdAt) ?? "Unavailable"}</span><span className="text-xs text-[var(--color-text-secondary)]">{new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", hour: "2-digit", minute: "2-digit" }).format(new Date(item.createdAt))}</span></> },
+                  { key: "efficiency", header: "Fuel km/L", align: "right", width: "7%", render: (item) => <span className="tabular-nums">{item.efficiency.toFixed(1)}</span> },
+                  { key: "baseline", header: "Rolling average", align: "right", width: "9%", render: (item) => <span className="tabular-nums">{item.rollingAverage.toFixed(1)}</span> },
+                  { key: "drop", header: "Drop", align: "right", width: "7%", render: (item) => <span className="font-semibold tabular-nums text-amber-800">{fuelAnomalyDropPercent(item.efficiency, item.rollingAverage).toFixed(1)}%</span> },
+                  { key: "severity", header: "Severity", width: "8%", render: (item) => item.severity },
+                  { key: "status", header: "Status", width: "8%", render: (item) => <span className={`inline-flex rounded-full px-2 py-1 text-xs font-semibold ${item.status === "OPEN" ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-800"}`}>{item.status}</span> },
+                  { key: "note", header: "Note", width: "12%", render: (item) => <span className="line-clamp-2">{item.note || "No note"}</span> },
+                  { key: "actions", header: "Action", width: "8%", render: () => <Link to="/fuel-management?view=anomaly-detection" className="font-semibold text-[var(--color-brand-primary)] underline-offset-2 hover:underline">Review</Link> },
+                ]}
+              />
+            </div>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}

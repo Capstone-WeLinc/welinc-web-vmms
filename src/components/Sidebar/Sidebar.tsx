@@ -79,7 +79,7 @@ const navGroups: NavGroup[] = [
       { label: "Work Orders", icon: Wrench, path: "/work-orders" },
       { label: "Checklists", icon: ClipboardCheck, path: "/checklist-templates" },
       { label: "Service Logs", icon: ClipboardList, path: "/maintenance-logs" },
-      { label: "Reports", icon: FileBarChart2, path: "/maintenance-reports" },
+      { label: "Reports", icon: FileBarChart2, path: "/reports" },
     ],
   },
   {
@@ -116,9 +116,17 @@ const roleLabels: Record<UserRecord["role"], string> = {
 const linkClasses = (collapsed: boolean) =>
   `flex h-10 w-full items-center rounded-md text-sm font-medium tracking-tight outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-white/70 ${collapsed ? "justify-center px-0" : "justify-start gap-3 px-2.5"}`;
 
-function WeLincMark({ size = "size-9" }: { size?: string }) {
+function VmmsTitleMark() {
   return (
-    <span aria-hidden="true" className={`flex ${size} shrink-0 items-center justify-center rounded-lg bg-[#252a54]`}>
+    <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#f4c400] font-bold text-[#0f1445]">
+      W
+    </span>
+  );
+}
+
+function WeLincFooterMark() {
+  return (
+    <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#252a54]">
       <svg viewBox="0 0 24 20" width="20" height="17" fill="none">
         <path d="M3 17 9 3M9 17l6-14M15 17l6-14" stroke="#f4c400" strokeWidth="3.5" strokeLinecap="square" />
       </svg>
@@ -136,7 +144,7 @@ function SidebarIdentity({ user, collapsed }: { user?: UserRecord | null; collap
       title={collapsed ? `VMMS · ${role}` : undefined}
       className={`flex w-full items-center gap-2.5 px-1 py-1.5 text-white ${collapsed ? "justify-center px-0" : ""}`}
     >
-      <WeLincMark />
+      <VmmsTitleMark />
       {!collapsed && (
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-sm font-bold leading-5">VMMS</span>
@@ -284,7 +292,7 @@ function SidebarFooter({
     <div className={`relative flex min-h-16 w-full shrink-0 items-center border-t border-white/[0.12] bg-black/15 px-3 py-2.5 ${collapsed ? "justify-center px-2" : ""}`}>
       {!collapsed && (
         <span className="flex min-w-0 flex-1 items-center gap-3 pr-12">
-          <WeLincMark />
+          <WeLincFooterMark />
           <span className="truncate text-sm font-semibold text-white">WeLinc Logistics</span>
         </span>
       )}

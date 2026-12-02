@@ -8,6 +8,7 @@ interface KpiCardProps {
   color?: string;
   iconBackgroundColor?: string;
   onClick?: () => void;
+  size?: 'default' | 'comfortable';
 }
 
 export default function KpiCard({
@@ -18,33 +19,35 @@ export default function KpiCard({
   color = "#1a1f6e",
   iconBackgroundColor = `${color}16`,
   onClick,
+  size = 'default',
 }: KpiCardProps) {
+  const comfortable = size === 'comfortable';
   const contents = (
     <>
-      <div className="flex min-h-10 items-center gap-3">
+      <div className={`flex ${comfortable ? 'min-h-10' : 'min-h-8'} items-start justify-between gap-3`}>
+        <div className={`min-w-0 flex-1 break-normal font-bold uppercase tracking-wide text-[var(--color-text-secondary)] ${comfortable ? 'min-h-10 text-sm leading-5' : 'min-h-8 text-xs leading-4'}`}>
+          {label}
+        </div>
         <div
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
+          className={`flex shrink-0 items-center justify-center rounded-lg ${comfortable ? 'h-10 w-10' : 'h-9 w-9'}`}
           style={{ color, backgroundColor: iconBackgroundColor }}
           aria-hidden="true"
         >
           {icon}
         </div>
-        <div className="min-w-0 break-words text-2xl font-bold leading-none text-[var(--color-text-primary)]">
-          {value}
-        </div>
       </div>
-      <div className="mt-3 text-xs font-bold uppercase tracking-wide text-[var(--color-text-secondary)]">
-        {label}
+      <div className={`mt-1 min-h-8 break-words font-bold leading-7 tabular-nums text-[var(--color-text-primary)] ${comfortable ? 'text-2xl sm:text-[1.7rem]' : 'text-xl sm:text-2xl'}`}>
+        {value}
       </div>
       {hint ? (
-        <div className="mt-2 text-xs text-[var(--color-text-secondary)]">{hint}</div>
+        <div className={`mt-auto min-h-8 pt-1 text-[var(--color-text-secondary)] ${comfortable ? 'text-sm leading-5' : 'text-xs leading-4'}`}>{hint}</div>
       ) : (
-        <div className="mt-2 min-h-[1rem]" aria-hidden="true" />
+        <div className="mt-auto min-h-8 pt-1" aria-hidden="true" />
       )}
     </>
   );
   const cardClassName =
-    "flex h-full w-full flex-col rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5 text-left";
+    `flex h-full w-full flex-col rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] text-left ${comfortable ? 'min-h-[156px] p-5 sm:p-6' : 'min-h-[140px] p-4 sm:p-5'}`;
 
   if (onClick) {
     return (

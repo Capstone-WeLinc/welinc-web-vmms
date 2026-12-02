@@ -217,7 +217,7 @@ describe("Navbar notifications inbox", () => {
 
     await user.click(await screen.findByRole("button", { name: "Notifications, 2 unread" }));
     await user.click(await screen.findByRole("button", { name: /Daily fleet report/ }));
-    expect(navigateMock).toHaveBeenCalledWith("/maintenance-reports");
+    expect(navigateMock).toHaveBeenCalledWith("/reports");
     navigateMock.mockClear();
 
     await user.click(screen.getByRole("button", { name: /Notifications/ }));

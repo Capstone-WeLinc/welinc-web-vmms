@@ -85,7 +85,7 @@ const routeMeta: Record<string, { group: string; label: string }> = {
   "/work-orders": { group: "Operations", label: "Work Orders" },
   "/checklist-templates": { group: "Operations", label: "Checklists" },
   "/maintenance-logs": { group: "Operations", label: "Service Logs" },
-  "/maintenance-reports": { group: "Operations", label: "Reports" },
+  "/reports": { group: "Operations", label: "Reports" },
   "/fuel-management": { group: "Finance", label: "Fuel Management" },
   "/maintenance-costing": { group: "Finance", label: "Maintenance Costing" },
   "/audit-logs": { group: "Administration", label: "Audit Logs" },
@@ -319,7 +319,7 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
     } else if (target.type === "REPORTS") {
       setIsNotificationsOpen(false);
       setActionToast("Opening Maintenance Reports.");
-      navigate("/maintenance-reports");
+      navigate("/reports");
     }
   };
 

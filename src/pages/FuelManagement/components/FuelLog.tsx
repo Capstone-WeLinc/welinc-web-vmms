@@ -96,12 +96,11 @@ interface FuelLogProps {
   onImportComplete?: () => Promise<void>;
   onExport?: (format: 'csv' | 'excel' | 'pdf' | 'print', filters: FuelReportExportFilters) => Promise<boolean>;
   exportDisabled?: boolean;
-  onFilteredFillUpsChange?: (fillUps: FuelFillUp[]) => void;
   initialSearch?: string;
   targetFuelEntryId?: string;
 }
 
-export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onLogFillUp, stations = [], vehicles = [], onImportComplete, onExport, exportDisabled = false, onFilteredFillUpsChange, initialSearch = '', targetFuelEntryId }: FuelLogProps) {
+export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onLogFillUp, stations = [], vehicles = [], onImportComplete, onExport, exportDisabled = false, initialSearch = '', targetFuelEntryId }: FuelLogProps) {
   const [search, setSearch] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [vehicleFilter, setVehicleFilter] = useState('All');
@@ -136,9 +135,6 @@ export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onL
   }, [fillUps, search, vehicleFilter, dateFilter, stationFilter]);
   const selectableFillUps = useMemo(() => filteredFillUps.filter((fillUp) => !fillUp.isVoided), [filteredFillUps]);
 
-  useEffect(() => {
-    onFilteredFillUpsChange?.(filteredFillUps);
-  }, [filteredFillUps, onFilteredFillUpsChange]);
 
   useEffect(() => {
     const selectableIds = new Set(selectableFillUps.map((fillUp) => fillUp.id));
