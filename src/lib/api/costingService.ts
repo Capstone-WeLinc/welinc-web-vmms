@@ -36,13 +36,33 @@ export type MaintenanceCostingDashboard = {
   trucks: MaintenanceCostTruck[];
 };
 
+const MAINTENANCE_COSTING_TIMEOUT_MS = 30_000;
+
+function fetchMaintenanceCostingDashboard(path: string) {
+  const controller = new AbortController();
+  let timeoutId: number | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timeoutId = window.setTimeout(() => {
+      reject(new Error('Maintenance costing did not respond within 30 seconds. Retry to load the report.'));
+      controller.abort();
+    }, MAINTENANCE_COSTING_TIMEOUT_MS);
+  });
+
+  return Promise.race([
+    fetchJSON<MaintenanceCostingDashboard>(path, { signal: controller.signal }),
+    timeout,
+  ]).finally(() => {
+    if (timeoutId !== undefined) window.clearTimeout(timeoutId);
+  });
+}
+
 export async function getMaintenanceCostingDashboard(from: string, to: string) {
   const query = new URLSearchParams({ from, to });
-  return fetchJSON<MaintenanceCostingDashboard>(`/maintenance-costing?${query.toString()}`);
+  return fetchMaintenanceCostingDashboard(`/maintenance-costing?${query.toString()}`);
 }
 
 export async function getAllMaintenanceCostingDashboard() {
-  return fetchJSON<MaintenanceCostingDashboard>('/maintenance-costing?all=true');
+  return fetchMaintenanceCostingDashboard('/maintenance-costing?all=true');
 }
 
 export async function updateMaintenanceCostThreshold(threshold: number) {

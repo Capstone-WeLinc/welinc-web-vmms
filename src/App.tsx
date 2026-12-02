@@ -118,7 +118,8 @@ export default function App() {
               <Route path="/inspection-checklists" element={<Navigate to="/checklist-templates" replace />} />
               <Route path="/profile" element={<Profile />} />
               <Route path="/ai-analytics" element={<AIAnalyticsPage />} />
-              <Route path="/maintenance-reports" element={<MaintenanceReports />} />
+              <Route path="/reports" element={<MaintenanceReports />} />
+              <Route path="/maintenance-reports" element={<Navigate to="/reports" replace />} />
               <Route path="/maintenance-costing" element={<MaintenanceCosting />} />
               <Route path="/fuel-management" element={<FuelManagement />} />
               <Route path="/vehicles" element={<Vehicles />} />

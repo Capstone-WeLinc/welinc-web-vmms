@@ -80,6 +80,8 @@ export type FuelAnomalyRecord = {
   vehicle: { plateNumber: string; model: string };
   efficiency: number;
   rollingAverage: number;
+  thresholdPercent?: number | null;
+  baselineSamples?: number | null;
   status: string;
   severity: string;
   note: string | null;
@@ -223,7 +225,12 @@ export const createFuelEntry = (input: FuelFillUpInput, receipt?: File) => {
 };
 export const getFuelReceiptAttachment = (fillUpId: string) => apiRequest<Blob>(`/fuel/${fillUpId}/receipt`);
 export const voidFuelEntry = (id: string, reason: string) => fetchJSON<FuelFillUp>(`/fuel/${id}/void`, { method: 'POST', body: { reason } as unknown as BodyInit });
-export const getFuelAnomalies = () => fetchJSON<FuelAnomalyRecord[]>('/fuel/anomalies');
+export const getFuelAnomalies = (from?: string, to?: string) => {
+  const query = new URLSearchParams();
+  if (from) query.set('from', from);
+  if (to) query.set('to', to);
+  return fetchJSON<FuelAnomalyRecord[]>(`/fuel/anomalies${query.size ? `?${query}` : ''}`);
+};
 export const referFuelAnomalyForRepair = (id: string) =>
   fetchJSON<{ id: string; created: boolean }>(
     `/fuel/anomalies/${encodeURIComponent(id)}/repair-referrals`,
@@ -235,7 +242,14 @@ export const uploadFuelAnomalyAttachment = (id: string, file: File) => { const f
 export const getFuelAnomalyAttachment = (id: string, attachmentId: string) => apiRequest<Blob>(`/fuel/anomalies/${id}/attachments/${attachmentId}`);
 export const getFuelReport = (from?: string, to?: string) => {
   const query = new URLSearchParams(); if (from) query.set('from', from); if (to) query.set('to', to);
-  return fetchJSON<FuelReport>(`/fuel/report${query.size ? `?${query}` : ''}`);
+  return fetchJSON<FuelReport>(`/fuel/report${query.size ? `?${query}` : ''}`, {
+    signal: AbortSignal.timeout(30_000),
+  }).catch((error: unknown) => {
+    if (error instanceof DOMException && error.name === 'TimeoutError') {
+      throw new Error('Fuel reports did not respond within 30 seconds. Retry to load the report.');
+    }
+    throw error;
+  });
 };
 export const recordFuelReportExport = (input: FuelReportExportRequest) =>
   fetchJSON<void>('/fuel/report/export', {

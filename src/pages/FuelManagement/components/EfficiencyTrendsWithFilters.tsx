@@ -1,281 +1,204 @@
-import { useState } from 'react';
-import type { VehicleEfficiency } from '../types';
-import { Search, Filter, X } from 'lucide-react';
-
-interface InputFieldProps extends React.InputHTMLAttributes<HTMLInputElement> {
-  label: string;
-  id: string;
-  className?: string;
-  onClear?: () => void;
-}
-
-function InputField({ label, id, className, onClear, value, onChange, ...props }: InputFieldProps) {
-  const hasValue = value !== undefined && String(value).length > 0;
-  const clearable = hasValue && Boolean(onClear || onChange);
-
-  const handleClear = () => {
-    if (onClear) {
-      onClear();
-      return;
-    }
-    if (onChange) {
-      (onChange as (event: { target: { value: string }; currentTarget: { value: string } }) => void)({
-        target: { value: '' },
-        currentTarget: { value: '' },
-      });
-    }
-  };
-
-  return (
-    <div className="flex flex-col gap-1 w-full">
-      {label && (
-        <label htmlFor={id} className="text-xs font-medium text-[var(--color-text-secondary)] uppercase tracking-wider">
-          {label}
-        </label>
-      )}
-      <div className="relative w-full">
-        <input
-          id={id}
-          value={value}
-          onChange={onChange}
-          className={`${className ?? ''} w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 ${clearable ? 'pr-9' : 'pr-3'} py-2 text-sm text-[var(--color-text-primary)]`}
-          {...props}
-        />
-        {clearable ? (
-          <button
-            type="button"
-            aria-label="Clear field"
-            title="Clear"
-            onClick={handleClear}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-[var(--color-text-secondary)] transition hover:bg-[var(--color-page-bg)] hover:text-[var(--color-text-primary)]"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        ) : null}
-      </div>
-    </div>
-  );
-}
-
-interface SelectOption {
-  value: string;
-  label: string;
-}
-
-interface SelectFieldProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
-  label: string;
-  id: string;
-  options: SelectOption[];
-  className?: string;
-}
-
-function SelectField({ label, id, options, className, ...props }: SelectFieldProps) {
-  return (
-    <div className="flex flex-col gap-1 w-full">
-      {label && (
-        <label htmlFor={id} className="text-xs font-medium text-[var(--color-text-secondary)] uppercase tracking-wider">
-          {label}
-        </label>
-      )}
-      <select
-        id={id}
-        className={`${className ?? ''} w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] appearance-none cursor-pointer`}
-        {...props}
-      >
-        {options.map((opt) => (
-          <option key={opt.value} value={opt.value} className="bg-[var(--color-input-bg)] text-[var(--color-text-primary)]">
-            {opt.label}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
-}
+import { useMemo, useState } from 'react';
+import { Pagination } from '../../../components/ui/Pagination';
+import { Search } from 'lucide-react';
+import type { FuelFillUp, VehicleEfficiency } from '../types';
+import { summarizeFuelEfficiency } from '../fuelReportData';
 
 interface EfficiencyTrendsWithFiltersProps {
   vehicles: VehicleEfficiency[];
+  fillUps: FuelFillUp[];
   fleetAvg: number | null;
+  periodLabel: string;
 }
 
-export default function EfficiencyTrendsWithFilters({
-  vehicles,
-  fleetAvg
-}: EfficiencyTrendsWithFiltersProps) {
-  const [search, setSearch] = useState('');
-  const [trendFilter, setTrendFilter] = useState('All');
-  const [showFilters, setShowFilters] = useState(false);
+type EfficiencyBucket = {
+  key: string;
+  label: string;
+  efficiency: number | null;
+  cycles: number;
+};
 
-  const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 5;
+const dateFromKey = (key: string) => {
+  const [year, month, day] = key.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day));
+};
 
-  const handleSearchChange = (value: string) => {
-    setSearch(value);
-    setCurrentPage(1);
+function buildEfficiencyBuckets(fillUps: FuelFillUp[]): EfficiencyBucket[] {
+  const entries = fillUps.filter((entry) => /^\d{4}-\d{2}-\d{2}$/.test(entry.date));
+  if (!entries.length) return [];
+  const dates = entries.map((entry) => dateFromKey(entry.date)).sort((a, b) => a.getTime() - b.getTime());
+  const first = dates[0];
+  const last = dates[dates.length - 1];
+  const spanDays = Math.max(1, Math.ceil((last.getTime() - first.getTime()) / 86400000) + 1);
+  const mode: 'week' | 'month' | 'quarter' | 'year' = spanDays <= 90 ? 'week' : spanDays <= 370 ? 'month' : spanDays <= 1100 ? 'quarter' : 'year';
+  const toKey = (date: Date) => {
+    const year = date.getUTCFullYear();
+    const month = date.getUTCMonth();
+    if (mode === 'year') return `${year}`;
+    if (mode === 'quarter') return `${year}-Q${Math.floor(month / 3) + 1}`;
+    if (mode === 'month') return `${year}-${String(month + 1).padStart(2, '0')}`;
+    const monday = new Date(date);
+    monday.setUTCDate(monday.getUTCDate() - ((monday.getUTCDay() + 6) % 7));
+    return monday.toISOString().slice(0, 10);
   };
-
-  const handleTrendFilterChange = (value: string) => {
-    setTrendFilter(value);
-    setCurrentPage(1);
-  };
-
-  const filtered = vehicles.filter(v => {
-    const matchesSearch =
-      v.vehicleName.toLowerCase().includes(search.toLowerCase()) ||
-      v.vehicleId.toLowerCase().includes(search.toLowerCase()) ||
-      v.model.toLowerCase().includes(search.toLowerCase());
-
-    const matchesTrend =
-      trendFilter === 'All' ||
-      (trendFilter === 'above' && v.avgEfficiency !== null && fleetAvg !== null && v.avgEfficiency >= fleetAvg) ||
-      (trendFilter === 'below' && v.avgEfficiency !== null && fleetAvg !== null && v.avgEfficiency < fleetAvg);
-
-    return matchesSearch && matchesTrend;
+  const keys: string[] = [];
+  const cursor = new Date(first);
+  while (cursor <= last) {
+    const key = toKey(cursor);
+    if (keys[keys.length - 1] !== key) keys.push(key);
+    if (mode === 'week') cursor.setUTCDate(cursor.getUTCDate() + 7);
+    else if (mode === 'month') cursor.setUTCMonth(cursor.getUTCMonth() + 1, 1);
+    else if (mode === 'quarter') cursor.setUTCMonth(cursor.getUTCMonth() + 3, 1);
+    else cursor.setUTCFullYear(cursor.getUTCFullYear() + 1, 0, 1);
+  }
+  const byBucket = new Map<string, FuelFillUp[]>();
+  for (const entry of entries) {
+    const key = toKey(dateFromKey(entry.date));
+    byBucket.set(key, [...(byBucket.get(key) ?? []), entry]);
+  }
+  return keys.map((key): EfficiencyBucket => {
+    const rows = byBucket.get(key) ?? [];
+    const summary = summarizeFuelEfficiency(rows);
+    let label = key;
+    if (mode === 'week') {
+      const start = dateFromKey(key);
+      const end = new Date(start);
+      end.setUTCDate(end.getUTCDate() + 6);
+      label = `${start.toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' })}–${end.toLocaleDateString('en', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`;
+    } else if (mode === 'month') {
+      const [year, month] = key.split('-').map(Number);
+      label = new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString('en', { month: 'short', year: '2-digit', timeZone: 'UTC' });
+    } else if (mode === 'quarter') {
+      label = key.replace('-Q', ' Q');
+    }
+    return { key, label, efficiency: summary.averageEfficiency, cycles: summary.validCycleCount };
   });
+}
 
-  const totalPages = Math.ceil(filtered.length / itemsPerPage);
-  const startIndex = (currentPage - 1) * itemsPerPage;
-  const visibleVehicles = filtered.slice(startIndex, startIndex + itemsPerPage);
-
-  const maxEfficiency = Math.max(1, ...filtered.map(v => v.avgEfficiency ?? 0), fleetAvg ?? 0) * 1.1;
-
-  const trendOptions = [
-    { value: 'All', label: 'All Vehicles' },
-    { value: 'above', label: 'Above Average' },
-    { value: 'below', label: 'Below Average' }
-  ];
+export default function EfficiencyTrendsWithFilters({ vehicles, fillUps, fleetAvg, periodLabel }: EfficiencyTrendsWithFiltersProps) {
+  const [search, setSearch] = useState('');
+  const [trendFilter, setTrendFilter] = useState<'all' | 'above' | 'below'>('all');
+  const [bucketPage, setBucketPage] = useState(1);
+  const [bucketPageSize, setBucketPageSize] = useState(12);
+  const [vehiclePage, setVehiclePage] = useState(1);
+  const [vehiclePageSize, setVehiclePageSize] = useState(10);
+  const buckets = useMemo(() => buildEfficiencyBuckets(fillUps), [fillUps]);
+  const filteredVehicles = useMemo(() => vehicles.filter((vehicle) => {
+    const searchText = search.trim().toLowerCase();
+    const matchesSearch = !searchText || [vehicle.vehicleName, vehicle.vehicleId, vehicle.model]
+      .some((value) => value.toLowerCase().includes(searchText));
+    const matchesTrend = trendFilter === 'all' || (vehicle.avgEfficiency !== null && fleetAvg !== null &&
+      (trendFilter === 'above' ? vehicle.avgEfficiency >= fleetAvg : vehicle.avgEfficiency < fleetAvg));
+    return matchesSearch && matchesTrend;
+  }), [vehicles, search, trendFilter, fleetAvg]);
+  const maxEfficiency = Math.max(1, ...buckets.map((bucket) => bucket.efficiency ?? 0), fleetAvg ?? 0);
+  const bucketTotalPages = Math.max(1, Math.ceil(buckets.length / bucketPageSize));
+  const currentBucketPage = Math.min(bucketPage, bucketTotalPages);
+  const visibleBuckets = buckets.slice((currentBucketPage - 1) * bucketPageSize, currentBucketPage * bucketPageSize);
+  const vehicleTotalPages = Math.max(1, Math.ceil(filteredVehicles.length / vehiclePageSize));
+  const currentVehiclePage = Math.min(vehiclePage, vehicleTotalPages);
+  const visibleVehicles = filteredVehicles.slice((currentVehiclePage - 1) * vehiclePageSize, currentVehiclePage * vehiclePageSize);
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center gap-4 flex-wrap">
-        <div className="flex items-center gap-2">
-          <div className="h-2 w-4 rounded-full bg-[var(--color-brand-success)]" />
-          <span className="text-xs font-medium uppercase tracking-wider text-[var(--color-text-secondary)]">Above average</span>
+      <section aria-labelledby="efficiency-period-title" className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 id="efficiency-period-title" className="text-lg font-semibold text-[var(--color-text-primary)]">Efficiency over time</h2>
+            <p className="mt-1 text-sm text-[var(--color-text-secondary)]">{periodLabel} · valid full-tank cycles · weighted km/L</p>
+          </div>
+          {fleetAvg !== null && <p className="text-sm text-[var(--color-text-secondary)]">Period average <strong className="tabular-nums text-[var(--color-text-primary)]">{fleetAvg.toFixed(1)} km/L</strong></p>}
         </div>
-        <div className="flex items-center gap-2">
-          <div className="h-2 w-4 rounded-full bg-[var(--color-brand-danger)]" />
-          <span className="text-xs font-medium uppercase tracking-wider text-[var(--color-text-secondary)]">Below average</span>
-        </div>
-        <div className="ml-auto text-sm text-[var(--color-text-secondary)]">
-          Fleet avg: <span className="font-bold text-[var(--color-text-primary)] font-mono">{fleetAvg === null ? 'Insufficient Data' : `${fleetAvg.toFixed(1)} km/L`}</span>
-        </div>
-      </div>
-
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="flex-1">
-          <InputField
-            label=""
-            id="efficiencySearch"
-            placeholder="Search by name, plate, or model..."
-            value={search}
-            onChange={(e) => handleSearchChange(e.target.value)}
-          />
-        </div>
-        <div className="flex flex-col gap-1 justify-end">
-          <button
-            onClick={() => setShowFilters(!showFilters)}
-              className={`flex h-10.5 items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-medium transition-all duration-200 ${showFilters
-                ? 'active-filter'
-                : 'border-[var(--color-border)] bg-[var(--color-input-bg)] text-[var(--color-text-secondary)] hover:bg-[var(--color-card-bg-hover)]'
-                }`}
-          >
-            <Filter size={16} strokeWidth={1.8} />
-            Filter
-          </button>
-        </div>
-      </div>
-
-      {showFilters && (
-        <SelectField
-          label="Trend Filter"
-          id="efficiencyTrendFilter"
-          value={trendFilter}
-          options={trendOptions}
-          onChange={(e) => handleTrendFilterChange(e.target.value)}
-        />
-      )}
-
-      <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4">
-        <p className="text-xs text-[var(--color-text-secondary)] max-w-2xl leading-relaxed">
-          The chart shows vehicle fuel efficiency compared to fleet average. Bars extending beyond the vertical amber line indicate above-average performance.
-        </p>
-      </div>
-
-      <div className="space-y-5">
-        {visibleVehicles.length > 0 ? (
-          visibleVehicles.map((vehicle) => {
-            const percentage = vehicle.avgEfficiency === null ? 0 : (vehicle.avgEfficiency / maxEfficiency) * 100;
-            const isAbove = vehicle.avgEfficiency !== null && fleetAvg !== null && vehicle.avgEfficiency >= fleetAvg;
-
-            return (
-              <div key={vehicle.vehicleId} className="space-y-2">
-                <div className="flex items-end justify-between">
-                  <div>
-                        <div className="font-bold text-[var(--color-text-primary)]">{vehicle.vehicleName}</div>
-                        <div className="text-xs text-[var(--color-text-secondary)] font-mono">{vehicle.vehicleId} • {vehicle.model}</div>
-                  </div>
-                  <div className="flex items-baseline gap-2 text-right">
-                        <div className="text-sm font-bold text-[var(--color-text-primary)] font-mono">{vehicle.avgEfficiency === null ? 'Insufficient Data' : `${vehicle.avgEfficiency.toFixed(1)} km/L`}</div>
-                        <div className="text-xs text-[var(--color-text-secondary)] font-mono">({vehicle.fillUps} fill-up{vehicle.fillUps !== 1 ? 's' : ''})</div>
-                  </div>
-                </div>
-
-                    <div className="relative h-4 overflow-hidden rounded-full bg-[var(--color-card-bg)]">
-                  <div
-                    className={`h-full rounded-full transition-all duration-300 ${isAbove ? 'bg-[var(--color-brand-success)]/80' : 'bg-[var(--color-brand-danger)]/60'
-                      }`}
-                    style={{ width: `${percentage}%` }}
-                  />
-                  {fleetAvg !== null && (
-                  <div
-                    className="absolute top-0 h-full w-0.5 bg-[var(--color-brand-warning)]/80"
-                    style={{ left: `${(fleetAvg / maxEfficiency) * 100}%` }}
-                    title={`Fleet average: ${fleetAvg.toFixed(1)} km/L`}
-                  />
-                  )}
-                </div>
-              </div>
-            );
-          })
+        {buckets.length === 0 ? (
+          <p role="status" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5 text-sm text-[var(--color-text-secondary)]">No fuel records are available for this period.</p>
         ) : (
-          <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] p-8 text-center">
-            <Search size={32} className="mx-auto mb-3 text-[var(--color-text-secondary)]" strokeWidth={1.8} />
-            <p className="text-[var(--color-text-secondary)]">No vehicles match your search criteria</p>
+          <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4 sm:p-5">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(76px,1fr))] items-end gap-3" role="list" aria-label="Fuel efficiency by time period">
+              {visibleBuckets.map((bucket) => {
+                const height = bucket.efficiency === null ? 0 : Math.max(8, (bucket.efficiency / maxEfficiency) * 132);
+                return (
+                  <div key={bucket.key} role="listitem" className="min-w-0 text-center">
+                    <div className="mb-2 h-5 text-xs font-semibold tabular-nums text-[var(--color-text-primary)]">
+                      {bucket.efficiency === null ? '—' : `${bucket.efficiency.toFixed(1)}`}
+                    </div>
+                    <div className="flex h-36 items-end justify-center rounded-md bg-[var(--color-page-bg)] px-2">
+                      {bucket.efficiency !== null && <div className="w-full max-w-10 rounded-t-md bg-[var(--color-brand-primary)]" style={{ height }} title={`${bucket.efficiency.toFixed(1)} km/L across ${bucket.cycles} valid cycles`} />}
+                    </div>
+                    <p className="mt-2 truncate text-xs font-medium text-[var(--color-text-secondary)]" title={bucket.label}>{bucket.label}</p>
+                    <p className="mt-0.5 text-[11px] tabular-nums text-[var(--color-text-secondary)]">{bucket.cycles} {bucket.cycles === 1 ? 'cycle' : 'cycles'}</p>
+                  </div>
+                );
+              })}
+            </div>
+            <Pagination
+              page={currentBucketPage}
+              totalPages={bucketTotalPages}
+              totalItems={buckets.length}
+              pageSize={bucketPageSize}
+              pageSizeOptions={[6, 12, 24]}
+              onPageChange={setBucketPage}
+              onPageSizeChange={(size) => { setBucketPageSize(size); setBucketPage(1); }}
+            />
+            <p className="mt-4 text-xs text-[var(--color-text-secondary)]">Empty periods have no valid cycle, so they are left blank rather than counted as zero efficiency.</p>
           </div>
         )}
-      </div>
+      </section>
 
-      {/* Pagination control overlay & standard footer */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4">
-
-        {/* Results Count Summary */}
-        <div className="text-sm text-[var(--color-text-secondary)]">
-          Showing <span className="font-bold text-[var(--color-text-primary)]">{visibleVehicles.length}</span> of{' '}
-          <span className="font-bold text-[var(--color-text-primary)]">{filtered.length}</span> matching vehicles
-          {filtered.length !== vehicles.length && ` (filtered from ${vehicles.length} total)`}
+      <section aria-labelledby="efficiency-vehicle-title" className="space-y-4">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 id="efficiency-vehicle-title" className="text-lg font-semibold text-[var(--color-text-primary)]">By vehicle</h2>
+            <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Compare each vehicle with the fleet average for the same period.</p>
+          </div>
+          <div className="flex flex-wrap gap-2" aria-label="Efficiency comparison filter">
+            {([
+              ['all', 'All vehicles'], ['above', 'At or above average'], ['below', 'Below average'],
+            ] as const).map(([value, label]) => (
+              <button key={value} type="button" aria-pressed={trendFilter === value} onClick={() => { setTrendFilter(value); setVehiclePage(1); }} className={`rounded-lg border px-3 py-2 text-sm ${trendFilter === value ? 'border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)] text-white' : 'border-[var(--color-border)] bg-[var(--color-card-bg)] text-[var(--color-text-secondary)] hover:bg-[var(--color-card-bg-hover)]'}`}>
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-            disabled={currentPage === 1}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-card-bg-hover)] disabled:opacity-40 disabled:hover:bg-[var(--color-input-bg)]"
-            aria-label="Previous page"
-          >
-            &lt;
-          </button>
-          <span className="text-xs text-[var(--color-text-secondary)] font-medium">
-            {currentPage} / {totalPages || 1}
-          </span>
-          <button
-            onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-            disabled={currentPage === totalPages}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-card-bg-hover)] disabled:opacity-40 disabled:hover:bg-[var(--color-input-bg)]"
-            aria-label="Next page"
-          >
-            &gt;
-          </button>
-        </div>
-      </div>
+        <label className="relative block max-w-lg">
+          <span className="sr-only">Search vehicles</span>
+          <Search size={17} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-secondary)]" aria-hidden="true" />
+          <input value={search} onChange={(event) => { setSearch(event.target.value); setVehiclePage(1); }} placeholder="Search by name, plate, or model" className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] py-2.5 pl-10 pr-3 text-sm text-[var(--color-text-primary)]" />
+        </label>
+        {filteredVehicles.length === 0 ? (
+          <p role="status" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5 text-sm text-[var(--color-text-secondary)]">No vehicles match this comparison.</p>
+        ) : (
+          <div className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
+            {visibleVehicles.map((vehicle, index) => {
+              const ratio = vehicle.avgEfficiency === null ? 0 : Math.min(100, (vehicle.avgEfficiency / maxEfficiency) * 100);
+              const above = fleetAvg !== null && vehicle.avgEfficiency !== null && vehicle.avgEfficiency >= fleetAvg;
+              return (
+                <div key={vehicle.vehicleId} className={`grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(180px,1fr)_auto] sm:items-center ${index > 0 ? 'border-t border-[var(--color-divider)]' : ''}`}>
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-[var(--color-text-primary)]">{vehicle.vehicleName}</p>
+                    <p className="truncate text-xs text-[var(--color-text-secondary)]">{vehicle.vehicleId} · {vehicle.model || 'Model unavailable'}</p>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-[var(--color-page-bg)]" aria-label={`${vehicle.vehicleName} efficiency relative to the chart scale`}>
+                    {vehicle.avgEfficiency !== null && <div className={`h-full rounded-full ${above ? 'bg-[var(--color-brand-success)]' : 'bg-[var(--color-brand-warning)]'}`} style={{ width: `${ratio}%` }} />}
+                  </div>
+                  <p className="text-sm font-semibold tabular-nums text-[var(--color-text-primary)] sm:text-right">{vehicle.avgEfficiency === null ? 'Insufficient data' : `${vehicle.avgEfficiency.toFixed(1)} km/L`} <span className="font-normal text-[var(--color-text-secondary)]">· {vehicle.fillUps} cycles</span></p>
+                </div>
+              );
+            })}
+            <div className="border-t border-[var(--color-divider)] px-4">
+              <Pagination
+                page={currentVehiclePage}
+                totalPages={vehicleTotalPages}
+                totalItems={filteredVehicles.length}
+                pageSize={vehiclePageSize}
+                pageSizeOptions={[5, 10, 20]}
+                onPageChange={setVehiclePage}
+                onPageSizeChange={(size) => { setVehiclePageSize(size); setVehiclePage(1); }}
+              />
+            </div>
+          </div>
+        )}
+      </section>
     </div>
   );
 }
