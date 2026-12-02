@@ -140,10 +140,8 @@ describe('Fuel Management period and log filters', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Anomaly Detection' }));
 
     expect(screen.getByText('OPEN')).toBeTruthy();
-    expect(
-      screen.getByText(`First detected: ${formatFuelAnomalyDetectedAt(createdAt)}`),
-    ).toBeTruthy();
-    expect(screen.getByText('Age: 1 day')).toBeTruthy();
+    expect(screen.getByText(formatFuelAnomalyDetectedAt(createdAt))).toBeTruthy();
+    expect(screen.getByText('1 day')).toBeTruthy();
   });
 
   it('keeps KPIs and fuel log exports aligned when log filters change after a period is applied', async () => {

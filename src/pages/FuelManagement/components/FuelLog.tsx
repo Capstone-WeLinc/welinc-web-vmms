@@ -7,7 +7,7 @@ import ViewFuelLogModal from './ViewFuelLogModal';
 import ImportFuelStatement from './ImportFuelStatement';
 import type { FuelStation, FuelVehicle } from '../../../lib/api/fuelService';
 import type { FuelReportExportFilters } from '../../../lib/api/fuelService';
-import { buildFuelLogExportRows, filterFuelFillUps, formatFuelExportDate, fuelLogExportHeaders } from '../fuelReportData';
+import { buildFuelLogExportRows, filterFuelFillUps, formatFuelExportDate, fuelLogExportHeaders, type FuelLogFilters } from '../fuelReportData';
 import {
   ActionMenu,
   ConfirmationModal,
@@ -98,9 +98,10 @@ interface FuelLogProps {
   exportDisabled?: boolean;
   initialSearch?: string;
   targetFuelEntryId?: string;
+  onFiltersChange?: (filters: FuelLogFilters) => void;
 }
 
-export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onLogFillUp, stations = [], vehicles = [], onImportComplete, onExport, exportDisabled = false, initialSearch = '', targetFuelEntryId }: FuelLogProps) {
+export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onLogFillUp, stations = [], vehicles = [], onImportComplete, onExport, exportDisabled = false, initialSearch = '', targetFuelEntryId, onFiltersChange }: FuelLogProps) {
   const [search, setSearch] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [vehicleFilter, setVehicleFilter] = useState('All');
@@ -134,6 +135,10 @@ export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onL
     return filterFuelFillUps(fillUps, { search, vehicleId: vehicleFilter, date: dateFilter, station: stationFilter });
   }, [fillUps, search, vehicleFilter, dateFilter, stationFilter]);
   const selectableFillUps = useMemo(() => filteredFillUps.filter((fillUp) => !fillUp.isVoided), [filteredFillUps]);
+
+  useEffect(() => {
+    onFiltersChange?.({ search, vehicleId: vehicleFilter, date: dateFilter, station: stationFilter });
+  }, [dateFilter, onFiltersChange, search, stationFilter, vehicleFilter]);
 
 
   useEffect(() => {

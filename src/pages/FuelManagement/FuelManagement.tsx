@@ -16,7 +16,7 @@ import { getMaintenanceCostPeriod, type MaintenanceCostHalf, type MaintenanceCos
 import { getVehicles, retryWorkOrderRepairReferral } from '../../lib/api/vmmsApi';
 import { acknowledgeFuelAnomaly, createFuelEntry, createFuelStation, getFuelAnomalies, getFuelAnomalyAttachment, getFuelAnomalyThreshold, getFuelEntries, getFuelReceiptAttachment, getFuelStations, recordFuelReportExport, referFuelAnomalyForRepair, updateFuelAnomaly, updateFuelAnomalyThreshold, updateFuelStation, uploadFuelAnomalyAttachment, voidFuelEntry, type FuelAnomalyRecord, type FuelFillUpInput, type FuelReportExportFilters, type FuelStation, type FuelStationManagement, type FuelStationUpdate, type FuelVehicle } from '../../lib/api/fuelService';
 import type { FuelFillUp } from './types';
-import { excludeVoidedFuelFillUps, summarizeFuelEfficiency } from './fuelReportData';
+import { excludeVoidedFuelFillUps, filterFuelFillUps, summarizeFuelEfficiency, type FuelLogFilters } from './fuelReportData';
 import {
   formatFuelAnomalyDetectedAt,
   getFuelAnomalyAgeDays,
@@ -83,6 +83,7 @@ export default function FuelManagement() {
   const [stations, setStations] = useState<FuelStation[]>([]);
   const [vehicles, setVehicles] = useState<FuelVehicle[]>([]);
   const [anomalies, setAnomalies] = useState<FuelAnomalyRecord[]>([]);
+  const [fuelLogFilters, setFuelLogFilters] = useState<FuelLogFilters>({ vehicleId: 'All' });
   const [anomalyThreshold, setAnomalyThreshold] = useState(20);
   const [thresholdDraft, setThresholdDraft] = useState('20');
   const [savingThreshold, setSavingThreshold] = useState(false);
@@ -215,11 +216,15 @@ export default function FuelManagement() {
   const kpiGridClasses = 'grid gap-4 sm:grid-cols-2 2xl:grid-cols-4';
 
   const periodFuelFillUps = useMemo(() => excludeVoidedFuelFillUps(fillUps), [fillUps]);
+  const visiblePeriodFuelFillUps = useMemo(
+    () => filterFuelFillUps(periodFuelFillUps, fuelLogFilters),
+    [fuelLogFilters, periodFuelFillUps],
+  );
 
-  const totalFillUps = periodFuelFillUps.length;
-  const totalLiters = periodFuelFillUps.reduce((sum, item) => sum + item.liters, 0);
-  const totalCost = periodFuelFillUps.reduce((sum, item) => sum + item.totalCost, 0);
-  const avgEfficiency = summarizeFuelEfficiency(periodFuelFillUps).averageEfficiency;
+  const totalFillUps = visiblePeriodFuelFillUps.length;
+  const totalLiters = visiblePeriodFuelFillUps.reduce((sum, item) => sum + item.liters, 0);
+  const totalCost = visiblePeriodFuelFillUps.reduce((sum, item) => sum + item.totalCost, 0);
+  const avgEfficiency = summarizeFuelEfficiency(visiblePeriodFuelFillUps).averageEfficiency;
 
   const handleVoid = async (id: string, reason: string) => {
     await voidFuelEntry(id, reason); await refresh();
@@ -333,12 +338,12 @@ export default function FuelManagement() {
     }
   };
 
-  const efficiencyByVehicle = useMemo(() => [...new Set(periodFuelFillUps.filter((entry) => entry.vehicleId).map((entry) => entry.vehicleId))].map((vehicleId) => {
-    const rows = periodFuelFillUps.filter((entry) => entry.vehicleId === vehicleId);
+  const efficiencyByVehicle = useMemo(() => [...new Set(visiblePeriodFuelFillUps.filter((entry) => entry.vehicleId).map((entry) => entry.vehicleId))].map((vehicleId) => {
+    const rows = visiblePeriodFuelFillUps.filter((entry) => entry.vehicleId === vehicleId);
     const efficiency = summarizeFuelEfficiency(rows);
     const first = rows[0];
     return { vehicleId, vehicleName: first.vehicleName, model: first.vehicleModel, avgEfficiency: efficiency.averageEfficiency, fillUps: efficiency.validCycleCount, trend: 'normal' as const };
-  }), [periodFuelFillUps]);
+  }), [visiblePeriodFuelFillUps]);
   const anomalyCards = useMemo(() => anomalies.filter((item) => item.status === 'OPEN').map((item) => ({ id: item.id, vehicleId: item.vehicle.plateNumber, vehicleName: item.vehicle.plateNumber, model: item.vehicle.model, efficiency: item.efficiency, status: 'Anomaly' as const, fleetAvg: item.rollingAverage, recommendation: item.note ?? 'Review the fuel entry and add an operations resolution note.' })), [anomalies]);
   const visibleAnomalyCards = useMemo(() => anomalies
     .filter((item) => anomalyStatusFilter === 'ALL' || item.status === anomalyStatusFilter)
@@ -598,6 +603,7 @@ export default function FuelManagement() {
             onLogFillUp={canWrite ? () => setShowLogForm(true) : undefined}
             stations={stations}
             vehicles={vehicles}
+            onFiltersChange={setFuelLogFilters}
             onImportComplete={canWrite ? handleImportComplete : undefined}
             initialSearch={targetSearch}
             targetFuelEntryId={targetRecordId
@@ -628,7 +634,7 @@ export default function FuelManagement() {
         </div>
         {activeTab === 'efficiency-trends' && (
           <div>
-            <EfficiencyTrendsWithFilters key={periodLabel} vehicles={efficiencyByVehicle} fillUps={periodFuelFillUps} fleetAvg={avgEfficiency} periodLabel={periodLabel} />
+            <EfficiencyTrendsWithFilters key={periodLabel} vehicles={efficiencyByVehicle} fillUps={visiblePeriodFuelFillUps} fleetAvg={avgEfficiency} periodLabel={periodLabel} />
           </div>
         )}
         {activeTab === 'anomaly-detection' && <div className="space-y-4">
