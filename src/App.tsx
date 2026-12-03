@@ -8,6 +8,15 @@ import { useBackend } from './lib/api/httpClient';
 import { useAuthStore } from './store/authStore';
 import { bootSession, PORTAL_URL } from './lib/session/session';
 import { useSidebarCollapsed } from './lib/hooks/useSidebarCollapsed';
+import { ToastNotification } from './components/ui/StandardTable';
+import type { UiNoticeType } from './lib/utils/uiNotice';
+import { canSeeVmmsNavigationPath } from './lib/utils/permissions';
+
+interface GlobalNotice {
+  type: UiNoticeType;
+  message: string;
+  id: number;
+}
 
 const Dashboard = lazy(() => import('./pages/Dashboard/Dashboard'));
 const SchedulingPage = lazy(() => import('./pages/Maintenance Scheduling/MaintenanceScheduling'));
@@ -29,6 +38,7 @@ export default function App() {
   const { pathname } = useLocation();
   const [adminCodeRequired, setAdminCodeRequired] = useState(false);
   const [isMobileNavigationOpen, setIsMobileNavigationOpen] = useState(false);
+  const [globalNotice, setGlobalNotice] = useState<GlobalNotice | null>(null);
   const authenticated = useAuthStore((state) => state.authenticated);
   const currentUser = useAuthStore((state) => state.currentUser);
   const { collapsed: sidebarCollapsed, toggle: toggleSidebar } = useSidebarCollapsed(currentUser?.id);
@@ -39,6 +49,22 @@ export default function App() {
     window.addEventListener('admin-code-required', showNotice);
     return () => window.removeEventListener('admin-code-required', showNotice);
   }, []);
+
+  useEffect(() => {
+    const showUiNotice = (event: Event) => {
+      const detail = (event as CustomEvent<{ type?: UiNoticeType; message?: string }>).detail;
+      if (!detail || typeof detail.message !== 'string' || !detail.message || !detail.type) return;
+      setGlobalNotice({ type: detail.type, message: detail.message, id: Date.now() });
+    };
+    window.addEventListener('vmms-ui-notice', showUiNotice);
+    return () => window.removeEventListener('vmms-ui-notice', showUiNotice);
+  }, []);
+
+  useEffect(() => {
+    if (!globalNotice) return;
+    const timeout = window.setTimeout(() => setGlobalNotice(null), 5000);
+    return () => window.clearTimeout(timeout);
+  }, [globalNotice]);
 
   if (useBackend && !authenticated) {
     return (
@@ -127,11 +153,11 @@ export default function App() {
               <Route path="/outsourced-providers" element={<OutsourcedProviders />} />
               <Route
                 path="/audit-logs"
-                element={currentUser?.role === 'ADMIN' ? <AuditLogs /> : <Navigate to="/dashboard" replace />}
+                element={canSeeVmmsNavigationPath('/audit-logs', currentUser) ? <AuditLogs /> : <Navigate to="/dashboard" replace />}
               />
               <Route
                 path="/settings"
-                element={currentUser?.role === 'ADMIN' ? <Settings /> : <Navigate to="/dashboard" replace />}
+                element={canSeeVmmsNavigationPath('/settings', currentUser) ? <Settings /> : <Navigate to="/dashboard" replace />}
               />
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
@@ -139,6 +165,7 @@ export default function App() {
           </PageErrorBoundary>
         </main>
       </div>
+      {globalNotice && <ToastNotification key={globalNotice.id} type={globalNotice.type} message={globalNotice.message} />}
     </div>
   );
 }

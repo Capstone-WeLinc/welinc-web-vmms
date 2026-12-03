@@ -86,7 +86,7 @@ const Modal: React.FC<ModalProps> = ({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const dialog = dialogRef.current;
-      if (!dialog || (document.activeElement?.closest('[role="dialog"], [role="alertdialog"]') !== dialog)) return;
+      if (!dialog || document.activeElement?.closest('[role="dialog"], [role="alertdialog"]') !== dialog) return;
       if (e.defaultPrevented) return;
       if (e.key === 'Tab') {
         const controls = Array.from(dialog.querySelectorAll<HTMLElement>(
@@ -112,9 +112,24 @@ const Modal: React.FC<ModalProps> = ({
       }
     };
 
+    const keepFocusInside = (event: FocusEvent) => {
+      const dialog = dialogRef.current;
+      const target = event.target;
+      const openDialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]'));
+      if (openDialogs[openDialogs.length - 1] !== dialog) return;
+      if (!dialog || !(target instanceof Node) || dialog.contains(target)) return;
+      const targetToFocus = dialog.querySelector<HTMLElement>('[data-autofocus]')
+        ?? dialog.querySelector<HTMLElement>('button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])');
+      (targetToFocus ?? dialog).focus();
+    };
+
     if (isOpen) {
       document.addEventListener('keydown', handleKeyDown);
-      return () => document.removeEventListener('keydown', handleKeyDown);
+      document.addEventListener('focusin', keepFocusInside);
+      return () => {
+        document.removeEventListener('keydown', handleKeyDown);
+        document.removeEventListener('focusin', keepFocusInside);
+      };
     }
   }, [isOpen, onClose, closeOnEscape, closeDisabled, busy]);
 

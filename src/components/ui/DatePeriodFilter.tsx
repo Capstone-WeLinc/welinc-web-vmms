@@ -135,8 +135,8 @@ export default function DatePeriodFilter({
           <div
             ref={panelRef}
             id={dropdownId}
-            role="group"
-            aria-label={`${label} menu`}
+            role="dialog"
+            aria-label={`${label} filter options`}
             onKeyDownCapture={(event) => {
               if (moveTabOutOfPopover(event, triggerRef.current, panelRef.current)) setIsOpen(false);
             }}

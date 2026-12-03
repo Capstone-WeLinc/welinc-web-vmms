@@ -1,7 +1,9 @@
+import { showUiNotice } from './uiNotice';
+
 export function exportRowsToPDF(filename: string, title: string, headers: string[], rows: Array<Array<string | number>>) {
   const printWindow = window.open('', '_blank');
   if (!printWindow) {
-    window.alert('Allow pop-ups to export this report as PDF.');
+    showUiNotice('error', 'The browser blocked the print window. Allow pop-ups for this site, then try again.');
     return;
   }
 

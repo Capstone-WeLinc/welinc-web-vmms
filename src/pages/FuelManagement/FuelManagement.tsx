@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Droplet, TrendingUp, AlertTriangle, BarChart3, Settings2 } from 'lucide-react';
 import Button from '../../components/ui/Button';
+import { FormModal } from '../../components/ui';
 import DatePeriodFilter from '../../components/ui/DatePeriodFilter';
 import KpiCard from '../../components/ui/KpiCard';
 import { Pagination } from '../../components/ui/Pagination';
@@ -96,6 +97,12 @@ export default function FuelManagement() {
   const [fuelExporting, setFuelExporting] = useState(false);
   const [referringAnomalyId, setReferringAnomalyId] = useState<string | null>(null);
   const [retryingReferralId, setRetryingReferralId] = useState<string | null>(null);
+  const [anomalyFormTarget, setAnomalyFormTarget] = useState<{
+    mode: 'note' | 'acknowledge';
+    anomaly: FuelAnomalyRecord;
+  } | null>(null);
+  const [anomalyFormError, setAnomalyFormError] = useState('');
+  const [savingAnomalyForm, setSavingAnomalyForm] = useState(false);
 
   const manilaToday = getManilaDateKey(new Date())!;
   const [manilaYear, manilaMonth] = manilaToday.split('-').map(Number);
@@ -213,7 +220,7 @@ export default function FuelManagement() {
   useEffect(() => {
     if (allRecordsRequested) setPeriodType('all');
   }, [allRecordsRequested]);
-  useAutoRefresh(refreshPage, { enabled: canView && !showLogForm && !showStationConfig && !fuelExporting && !savingThreshold });
+  useAutoRefresh(refreshPage, { enabled: canView && !showLogForm && !showStationConfig && !anomalyFormTarget && !fuelExporting && !savingThreshold });
 
   // Layout className constants (interaction/layout only)
   const containerClasses = 'space-y-6 relative';
@@ -236,6 +243,26 @@ export default function FuelManagement() {
 
   const handleAdd = async (input: FuelFillUpInput, receipt?: File) => {
     await createFuelEntry(input, receipt); await refresh();
+  };
+
+  const submitAnomalyForm = async (event: FormEvent<HTMLFormElement>) => {
+    if (!anomalyFormTarget) return;
+    const value = String(new FormData(event.currentTarget).get('anomalyNote') ?? '');
+    setSavingAnomalyForm(true);
+    setAnomalyFormError('');
+    try {
+      if (anomalyFormTarget.mode === 'note') {
+        await updateFuelAnomaly(anomalyFormTarget.anomaly.id, value);
+      } else {
+        await acknowledgeFuelAnomaly(anomalyFormTarget.anomaly.id, value);
+      }
+      await refresh();
+      setAnomalyFormTarget(null);
+    } catch (error) {
+      setAnomalyFormError(error instanceof Error ? error.message : 'Unable to save this update.');
+    } finally {
+      setSavingAnomalyForm(false);
+    }
   };
   const handleAddStation = async (name: string): Promise<FuelStationManagement> => {
     const station = await createFuelStation(name);
@@ -762,12 +789,9 @@ export default function FuelManagement() {
                   </button>
                 )}
                 {canWrite && <>
-                  <button onClick={async () => {
-                    const note = window.prompt('Add or update resolution note');
-                    if (note !== null) {
-                      try { await updateFuelAnomaly(record.id, note); await refresh(); }
-                      catch (error) { setPageError(error instanceof Error ? error.message : 'Unable to save note.'); }
-                    }
+                  <button type="button" onClick={() => {
+                    setAnomalyFormTarget({ mode: 'note', anomaly: record });
+                    setAnomalyFormError('');
                   }} className="rounded-lg border px-2.5 py-1.5 text-sm">Save note</button>
                   {(record.severity === 'ESCALATED' || record.severity === 'CRITICAL') && (
                     <label className="cursor-pointer rounded-lg border px-2.5 py-1.5 text-sm">Attach report (PDF, JPG, PNG; max 10 MB)
@@ -786,10 +810,9 @@ export default function FuelManagement() {
                   )}
                 </>}
                 {canAcknowledge && record.severity === 'CRITICAL' && !record.acknowledgedAt && (
-                  <button onClick={async () => {
-                    const remark = window.prompt('Optional acknowledgment remark') ?? '';
-                    try { await acknowledgeFuelAnomaly(record.id, remark); await refresh(); }
-                    catch (error) { setPageError(error instanceof Error ? error.message : 'Unable to acknowledge anomaly.'); }
+                  <button type="button" onClick={() => {
+                    setAnomalyFormTarget({ mode: 'acknowledge', anomaly: record });
+                    setAnomalyFormError('');
                   }} className="rounded-lg border px-3 py-2 text-sm">Acknowledge</button>
                 )}
               </div>
@@ -822,6 +845,39 @@ export default function FuelManagement() {
           onUpdateStation={handleUpdateStation}
         />
       )}
+      <FormModal
+        isOpen={Boolean(anomalyFormTarget)}
+        title={anomalyFormTarget?.mode === 'note' ? 'Resolution note' : 'Acknowledge critical anomaly'}
+        message={anomalyFormTarget?.mode === 'note'
+          ? 'Add or update the resolution note for this fuel anomaly.'
+          : 'Confirm that you reviewed this critical anomaly. A remark is optional.'}
+        submitLabel={anomalyFormTarget?.mode === 'note' ? 'Save note' : 'Acknowledge anomaly'}
+        busy={savingAnomalyForm}
+        onSubmit={submitAnomalyForm}
+        onClose={() => {
+          if (!savingAnomalyForm) {
+            setAnomalyFormTarget(null);
+            setAnomalyFormError('');
+          }
+        }}
+      >
+        <div className="space-y-2">
+          <label htmlFor="anomalyNote" className="block text-sm font-semibold text-[var(--color-text-primary)]">
+            {anomalyFormTarget?.mode === 'note' ? 'Resolution note' : 'Acknowledgment remark (Optional)'}
+          </label>
+          <textarea
+            id="anomalyNote"
+            name="anomalyNote"
+            data-autofocus
+            rows={4}
+            maxLength={2000}
+            className="w-full resize-y rounded-xl border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-4 py-3 text-sm text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)]/20"
+            aria-invalid={Boolean(anomalyFormError)}
+            aria-describedby={anomalyFormError ? 'anomalyNote-error' : undefined}
+          />
+          {anomalyFormError && <p id="anomalyNote-error" role="alert" className="text-sm text-[var(--color-brand-danger)]">{anomalyFormError}</p>}
+        </div>
+      </FormModal>
 
     </div>
   );

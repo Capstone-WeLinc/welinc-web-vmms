@@ -1,3 +1,5 @@
+import { showUiNotice } from './uiNotice';
+
 export type ExportCellValue = string | number | boolean | null | undefined;
 
 function escapeHtml(value: ExportCellValue): string {
@@ -22,7 +24,7 @@ export function exportRowsToCsv(
   rows: ExportCellValue[][],
 ): void {
   if (!rows || rows.length === 0) {
-    alert("No data to export");
+    showUiNotice('warning', 'There are no records to export.');
     return;
   }
 
@@ -59,7 +61,7 @@ export function exportRowsToExcel(
   rows: ExportCellValue[][],
 ): void {
   if (!rows || rows.length === 0) {
-    alert("No data to export");
+    showUiNotice('warning', 'There are no records to export.');
     return;
   }
 
@@ -99,7 +101,7 @@ export function printRowsAsPdf(
 ): boolean {
   const printWindow = window.open("", "_blank");
   if (!printWindow) {
-    alert("Please allow pop-ups to export to PDF");
+    showUiNotice('error', 'The browser blocked the print window. Allow pop-ups for this site, then try again.');
     return false;
   }
 

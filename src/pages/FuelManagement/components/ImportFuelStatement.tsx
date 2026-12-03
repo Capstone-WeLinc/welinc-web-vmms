@@ -1017,18 +1017,6 @@ export default function ImportFuelStatement({
             </div>
           )}
 
-          {vehicles.length > 0 && (
-            <datalist id="fuel-import-vehicle-options">
-              {vehicles.map((vehicle) => (
-                <option
-                  key={vehicle.id}
-                  value={vehiclePlate(vehicle)}
-                  label={vehicle.model ? `${vehiclePlate(vehicle)} · ${vehicle.model}` : vehiclePlate(vehicle)}
-                />
-              ))}
-            </datalist>
-          )}
-
           {rows.length === 0 && !busy && (
             <div className="rounded-2xl border border-dashed border-[var(--color-border)] px-4 py-10 text-center">
               <FileSpreadsheet size={28} className="mx-auto text-[var(--color-text-secondary)]" aria-hidden="true" />
@@ -1234,15 +1222,16 @@ export default function ImportFuelStatement({
                           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
                             <label className="min-w-0 text-xs font-medium text-[var(--color-text-secondary)]">
                               Active vehicle plate *
-                              <input
+                              <SearchableSelect
+                                allowCustomValue
                                 aria-label={`Active vehicle plate for ${row.sheetName} row ${row.worksheetRow}`}
                                 aria-invalid={row.status !== 'SAVED' && !row.vehicleId}
                                 aria-describedby={`fuel-import-vehicle-help-${row.key}`}
+                                options={vehicles.map((vehicle) => ({ value: vehiclePlate(vehicle), label: vehiclePlate(vehicle) }))}
                                 className={fieldClass}
-                                list="fuel-import-vehicle-options"
                                 value={row.plateNumber}
                                 disabled={disabled || vehicles.length === 0}
-                                onChange={(event) => updateVehicleByPlate(row.key, event.target.value)}
+                                onChange={(plate) => updateVehicleByPlate(row.key, plate)}
                               />
                               <span
                                 id={`fuel-import-vehicle-help-${row.key}`}

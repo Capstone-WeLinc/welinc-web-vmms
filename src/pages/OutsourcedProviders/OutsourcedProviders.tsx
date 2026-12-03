@@ -144,7 +144,7 @@ export default function OutsourcedProviders() {
       setDeleteTarget(null);
       await refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unable to delete provider.");
+      setError(e instanceof Error ? e.message : "Unable to archive provider.");
     } finally {
       setBusyProviderId(null);
     }
@@ -232,7 +232,7 @@ export default function OutsourcedProviders() {
               ...(!isUsed
                 ? [
                     {
-                      label: "Delete",
+                      label: "Archive",
                       icon: Trash2,
                       danger: true,
                       onClick: () => {
@@ -362,14 +362,14 @@ export default function OutsourcedProviders() {
 
       <ConfirmationModal
         isOpen={deleteTarget !== null}
-        title="Delete outsourced provider"
+        title="Archive outsourced provider"
         message={
           deleteTarget
-            ? `Delete "${deleteTarget.name}"? This provider has no maintenance schedule history.`
+            ? `Archive "${deleteTarget.name}"? It will be removed from the provider list while its record is retained. Create a provider with the same name to restore it.`
             : ""
         }
         confirmLabel={
-          busyProviderId === deleteTarget?.id ? "Deleting…" : "Delete"
+          busyProviderId === deleteTarget?.id ? "Archiving…" : "Archive provider"
         }
         variant="danger"
         busy={busyProviderId === deleteTarget?.id}

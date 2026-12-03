@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useRef, useId } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   Wrench,
@@ -20,7 +20,9 @@ import {
   MaintenanceStatusLegend,
   Pagination,
   SearchInput,
+  SearchableSelect,
   ToastNotification,
+  FormModal,
 } from "../../components/ui";
 import { useAutoRefresh } from "../../lib/hooks/useAutoRefresh";
 import {
@@ -53,6 +55,7 @@ import { getVehicles, type VehicleOption } from "../../lib/api/vehicleService";
 import { getCurrentUser, type UserRecord } from "../../lib/api/authService";
 import { getGarages } from "../../lib/api/locationService";
 import { isMechanicRole } from "../../lib/utils/permissions";
+import { showUiNotice } from "../../lib/utils/uiNotice";
 
 import {
   getCalculatedMaintenanceStatus,
@@ -222,7 +225,6 @@ const checklistHeaderClasses = 'grid grid-cols-[minmax(12rem,1fr)_64px_64px_minm
 const warningBannerClasses = 'mt-6 flex items-start gap-3 rounded-lg border border-[var(--color-status-error)]/20 bg-[var(--color-status-error)]/10 px-5 py-4';
 
 export default function WorkOrders() {
-  const partsSuggestionsId = `work-order-parts-${useId().replace(/:/g, "")}`;
   const location = useLocation();
   const navigate = useNavigate();
   const locationSearchKey = `${location.pathname}${location.search}`;
@@ -312,6 +314,8 @@ export default function WorkOrders() {
   const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [cancellingTaskId, setCancellingTaskId] = useState<string | null>(null);
+  const [cancellationTarget, setCancellationTarget] = useState<MaintenanceTask | null>(null);
+  const [cancellationError, setCancellationError] = useState("");
   const [retryingReferralId, setRetryingReferralId] = useState<string | null>(null);
   const [refreshingRepairStatus, setRefreshingRepairStatus] = useState(false);
   const [liveRepairTicket, setLiveRepairTicket] = useState<{
@@ -513,23 +517,30 @@ export default function WorkOrders() {
     );
   }, [location.pathname, location.search, navigate]);
 
-  const handleMaintenanceLogCancellation = async (task: MaintenanceTask) => {
+  const handleMaintenanceLogCancellation = (task: MaintenanceTask) => {
     if (!isAdmin || task.status === MaintenanceStatus.CANCELLED || cancellingTaskId) return;
-    const reason = window.prompt("Enter the required reason for cancelling this maintenance log:");
-    if (reason == null) return;
-    if (!reason.trim()) {
-      setToast({ type: "error", message: "A cancellation reason is required." });
+    setCancellationTarget(task);
+    setCancellationError("");
+  };
+
+  const confirmMaintenanceLogCancellation = async (event: FormEvent<HTMLFormElement>) => {
+    const task = cancellationTarget;
+    const reason = String(new FormData(event.currentTarget).get("cancellationReason") ?? "").trim();
+    if (!task || !reason) {
+      setCancellationError("Enter a reason to cancel this maintenance log.");
       return;
     }
 
     setCancellingTaskId(task.id);
+    setCancellationError("");
     try {
       const cancelled = await cancelMaintenanceLog(task, reason);
       setTasks((current) => current.map((entry) => entry.id === task.id ? { ...entry, ...cancelled } : entry));
       setSelectedTask((current) => current?.id === task.id ? { ...current, ...cancelled } : current);
       setToast({ type: "success", message: "Maintenance log cancelled and locked." });
+      setCancellationTarget(null);
     } catch (error) {
-      setToast({ type: "error", message: error instanceof Error ? error.message : "Could not cancel maintenance log." });
+      setCancellationError(error instanceof Error ? error.message : "Could not cancel maintenance log.");
     } finally {
       setCancellingTaskId(null);
     }
@@ -834,7 +845,7 @@ export default function WorkOrders() {
     if (!selectedTask) return;
     const printWindow = window.open('', '_blank');
     if (!printWindow) {
-      alert('Please allow pop-ups to export to PDF');
+      showUiNotice('error', 'The browser blocked the print window. Allow pop-ups for this site, then try again.');
       return;
     }
 
@@ -1523,12 +1534,6 @@ export default function WorkOrders() {
       <div className="fixed right-6 top-6 z-50 flex w-[340px] max-w-[calc(100vw-2rem)] flex-col gap-3">
         {toast && <ToastNotification type={toast.type} message={toast.message} />}
       </div>
-      <datalist id={partsSuggestionsId}>
-        {partsSuggestions.map((partName) => (
-          <option key={partName} value={partName} />
-        ))}
-      </datalist>
-
       <PageHeader
         icon={Wrench}
         title="WORK ORDERS"
@@ -2196,12 +2201,12 @@ export default function WorkOrders() {
                       </label>
                       {isMechanic ? (
                         <>
-                          <input
-                            type="text"
-                            list={partsSuggestionsId}
+                          <SearchableSelect
+                            allowCustomValue
+                            options={partsSuggestions.map((partName) => ({ value: partName, label: partName }))}
                             value={item.partsUsed || ""}
                             disabled={!canModifySelectedTask}
-                            onChange={(event) => updateExecutionItemField(selectedTask.id, item.id, "partsUsed", event.target.value)}
+                            onChange={(value) => updateExecutionItemField(selectedTask.id, item.id, "partsUsed", value)}
                             placeholder="Part(s) used"
                             className="mt-1 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-70"
                           />
@@ -2603,6 +2608,41 @@ export default function WorkOrders() {
           )}
         </div>
       )}
+      <FormModal
+        isOpen={Boolean(cancellationTarget)}
+        title="Cancel maintenance log"
+        message="Enter a reason. The cancelled log will be locked and kept in the history."
+        submitLabel={cancellingTaskId ? "Cancelling…" : "Cancel maintenance log"}
+        confirmVariant="danger"
+        busy={cancellingTaskId === cancellationTarget?.id}
+        onSubmit={confirmMaintenanceLogCancellation}
+        onClose={() => {
+          if (!cancellingTaskId) {
+            setCancellationTarget(null);
+            setCancellationError("");
+          }
+        }}
+        submitDisabled={cancellingTaskId === cancellationTarget?.id}
+      >
+        <div className="space-y-2">
+          <label htmlFor="cancellationReason" className="block text-sm font-semibold text-[var(--color-text-primary)]">
+            Cancellation reason <span className="text-[var(--color-brand-danger)]">*</span>
+          </label>
+          <textarea
+            id="cancellationReason"
+            name="cancellationReason"
+            required
+            autoFocus
+            data-autofocus
+            rows={4}
+            maxLength={1000}
+            className="w-full resize-y rounded-xl border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-4 py-3 text-sm text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)]/20"
+            aria-invalid={Boolean(cancellationError)}
+            aria-describedby={cancellationError ? "cancellationReason-error" : undefined}
+          />
+          {cancellationError && <p id="cancellationReason-error" role="alert" className="text-sm text-[var(--color-brand-danger)]">{cancellationError}</p>}
+        </div>
+      </FormModal>
       <ConfirmationModal
         isOpen={Boolean(pendingStartChange)}
         title="Start Work Order"

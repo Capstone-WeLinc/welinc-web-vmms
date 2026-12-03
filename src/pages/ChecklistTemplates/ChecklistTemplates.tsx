@@ -28,6 +28,7 @@ import {
 } from "../../lib/api/maintenanceService";
 import { useAutoRefresh } from "../../lib/hooks/useAutoRefresh";
 import { useAuthStore } from "../../store/authStore";
+import { canManageChecklistTemplates } from "../../lib/utils/permissions";
 
 type ChecklistTemplateName = string;
 const MAX_TEMPLATE_NAME_LENGTH = 80;
@@ -58,7 +59,8 @@ function revisionSummary(revisions: Awaited<ReturnType<typeof getChecklistTempla
 
 export default function ChecklistTemplates() {
   const itemsPerPage = 8;
-  const isAdmin = useAuthStore((state) => state.currentUser?.role === "ADMIN");
+  const currentUser = useAuthStore((state) => state.currentUser);
+  const canManage = canManageChecklistTemplates(currentUser);
   const [templates, setTemplates] = useState<
     Record<ChecklistTemplateName, ChecklistItemTemplate[]>
   >({});
@@ -589,7 +591,7 @@ export default function ChecklistTemplates() {
             placeholder="Search templates..."
           />
 
-          {isAddingType && isAdmin ? (
+          {isAddingType && canManage ? (
             <div className="flex w-full flex-col gap-2 rounded-xl border border-[#d8dee8] bg-white p-3">
               <input
                 type="text"
@@ -632,7 +634,7 @@ export default function ChecklistTemplates() {
               </div>
             </div>
           ) : (
-            isAdmin ? (
+            canManage ? (
               <ActionButton className="w-full" onClick={() => {
                 setNewTypeNameError("");
                 setIsAddingType(true);
@@ -741,7 +743,7 @@ export default function ChecklistTemplates() {
                       <X className="h-4 w-4" />
                     </button>
                   </div>
-                ) : isAdmin ? (
+                ) : canManage ? (
                   <ActionMenu
                     open={openTemplateActionMenuId === type}
                     onDismiss={() => setOpenTemplateActionMenuId(null)}
@@ -805,34 +807,34 @@ export default function ChecklistTemplates() {
             <p className="mt-1 text-sm text-[#6f7790]">
               Set instructions, expected results, and evidence mechanics must provide before completing execution.
             </p>
-            {!isAdmin ? (
+            {!canManage ? (
               <p className="mt-2 text-xs font-medium text-[#64748b]">
-                Checklist templates are read-only. An Admin can publish template changes.
+                Checklist templates are read-only for this role. Admin and Operations can publish template changes.
               </p>
             ) : null}
-            {isAdmin && isEditingChecklist && !hasNamedChecklistItem ? (
+            {canManage && isEditingChecklist && !hasNamedChecklistItem ? (
               <p role="status" className="mt-2 text-xs font-medium text-amber-800">
                 Add at least one named checklist item before publishing.
               </p>
             ) : null}
-            {isAdmin && isEditingChecklist && hasNamedChecklistItem && !allChecklistItemsNamed ? (
+            {canManage && isEditingChecklist && hasNamedChecklistItem && !allChecklistItemsNamed ? (
               <p role="status" className="mt-2 text-xs font-medium text-amber-800">
                 Every checklist item needs a name before publishing.
               </p>
             ) : null}
-            {isAdmin && isEditingChecklist && allChecklistItemsNamed && !allOptionalGuidanceValid ? (
+            {canManage && isEditingChecklist && allChecklistItemsNamed && !allOptionalGuidanceValid ? (
               <p role="status" className="mt-2 text-xs font-medium text-amber-800">
                 Optional guidance must contain text or be cleared before publishing.
               </p>
             ) : null}
           </div>
           <div className="flex min-w-0 flex-wrap items-center gap-2 lg:flex-nowrap">
-            {isAdmin && isEditingChecklist ? (
+            {canManage && isEditingChecklist ? (
               <ActionButton variant="secondary" className="shrink-0 px-3" onClick={handleCancelEditChecklist} disabled={isPublishingChecklist}>
                 Cancel
               </ActionButton>
             ) : null}
-            {isAdmin ? <ActionButton
+            {canManage ? <ActionButton
               className="shrink-0 px-3"
               onClick={() => {
                 if (isEditingChecklist) {
@@ -845,7 +847,7 @@ export default function ChecklistTemplates() {
             >
               {isPublishingChecklist ? "Publishing…" : isEditingChecklist ? "Publish" : "Edit Checklist"}
             </ActionButton> : null}
-            {isAdmin && isEditingChecklist ? <ActionButton
+            {canManage && isEditingChecklist ? <ActionButton
               className="shrink-0 px-3"
               onClick={handleAddItem}
               disabled={isPublishingChecklist}
@@ -904,7 +906,7 @@ export default function ChecklistTemplates() {
                   <span className="mt-1 inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-md bg-slate-100 px-2 text-xs font-semibold tabular-nums text-[#536078]">
                     {(activeChecklistPage - 1) * itemsPerPage + index + 1}
                   </span>
-                  {isAdmin && isEditingChecklist ? (
+                  {canManage && isEditingChecklist ? (
                     <span
                       draggable={!isPublishingChecklist}
                       onDragStart={() => setDraggedItemId(item.id)}
@@ -936,7 +938,7 @@ export default function ChecklistTemplates() {
                       <h3 className="font-semibold text-[#141827]">{item.text || "Untitled checklist item"}</h3>
                     )}
                   </div>
-                  {isAdmin ? (
+                  {canManage ? (
                     <button
                       type="button"
                       aria-label={`Delete ${item.text || "checklist item"}`}

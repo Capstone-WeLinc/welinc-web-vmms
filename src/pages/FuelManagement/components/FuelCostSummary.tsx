@@ -1,11 +1,12 @@
 import type { FuelFillUp } from '../types';
-import { Download, ChevronLeft, ChevronRight, Filter, X } from 'lucide-react';
+import { Download, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { printRowsAsPdf, exportRowsToCsv } from '../../../lib/utils/frontendExport';
 import { exportRowsAsXlsx } from '../../../lib/utils/excelExport';
 import { excludeVoidedFuelFillUps, formatFuelExportDate, summarizeFuelFillUps } from '../fuelReportData';
 import type { FuelReportExportFilters } from '../../../lib/api/fuelService';
 import { tableCellClasses, tableClasses, tableHeadClasses, tableHeaderCellClasses, tableRowClasses } from '../../../components/ui/StandardTable';
+import FormSelect from '../../../components/ui/FormSelect';
 
 interface FuelCostSummaryProps {
   fillUps: FuelFillUp[];
@@ -25,7 +26,6 @@ export default function FuelCostSummary({ fillUps = [], onExport, exportDisabled
     const vehicles = new Map(activeFillUps.filter((fillUp) => fillUp.vehicleId).map((fillUp) => [fillUp.vehicleId, fillUp.vehicleName || fillUp.vehicleId]));
     return [{ id: 'All', label: 'All Vehicles' }, ...Array.from(vehicles, ([id, label]) => ({ id, label }))];
   }, [activeFillUps]);
-  const selectedVehicleLabel = uniqueVehicles.find((vehicle) => vehicle.id === selectedVehicle)?.label ?? 'All Vehicles';
 
   const filteredFillUps = useMemo(() => {
     return activeFillUps.filter(f => {
@@ -140,27 +140,18 @@ export default function FuelCostSummary({ fillUps = [], onExport, exportDisabled
             ) : null}
           </div>
 
-          <div className="relative flex items-center h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] px-4 hover:bg-[var(--color-card-bg-hover)] transition-all duration-200 cursor-pointer">
-            <Filter size={16} className="text-[var(--color-text-secondary)] mr-2 shrink-0" strokeWidth={1.8} />
-            <span className="text-sm font-bold text-[var(--color-text-primary)] tracking-wide select-none">
-              {selectedVehicleLabel}
-            </span>
-            <select
-              value={selectedVehicle}
-              aria-label="Filter by vehicle"
-              onChange={(e) => {
-                setSelectedVehicle(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="absolute inset-0 w-full h-full opacity-0 cursor-pointer appearance-none"
-            >
-              {uniqueVehicles.map((vehicle) => (
-                <option key={vehicle.id} value={vehicle.id} className="bg-[var(--color-input-bg)] text-[var(--color-text-primary)] text-sm">
-                  {vehicle.label}
-                </option>
-              ))}
-            </select>
-          </div>
+          <FormSelect
+            id="fuel-cost-vehicle-filter"
+            ariaLabel="Filter by vehicle"
+            value={selectedVehicle}
+            onChange={(nextVehicle) => {
+              setSelectedVehicle(nextVehicle);
+              setCurrentPage(1);
+            }}
+            placeholder="Filter by vehicle"
+            options={uniqueVehicles.map((vehicle) => ({ value: vehicle.id, label: vehicle.label }))}
+            className="h-11 min-w-[13rem] sm:w-auto"
+          />
 
         </div>
         <div className="flex items-center gap-2.5">

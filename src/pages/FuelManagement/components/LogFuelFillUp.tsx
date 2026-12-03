@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import Modal from '../../../components/ui/Modal';
+import SearchableSelect from '../../../components/ui/SearchableSelect';
 import {
   scanFuelReceipt,
   type FuelFillUpInput,
@@ -417,15 +418,14 @@ export default function LogFuelFillUp({ onClose, onAdd, vehicles, stations }: Pr
                 <label htmlFor="fuel-station-search" className="text-sm font-medium text-[var(--color-text-primary)]">
                   Fuel station <span className="text-[var(--color-brand-danger)]">*</span>
                   <div className="relative mt-1">
-                    <input
+                    <SearchableSelect
                       id="fuel-station-search"
                       required
-                      list="fuel-station-options"
-                      autoComplete="off"
-                      className={`${fieldClass} ${(selectedStation?.name ?? stationSearch) ? 'pr-9' : ''}`}
+                      allowCustomValue
+                      options={stations.map((station) => ({ value: station.name, label: station.name }))}
+                      className={`${fieldClass} ${(selectedStation?.name ?? stationSearch) ? '!pr-10' : ''}`}
                       value={selectedStation?.name ?? stationSearch}
-                      onChange={(event) => {
-                        const stationName = event.target.value;
+                      onChange={(stationName) => {
                         const station = stations.find((item) => item.name === stationName);
                         setStationSearch(stationName);
                         set('stationId', station?.id ?? '');
@@ -441,15 +441,12 @@ export default function LogFuelFillUp({ onClose, onAdd, vehicles, stations }: Pr
                           setStationSearch('');
                           set('stationId', '');
                         }}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-[var(--color-text-secondary)] transition hover:text-[var(--color-text-primary)]"
+                        className="absolute right-9 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-[var(--color-text-secondary)] transition hover:text-[var(--color-text-primary)]"
                       >
                         <X className="h-4 w-4" />
                       </button>
                     ) : null}
                   </div>
-                  <datalist id="fuel-station-options">
-                    {stations.map((station) => <option key={station.id} value={station.name} />)}
-                  </datalist>
                   {scanResult && (
                     <span className="mt-1 block text-xs font-normal text-[var(--color-text-secondary)]">
                       Receipt merchant: {scanResult.merchantName.value ?? 'not detected'}. Select a registered station from the suggestions.
