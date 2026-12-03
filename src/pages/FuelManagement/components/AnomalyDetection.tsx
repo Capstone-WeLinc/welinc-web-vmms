@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import type { FuelAnomaly } from '../types';
 import FuelStatusBadge from './FuelStatusBadge';
-import { AlertTriangle, Zap, Filter, X } from 'lucide-react';
+import { AlertTriangle, Zap, X } from 'lucide-react';
+import { FilterDropdown } from '../../../components/ui';
 
 interface AnomalyDetectionProps {
   anomalies: FuelAnomaly[];
@@ -35,8 +36,6 @@ export default function AnomalyDetection({ anomalies }: AnomalyDetectionProps) {
   const infoBannerClasses = 'rounded-[14px] border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4';
   const searchRowClasses = 'flex items-center gap-3 w-full';
   const searchInputClasses = 'w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]';
-  const filterButtonClasses = `flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-medium transition ${showFilters ? 'border-[var(--color-brand-warning)]/20 bg-[var(--color-brand-warning)]/10 text-[var(--color-brand-warning)]' : 'border-[var(--color-border)] bg-[var(--color-input-bg)] text-[var(--color-text-secondary)] hover:bg-[var(--color-card-bg-hover)]'}`;
-  const filterPanelClasses = 'flex items-center gap-3 rounded-[14px] border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4';
   const cardBaseClasses = 'rounded-[14px] p-5 border border-[var(--color-border)] bg-[var(--color-card-bg)] transition-all duration-200';
   const countCardClasses = 'rounded-[14px] p-5 border border-[var(--color-border)] bg-[var(--color-card-bg)]';
 
@@ -90,28 +89,38 @@ export default function AnomalyDetection({ anomalies }: AnomalyDetectionProps) {
           ) : null}
         </div>
 
-        <button onClick={() => setShowFilters(!showFilters)} className={filterButtonClasses}>
-          <Filter size={16} strokeWidth={1.8} />
-          <span>Filter</span>
-        </button>
+        <FilterDropdown
+          open={showFilters}
+          onToggle={() => setShowFilters((current) => !current)}
+          statuses={[]}
+          selectedStatuses={[]}
+          onStatusChange={() => {}}
+          dateFrom=""
+          dateTo=""
+          onDateFromChange={() => {}}
+          onDateToChange={() => {}}
+          onClear={() => setStatusFilter('All')}
+          showStatuses={false}
+          showDateRange={false}
+          activeCount={statusFilter === 'All' ? 0 : 1}
+          notifyOnChange={false}
+        >
+          <label htmlFor="anomaly-status-filter" className="grid gap-1 text-xs font-medium text-[var(--color-text-secondary)]">
+            Status
+            <select
+              id="anomaly-status-filter"
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+              className="h-10 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 text-sm text-[var(--color-text-primary)]"
+            >
+              <option value="All">All Statuses</option>
+              <option value="Anomaly">Anomaly</option>
+              <option value="Below Avg">Below Avg</option>
+              <option value="Normal">Normal</option>
+            </select>
+          </label>
+        </FilterDropdown>
       </div>
-
-      {showFilters && (
-        <div className={filterPanelClasses}>
-          <label htmlFor="status-filter" className="text-xs font-medium text-[var(--color-text-secondary)] whitespace-nowrap">Filter Status:</label>
-          <select
-            id="status-filter"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]"
-          >
-            <option value="All">All Statuses</option>
-            <option value="Anomaly">Anomaly</option>
-            <option value="Below Avg">Below Avg</option>
-            <option value="Normal">Normal</option>
-          </select>
-        </div>
-      )}
 
       {filteredAnomalies.length > 0 ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

@@ -13,8 +13,10 @@ import PageHeader from "../../components/PageHeader/PageHeader";
 import {
   ActionButton,
   ActionMenu,
+  Button,
   ConfirmationModal,
   DataTable,
+  Modal,
   Pagination,
   SearchInput,
   ToastNotification,
@@ -24,7 +26,6 @@ import {
   getChecklistTemplates,
   saveChecklistTemplates,
 } from "../../lib/api/maintenanceService";
-import { useBodyScrollLock } from "../../lib/hooks/useBodyScrollLock";
 import { useAutoRefresh } from "../../lib/hooks/useAutoRefresh";
 import { useAuthStore } from "../../store/authStore";
 
@@ -93,14 +94,6 @@ export default function ChecklistTemplates() {
     type: "success" | "error" | "warning" | "info";
     message: string;
   } | null>(null);
-
-  useBodyScrollLock(
-    Boolean(
-      confirmDeleteType ||
-        confirmDeleteItem ||
-        duplicateType,
-    ),
-  );
 
   useEffect(() => {
     void Promise.all([
@@ -383,6 +376,17 @@ export default function ChecklistTemplates() {
     saveChecklistTemplates(newTemplates).catch((error) => {
       console.error("Failed to replace template", error);
     });
+  };
+
+  const cancelDuplicateType = () => {
+    setDuplicateType(null);
+    if (duplicateTypeSource) {
+      handleCancelEditType();
+    } else {
+      setNewTypeName("");
+      setIsAddingType(false);
+    }
+    setDuplicateTypeSource(null);
   };
 
   const performDeleteType = (typeToDelete: string) => {
@@ -740,6 +744,7 @@ export default function ChecklistTemplates() {
                 ) : isAdmin ? (
                   <ActionMenu
                     open={openTemplateActionMenuId === type}
+                    onDismiss={() => setOpenTemplateActionMenuId(null)}
                     onToggle={(event) => {
                       event.stopPropagation();
                       setOpenTemplateActionMenuId((current) =>
@@ -952,7 +957,7 @@ export default function ChecklistTemplates() {
                   <div className="mt-3 ml-[4.25rem] grid min-w-0 items-start gap-3 lg:grid-cols-2">
                     <label className="flex min-w-0 flex-col gap-1.5 self-start text-xs font-semibold text-[#536078]">
                       <span className="flex items-baseline gap-1.5">
-                        Mechanic instruction <span className="font-normal">(optional)</span>
+                        Mechanic instruction <span className="font-normal">(Optional)</span>
                       </span>
                       <textarea
                         value={item.instruction ?? ""}
@@ -969,7 +974,7 @@ export default function ChecklistTemplates() {
                     </label>
                     <label className="flex min-w-0 flex-col gap-1.5 self-start text-xs font-semibold text-[#536078]">
                       <span className="flex items-baseline gap-1.5">
-                        Expected result <span className="font-normal">(optional)</span>
+                        Expected result <span className="font-normal">(Optional)</span>
                       </span>
                       <textarea
                         value={item.expectedResult ?? ""}
@@ -1081,54 +1086,24 @@ export default function ChecklistTemplates() {
         onCancel={() => setIsAddTypeConfirmOpen(false)}
       />
 
-      {duplicateType && (
-        <div className="modal-overlay z-[60] px-4 backdrop-blur-sm">
-          <div className="modal-content w-full max-w-md rounded-xl p-6">
-            <h3 className="mb-3 text-lg font-bold text-[var(--color-text-primary)]">
-              Existing Checklist Template
-            </h3>
-            <p className="text-sm text-[var(--color-text-secondary)]">
-              A template named{" "}
-              <span className="font-semibold text-[var(--color-text-primary)]">
-                {duplicateType}
-              </span>{" "}
-              already exists.
-            </p>
-            <div className="mt-6 flex flex-wrap justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setDuplicateType(null);
-                  if (duplicateTypeSource) {
-                    handleCancelEditType();
-                  } else {
-                    setNewTypeName("");
-                    setIsAddingType(false);
-                  }
-                  setDuplicateTypeSource(null);
-                }}
-                className="rounded-xl border border-[var(--color-border)] px-4 py-2 text-sm font-medium text-[var(--color-text-secondary)] transition hover:bg-[var(--color-input-bg)]"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => setDuplicateType(null)}
-                className="rounded-xl border border-[var(--color-border)] px-4 py-2 text-sm font-medium text-[var(--color-text-primary)] transition hover:bg-[var(--color-input-bg)]"
-              >
-                Continue Editing
-              </button>
-              <button
-                type="button"
-                onClick={replaceDuplicateType}
-                className="rounded-xl bg-[var(--color-brand-primary)] px-4 py-2 text-sm font-medium text-[var(--color-brand-surface)] transition hover:bg-[var(--color-brand-primary)]/90"
-              >
-                Replace
-              </button>
-            </div>
+      <Modal
+        isOpen={Boolean(duplicateType)}
+        title="Existing Checklist Template"
+        onClose={cancelDuplicateType}
+        size="md"
+        closeOnOverlay={false}
+        footer={(
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={cancelDuplicateType}>Cancel</Button>
+            <Button type="button" variant="secondary" onClick={() => setDuplicateType(null)}>Continue Editing</Button>
+            <Button type="button" onClick={replaceDuplicateType}>Replace</Button>
           </div>
-        </div>
-      )}
+        )}
+      >
+        <p className="text-sm text-[var(--color-text-secondary)]">
+          A template named <span className="font-semibold text-[var(--color-text-primary)]">{duplicateType}</span> already exists.
+        </p>
+      </Modal>
 
       <ConfirmationModal
         isOpen={Boolean(confirmDeleteItem)}

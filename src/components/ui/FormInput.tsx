@@ -36,7 +36,11 @@ const FormInput = React.forwardRef<HTMLInputElement, FormInputProps>(
         {label && (
           <label className="text-sm font-semibold text-[var(--color-text-primary)]">
             {label}
-            {props.required && <span className="text-[var(--color-brand-danger)] ml-1">*</span>}
+            {props.required ? (
+              <span className="ml-1 text-[var(--color-brand-danger)]">*</span>
+            ) : (
+              <span className="ml-1 font-normal text-[var(--color-text-secondary)]">(Optional)</span>
+            )}
           </label>
         )}
 

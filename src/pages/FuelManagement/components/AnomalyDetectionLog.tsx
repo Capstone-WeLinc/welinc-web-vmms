@@ -1,7 +1,8 @@
 import type { AnomalyLog } from '../types';
 import FuelStatusBadge from './FuelStatusBadge';
-import { Filter, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useState, useMemo } from 'react';
+import { FilterDropdown } from '../../../components/ui';
 
 interface InputFieldProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label: string;
@@ -168,8 +169,6 @@ export default function AnomalyDetectionLog({ logs = [] }: AnomalyDetectionLogPr
   const headerContentClasses = 'flex gap-3 items-end justify-between flex-wrap';
   const searchContainerClasses = 'flex-1';
   const headerRightClasses = 'flex gap-3 items-center';
-  const filterButtonClasses = (active: boolean) => `flex items-center gap-2 px-3 py-2 rounded-lg border transition ${active ? 'active-filter' : 'border-[var(--color-border)] bg-[var(--color-input-bg)] text-[var(--color-text-secondary)] hover:bg-[var(--color-card-bg-hover)]'} cursor-pointer`;
-  const filtersPanelClasses = 'grid gap-3 grid-cols-1 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] p-4';
   const tableWrapClasses = 'overflow-auto overscroll-contain rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] lg:max-h-[min(40rem,calc(100vh-12rem))]';
   const tableClasses = 'w-full text-left text-sm';
   const tableHeaderRowClasses = 'border-b border-[var(--color-divider)] bg-[var(--color-input-bg)] text-[var(--color-text-secondary)]';
@@ -198,20 +197,30 @@ export default function AnomalyDetectionLog({ logs = [] }: AnomalyDetectionLogPr
             />
           </div>
           <div className={headerRightClasses}>
-            <button onClick={() => setShowFilters(!showFilters)} className={filterButtonClasses(showFilters)}>
-              <Filter size={16} strokeWidth={1.8} />
-              <span>Filters</span>
-            </button>
+            <FilterDropdown
+              open={showFilters}
+              onToggle={() => setShowFilters((current) => !current)}
+              statuses={[]}
+              selectedStatuses={[]}
+              onStatusChange={() => {}}
+              dateFrom=""
+              dateTo=""
+              onDateFromChange={() => {}}
+              onDateToChange={() => {}}
+              onClear={() => { handleVehicleFilterChange('All'); handleAlertFilterChange('All'); }}
+              showStatuses={false}
+              showDateRange={false}
+              activeCount={(vehicleFilter !== 'All' ? 1 : 0) + (alertFilter !== 'All' ? 1 : 0)}
+              notifyOnChange={false}
+            >
+              <div className="grid gap-3 sm:grid-cols-2">
+                <SelectField label="Vehicle" id="anomalyVehicleFilter" value={vehicleFilter} options={vehicleOptions} onChange={(e) => handleVehicleFilterChange(e.target.value)} />
+                <SelectField label="Alert Type" id="anomalyAlertFilter" value={alertFilter} options={alertOptions} onChange={(e) => handleAlertFilterChange(e.target.value)} />
+              </div>
+            </FilterDropdown>
           </div>
         </div>
       </div>
-
-      {showFilters && (
-        <div className={filtersPanelClasses}>
-          <SelectField label="Vehicle" id="anomalyVehicleFilter" value={vehicleFilter} options={vehicleOptions} onChange={(e) => handleVehicleFilterChange(e.target.value)} />
-          <SelectField label="Alert Type" id="anomalyAlertFilter" value={alertFilter} options={alertOptions} onChange={(e) => handleAlertFilterChange(e.target.value)} />
-        </div>
-      )}
 
       <div className={tableWrapClasses}>
         <table className={tableClasses}>

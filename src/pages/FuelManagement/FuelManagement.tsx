@@ -27,6 +27,8 @@ import { useAutoRefresh } from '../../lib/hooks/useAutoRefresh';
 
 type Tab = 'fuel-log' | 'efficiency-trends' | 'anomaly-detection';
 type AnomalyStatusFilter = 'OPEN' | 'RESOLVED' | 'ALL';
+const anomalyStatusFromSearch = (value: string | null): AnomalyStatusFilter =>
+  value === 'RESOLVED' || value === 'ALL' ? value : 'OPEN';
 const FUEL_PERIOD_OPTIONS = [
   { value: 'monthly', label: 'Monthly' },
   { value: 'bimonthly', label: 'Every 2 months' },
@@ -74,7 +76,9 @@ export default function FuelManagement() {
       ? requestedView
       : 'fuel-log',
   );
-  const [anomalyStatusFilter, setAnomalyStatusFilter] = useState<AnomalyStatusFilter>('OPEN');
+  const [anomalyStatusFilter, setAnomalyStatusFilter] = useState<AnomalyStatusFilter>(() =>
+    anomalyStatusFromSearch(fuelSearchParams.get('status')),
+  );
   const [anomalyPage, setAnomalyPage] = useState(1);
   const [anomalyPageSize, setAnomalyPageSize] = useState(5);
   const [showLogForm, setShowLogForm] = useState(false);
@@ -372,6 +376,11 @@ export default function FuelManagement() {
       setActiveTab(requestedView);
     }
   }, [location.search, requestedView, targetDate, targetRecordId, targetSearch]);
+
+  useEffect(() => {
+    setAnomalyStatusFilter(anomalyStatusFromSearch(new URLSearchParams(location.search).get('status')));
+    setAnomalyPage(1);
+  }, [location.search]);
 
   if (!canView) {
     return <div className="space-y-6"><PageHeader icon={Droplet} title="Fuel Management" subtitle="Fuel tracking and reports" /><p role="status" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5 text-sm text-[var(--color-text-secondary)]">Fuel Management on the web is available to Admin, Operations, and Chief Mechanic.</p></div>;

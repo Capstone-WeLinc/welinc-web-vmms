@@ -435,6 +435,7 @@ export default function MaintenanceCosting() {
             </DatePeriodFilter>
             <ExportButton
               open={isExportMenuOpen}
+              onDismiss={() => setIsExportMenuOpen(false)}
               disabled={!data || loading || refreshing || stale || exportingXlsx || exportingPdf || appliedPeriodType === 'all-time'}
               onToggle={(event) => {
                 event.stopPropagation();

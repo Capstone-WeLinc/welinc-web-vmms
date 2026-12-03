@@ -810,6 +810,7 @@ export default function MaintenanceLogs() {
 
             <ExportButton
               open={isExportMenuOpen}
+              onDismiss={() => setIsExportMenuOpen(false)}
               onToggle={(event) => {
                 event.stopPropagation();
                 setIsExportMenuOpen((current) => !current);
@@ -914,6 +915,7 @@ export default function MaintenanceLogs() {
               render: (log) => (
                 <ActionMenu
                   open={openActionMenuId === log.id}
+                  onDismiss={() => setOpenActionMenuId(null)}
                   onToggle={(event) => {
                     event.stopPropagation();
                     setOpenActionMenuId((current) => current === log.id ? null : log.id);

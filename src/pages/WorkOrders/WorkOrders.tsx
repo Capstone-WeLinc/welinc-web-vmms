@@ -298,7 +298,9 @@ export default function WorkOrders() {
     return params.get("search") || params.get("q") || "";
   });
   const [showFilters, setShowFilters] = useState(false);
-  const [selectedStatusFilters, setSelectedStatusFilters] = useState<string[]>([]);
+  const [selectedStatusFilters, setSelectedStatusFilters] = useState<string[]>(() =>
+    new URLSearchParams(location.search).getAll("status"),
+  );
   const [priorityFilter, setPriorityFilter] = useState<MaintenancePriority | "All">("All");
   const [dateFromFilter, setDateFromFilter] = useState("");
   const [dateToFilter, setDateToFilter] = useState("");
@@ -330,9 +332,10 @@ export default function WorkOrders() {
     setHandledLocationSearch(locationSearchKey);
     const params = new URLSearchParams(location.search);
     const search = params.get("search") || params.get("q");
+    setSelectedStatusFilters(params.getAll("status"));
+    setCurrentPage(1);
     if (search) {
       setSearchQuery(search);
-      setCurrentPage(1);
     }
   }
 
@@ -1699,6 +1702,7 @@ export default function WorkOrders() {
                 render: (task) => (
                   <ActionMenu
                     open={openActionMenuId === task.id}
+                    onDismiss={() => setOpenActionMenuId(null)}
                     onToggle={(event) => {
                       event.stopPropagation();
                       setOpenActionMenuId((current) =>

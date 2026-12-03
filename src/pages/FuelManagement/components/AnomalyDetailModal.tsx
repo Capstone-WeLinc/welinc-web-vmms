@@ -1,5 +1,5 @@
 import { X, Wrench, AlertTriangle, ShieldAlert, CheckCircle, Info } from 'lucide-react';
-import { useBodyScrollLock } from '../../../lib/hooks/useBodyScrollLock';
+import Modal from '../../../components/ui/Modal';
 import type { FuelAnomaly } from '../types';
 import FuelStatusBadge from './FuelStatusBadge';
 
@@ -11,8 +11,6 @@ interface AnomalyDetailModalProps {
 }
 
 export default function AnomalyDetailModal({ isOpen, onClose, anomaly, onAction }: AnomalyDetailModalProps) {
-  useBodyScrollLock(isOpen && Boolean(anomaly));
-
   if (!isOpen || !anomaly) return null;
 
   const diff = anomaly.efficiency - anomaly.fleetAvg;
@@ -25,10 +23,9 @@ export default function AnomalyDetailModal({ isOpen, onClose, anomaly, onAction 
   };
 
   // layout / style constants
-  const overlayClasses = 'fixed inset-0 z-50 flex items-center justify-center modal-overlay';
-  const containerClasses = 'w-full max-w-150 rounded-xl flex flex-col max-h-[90vh] border border-[var(--color-border)] bg-[var(--color-card-bg)]';
+  const containerClasses = 'flex h-full max-h-[calc(100dvh-2rem)] w-full flex-col';
   const headerClasses = 'flex items-center justify-between px-6 py-4 shrink-0 border-b border-[var(--color-border)]';
-  const contentWrapperClasses = 'flex-1 overflow-y-auto px-6 py-6 space-y-6';
+  const contentWrapperClasses = 'min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6 sm:py-6 space-y-6';
   const infoCardClasses = 'flex items-start justify-between rounded-xl p-4 border border-[var(--color-border)] bg-[var(--color-card-bg)]';
   const diagCardClasses = anomaly.status === 'Anomaly'
     ? 'rounded-xl border border-[var(--color-brand-danger)]/20 bg-[var(--color-brand-danger)]/10 p-4 text-[var(--color-brand-danger)]'
@@ -37,7 +34,16 @@ export default function AnomalyDetailModal({ isOpen, onClose, anomaly, onAction 
   const btnBase = 'rounded-xl px-4 py-2.5 text-sm font-medium transition cursor-pointer';
 
   return (
-    <div className={overlayClasses}>
+    <Modal
+      isOpen={isOpen && Boolean(anomaly)}
+      ariaLabel="Fuel Anomaly Diagnostics"
+      onClose={onClose}
+      size="lg"
+      className="!max-w-3xl !h-[min(90dvh,56rem)] !p-0"
+      bodyClassName="!overflow-hidden !p-0"
+      showCloseButton={false}
+      closeOnOverlay={false}
+    >
       <div className={containerClasses}>
         {/* Header */}
         <div className={headerClasses}>
@@ -45,7 +51,7 @@ export default function AnomalyDetailModal({ isOpen, onClose, anomaly, onAction 
             <ShieldAlert className="text-[var(--color-brand-danger)] w-5 h-5" />
             <h2 className="text-lg font-bold text-[var(--color-text-primary)]">Fuel Anomaly Diagnostics</h2>
           </div>
-          <button onClick={onClose} className="rounded-lg p-1.5 text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] transition">
+          <button type="button" onClick={onClose} aria-label="Close anomaly diagnostics" className="rounded-lg p-1.5 text-[var(--color-text-secondary)] hover:bg-[var(--color-input-bg)] hover:text-[var(--color-text-primary)] transition">
             <X size={20} />
           </button>
         </div>
@@ -154,6 +160,6 @@ export default function AnomalyDetailModal({ isOpen, onClose, anomaly, onAction 
           </button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }

@@ -1,11 +1,13 @@
 import { useState, useEffect, useCallback, type MouseEvent } from "react";
-import { Plus, Warehouse } from "lucide-react";
+import { Check, Pencil, Plus, Trash2, Warehouse, X } from "lucide-react";
 import {
+  getVehicleRecords,
   getGarageRecords,
   createGarageRecord,
   updateGarageRecord,
   deleteGarageRecord,
   type GarageFullRecord,
+  type VehicleRecord,
 } from "../../lib/api/vmmsApi";
 import {
   DataTable,
@@ -25,6 +27,7 @@ const emptyForm = (): Omit<GarageFullRecord, "id"> => ({ name: "", isActive: tru
 
 export default function Garages() {
   const [garages, setGarages] = useState<GarageFullRecord[]>([]);
+  const [vehicles, setVehicles] = useState<VehicleRecord[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -38,6 +41,8 @@ export default function Garages() {
   const [isSaveConfirmOpen, setIsSaveConfirmOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deleteName, setDeleteName] = useState("");
+  const [deleteError, setDeleteError] = useState("");
+  const [busyGarageId, setBusyGarageId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
@@ -49,8 +54,12 @@ export default function Garages() {
   const load = useCallback(async (showLoading = true) => {
     if (showLoading) setLoading(true);
     try {
-      const data = await getGarageRecords();
+      const [data, vehicleData] = await Promise.all([
+        getGarageRecords(),
+        getVehicleRecords().catch(() => null),
+      ]);
       setGarages(data);
+      setVehicles(vehicleData);
     } catch {
       if (showLoading) showToast("Failed to load garages.", "error");
     } finally {
@@ -58,7 +67,7 @@ export default function Garages() {
     }
   }, []);
 
-  useAutoRefresh(() => load(false), { enabled: !showModal && !deleteId && !saving });
+  useAutoRefresh(() => load(false), { enabled: !showModal && !deleteId && !saving && !busyGarageId });
 
   useEffect(() => {
     const initialLoad = window.setTimeout(() => void load(), 0);
@@ -126,27 +135,57 @@ export default function Garages() {
   };
 
   const confirmDelete = (g: GarageFullRecord) => {
+    if (vehicles?.some((vehicle) => vehicle.garageId === g.id)) {
+      showToast("Reassign this garage's vehicles before deleting it.", "error");
+      return;
+    }
     setDeleteId(g.id);
     setDeleteName(g.name);
+    setDeleteError("");
     setOpenMenuId(null);
   };
 
   const handleDelete = async () => {
     if (!deleteId) return;
+    setBusyGarageId(deleteId);
+    setDeleteError("");
     try {
       await deleteGarageRecord(deleteId);
-      showToast("Garage deleted.");
-      load();
-    } catch {
-      showToast("Failed to delete garage.", "error");
-    } finally {
+      await load(false);
       setDeleteId(null);
+      showToast("Garage deleted.");
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "Failed to delete garage.");
+    } finally {
+      setBusyGarageId(null);
+    }
+  };
+
+  const toggleGarageActive = async (garage: GarageFullRecord) => {
+    if (busyGarageId) return;
+    setBusyGarageId(garage.id);
+    try {
+      await updateGarageRecord(garage.id, { isActive: !garage.isActive });
+      showToast(`Garage ${garage.isActive ? "deactivated" : "activated"}.`);
+      await load(false);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Failed to update garage status.", "error");
+    } finally {
+      setBusyGarageId(null);
     }
   };
 
   const filtered = garages.filter((g) =>
     g.name.toLowerCase().includes(search.toLowerCase()),
-  );
+  ).sort((left, right) => {
+    if (left.isActive !== right.isActive) return left.isActive ? -1 : 1;
+    const leftUpdatedAt = Date.parse(left.updatedAt ?? left.createdAt ?? "");
+    const rightUpdatedAt = Date.parse(right.updatedAt ?? right.createdAt ?? "");
+    const leftTime = Number.isNaN(leftUpdatedAt) ? Number.NEGATIVE_INFINITY : leftUpdatedAt;
+    const rightTime = Number.isNaN(rightUpdatedAt) ? Number.NEGATIVE_INFINITY : rightUpdatedAt;
+    if (leftTime !== rightTime) return rightTime - leftTime;
+    return left.name.localeCompare(right.name);
+  });
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const pageRows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -170,16 +209,29 @@ export default function Garages() {
       header: "Actions",
       width: "15%",
       align: "center",
-      render: (g) => (
+      render: (g) => busyGarageId === g.id ? (
+        <span className="text-xs text-[#64748b]">Updating…</span>
+      ) : (
         <ActionMenu
           open={openMenuId === g.id}
+          onDismiss={() => setOpenMenuId(null)}
           onToggle={(e: MouseEvent<HTMLButtonElement>) => {
             e.stopPropagation();
             setOpenMenuId((prev) => (prev === g.id ? null : g.id));
           }}
           items={[
-            { label: "Edit", onClick: () => { setOpenMenuId(null); openEdit(g); } },
-            { label: "Delete", onClick: () => confirmDelete(g), danger: true },
+            { label: "Edit", icon: Pencil, onClick: () => { setOpenMenuId(null); openEdit(g); } },
+            ...(!vehicles?.some((vehicle) => vehicle.garageId === g.id)
+              ? [{ label: "Delete", icon: Trash2, onClick: () => confirmDelete(g), danger: true }]
+              : []),
+            {
+              label: g.isActive ? "Deactivate" : "Activate",
+              icon: g.isActive ? X : Check,
+              onClick: () => {
+                setOpenMenuId(null);
+                void toggleGarageActive(g);
+              },
+            },
           ]}
         />
       ),
@@ -245,6 +297,9 @@ export default function Garages() {
           setIsSaveConfirmOpen(false);
           setShowModal(false);
         }}
+        busy={saving}
+        closeDisabled={saving}
+        closeOnOverlay={!saving}
         onConfirm={handleRequestSave}
         confirmLabel={saving ? "Saving…" : "Save Garage"}
         size="md"
@@ -259,6 +314,7 @@ export default function Garages() {
           <FormInput
             id="garage-name"
             label="Garage Name"
+            required
             value={form.name}
             onChange={(e) => setForm({ ...form, name: e.target.value })}
             placeholder="e.g. Sta. Rosa Terminal"
@@ -300,11 +356,22 @@ export default function Garages() {
       <ConfirmationModal
         isOpen={!!deleteId}
         title="Delete Garage"
-        message={`Are you sure you want to delete garage "${deleteName}"? This action cannot be undone.`}
-        confirmLabel="Delete"
+        message={(
+          <>
+            <p>Are you sure you want to delete garage "{deleteName}"? This action cannot be undone.</p>
+            {deleteError && <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{deleteError}</p>}
+          </>
+        )}
+        confirmLabel={busyGarageId === deleteId ? "Deleting…" : "Delete"}
         variant="danger"
+        busy={busyGarageId === deleteId}
         onConfirm={handleDelete}
-        onCancel={() => setDeleteId(null)}
+        onCancel={() => {
+          if (busyGarageId === null) {
+            setDeleteId(null);
+            setDeleteError("");
+          }
+        }}
       />
     </div>
   );

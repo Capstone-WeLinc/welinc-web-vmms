@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Calendar, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useFilterPanelPosition } from "./filterPanelPosition";
+import { moveTabOutOfPopover } from "./dropdownFocus";
 
 interface DatePickerProps {
   value: string;
@@ -32,6 +33,7 @@ export default function DatePicker({
   const [calendarMonth, setCalendarMonth] = useState(() =>
     getInitialMonth(value),
   );
+  const calendarId = useId();
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const calendarRef = useRef<HTMLDivElement | null>(null);
@@ -48,9 +50,13 @@ export default function DatePicker({
   }, [value]);
 
   useEffect(() => {
+    if (open) calendarRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+  }, [open]);
+
+  useEffect(() => {
     if (!open) return;
 
-    const handlePointerDown = (event: MouseEvent) => {
+    const handlePointerDown = (event: PointerEvent) => {
       const target = event.target as Node | null;
       if (
         target &&
@@ -61,13 +67,17 @@ export default function DatePicker({
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
     };
 
-    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("pointerdown", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
     return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [open]);
@@ -88,6 +98,7 @@ export default function DatePicker({
   const selectDay = (day: number) => {
     onChange(formatLocalDate(new Date(year, month, day)));
     setOpen(false);
+    triggerRef.current?.focus();
   };
 
   return (
@@ -97,6 +108,8 @@ export default function DatePicker({
         type="button"
         disabled={disabled}
         aria-expanded={open}
+        aria-haspopup="dialog"
+        aria-controls={calendarId}
         onClick={() => {
           if (!disabled) {
             if (!open) preparePosition();
@@ -132,6 +145,12 @@ export default function DatePicker({
       {open && typeof document !== "undefined" ? createPortal(
         <div
           ref={calendarRef}
+          id={calendarId}
+          role="dialog"
+          aria-label={`Choose date, ${label}`}
+          onKeyDownCapture={(event) => {
+            if (moveTabOutOfPopover(event, triggerRef.current, calendarRef.current)) setOpen(false);
+          }}
           className="fixed z-[80] w-[min(92vw,430px)] overflow-y-auto rounded-xl border border-[#e0e5ee] bg-white p-5 shadow-xl animate-in fade-in zoom-in-95 duration-150"
           style={{
             top: calendarPosition?.top ?? 0,

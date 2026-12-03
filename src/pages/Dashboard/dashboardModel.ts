@@ -59,6 +59,10 @@ export type DashboardViewModel = {
     awaitingReview: AttentionItem[];
     openAnomalies: AttentionItem[];
   };
+  queueTotals: {
+    dueSoon: number;
+    dueSoonScheduleIds: string[];
+  };
   statusBreakdown: Array<{ status: MaintenanceStatus; label: string; count: number }>;
   garageWorkload: Array<{ id: string; name: string; active: number }>;
   recentWorkOrders: AttentionItem[];
@@ -308,7 +312,7 @@ export function buildModel(args: {
     0,
   );
 
-  const dueSoon = schedules
+  const dueSoonTasks = schedules
     .filter((task) => {
       if (
         task.status === MaintenanceStatus.OVERDUE ||
@@ -324,7 +328,8 @@ export function buildModel(args: {
       const diff = daysFromNow(dueDate, now);
       return diff >= 0 && diff <= 7;
     })
-    .sort((a, b) => (getDueCandidateDate(a)?.getTime() ?? 0) - (getDueCandidateDate(b)?.getTime() ?? 0))
+    .sort((a, b) => (getDueCandidateDate(a)?.getTime() ?? 0) - (getDueCandidateDate(b)?.getTime() ?? 0));
+  const dueSoon = dueSoonTasks
     .slice(0, 5)
     .map((task) => {
       const dueDate = getDueCandidateDate(task)!;
@@ -341,7 +346,7 @@ export function buildModel(args: {
     });
 
   const overdueQueue = [...overdueTasks]
-    .sort((a, b) => (getRecordedDate(a)?.getTime() ?? 0) - (getRecordedDate(b)?.getTime() ?? 0))
+    .sort((a, b) => (getDueCandidateDate(a)?.getTime() ?? Number.POSITIVE_INFINITY) - (getDueCandidateDate(b)?.getTime() ?? Number.POSITIVE_INFINITY))
     .slice(0, 5)
     .map((task) => {
       const ref = getDueCandidateDate(task) || getRecordedDate(task);
@@ -395,7 +400,7 @@ export function buildModel(args: {
     existing.active += 1;
     workloadMap.set(garageId, existing);
   }
-  const garageWorkload = [...workloadMap.values()].sort((a, b) => b.active - a.active).slice(0, 6);
+  const garageWorkload = [...workloadMap.values()].sort((a, b) => b.active - a.active);
 
   const statusBreakdown: DashboardViewModel["statusBreakdown"] = [
     MaintenanceStatus.PENDING,
@@ -447,6 +452,10 @@ export function buildModel(args: {
       dueSoon,
       awaitingReview: awaitingReviewQueue,
       openAnomalies: openAnomalyQueue,
+    },
+    queueTotals: {
+      dueSoon: dueSoonTasks.length,
+      dueSoonScheduleIds: dueSoonTasks.map((task) => task.id),
     },
     statusBreakdown,
     garageWorkload,

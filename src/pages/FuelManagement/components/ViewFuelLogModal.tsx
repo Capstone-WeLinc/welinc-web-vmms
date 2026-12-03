@@ -1,6 +1,6 @@
 import type { FuelFillUp } from '../types';
-import { X, Droplet, Calendar, Gauge, Navigation, User, DollarSign } from 'lucide-react';
-import { useBodyScrollLock } from '../../../lib/hooks/useBodyScrollLock';
+import { Calendar, Gauge, Navigation, User, DollarSign } from 'lucide-react';
+import { Modal } from '../../../components/ui';
 
 interface ViewFuelLogModalProps {
   isOpen: boolean;
@@ -9,14 +9,8 @@ interface ViewFuelLogModalProps {
 }
 
 export default function ViewFuelLogModal({ isOpen, onClose, fillUp }: ViewFuelLogModalProps) {
-  useBodyScrollLock(isOpen && Boolean(fillUp));
-
   if (!isOpen || !fillUp) return null;
   // Layout constants and inline visual styles
-    const overlayClasses = 'modal-overlay backdrop-blur-sm p-4';
-    const containerClasses = 'w-full max-w-2xl overflow-hidden rounded-2xl modal-content';
-    const headerClasses = 'flex items-center justify-between px-6 py-4 border-b border-[var(--color-border)]';
-    const iconBgClasses = 'p-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] text-[var(--color-brand-primary)]';
     const infoBannerClasses = 'flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]';
     const cardClasses = 'p-4 rounded-xl space-y-3 border border-[var(--color-border)] bg-[var(--color-card-bg)]';
     const statusBadgeClasses = fillUp.trend === 'above'
@@ -24,28 +18,16 @@ export default function ViewFuelLogModal({ isOpen, onClose, fillUp }: ViewFuelLo
       : 'mt-2 inline-flex items-center px-3 py-1.5 rounded-md font-mono text-lg font-bold bg-[var(--color-brand-danger)]/15 text-[var(--color-brand-danger)] border border-[var(--color-brand-danger)]/20';
 
   return (
-    <div className={overlayClasses}>
-      {/* Modal Container */}
-        <div className={containerClasses}>
-
-        {/* Header section */}
-          <div className={headerClasses}>
-          <div className="flex items-center gap-3">
-              <div className={iconBgClasses}>
-              <Droplet size={18} strokeWidth={2} />
-            </div>
-            <div>
-              <h2 className="text-lg font-bold text-[var(--color-text-primary)]">Fuel Fill-up Details</h2>
-              <p className="text-xs text-[var(--color-text-secondary)] font-mono mt-0.5">{fillUp.id}</p>
-            </div>
-          </div>
-          <button onClick={onClose} className="p-1.5 rounded-md text-[var(--color-text-secondary)] bg-transparent border-0">
-            <X size={18} />
-          </button>
-        </div>
-
-        {/* Content Section */}
-        <div className="p-6 space-y-6">
+    <Modal
+      isOpen={isOpen && Boolean(fillUp)}
+      title="Fuel Fill-up Details"
+      message={<span className="font-mono text-xs">{fillUp.id}</span>}
+      onClose={onClose}
+      size="lg"
+      className="max-w-2xl"
+      closeOnOverlay={false}
+    >
+        <div className="space-y-6">
 
           {/* Top Info Banner - Vehicle Primary Stats */}
           <div className={infoBannerClasses}>
@@ -176,11 +158,6 @@ export default function ViewFuelLogModal({ isOpen, onClose, fillUp }: ViewFuelLo
           )}
         </div>
 
-          <div className="flex items-center justify-end px-6 py-4 border-t border-[var(--color-border)] bg-[var(--color-card-bg)]">
-          <button onClick={onClose} className="px-4 py-2 text-sm font-medium rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] text-[var(--color-text-secondary)]">Close Profile</button>
-        </div>
-
-      </div>
-    </div>
+    </Modal>
   );
 }

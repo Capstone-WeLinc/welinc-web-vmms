@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
+  ArrowRight,
   CalendarClock,
   CheckCircle2,
   ClipboardList,
@@ -16,17 +17,21 @@ import KpiCard from "../../components/ui/KpiCard";
 import DatePeriodFilter from "../../components/ui/DatePeriodFilter";
 import { getVmmsDashboardData, type VmmsDashboardData } from "../../lib/api/dashboardService";
 import { getFuelAnomalies, type FuelAnomalyRecord } from "../../lib/api/fuelService";
-import { getMaintenancePredictions } from "../../lib/api/vmmsApi";
+import {
+  getMaintenancePredictions,
+  getPendingVrmsOdometerReviewCount,
+  getPendingVrmsRetirementRequestCount,
+  getPendingVrmsVehicleRegisterRequests,
+} from "../../lib/api/vmmsApi";
 import { useAuthStore } from "../../store/authStore";
 import {
   MaintenanceStatus,
   maintenanceStatusLabels,
 } from "../../types/maintenance";
-import { canEditWorkOrderPriority, canManageSchedules, isMechanicRole } from "../../lib/utils/permissions";
+import { canEditWorkOrderPriority, canManageSchedules, canManageVehicles, isMechanicRole } from "../../lib/utils/permissions";
 import { useDatePeriodDefault } from "../../lib/utils/datePeriodDefaults";
 import {
   buildModel,
-  formatPhp,
   normalizeFilters,
   scopeSchedulesForUser,
   type AttentionItem,
@@ -36,6 +41,11 @@ import {
 
 const EMPTY_DATA: VmmsDashboardData = { schedules: [], vehicles: [], garages: [] };
 const REFRESH_MS = 30_000;
+type RequestReviewCounts = {
+  registration: number | null;
+  retirement: number | null;
+  odometer: number | null;
+};
 const DASHBOARD_PERIOD_OPTIONS = [
   { value: "all", label: "All records" },
   { value: "today", label: "Today" },
@@ -121,6 +131,26 @@ function QueueList({
   );
 }
 
+function QueuePanelAction({ shown, total, to }: { shown: number; total: number; to: string }) {
+  if (total === 0) {
+    return <span className="whitespace-nowrap text-xs text-[var(--color-text-secondary)]">0 items</span>;
+  }
+
+  return (
+    <div className="flex shrink-0 flex-col items-end gap-1 text-right">
+      <span className="whitespace-nowrap text-xs text-[var(--color-text-secondary)]">
+        Showing {shown} of {total}
+      </span>
+      <Link
+        to={to}
+        className="whitespace-nowrap rounded font-semibold text-sm text-[var(--color-brand-primary)] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
+      >
+        View all
+      </Link>
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -132,10 +162,13 @@ export default function Dashboard() {
   const isMechanic = isMechanicRole(currentUser);
   const canSeeOpsPanels = canEditWorkOrderPriority(currentUser);
   const canViewSchedulePredictions = canManageSchedules(currentUser);
+  const canManageVehicleRequests = canManageVehicles(currentUser);
 
   const [data, setData] = useState<VmmsDashboardData>(EMPTY_DATA);
   const [fuelAnomalies, setFuelAnomalies] = useState<FuelAnomalyRecord[]>([]);
   const [schedulePredictions, setSchedulePredictions] = useState<Awaited<ReturnType<typeof getMaintenancePredictions>>>([]);
+  const [requestReviewCounts, setRequestReviewCounts] = useState<RequestReviewCounts | null>(null);
+  const [showAllGarageWorkload, setShowAllGarageWorkload] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [, setLastUpdated] = useState<Date | null>(null);
@@ -170,7 +203,7 @@ export default function Dashboard() {
       if (showLoading && !hasLoadedOnce.current) setLoading(true);
       setError(null);
       try {
-        const [dashboardData, anomalyRows, predictions] = await Promise.all([
+        const [dashboardData, anomalyRows, predictions, pendingRequestReviewCounts] = await Promise.all([
           getVmmsDashboardData(),
           canSeeOpsPanels ? getFuelAnomalies() : Promise.resolve([]),
           canViewSchedulePredictions
@@ -179,10 +212,18 @@ export default function Dashboard() {
                 return [];
               })
             : Promise.resolve([]),
+          canManageVehicleRequests
+            ? Promise.all([
+                getPendingVrmsVehicleRegisterRequests().then((requests) => requests.length).catch(() => null),
+                getPendingVrmsRetirementRequestCount().catch(() => null),
+                getPendingVrmsOdometerReviewCount().catch(() => null),
+              ]).then(([registration, retirement, odometer]) => ({ registration, retirement, odometer }))
+            : Promise.resolve(null),
         ]);
         setData(dashboardData);
         setFuelAnomalies(anomalyRows);
         setSchedulePredictions(predictions);
+        setRequestReviewCounts(pendingRequestReviewCounts);
         hasLoadedOnce.current = true;
         setLastUpdated(new Date());
       } catch (loadError) {
@@ -196,7 +237,7 @@ export default function Dashboard() {
         setLoading(false);
       }
     },
-    [canSeeOpsPanels, canViewSchedulePredictions],
+    [canManageVehicleRequests, canSeeOpsPanels, canViewSchedulePredictions],
   );
 
   useEffect(() => {
@@ -227,10 +268,15 @@ export default function Dashboard() {
     [canSeeOpsPanels, data, filters, fuelAnomalies, schedules],
   );
 
-  const dueSoonItems = useMemo(() => {
+  const dueSoonSummary = useMemo(() => {
+    const includedScheduleIds = new Set(model.queueTotals.dueSoonScheduleIds);
     const projectedItems: AttentionItem[] = schedulePredictions
       .filter((prediction) => prediction.daysUntilDue >= 0 && prediction.daysUntilDue <= 7)
-      .filter((prediction) => !model.queues.dueSoon.some((item) => item.id === prediction.scheduleId))
+      .filter((prediction) => {
+        if (includedScheduleIds.has(prediction.scheduleId)) return false;
+        includedScheduleIds.add(prediction.scheduleId);
+        return true;
+      })
       .map((prediction) => ({
         id: prediction.scheduleId,
         primary: prediction.vehicleId,
@@ -243,14 +289,41 @@ export default function Dashboard() {
           : `Estimated due in ${prediction.daysUntilDue} days · ${prediction.remainingKm.toLocaleString("en-PH")} km remaining`,
       }));
 
-    return [...model.queues.dueSoon, ...projectedItems]
-      .slice(0, 5);
-  }, [model.queues.dueSoon, schedulePredictions]);
+    const schedulesById = new Map(schedules.map((task) => [task.id, task]));
+    const predictionsById = new Map(schedulePredictions.map((prediction) => [prediction.scheduleId, prediction]));
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    const dueTime = (item: AttentionItem) => {
+      const prediction = predictionsById.get(item.id);
+      if (prediction) return startOfToday.getTime() + prediction.daysUntilDue * 86_400_000;
+
+      const task = schedulesById.get(item.id);
+      const rawDate = task?.targetDueDate || task?.dueDate || task?.startDate || task?.startReferenceDate || task?.date;
+      const parsedDate = rawDate ? new Date(rawDate).getTime() : Number.NaN;
+      return Number.isNaN(parsedDate) ? Number.POSITIVE_INFINITY : parsedDate;
+    };
+
+    return {
+      items: [...model.queues.dueSoon, ...projectedItems]
+        .sort((a, b) => dueTime(a) - dueTime(b))
+        .slice(0, 5),
+      total: model.queueTotals.dueSoon + projectedItems.length,
+    };
+  }, [model.queueTotals, model.queues.dueSoon, schedulePredictions, schedules]);
+  const dueSoonItems = dueSoonSummary.items;
 
   const dueQueue = useMemo(
     () =>
       schedules
         .filter((task) => task.status === MaintenanceStatus.DUE)
+        .sort((a, b) => {
+          const getDueTime = (task: (typeof schedules)[number]) => {
+            const rawDate = task.targetDueDate || task.dueDate || task.startDate || task.startReferenceDate || task.date;
+            const parsedDate = rawDate ? new Date(rawDate).getTime() : Number.NaN;
+            return Number.isNaN(parsedDate) ? Number.POSITIVE_INFINITY : parsedDate;
+          };
+          return getDueTime(a) - getDueTime(b);
+        })
         .slice(0, 5)
         .map((task) => ({
           id: task.id,
@@ -289,7 +362,7 @@ export default function Dashboard() {
       : []),
     { label: "Awaiting Review", value: model.current.awaitingReview, icon: Timer, color: "#b45309", path: "/work-orders", hint: "Done, pending review" },
     {
-      label: model.period.isBounded ? "Completed in Period" : "Completed (All Records)",
+      label: model.period.isBounded ? "Completed in Period" : "Completed",
       value: model.period.isBounded ? model.periodActivity.completedInPeriodByDate : model.current.completedAll,
       icon: CheckCircle2,
       color: "#059669",
@@ -299,6 +372,29 @@ export default function Dashboard() {
   ];
 
   const loadingCards = canSeeOpsPanels ? 8 : 7;
+  const requestReviewQueues = requestReviewCounts
+    ? [
+        {
+          key: "registration-requests",
+          label: "Truck registration",
+          count: requestReviewCounts.registration,
+          tone: "bg-blue-50 text-blue-800",
+        },
+        {
+          key: "retirement-requests",
+          label: "VRMS retirement",
+          count: requestReviewCounts.retirement,
+          tone: "bg-rose-50 text-rose-800",
+        },
+        {
+          key: "odometer-review",
+          label: "Odometer review",
+          count: requestReviewCounts.odometer,
+          tone: "bg-amber-50 text-amber-800",
+        },
+      ].filter((queue) => queue.count !== null && queue.count > 0)
+    : [];
+  const requestReviewTotal = requestReviewQueues.reduce((total, queue) => total + (queue.count ?? 0), 0);
 
   return (
     <div className="space-y-6">
@@ -391,63 +487,72 @@ export default function Dashboard() {
             })}
       </div>
 
-      <Panel
-        title="Period activity"
-        subtitle={model.period.attributionNote}
-        action={
-          <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] px-4 py-3 text-right">
-            <div className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-secondary)]">
-              Maintenance cost {model.period.isBounded ? "in period" : "(all records)"}
-            </div>
-            <div className="mt-1 text-lg font-bold text-[var(--color-text-primary)]">
-              {formatPhp(model.periodActivity.maintenanceCostInPeriod)}
-            </div>
-            <div className="text-xs text-[var(--color-text-secondary)]">By recorded work order date</div>
+      {canManageVehicleRequests && requestReviewQueues.length > 0 && (
+        <section aria-labelledby="pending-vrms-queues-title" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4 sm:p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 id="pending-vrms-queues-title" className="text-base font-bold text-[var(--color-text-primary)]">Requests &amp; reviews</h2>
+            <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">
+              {requestReviewTotal} pending
+            </span>
           </div>
-        }
-      >
-        <div className="grid gap-4 p-5 sm:grid-cols-3">
-          <KpiCard
-            label="Work orders in period"
-            value={model.periodActivity.workOrdersInPeriod}
-            icon={<ClipboardList size={20} />}
-            color="#0284c7"
-            hint="Current report period"
-          />
-          <KpiCard
-            label="Completed in period"
-            value={model.periodActivity.completedInPeriodByDate}
-            icon={<CheckCircle2 size={20} />}
-            color="#059669"
-            hint="Completed status, by recorded date"
-          />
-          <KpiCard
-            label="Visible schedules"
-            value={model.visibleSchedules.length}
-            icon={<CalendarClock size={20} />}
-            color="#7c3aed"
-            hint="Current scope (role/entity)"
-          />
-        </div>
-      </Panel>
+          <div className="grid gap-2 md:grid-cols-3">
+            {requestReviewQueues.map((queue) => (
+              <Link
+                key={queue.key}
+                to={`/vehicles?queue=${queue.key}`}
+                className="flex min-h-14 items-center gap-3 rounded-lg border border-[var(--color-border)] px-3 py-2.5 transition-colors hover:border-[#b8c4d6] hover:bg-[var(--color-input-bg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]"
+              >
+                <span className={`inline-flex h-9 min-w-9 items-center justify-center rounded-lg px-2 text-sm font-bold ${queue.tone}`}>
+                  {queue.count}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold text-[var(--color-text-primary)]">{queue.label}</span>
+                  <span className="block text-xs text-[var(--color-text-secondary)]">Waiting for action</span>
+                </span>
+                <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--color-text-secondary)]" />
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <Panel title="Overdue maintenance" subtitle="Tasks currently overdue and needing action">
+        <Panel
+          title="Overdue maintenance"
+          subtitle="Tasks currently overdue and needing action"
+          action={<QueuePanelAction shown={model.queues.overdue.length} total={model.current.overdue} to="/work-orders?status=OVERDUE" />}
+        >
           <QueueList items={model.queues.overdue} emptyText="No overdue maintenance." onNavigate={navigate} />
         </Panel>
-        <Panel title="Due now" subtitle="Work orders currently marked due">
+        <Panel
+          title="Due now"
+          subtitle="Work orders currently marked due"
+          action={<QueuePanelAction shown={dueQueue.length} total={model.current.due} to="/maintenance-scheduling?status=DUE" />}
+        >
           <QueueList items={dueQueue} emptyText="No work orders are currently due." onNavigate={navigate} />
         </Panel>
-        <Panel title="Due soon (next 7 days)" subtitle="Upcoming items with computable due/reference dates">
+        <Panel
+          title="Due soon (next 7 days)"
+          subtitle="Upcoming items with computable due/reference dates"
+          action={<QueuePanelAction shown={dueSoonItems.length} total={dueSoonSummary.total} to="/maintenance-scheduling?queue=due-soon" />}
+        >
           <QueueList items={dueSoonItems} emptyText="No upcoming work orders detected in the next 7 days." onNavigate={navigate} />
         </Panel>
-        <Panel title="Awaiting review" subtitle="Completed by mechanic and waiting for review (DONE)">
+        <Panel
+          title="Awaiting review"
+          subtitle="Completed by mechanic and waiting for review (DONE)"
+          action={<QueuePanelAction shown={model.queues.awaitingReview.length} total={model.current.awaitingReview} to="/work-orders?status=DONE" />}
+        >
           <QueueList items={model.queues.awaitingReview} emptyText="No work orders are awaiting review." onNavigate={navigate} />
         </Panel>
       </div>
 
       {canSeeOpsPanels ? (
-        <Panel title="Open fuel anomalies" subtitle="Vehicles/entries flagged for fuel review">
+        <Panel
+          title="Open fuel anomalies"
+          subtitle="Vehicles/entries flagged for fuel review"
+          action={<QueuePanelAction shown={model.queues.openAnomalies.length} total={model.current.openFuelAnomalies} to="/fuel-management?period=all&view=anomaly-detection&status=OPEN" />}
+        >
           <QueueList items={model.queues.openAnomalies} emptyText="No open fuel anomalies." onNavigate={navigate} />
         </Panel>
       ) : null}
@@ -506,12 +611,33 @@ export default function Dashboard() {
           </div>
         </Panel>
 
-        <Panel title="Garage workload" subtitle="Active work orders (due, in progress, overdue) by garage">
+        <Panel
+          title="Garage workload"
+          subtitle="Active work orders (due, in progress, overdue) by garage"
+          action={(
+            <div className="flex shrink-0 flex-col items-end gap-1 text-right">
+              <span className="whitespace-nowrap text-xs text-[var(--color-text-secondary)]">
+                Showing {Math.min(showAllGarageWorkload ? model.garageWorkload.length : 6, model.garageWorkload.length)} of {model.garageWorkload.length} groups
+              </span>
+              {model.garageWorkload.length > 6 ? (
+                <button
+                  type="button"
+                  aria-expanded={showAllGarageWorkload}
+                  aria-controls="dashboard-garage-workload-list"
+                  onClick={() => setShowAllGarageWorkload((current) => !current)}
+                  className="whitespace-nowrap rounded font-semibold text-sm text-[var(--color-brand-primary)] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
+                >
+                  {showAllGarageWorkload ? "Show top 6" : "View all"}
+                </button>
+              ) : null}
+            </div>
+          )}
+        >
           {model.garageWorkload.length === 0 ? (
             <div className="px-5 py-8 text-sm text-[var(--color-text-secondary)]">No active garage workload.</div>
           ) : (
-            <div className="divide-y divide-[var(--color-divider)]">
-              {model.garageWorkload.map((item) => (
+            <div id="dashboard-garage-workload-list" className="divide-y divide-[var(--color-divider)]">
+              {(showAllGarageWorkload ? model.garageWorkload : model.garageWorkload.slice(0, 6)).map((item) => (
                 <div key={item.id} className="flex items-center justify-between px-5 py-4">
                   <span className="font-medium text-[var(--color-text-primary)]">{item.name}</span>
                   <span className="inline-flex min-w-10 items-center justify-center rounded-full bg-[var(--color-input-bg)] px-2.5 py-1 text-sm font-bold text-[var(--color-text-primary)]">
