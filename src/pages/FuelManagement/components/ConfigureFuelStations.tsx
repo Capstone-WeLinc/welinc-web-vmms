@@ -195,6 +195,9 @@ export default function ConfigureFuelStations({
       message="Manage stations available to new fuel entries and statement imports. Deactivation keeps existing fuel records intact."
       onClose={closeWhenIdle}
       size="md"
+      busy={saving}
+      closeDisabled={saving}
+      closeOnOverlay={!saving}
       className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden p-0"
       footer={
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

@@ -340,11 +340,13 @@ export type VehicleRecord = {
   garageName?: string | null;
   status: "AVAILABLE" | "IN_TRANSIT" | "UNDER_MAINTENANCE" | "UNDER_REPAIR";
   isActive: boolean;
+  createdAt?: string | null;
+  updatedAt?: string | null;
 };
 
 export type VehicleRecordInput = Omit<
   VehicleRecord,
-  "id" | "garageId" | "garageName" | "make" | "year" | "engineType" | "truckSizeCategory" | "lastMaintenanceDate" | "status" | "isActive"
+  "id" | "garageId" | "garageName" | "make" | "year" | "engineType" | "truckSizeCategory" | "lastMaintenanceDate" | "status" | "isActive" | "createdAt" | "updatedAt"
 > & {
   garageId: string;
   make: string;
@@ -366,6 +368,8 @@ export type GarageFullRecord = {
   id: string;
   name: string;
   isActive: boolean;
+  createdAt?: string | null;
+  updatedAt?: string | null;
 };
 
 export const mockGarageRecords: GarageFullRecord[] = [

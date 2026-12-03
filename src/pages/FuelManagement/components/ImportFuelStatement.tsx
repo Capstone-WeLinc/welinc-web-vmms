@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import Button from '../../../components/ui/Button';
 import { ConfirmationModal, SearchableSelect } from '../../../components/ui';
-import { useBodyScrollLock } from '../../../lib/hooks/useBodyScrollLock';
+import Modal from '../../../components/ui/Modal';
 import {
   createFuelImportDraft,
   deleteFuelImportDraft,
@@ -131,7 +131,6 @@ export default function ImportFuelStatement({
   onClose,
   onImported,
 }: Props) {
-  useBodyScrollLock(true);
   const manualRowSequence = useRef(0);
   const [rows, setRows] = useState<FuelImportRow[]>([]);
   const [error, setError] = useState('');
@@ -752,13 +751,20 @@ export default function ImportFuelStatement({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/55 p-2 sm:p-4">
+    <Modal
+      isOpen
+      ariaLabel="Import fuel statement"
+      onClose={() => void closeAndSaveDraft()}
+      size="lg"
+      className="!max-w-7xl !h-[min(92dvh,56rem)] !p-0"
+      bodyClassName="!overflow-hidden !p-0"
+      closeDisabled={busy}
+      closeOnOverlay={false}
+      closeOnEscape={false}
+      showCloseButton={false}
+    >
       <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="fuel-import-title"
-        tabIndex={-1}
-        className="flex max-h-[calc(100dvh-1rem)] w-full max-w-7xl flex-col overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-card-bg)] sm:max-h-[calc(100dvh-2rem)]"
+        className="flex h-full max-h-[calc(100dvh-1rem)] w-full flex-col overflow-hidden sm:max-h-[calc(100dvh-2rem)]"
       >
         <header className="flex shrink-0 items-start justify-between gap-4 border-b border-[var(--color-border)] px-4 py-4 sm:px-6">
           <div className="flex min-w-0 items-start gap-3">
@@ -1011,18 +1017,6 @@ export default function ImportFuelStatement({
             </div>
           )}
 
-          {vehicles.length > 0 && (
-            <datalist id="fuel-import-vehicle-options">
-              {vehicles.map((vehicle) => (
-                <option
-                  key={vehicle.id}
-                  value={vehiclePlate(vehicle)}
-                  label={vehicle.model ? `${vehiclePlate(vehicle)} · ${vehicle.model}` : vehiclePlate(vehicle)}
-                />
-              ))}
-            </datalist>
-          )}
-
           {rows.length === 0 && !busy && (
             <div className="rounded-2xl border border-dashed border-[var(--color-border)] px-4 py-10 text-center">
               <FileSpreadsheet size={28} className="mx-auto text-[var(--color-text-secondary)]" aria-hidden="true" />
@@ -1228,15 +1222,16 @@ export default function ImportFuelStatement({
                           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
                             <label className="min-w-0 text-xs font-medium text-[var(--color-text-secondary)]">
                               Active vehicle plate *
-                              <input
+                              <SearchableSelect
+                                allowCustomValue
                                 aria-label={`Active vehicle plate for ${row.sheetName} row ${row.worksheetRow}`}
                                 aria-invalid={row.status !== 'SAVED' && !row.vehicleId}
                                 aria-describedby={`fuel-import-vehicle-help-${row.key}`}
+                                options={vehicles.map((vehicle) => ({ value: vehiclePlate(vehicle), label: vehiclePlate(vehicle) }))}
                                 className={fieldClass}
-                                list="fuel-import-vehicle-options"
                                 value={row.plateNumber}
                                 disabled={disabled || vehicles.length === 0}
-                                onChange={(event) => updateVehicleByPlate(row.key, event.target.value)}
+                                onChange={(plate) => updateVehicleByPlate(row.key, plate)}
                               />
                               <span
                                 id={`fuel-import-vehicle-help-${row.key}`}
@@ -1300,7 +1295,7 @@ export default function ImportFuelStatement({
                               />
                             </label>
                             <label className="min-w-0 text-xs font-medium text-[var(--color-text-secondary)]">
-                              Filled by (optional)
+                              Filled by (Optional)
                               <input
                                 aria-label={`Filled by for ${row.sheetName} row ${row.worksheetRow}`}
                                 className={fieldClass}
@@ -1480,6 +1475,6 @@ export default function ImportFuelStatement({
         onConfirm={confirmRemoveRow}
         onCancel={() => setRowToRemove(null)}
       />
-    </div>
+    </Modal>
   );
 }

@@ -144,7 +144,7 @@ export default function OutsourcedProviders() {
       setDeleteTarget(null);
       await refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Unable to delete provider.");
+      setError(e instanceof Error ? e.message : "Unable to archive provider.");
     } finally {
       setBusyProviderId(null);
     }
@@ -215,6 +215,7 @@ export default function OutsourcedProviders() {
         return (
           <ActionMenu
             open={openMenuId === provider.id}
+            onDismiss={() => setOpenMenuId(null)}
             onToggle={(event: MouseEvent<HTMLButtonElement>) => {
               event.stopPropagation();
               setOpenMenuId((current) => (current === provider.id ? null : provider.id));
@@ -231,7 +232,7 @@ export default function OutsourcedProviders() {
               ...(!isUsed
                 ? [
                     {
-                      label: "Delete",
+                      label: "Archive",
                       icon: Trash2,
                       danger: true,
                       onClick: () => {
@@ -316,6 +317,9 @@ export default function OutsourcedProviders() {
           setShowModal(false);
           setError("");
         }}
+        busy={saving}
+        closeDisabled={saving}
+        closeOnOverlay={!saving}
         onConfirm={() => void saveProvider()}
         confirmLabel={saving ? "Saving…" : editingProvider ? "Save Provider" : "Create Provider"}
         size="md"
@@ -323,6 +327,7 @@ export default function OutsourcedProviders() {
         <FormInput
           id="provider-name"
           label="Provider Name"
+          required
           value={name}
           onChange={(event) => setName(event.target.value)}
           placeholder="e.g. Northline Auto Services"
@@ -330,14 +335,14 @@ export default function OutsourcedProviders() {
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <FormInput
             id="provider-contact-person"
-            label="Contact person (optional)"
+            label="Contact person"
             value={contactPerson}
             onChange={(event) => setContactPerson(event.target.value)}
             placeholder="e.g. Maria Santos"
           />
           <FormInput
             id="provider-phone"
-            label="Phone (optional)"
+            label="Phone"
             value={phone}
             onChange={(event) => setPhone(event.target.value)}
             placeholder="e.g. +63 912 345 6789"
@@ -345,7 +350,7 @@ export default function OutsourcedProviders() {
           <div className="sm:col-span-2">
             <FormInput
               id="provider-address"
-              label="Address (optional)"
+              label="Address"
               value={address}
               onChange={(event) => setAddress(event.target.value)}
               placeholder="Shop street address"
@@ -357,14 +362,14 @@ export default function OutsourcedProviders() {
 
       <ConfirmationModal
         isOpen={deleteTarget !== null}
-        title="Delete outsourced provider"
+        title="Archive outsourced provider"
         message={
           deleteTarget
-            ? `Delete "${deleteTarget.name}"? This provider has no maintenance schedule history.`
+            ? `Archive "${deleteTarget.name}"? It will be removed from the provider list while its record is retained. Create a provider with the same name to restore it.`
             : ""
         }
         confirmLabel={
-          busyProviderId === deleteTarget?.id ? "Deleting…" : "Delete"
+          busyProviderId === deleteTarget?.id ? "Archiving…" : "Archive provider"
         }
         variant="danger"
         busy={busyProviderId === deleteTarget?.id}

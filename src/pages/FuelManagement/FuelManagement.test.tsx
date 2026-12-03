@@ -78,7 +78,7 @@ const kpiValue = (label: string) => {
   const labelNode = screen.getAllByText(label, { exact: true })[0];
   return labelNode.closest('article, button')?.querySelector('.tabular-nums')?.textContent ?? '';
 };
-const visibleText = (text: string) => screen.getAllByText(text).filter((node) => !node.closest('[hidden]'));
+const visibleText = (text: string) => screen.queryAllByText(text).filter((node) => !node.closest('[hidden]'));
 
 describe('Fuel Management period and log filters', () => {
   afterEach(() => {
@@ -165,7 +165,7 @@ describe('Fuel Management period and log filters', () => {
     });
 
     await user.click(screen.getByRole('button', { name: 'Export' }));
-    await user.click(screen.getByRole('button', { name: 'Excel' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Excel' }));
     await waitFor(() => expect(recordFuelReportExport).toHaveBeenCalledWith({
       format: 'excel',
       from: '2026-11-01',
@@ -186,7 +186,7 @@ describe('Fuel Management period and log filters', () => {
     expect(exportedTable[1]).not.toEqual(expect.arrayContaining(['CAK 9043', 'Shell']));
 
     await user.click(screen.getByRole('button', { name: 'Export' }));
-    await user.click(screen.getByRole('button', { name: 'PDF' }));
+    await user.click(screen.getByRole('menuitem', { name: 'PDF' }));
     await waitFor(() => expect(recordFuelReportExport).toHaveBeenCalledWith({
       format: 'pdf',
       from: '2026-11-01',
@@ -240,7 +240,7 @@ describe('Fuel Management period and log filters', () => {
     });
 
     await user.click(screen.getAllByRole('button', { name: 'Open row actions' })[0]);
-    await user.click(screen.getByRole('button', { name: /^Void$/ }));
+    await user.click(screen.getByRole('menuitem', { name: /^Void$/ }));
     await user.type(screen.getByLabelText('Void reason (required)'), 'Duplicate fill-up');
     await user.click(screen.getByRole('button', { name: 'Void 1 Entry' }));
 
@@ -252,13 +252,13 @@ describe('Fuel Management period and log filters', () => {
     });
 
     await user.click(screen.getByRole('button', { name: 'Export' }));
-    await user.click(screen.getByRole('button', { name: 'PDF' }));
+    await user.click(screen.getByRole('menuitem', { name: 'PDF' }));
     await waitFor(() => expect(printRowsAsPdf).toHaveBeenCalledTimes(1));
     expect(vi.mocked(printRowsAsPdf).mock.calls[0][2]).toHaveLength(1);
     expect(vi.mocked(printRowsAsPdf).mock.calls[0][2][0]).toEqual(expect.arrayContaining(['NDG 5821', '2026-11-10', 30, 'Shell']));
     expect(vi.mocked(printRowsAsPdf).mock.calls[0][2][0]).not.toEqual(expect.arrayContaining([100, 6000, 'Petron']));
     await user.click(screen.getByRole('button', { name: 'Export' }));
-    await user.click(screen.getByRole('button', { name: 'Excel' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Excel' }));
     await waitFor(() => expect(exportRowsAsXlsx).toHaveBeenCalledTimes(1));
     expect(vi.mocked(exportRowsAsXlsx).mock.calls[0][2]).toHaveLength(2);
     expect(vi.mocked(exportRowsAsXlsx).mock.calls[0][2][1]).toEqual(expect.arrayContaining(['NDG 5821', '2026-11-10', 30, 'Shell']));
@@ -284,7 +284,7 @@ describe('Fuel Management period and log filters', () => {
     const fuelEntryRequestCount = vi.mocked(getFuelEntries).mock.calls.length;
 
     await user.click(screen.getAllByRole('button', { name: 'Open row actions' })[0]);
-    await user.click(screen.getByRole('button', { name: /^Void$/ }));
+    await user.click(screen.getByRole('menuitem', { name: /^Void$/ }));
     await user.type(screen.getByLabelText('Void reason (required)'), 'Duplicate fill-up');
     await user.click(screen.getByRole('button', { name: 'Void 1 Entry' }));
 
@@ -303,7 +303,7 @@ describe('Fuel Management period and log filters', () => {
 
     await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('3'));
     await user.click(screen.getAllByRole('button', { name: 'Open row actions' })[0]);
-    await user.click(screen.getByRole('button', { name: /^Void$/ }));
+    await user.click(screen.getByRole('menuitem', { name: /^Void$/ }));
 
     const confirmButton = screen.getByRole('button', { name: 'Void 1 Entry' }) as HTMLButtonElement;
     expect(confirmButton.disabled).toBe(true);
@@ -342,7 +342,7 @@ describe('Fuel Management period and log filters', () => {
     expect(screen.getAllByText('VOID')).toHaveLength(3);
 
     await user.click(screen.getByRole('button', { name: 'Export' }));
-    await user.click(screen.getByRole('button', { name: 'Excel' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Excel' }));
     await waitFor(() => expect(exportRowsAsXlsx).toHaveBeenCalledTimes(1));
     expect(vi.mocked(exportRowsAsXlsx).mock.calls[0][2]).toHaveLength(2);
     expect(vi.mocked(exportRowsAsXlsx).mock.calls[0][2][1]).toEqual(expect.arrayContaining(['CAK 9043', '2026-11-11', 80, 'Petron']));
@@ -386,7 +386,7 @@ describe('Fuel Management period and log filters', () => {
     const shellRow = screen.getByText('Shell').closest('tr');
     expect(shellRow?.textContent).not.toContain('VOID');
     await user.click(screen.getByRole('button', { name: 'Export' }));
-    await user.click(screen.getByRole('button', { name: 'Excel' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Excel' }));
     await waitFor(() => expect(exportRowsAsXlsx).toHaveBeenCalledTimes(1));
     const remainingRows = vi.mocked(exportRowsAsXlsx).mock.calls[0][2];
     expect(remainingRows).toHaveLength(3);
@@ -498,8 +498,8 @@ describe('Fuel Management period and log filters', () => {
     expect(document.querySelectorAll('#fuel-log-table input[type="checkbox"]')).toHaveLength(0);
     expect(screen.queryByRole('button', { name: 'Void selected' })).toBeNull();
     await user.click(screen.getAllByRole('button', { name: 'Open row actions' })[0]);
-    expect(screen.queryByRole('button', { name: /^Void$/ })).toBeNull();
-    expect(screen.getByRole('button', { name: 'View' })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: /^Void$/ })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: 'View' })).toBeTruthy();
   });
 
   it('keeps Admin and Operations fuel controls within their outline permissions', async () => {

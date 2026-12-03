@@ -70,6 +70,10 @@ export default function SessionExpiryNotice() {
           }
           onClose={closeWarning}
           size="sm"
+          closeDisabled={warning.busy || signingOut}
+          closeOnOverlay={false}
+          closeOnEscape={false}
+          showCloseButton={false}
           footer={
             <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
               <Button variant="secondary" onClick={() => void leave()} disabled={signingOut}>

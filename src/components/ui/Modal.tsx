@@ -1,4 +1,6 @@
 import React, { useEffect, useId, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { X } from 'lucide-react';
 import { useBodyScrollLock } from '../../lib/hooks/useBodyScrollLock';
 import Button from './Button';
 
@@ -14,8 +16,18 @@ export interface ModalProps {
   cancelLabel?: string;
   confirmVariant?: 'primary' | 'danger' | 'warning';
   size?: 'sm' | 'md' | 'lg';
+  presentation?: 'dialog' | 'slide-over';
   className?: string;
+  bodyClassName?: string;
   overlayClassName?: string;
+  ariaLabel?: string;
+  closeOnOverlay?: boolean;
+  closeOnEscape?: boolean;
+  closeDisabled?: boolean;
+  busy?: boolean;
+  confirmDisabled?: boolean;
+  showCloseButton?: boolean;
+  dialogRole?: 'dialog' | 'alertdialog';
 }
 
 const Modal: React.FC<ModalProps> = ({
@@ -30,10 +42,21 @@ const Modal: React.FC<ModalProps> = ({
   cancelLabel = 'Cancel',
   confirmVariant = 'primary',
   size = 'md',
+  presentation = 'dialog',
   className = '',
+  bodyClassName = '',
   overlayClassName = '',
+  ariaLabel,
+  closeOnOverlay = true,
+  closeOnEscape = true,
+  closeDisabled = false,
+  busy = false,
+  confirmDisabled = false,
+  showCloseButton = true,
+  dialogRole = 'dialog',
 }) => {
   const titleId = useId();
+  const descriptionId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
 
   useBodyScrollLock(isOpen);
@@ -41,8 +64,21 @@ const Modal: React.FC<ModalProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     const opener = document.activeElement;
-    dialogRef.current?.focus();
+    const focusInitialTarget = () => {
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+      const initialTarget = dialog.querySelector<HTMLElement>('[data-autofocus]')
+        ?? dialog.querySelector<HTMLElement>('input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled)')
+        ?? dialog.querySelector<HTMLElement>('button:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])');
+      (initialTarget ?? dialog).focus();
+    };
+    const useAnimationFrame = typeof window.requestAnimationFrame === 'function';
+    const focusTimer = useAnimationFrame
+      ? window.requestAnimationFrame(focusInitialTarget)
+      : window.setTimeout(focusInitialTarget, 0);
     return () => {
+      if (useAnimationFrame) window.cancelAnimationFrame(focusTimer);
+      else window.clearTimeout(focusTimer);
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
     };
   }, [isOpen]);
@@ -50,29 +86,52 @@ const Modal: React.FC<ModalProps> = ({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const dialog = dialogRef.current;
-      if (!dialog || (document.activeElement?.closest('[role=dialog]') !== dialog)) return;
+      if (!dialog || document.activeElement?.closest('[role="dialog"], [role="alertdialog"]') !== dialog) return;
       if (e.defaultPrevented) return;
       if (e.key === 'Tab') {
-        const controls = Array.from(dialog.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [tabindex]'))
-          .filter(el => el.tabIndex >= 0 && !el.matches(':disabled') && el.getClientRects().length > 0);
+        const controls = Array.from(dialog.querySelectorAll<HTMLElement>(
+          'a[href], button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+        )).filter(el => el.tabIndex >= 0 && el.getClientRects().length > 0);
         const first = controls[0];
         const last = controls[controls.length - 1];
-        if (!first || (e.shiftKey && [first, dialog].includes(document.activeElement as HTMLElement)) || (!e.shiftKey && document.activeElement === last)) {
+        if (!first) {
           e.preventDefault();
-          ((e.shiftKey ? last : first) ?? dialog).focus();
+          dialog.focus();
+        } else if (e.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
+          e.preventDefault();
+          last?.focus();
+        } else if (!e.shiftKey && (document.activeElement === last || document.activeElement === dialog)) {
+          e.preventDefault();
+          first.focus();
         }
       }
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && closeOnEscape && !closeDisabled && !busy) {
         e.preventDefault();
+        e.stopPropagation();
         onClose();
       }
     };
 
+    const keepFocusInside = (event: FocusEvent) => {
+      const dialog = dialogRef.current;
+      const target = event.target;
+      const openDialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]'));
+      if (openDialogs[openDialogs.length - 1] !== dialog) return;
+      if (!dialog || !(target instanceof Node) || dialog.contains(target)) return;
+      const targetToFocus = dialog.querySelector<HTMLElement>('[data-autofocus]')
+        ?? dialog.querySelector<HTMLElement>('button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])');
+      (targetToFocus ?? dialog).focus();
+    };
+
     if (isOpen) {
       document.addEventListener('keydown', handleKeyDown);
-      return () => document.removeEventListener('keydown', handleKeyDown);
+      document.addEventListener('focusin', keepFocusInside);
+      return () => {
+        document.removeEventListener('keydown', handleKeyDown);
+        document.removeEventListener('focusin', keepFocusInside);
+      };
     }
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, closeOnEscape, closeDisabled, busy]);
 
   if (!isOpen) return null;
 
@@ -82,11 +141,11 @@ const Modal: React.FC<ModalProps> = ({
     lg: 'max-w-lg',
   };
 
-  return (
+  return createPortal((
     <div
-      className={`modal-overlay ${overlayClassName}`.trim()}
+      className={`modal-overlay ${presentation === 'slide-over' ? '!items-stretch !justify-end !p-0 !backdrop-blur-none' : ''} ${overlayClassName}`.trim()}
       onClick={(e) => {
-        if (e.target === e.currentTarget) {
+        if (closeOnOverlay && !closeDisabled && !busy && e.target === e.currentTarget) {
           onClose();
         }
       }}
@@ -94,31 +153,42 @@ const Modal: React.FC<ModalProps> = ({
     >
       <div
         ref={dialogRef}
-        className={`modal-content ${sizeStyles[size]} ${className}`.trim()}
-        role="dialog"
+        className={`modal-content ${sizeStyles[size]} ${presentation === 'slide-over' ? '!h-full !max-h-full !rounded-none motion-safe:animate-in motion-safe:slide-in-from-right motion-safe:duration-200' : ''} ${className}`.trim()}
+        role={dialogRole}
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
+        aria-label={!title ? ariaLabel : undefined}
+        aria-describedby={message !== undefined ? descriptionId : undefined}
         tabIndex={-1}
       >
         {/* Header */}
         {title && (
-          <div className="shrink-0 border-b border-[var(--color-divider)] px-6 py-4">
+          <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[var(--color-divider)] px-5 py-4 sm:px-6">
             <h2
               id={titleId}
-              className="text-lg font-bold text-[var(--color-text-primary)]"
+              className="min-w-0 text-lg font-bold leading-6 text-[var(--color-text-primary)]"
             >
               {title}
             </h2>
+            {showCloseButton && <button
+              type="button"
+              aria-label={`Close ${typeof title === 'string' ? title : 'dialog'}`}
+              disabled={closeDisabled || busy}
+              onClick={onClose}
+              className="-mr-2 -mt-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--color-text-secondary)] transition hover:bg-[var(--color-input-bg)] hover:text-[var(--color-text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>}
           </div>
         )}
 
         {/* Content */}
         {(message !== undefined || children !== undefined) && (
-          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+          <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6 ${bodyClassName}`.trim()}>
             {message !== undefined && (
-              <p className="text-sm text-[var(--color-text-secondary)]">
+              <div id={descriptionId} className="text-sm text-[var(--color-text-secondary)]">
                 {message}
-              </p>
+              </div>
             )}
             {children}
           </div>
@@ -134,6 +204,7 @@ const Modal: React.FC<ModalProps> = ({
                 <Button
                   variant="secondary"
                   onClick={onClose}
+                  disabled={busy}
                 >
                   {cancelLabel}
                 </Button>
@@ -141,6 +212,8 @@ const Modal: React.FC<ModalProps> = ({
                   <Button
                     variant={confirmVariant}
                     onClick={onConfirm}
+                    disabled={confirmDisabled || busy}
+                    loading={busy}
                   >
                     {confirmLabel}
                   </Button>
@@ -151,7 +224,7 @@ const Modal: React.FC<ModalProps> = ({
         )}
       </div>
     </div>
-  );
+  ), document.body);
 };
 
 export default Modal;

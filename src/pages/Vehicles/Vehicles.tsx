@@ -1,6 +1,6 @@
 ﻿import { useState, useEffect, useCallback, useRef, type ChangeEvent, type MouseEvent } from "react";
-import { createPortal } from "react-dom";
-import { ArrowLeft, ArrowRight, ChevronDown, Eye, FileSpreadsheet, Filter, Gauge, Plus, Settings2, Truck } from "lucide-react";
+import { useLocation } from "react-router-dom";
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Eye, FileSpreadsheet, Gauge, Pencil, Plus, Settings2, Trash2, Truck, X } from "lucide-react";
 import {
   getVehicleRecords,
   createVehicleRecord,
@@ -48,9 +48,10 @@ import {
   ActionMenu,
   ToastNotification,
   Pagination,
+  FormSelect,
+  FilterDropdown,
 } from "../../components/ui";
 import type { DataTableColumn } from "../../components/ui";
-import { useFilterPanelPosition } from "../../components/ui/filterPanelPosition";
 import { Modal, FormInput } from "../../components/ui";
 import PageHeader from "../../components/PageHeader/PageHeader";
 import { useAuthStore } from "../../store/authStore";
@@ -77,6 +78,18 @@ type VehicleStatusFilter =
 
 type VehicleDetailsSection = "overview" | "maintenance" | "workOrders" | "repairs" | "audit";
 
+function loadReadVehicleAuditEntryIds(storageKey: string): Set<string> {
+  if (typeof window === "undefined") return new Set();
+  try {
+    const value: unknown = JSON.parse(window.localStorage.getItem(storageKey) ?? "[]");
+    return Array.isArray(value)
+      ? new Set(value.filter((entryId): entryId is string => typeof entryId === "string"))
+      : new Set();
+  } catch {
+    return new Set();
+  }
+}
+
 const vehicleStatusFilters: Array<{
   value: VehicleStatusFilter;
   label: string;
@@ -101,6 +114,11 @@ const emptyForm = (): VehicleForm => ({
   garageId: "",
   isActive: true,
 });
+
+const vehicleYearOptions = Array.from(
+  { length: new Date().getFullYear() + 1 - 1950 + 1 },
+  (_, index) => new Date().getFullYear() + 1 - index,
+);
 
 const formatRepairDate = (value: string | null): string => {
   if (!value) return "Unknown";
@@ -127,10 +145,12 @@ const keepsVehicleUnderMaintenance = (task: MaintenanceTask) => {
 };
 
 export default function Vehicles() {
+  const location = useLocation();
   const currentUser = useAuthStore((state) => state.currentUser);
   const canManage = canManageVehicles(currentUser);
   const isOperations = currentUser?.role === "OPERATIONS";
   const canViewAudit = canSeeVmmsWebNavigation(currentUser);
+  const auditReadStorageKey = `vmms:vehicle-audit-read:${currentUser?.id ?? currentUser?.email ?? "guest"}`;
   const [vehicles, setVehicles] = useState<VehicleRecord[]>([]);
   const [garages, setGarages] = useState<GarageFullRecord[]>([]);
   const [loading, setLoading] = useState(false);
@@ -139,16 +159,8 @@ export default function Vehicles() {
   const [pageSize, setPageSize] = useState(10);
   const [garageFilter, setGarageFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState<VehicleStatusFilter>("ALL");
-  const [vehicleSort, setVehicleSort] = useState<VehicleSortMode>("NONE");
+  const [vehicleSort, setVehicleSort] = useState<VehicleSortMode>("RECENT");
   const [showFilters, setShowFilters] = useState(false);
-  const filterPanelRef = useRef<HTMLDivElement>(null);
-  const filterButtonRef = useRef<HTMLButtonElement>(null);
-  const filterContentRef = useRef<HTMLDivElement>(null);
-  const { position: filterPanelPosition, preparePosition } = useFilterPanelPosition(
-    showFilters,
-    filterButtonRef,
-    filterContentRef,
-  );
   const [showModal, setShowModal] = useState(false);
   const [vehicleSaveConfirmMode, setVehicleSaveConfirmMode] = useState<"create" | "edit" | null>(null);
   const [initialEditForm, setInitialEditForm] = useState<ReturnType<typeof emptyForm> | null>(null);
@@ -164,6 +176,37 @@ export default function Vehicles() {
   const [auditEntries, setAuditEntries] = useState<VehicleAuditEntry[]>([]);
   const [auditLoading, setAuditLoading] = useState(false);
   const [auditError, setAuditError] = useState(false);
+  const [readVehicleAuditEntryIds, setReadVehicleAuditEntryIds] = useState<Set<string>>(
+    () => loadReadVehicleAuditEntryIds(auditReadStorageKey),
+  );
+  const readVehicleAuditEntryIdsRef = useRef(readVehicleAuditEntryIds);
+  const vehicleAuditScrollRef = useRef<HTMLDivElement>(null);
+  const vehicleAuditListRef = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const storedIds = loadReadVehicleAuditEntryIds(auditReadStorageKey);
+    readVehicleAuditEntryIdsRef.current = storedIds;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setReadVehicleAuditEntryIds(storedIds);
+  }, [auditReadStorageKey]);
+  const markAuditEntriesViewed = useCallback((vehicleId: string, entryIds: string[]) => {
+    const nextIds = new Set(readVehicleAuditEntryIdsRef.current);
+    let changed = false;
+    for (const entryId of entryIds) {
+      const readId = `${vehicleId}:${entryId}`;
+      if (nextIds.has(readId)) continue;
+      nextIds.add(readId);
+      changed = true;
+    }
+    if (!changed) return;
+
+    readVehicleAuditEntryIdsRef.current = nextIds;
+    setReadVehicleAuditEntryIds(nextIds);
+    try {
+      window.localStorage.setItem(auditReadStorageKey, JSON.stringify([...nextIds]));
+    } catch {
+      // Keep the read indicator responsive when browser storage is unavailable.
+    }
+  }, [auditReadStorageKey]);
   const [repairHistoryState, setRepairHistoryState] =
     useState<VehicleRepairHistoryState | null>(null);
   const repairHistoryRequestId = useRef(0);
@@ -221,6 +264,15 @@ export default function Vehicles() {
   const [retirementRequestsOpen, setRetirementRequestsOpen] = useState(false);
   const [odometerReviewsOpen, setOdometerReviewsOpen] = useState(false);
   const [requestsAndReviewsExpanded, setRequestsAndReviewsExpanded] = useState(false);
+  useEffect(() => {
+    const queue = new URLSearchParams(location.search).get("queue");
+    if (!["registration-requests", "retirement-requests", "odometer-review"].includes(queue ?? "")) return;
+
+    setRequestsAndReviewsExpanded(true);
+    setRegistrationRequestsOpen(queue === "registration-requests");
+    setRetirementRequestsOpen(queue === "retirement-requests");
+    setOdometerReviewsOpen(queue === "odometer-review");
+  }, [location.search]);
   const [odometerReviewDecision, setOdometerReviewDecision] = useState<{
     review: PendingVrmsOdometerReview;
     decision: "CONFIRM" | "DISMISS";
@@ -277,8 +329,13 @@ export default function Vehicles() {
   }>>([]);
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deletePlate, setDeletePlate] = useState("");
+  const [deleteError, setDeleteError] = useState("");
+  const [busyVehicleId, setBusyVehicleId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [fleetToolsOpen, setFleetToolsOpen] = useState(false);
+  const fleetToolsRef = useRef<HTMLDivElement>(null);
+  const fleetToolsButtonRef = useRef<HTMLButtonElement>(null);
 
   const showToast = (message: string, type: "success" | "error" = "success") => {
     setToast({ message, type });
@@ -395,7 +452,7 @@ export default function Vehicles() {
     ]);
   }, [load, loadPendingOdometerReviews, loadPendingRetirementRequests, loadPendingVehicleRegisterRequests]);
 
-  useAutoRefresh(refreshPage, { enabled: !showModal && !deleteId && !saving && !vehicleDetails });
+  useAutoRefresh(refreshPage, { enabled: !showModal && !deleteId && !saving && !vehicleDetails && !busyVehicleId });
 
   useEffect(() => {
     const initialLoad = window.setTimeout(() => void load(), 0);
@@ -454,9 +511,6 @@ export default function Vehicles() {
   };
 
   const activeMaintenanceWorkOrders = maintenanceWorkOrders.filter(keepsVehicleUnderMaintenance);
-  const visibleVehicleAuditEntries = showAllVehicleAuditEntries
-    ? auditEntries
-    : auditEntries.slice(0, 10);
   const nextMaintenanceSchedule = maintenanceWorkOrders
     .filter((schedule) =>
       ["PENDING", "DUE", "OVERDUE"].includes(schedule.status) &&
@@ -657,25 +711,38 @@ export default function Vehicles() {
   useEffect(() => {
     if (!openMenuId) return;
     const close = () => setOpenMenuId(null);
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpenMenuId(null);
+      document.querySelector<HTMLButtonElement>('[aria-label="Open row actions"][aria-expanded="true"]')?.focus();
+    };
     document.addEventListener("click", close);
-    return () => document.removeEventListener("click", close);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("click", close);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
   }, [openMenuId]);
 
-  // Close filter panel on outside click
   useEffect(() => {
-    if (!showFilters) return;
-    const handlePointerDown = (event: globalThis.MouseEvent) => {
-      const target = event.target as Node;
-      if (
-        !filterPanelRef.current?.contains(target) &&
-        !filterContentRef.current?.contains(target)
-      ) {
-        setShowFilters(false);
+    if (!fleetToolsOpen) return;
+    const closeOnPointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !fleetToolsRef.current?.contains(event.target)) {
+        setFleetToolsOpen(false);
       }
     };
-    document.addEventListener("mousedown", handlePointerDown);
-    return () => document.removeEventListener("mousedown", handlePointerDown);
-  }, [showFilters]);
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setFleetToolsOpen(false);
+      fleetToolsButtonRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", closeOnPointerDown);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnPointerDown);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [fleetToolsOpen]);
 
   const openCreate = () => {
     if (!canManage) return;
@@ -853,7 +920,6 @@ export default function Vehicles() {
         return {
           ...row,
           status: "unchanged" as const,
-          message: "No change.",
         };
       }
 
@@ -919,14 +985,12 @@ export default function Vehicles() {
           return {
             ...row,
             status: "unchanged" as const,
-            message: item.message ?? "No change.",
             currentOdometer: item.currentOdometer ?? row.currentOdometer,
           };
         }
         return {
           ...row,
           status: "updated" as const,
-          message: "Odometer updated.",
           currentOdometer: item.currentOdometer ?? Number(row.newReading.trim()),
         };
       });
@@ -1236,19 +1300,38 @@ export default function Vehicles() {
     if (!canManage) return;
     setDeleteId(v.id);
     setDeletePlate(v.plateNumber);
+    setDeleteError("");
     setOpenMenuId(null);
+  };
+
+  const toggleVehicleActive = async (vehicle: VehicleRecord) => {
+    if (!canManage || busyVehicleId) return;
+    setBusyVehicleId(vehicle.id);
+    setOpenMenuId(null);
+    try {
+      await updateVehicleRecord(vehicle.id, { isActive: !vehicle.isActive });
+      showToast(`Vehicle ${vehicle.isActive ? "deactivated" : "activated"}.`);
+      await load(false);
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : "Failed to update vehicle status.", "error");
+    } finally {
+      setBusyVehicleId(null);
+    }
   };
 
   const handleDelete = async () => {
     if (!canManage || !deleteId) return;
+    setBusyVehicleId(deleteId);
+    setDeleteError("");
     try {
       await deleteVehicleRecord(deleteId);
-      showToast("Vehicle deleted.");
-      load();
-    } catch {
-      showToast("Failed to delete vehicle.", "error");
-    } finally {
+      await load(false);
       setDeleteId(null);
+      showToast("Vehicle deleted.");
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "Failed to delete vehicle.");
+    } finally {
+      setBusyVehicleId(null);
     }
   };
 
@@ -1379,6 +1462,67 @@ export default function Vehicles() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const pageVehicles = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const sortedVehicleAuditEntries = [...auditEntries].sort((left, right) => {
+    const leftTime = Date.parse(left.createdAt);
+    const rightTime = Date.parse(right.createdAt);
+    return (Number.isNaN(rightTime) ? Number.NEGATIVE_INFINITY : rightTime) -
+      (Number.isNaN(leftTime) ? Number.NEGATIVE_INFINITY : leftTime);
+  });
+  const visibleVehicleAuditEntries = showAllVehicleAuditEntries
+    ? sortedVehicleAuditEntries
+    : sortedVehicleAuditEntries.slice(0, 10);
+  const visibleAuditEntryIds = visibleVehicleAuditEntries.map((entry) => entry.id).join("|");
+  const unreadAuditEntryCount = vehicleDetailsId
+    ? sortedVehicleAuditEntries.filter(
+        (entry) => !readVehicleAuditEntryIds.has(`${vehicleDetailsId}:${entry.id}`),
+      ).length
+    : 0;
+
+  useEffect(() => {
+    if (
+      vehicleDetailsSection !== "audit" ||
+      !vehicleDetailsId ||
+      auditLoading ||
+      auditError
+    ) {
+      return;
+    }
+    const list = vehicleAuditListRef.current;
+    const rows = list?.querySelectorAll<HTMLElement>("[data-vehicle-audit-entry-id]");
+    if (!rows?.length) return;
+
+    const markRowsViewed = (visibleRows: Element[]) => {
+      const entryIds = visibleRows
+        .map((row) => row.getAttribute("data-vehicle-audit-entry-id"))
+        .filter((entryId): entryId is string => Boolean(entryId));
+      if (entryIds.length) markAuditEntriesViewed(vehicleDetailsId, entryIds);
+    };
+
+    if (typeof IntersectionObserver === "undefined") {
+      markRowsViewed(Array.from(rows));
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (observations) => {
+        markRowsViewed(
+          observations
+            .filter((observation) => observation.isIntersecting && observation.intersectionRatio >= 0.2)
+            .map((observation) => observation.target),
+        );
+      },
+      { root: vehicleAuditScrollRef.current, threshold: 0.2 },
+    );
+    rows.forEach((row) => observer.observe(row));
+    return () => observer.disconnect();
+  }, [
+    auditError,
+    auditLoading,
+    markAuditEntriesViewed,
+    vehicleDetailsId,
+    vehicleDetailsSection,
+    visibleAuditEntryIds,
+  ]);
 
   const columns: DataTableColumn<VehicleRecord>[] = [
     {
@@ -1432,9 +1576,12 @@ export default function Vehicles() {
       header: "Actions",
       width: "10%",
       align: "center",
-      render: (v) => (
+      render: (v) => busyVehicleId === v.id ? (
+        <span className="text-xs text-[#64748b]">Updating…</span>
+      ) : (
         <ActionMenu
           open={openMenuId === v.id}
+          onDismiss={() => setOpenMenuId(null)}
           onToggle={(e: MouseEvent<HTMLButtonElement>) => {
             e.stopPropagation();
             setOpenMenuId((prev) => (prev === v.id ? null : v.id));
@@ -1452,8 +1599,13 @@ export default function Vehicles() {
                 icon: Settings2,
                 onClick: () => void openMaintenanceDefaults(v),
               }] : []),
-              { label: "Edit", onClick: () => { setOpenMenuId(null); openEdit(v); } },
-              { label: "Delete", onClick: () => confirmDelete(v), danger: true },
+              { label: "Edit", icon: Pencil, onClick: () => { setOpenMenuId(null); openEdit(v); } },
+              { label: "Delete", icon: Trash2, onClick: () => confirmDelete(v), danger: true },
+              {
+                label: v.isActive ? "Deactivate" : "Activate",
+                icon: v.isActive ? X : Check,
+                onClick: () => void toggleVehicleActive(v),
+              },
             ] : []),
           ]}
         />
@@ -1489,16 +1641,23 @@ export default function Vehicles() {
                 className="hidden"
                 onChange={handleOdometerImportFile}
               />
-              <details className="group relative">
-                <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl border border-[#c8ced8] bg-white px-4 py-2.5 text-sm font-semibold text-[#141827] transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45] [&::-webkit-details-marker]:hidden">
+              <div ref={fleetToolsRef} className="relative">
+                <button
+                  ref={fleetToolsButtonRef}
+                  type="button"
+                  aria-expanded={fleetToolsOpen}
+                  aria-controls="fleet-tools-menu"
+                  onClick={() => setFleetToolsOpen((open) => !open)}
+                  className="flex items-center gap-2 rounded-xl border border-[#c8ced8] bg-white px-4 py-2.5 text-sm font-semibold text-[#141827] transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]"
+                >
                   Fleet tools
-                  <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true" />
-                </summary>
-                <div className="absolute right-0 z-30 mt-2 grid w-64 gap-1 rounded-xl border border-[#dde4ef] bg-white p-2 shadow-lg">
+                  <ChevronDown className={`h-4 w-4 transition-transform ${fleetToolsOpen ? "rotate-180" : ""}`} aria-hidden="true" />
+                </button>
+                {fleetToolsOpen && <div id="fleet-tools-menu" className="absolute right-0 z-30 mt-2 grid w-64 gap-1 rounded-xl border border-[#dde4ef] bg-white p-2 shadow-lg">
                   <button
                     type="button"
-                    onClick={(event) => {
-                      event.currentTarget.closest("details")?.removeAttribute("open");
+                    onClick={() => {
+                      setFleetToolsOpen(false);
                       importInputRef.current?.click();
                     }}
                     disabled={importing}
@@ -1509,8 +1668,8 @@ export default function Vehicles() {
                   </button>
                   <button
                     type="button"
-                    onClick={(event) => {
-                      event.currentTarget.closest("details")?.removeAttribute("open");
+                    onClick={() => {
+                      setFleetToolsOpen(false);
                       odometerImportInputRef.current?.click();
                     }}
                     disabled={importing}
@@ -1521,8 +1680,8 @@ export default function Vehicles() {
                   </button>
                   <button
                     type="button"
-                    onClick={(event) => {
-                      event.currentTarget.closest("details")?.removeAttribute("open");
+                    onClick={() => {
+                      setFleetToolsOpen(false);
                       openManualBulkOdometer();
                     }}
                     disabled={importing || manualBulkOdometerSaving || vehicles.length === 0}
@@ -1531,8 +1690,8 @@ export default function Vehicles() {
                     <Gauge className="h-4 w-4" aria-hidden="true" />
                     Manual odometer update
                   </button>
-                </div>
-              </details>
+                </div>}
+              </div>
               <button
                 id="create-vehicle-btn"
                 onClick={openCreate}
@@ -2058,50 +2217,30 @@ export default function Vehicles() {
               />
             </div>
             <div className="flex gap-3">
-              <div ref={filterPanelRef} className="relative">
-                <button
-                  ref={filterButtonRef}
-                  type="button"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    if (!showFilters) preparePosition();
-                    setShowFilters((current) => !current);
-                  }}
-                  aria-expanded={showFilters}
-                  aria-label="Filters and sorting"
-                  className={`inline-flex h-11 items-center gap-2 rounded-xl border px-3 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45] ${
-                    showFilters || activeVehicleFilterCount > 0
-                      ? "border-[#070b45] bg-[#f6f8fc] text-[#070b45]"
-                      : "border-[#d8dee8] bg-white text-[#344158] hover:border-[#070b45] hover:bg-slate-50"
-                  }`}
-                >
-                  <Filter className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
-                  <span>Filters</span>
-                  {activeVehicleFilterCount > 0 && (
-                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#070b45] px-1 text-xs text-white">
-                      {activeVehicleFilterCount}
-                    </span>
-                  )}
-                </button>
-
-                {showFilters && typeof document !== "undefined" && createPortal(
-                  <div
-                    ref={filterContentRef}
-                    className="fixed z-50 w-[min(92vw,430px)] overflow-y-auto rounded-xl border border-[#e0e5ee] bg-white p-5 animate-in fade-in zoom-in-95 duration-150"
-                    style={{
-                      top: filterPanelPosition?.top ?? 0,
-                      left: filterPanelPosition?.left ?? 0,
-                      maxHeight: filterPanelPosition?.maxHeight ?? 320,
-                      visibility: filterPanelPosition ? "visible" : "hidden",
-                    }}
-                    onClick={(event) => event.stopPropagation()}
-                  >
-                    <h3 className="text-lg font-extrabold uppercase tracking-wide text-[#141827]">
-                      Filters &amp; sort
-                    </h3>
-                    <div className="my-4 h-px bg-[#dde3eb]" />
-
-                    <div className="grid gap-3 sm:grid-cols-2">
+              <FilterDropdown
+                open={showFilters}
+                onToggle={() => { setOpenMenuId(null); setShowFilters((current) => !current); }}
+                statuses={[]}
+                selectedStatuses={[]}
+                onStatusChange={() => {}}
+                dateFrom=""
+                dateTo=""
+                onDateFromChange={() => {}}
+                onDateToChange={() => {}}
+                onClear={() => {
+                  setGarageFilter("all");
+                  setStatusFilter("ALL");
+                  setVehicleSort("RECENT");
+                  setPage(1);
+                  setShowFilters(false);
+                }}
+                title="Filters & sort"
+                activeCount={activeVehicleFilterCount}
+                showStatuses={false}
+                showDateRange={false}
+                notifyOnChange={false}
+              >
+                <div className="grid gap-3 sm:grid-cols-2">
                       <label className="grid gap-1 text-xs font-semibold text-[#344158]">
                         Status
                         <select
@@ -2136,43 +2275,23 @@ export default function Vehicles() {
                         Sort by
                         <select
                           aria-label="Sort vehicles"
-                          value={vehicleSort === "NONE" ? "" : vehicleSort}
+                          value={vehicleSort}
                           onChange={(event) => {
                             const nextSort = event.target.value;
-                            if (nextSort !== "BRANCH_ASC" && nextSort !== "BRANCH_DESC") return;
+                            if (nextSort !== "RECENT" && nextSort !== "BRANCH_ASC" && nextSort !== "BRANCH_DESC") return;
                             setVehicleSort(nextSort);
                             setPage(1);
                             showToast("Vehicle sort updated.");
                           }}
                           className="h-10 min-w-0 w-full rounded-lg border border-[#c8ced8] bg-white px-3 text-sm"
                         >
-                          <option value="" disabled hidden>Choose a branch sort</option>
+                          <option value="RECENT">Recent to old</option>
                           <option value="BRANCH_ASC">Branch A to Z</option>
                           <option value="BRANCH_DESC">Branch Z to A</option>
                         </select>
                       </label>
-                    </div>
-
-                    <div className="mt-5">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setGarageFilter("all");
-                          setStatusFilter("ALL");
-                          setVehicleSort("NONE");
-                          setPage(1);
-                          setShowFilters(false);
-                          showToast("Vehicle filters cleared.");
-                        }}
-                        className="h-10 w-full rounded-lg border-2 border-[#070b45] bg-white text-sm font-bold text-[#070b45] transition hover:bg-[#f6f8fc]"
-                      >
-                        Clear
-                      </button>
-                    </div>
-                  </div>,
-                  document.body,
-                )}
-              </div>
+                </div>
+              </FilterDropdown>
             </div>
           </div>
         </div>
@@ -2199,10 +2318,14 @@ export default function Vehicles() {
         isOpen={canManage && showModal}
         title={modalMode === "create" ? "Create New Vehicle" : "Edit Vehicle"}
         onClose={() => setShowModal(false)}
+        busy={saving}
+        closeDisabled={saving}
+        closeOnOverlay={!saving}
         onConfirm={handleRequestVehicleSave}
         confirmLabel={saving ? "Saving…" : "Save Vehicle"}
         size="lg"
-        className="!p-0 flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden"
+        presentation={modalMode === "edit" ? "slide-over" : "dialog"}
+        className="!max-w-xl !p-0 flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden"
       >
         <div className="space-y-4">
           {formError && (
@@ -2214,6 +2337,7 @@ export default function Vehicles() {
           <FormInput
             id="vehicle-plate"
             label="Plate Number"
+            required
             value={form.plateNumber}
             onChange={(e) => setForm({ ...form, plateNumber: e.target.value })}
             placeholder="e.g. ABC-1234"
@@ -2222,6 +2346,7 @@ export default function Vehicles() {
           <FormInput
             id="vehicle-make"
             label="Make"
+            required
             value={form.make}
             onChange={(e) => setForm({ ...form, make: e.target.value })}
             placeholder="e.g. Isuzu"
@@ -2230,23 +2355,37 @@ export default function Vehicles() {
           <FormInput
             id="vehicle-model"
             label="Model"
+            required
             value={form.model}
             onChange={(e) => setForm({ ...form, model: e.target.value })}
             placeholder="e.g. Elf NKR"
           />
 
-          <FormInput
-            id="vehicle-year"
-            label="Year"
-            type="number"
-            value={form.year}
-            onChange={(e) => setForm({ ...form, year: e.target.value })}
-            placeholder="e.g. 2024"
-          />
+          <div>
+            <label htmlFor="vehicle-year" className="mb-1.5 block text-xs font-semibold text-[#344158]">
+              Year <span className="text-red-600">*</span>
+            </label>
+            <div className="relative">
+              <FormSelect
+                id="vehicle-year"
+                required
+                value={form.year}
+                onChange={(year) => setForm({ ...form, year })}
+                placeholder="Select year"
+                options={[
+                  ...(form.year && !vehicleYearOptions.includes(Number(form.year))
+                    ? [{ value: form.year, label: form.year }]
+                    : []),
+                  ...vehicleYearOptions.map((year) => ({ value: String(year), label: String(year) })),
+                ]}
+              />
+            </div>
+          </div>
 
           <FormInput
             id="vehicle-engine-type"
             label="Engine Type"
+            required
             value={form.engineType}
             onChange={(e) => setForm({ ...form, engineType: e.target.value })}
             placeholder="e.g. Diesel"
@@ -2255,6 +2394,7 @@ export default function Vehicles() {
           <FormInput
             id="vehicle-size-category"
             label="Truck Size/Category"
+            required
             value={form.truckSizeCategory}
             onChange={(e) => setForm({ ...form, truckSizeCategory: e.target.value })}
             placeholder="e.g. Medium Duty"
@@ -2264,16 +2404,14 @@ export default function Vehicles() {
             <label htmlFor="vehicle-garage" className="mb-1.5 block text-xs font-semibold text-[#344158]">
               Garage Branch <span className="text-red-600">*</span>
             </label>
-            <select
+            <FormSelect
               id="vehicle-garage"
               required
               value={form.garageId}
-              onChange={(event) => setForm({ ...form, garageId: event.target.value })}
-              className="h-11 w-full rounded-xl border border-[#c8ced8] bg-white px-3 text-sm font-medium text-[#141827] outline-none transition focus:border-[#070b45] focus:ring-2 focus:ring-[#070b45]/10"
-            >
-              <option value="" disabled>Select a garage branch</option>
-              {garages.map((garage) => <option key={garage.id} value={garage.id}>{garage.name}</option>)}
-            </select>
+              onChange={(garageId) => setForm({ ...form, garageId })}
+              placeholder="Select a garage branch"
+              options={garages.map((garage) => ({ value: garage.id, label: garage.name }))}
+            />
           </div>
 
           {modalMode === "create" && (
@@ -2284,6 +2422,7 @@ export default function Vehicles() {
               min={0}
               max={2147483647}
               step={1}
+              required
               value={form.odometer}
               onChange={(e) => setForm({ ...form, odometer: e.target.value })}
             />
@@ -2312,9 +2451,13 @@ export default function Vehicles() {
             : "Maintenance Defaults"
         }
         onClose={() => setMaintenanceDefaultsVehicle(null)}
+        busy={maintenanceDefaultsSaving}
+        closeDisabled={maintenanceDefaultsSaving}
+        closeOnOverlay={!maintenanceDefaultsSaving}
         onConfirm={handleRequestSaveMaintenanceDefaults}
         confirmLabel={maintenanceDefaultsSaving ? "Saving…" : "Save Defaults"}
         size="lg"
+        presentation="slide-over"
         className="!max-w-4xl !p-0 flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden"
       >
         {maintenanceDefaultsLoading ? (
@@ -2392,7 +2535,7 @@ export default function Vehicles() {
                   template before configuring type-specific defaults.
                 </p>
               ) : (
-                <div className="max-h-64 overflow-auto rounded-lg border border-[#dde4ef]">
+                <div className="max-h-[30rem] overflow-auto rounded-lg border border-[#dde4ef]">
                   <table className="w-full min-w-[34rem] text-left text-sm">
                     <thead className="sticky top-0 bg-slate-100 text-xs font-semibold uppercase tracking-wide text-[#64748b]">
                       <tr>
@@ -2477,9 +2620,13 @@ export default function Vehicles() {
           setOdometerConfirmOpen(false);
           setOdometerVehicle(null);
         }}
+        busy={odometerSaving}
+        closeDisabled={odometerSaving}
+        closeOnOverlay={!odometerSaving}
         onConfirm={handleOdometerUpdate}
         confirmLabel={odometerSaving ? "Updating…" : "Update Odometer"}
         size="sm"
+        presentation="slide-over"
       >
         {odometerVehicle && (
           <div className="space-y-4">
@@ -2543,13 +2690,14 @@ export default function Vehicles() {
                 send the reason to VRMS.
               </p>
               <label className="block text-sm font-semibold" htmlFor="retirement-decision-reason">
-                Reason for declining
+                Reason for declining <span className="text-red-600">*</span>
               </label>
               <textarea
                 id="retirement-decision-reason"
                 aria-label="Reason for declining retirement request"
                 maxLength={500}
                 rows={3}
+                required
                 value={retirementDecisionReason}
                 onChange={(event) => {
                   setRetirementDecisionReason(event.target.value);
@@ -2671,6 +2819,7 @@ export default function Vehicles() {
           </div>
         )}
         size="lg"
+        presentation="slide-over"
         className="!max-w-4xl !p-0 flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden"
       >
         {vehicleDetails && (
@@ -2712,6 +2861,11 @@ export default function Vehicles() {
                   }`}
                 >
                   {section.label}
+                  {section.id === "audit" && unreadAuditEntryCount > 0 && (
+                    <span className="ml-2 inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                      {unreadAuditEntryCount} new
+                    </span>
+                  )}
                 </button>
               ))}
                 </div>
@@ -2728,7 +2882,7 @@ export default function Vehicles() {
               </button>
             </div>
 
-            <div className="max-h-[calc(100dvh-12rem)] overflow-y-auto overscroll-contain pr-1">
+            <div ref={vehicleAuditScrollRef} className="max-h-[calc(100dvh-12rem)] overflow-y-auto overscroll-contain pr-1">
             {vehicleDetailsSection === "overview" && <>
             <h3 className="mb-2 text-sm font-bold text-[#141827]">Vehicle information</h3>
             <dl className="grid gap-x-6 sm:grid-cols-2">
@@ -3021,9 +3175,16 @@ export default function Vehicles() {
                 ) : auditEntries.length === 0 ? (
                   <p className="py-4 text-sm text-[#64748b]">No vehicle edits have been recorded.</p>
                 ) : (
-                  <ol className="mt-2 divide-y divide-[#dde4ef]">
+                  <ol ref={vehicleAuditListRef} className="mt-2 divide-y divide-[#dde4ef]">
                     {visibleVehicleAuditEntries.map((entry) => (
-                      <li key={entry.id} className="py-3">
+                      <li
+                        key={entry.id}
+                        data-vehicle-audit-entry-id={entry.id}
+                        className="relative py-3 pl-5"
+                      >
+                        {!readVehicleAuditEntryIds.has(`${vehicleDetails.id}:${entry.id}`) && (
+                          <span className="absolute left-1 top-4 h-2 w-2 rounded-full bg-amber-600" aria-label="Unviewed activity" role="img" />
+                        )}
                         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                           <span className="text-sm font-semibold text-[#141827]">{entry.fieldName.replace(/([A-Z])/g, " $1")}</span>
                           <time className="text-xs text-[#64748b]" dateTime={entry.createdAt}>{new Date(entry.createdAt).toLocaleString()}</time>
@@ -3057,13 +3218,34 @@ export default function Vehicles() {
         isOpen={canManage && isManualBulkOdometerOpen}
         title="Manual odometer update"
         onClose={() => !manualBulkOdometerSaving && setIsManualBulkOdometerOpen(false)}
-        footer={null}
+        closeDisabled={manualBulkOdometerSaving}
+        closeOnOverlay={!manualBulkOdometerSaving}
+        footer={(
+          <div className="flex items-center justify-end gap-3">
+            <button
+              type="button"
+              onClick={() => setIsManualBulkOdometerOpen(false)}
+              disabled={manualBulkOdometerSaving}
+              className="rounded-xl border border-[#c8ced8] px-4 py-2.5 text-sm font-semibold text-[#344158] transition hover:bg-slate-50 disabled:opacity-60"
+            >
+              Close
+            </button>
+            <button
+              type="button"
+              onClick={handleRequestSaveManualBulkOdometer}
+              disabled={manualBulkOdometerSaving || manualBulkOdometerRows.length === 0}
+              className="rounded-xl bg-[#070b45] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#11175f] disabled:opacity-60"
+            >
+              {manualBulkOdometerSaving ? "Saving..." : "Save odometer updates"}
+            </button>
+          </div>
+        )}
         size="lg"
         className="!max-w-6xl !p-0 flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden"
       >
         <div className="flex min-h-0 flex-col gap-4 px-6 py-5">
           <p className="text-sm text-[#64748b]">
-            Update odometer readings for all vehicles in one place. Enter new readings only for vehicles that changed; unchanged and invalid rows are skipped or flagged.
+            Update odometer readings for all vehicles in one place. Enter new readings only for vehicles that changed. Select Save odometer updates to check rows; unchanged and invalid rows are skipped or flagged.
           </p>
           <div className="min-h-0 overflow-auto rounded-xl border border-[#dde4ef]">
             <table className="w-full min-w-[48rem] border-collapse text-sm">
@@ -3072,7 +3254,7 @@ export default function Vehicles() {
                   <th className="px-4 py-3">Vehicle</th>
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3">Current (km)</th>
-                  <th className="px-4 py-3">New reading (km)</th>
+                  <th className="px-4 py-3">New reading (km) (Optional)</th>
                   <th className="px-4 py-3">Result</th>
                 </tr>
               </thead>
@@ -3095,7 +3277,7 @@ export default function Vehicles() {
                     row.status === "invalid" ? "Invalid" :
                     row.status === "error" ? "Error" :
                     row.status === "unchanged" ? "Unchanged" :
-                    row.status === "ready" ? "Ready" : "Idle";
+                    row.status === "ready" ? "Ready" : "Not checked";
                   return (
                     <tr key={row.vehicleId} className="border-b border-[#edf2f7] align-top last:border-b-0">
                       <td className="px-4 py-3">
@@ -3130,24 +3312,6 @@ export default function Vehicles() {
                 })}
               </tbody>
             </table>
-          </div>
-          <div className="flex items-center justify-end gap-3 border-t border-[#dde4ef] pt-4">
-            <button
-              type="button"
-              onClick={() => setIsManualBulkOdometerOpen(false)}
-              disabled={manualBulkOdometerSaving}
-              className="rounded-xl border border-[#c8ced8] px-4 py-2.5 text-sm font-semibold text-[#344158] transition hover:bg-slate-50 disabled:opacity-60"
-            >
-              Close
-            </button>
-            <button
-              type="button"
-              onClick={handleRequestSaveManualBulkOdometer}
-              disabled={manualBulkOdometerSaving || manualBulkOdometerRows.length === 0}
-              className="rounded-xl bg-[#070b45] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#11175f] disabled:opacity-60"
-            >
-              {manualBulkOdometerSaving ? "Saving..." : "Save odometer updates"}
-            </button>
           </div>
         </div>
       </Modal>
@@ -3189,12 +3353,23 @@ export default function Vehicles() {
       {/* Delete Confirmation */}
       <ConfirmationModal
         isOpen={canManage && !!deleteId}
-        title="Delete Vehicle"
-        message={`Are you sure you want to delete vehicle ${deletePlate}? This action cannot be undone.`}
-        confirmLabel="Delete"
+        title="Remove vehicle from active fleet?"
+        message={(
+          <>
+            <p>Vehicle {deletePlate} will be archived and removed from active fleet views. Its maintenance, fuel, audit, and review history will be retained.</p>
+            {deleteError && <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{deleteError}</p>}
+          </>
+        )}
+        confirmLabel={busyVehicleId === deleteId ? "Archiving…" : "Archive vehicle"}
         variant="danger"
+        busy={busyVehicleId === deleteId}
         onConfirm={handleDelete}
-        onCancel={() => setDeleteId(null)}
+        onCancel={() => {
+          if (busyVehicleId === null) {
+            setDeleteId(null);
+            setDeleteError("");
+          }
+        }}
       />
     </div>
   );

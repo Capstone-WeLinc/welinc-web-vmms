@@ -190,7 +190,7 @@ export default function Profile() {
           <button className="rounded border border-red-700 px-4 py-2 text-red-700" disabled={busy} onClick={() => void cancelDeletion()}>Cancel request</button>
         </> : request?.status === 'REJECTED' ? <p className="text-sm">Request rejected: {request.decisionNote ?? 'No note provided.'}</p> : <>
           <p className="text-sm">Confirm your password to ask an administrator to delete your account.</p>
-          <label className="block text-sm">Reason (optional)<textarea className="mt-1 block w-full rounded border p-2" maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} /></label>
+          <label className="block text-sm">Reason (Optional)<textarea className="mt-1 block w-full rounded border p-2" maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} /></label>
           <button className="rounded bg-red-700 px-4 py-2 text-white disabled:opacity-50" disabled={busy || !password} onClick={() => void requestDeletion()}>Request account deletion</button>
         </>}
       </section>

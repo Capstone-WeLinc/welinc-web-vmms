@@ -9,13 +9,12 @@ import {
   timeIntervalReferenceDate,
 } from "../../lib/utils/timeInterval";
 import {
-  X,
   ClipboardCheck,
   Wrench,
   ShieldCheck,
   Clock3,
 } from "lucide-react";
-import { SearchableSelect, ToastNotification } from "../../components/ui";
+import { Button, Modal, SearchableSelect, ToastNotification } from "../../components/ui";
 import {
   createMaintenanceSchedule,
   updateMaintenanceSchedule,
@@ -32,7 +31,6 @@ import {
   type VehicleOption,
   type VehicleMaintenanceDefaults,
 } from "../../lib/api/vehicleService";
-import { useBodyScrollLock } from "../../lib/hooks/useBodyScrollLock";
 import {
   AccountType,
   accountTypeLabels,
@@ -125,7 +123,6 @@ export default function CreateScheduleModal({
   >(MaintenanceTriggerType.ODOMETER);
   const [notes, setNotes] = useState("");
 
-  useBodyScrollLock(isOpen && canSchedule);
   const [isSaving, setIsSaving] = useState(false);
   const [toast, setToast] = useState<{
     type: "success" | "error" | "warning" | "info";
@@ -704,33 +701,31 @@ export default function CreateScheduleModal({
   if (!isOpen || !canSchedule) return null;
 
   return (
-    <div className="modal-overlay p-4 backdrop-blur-sm">
+    <>
+      <Modal
+        isOpen={isOpen && canSchedule}
+        title={modalTitle}
+        message={modalSubtitle}
+        onClose={onClose}
+        size="lg"
+        className="!max-w-6xl !max-h-[92dvh]"
+        busy={isSaving}
+        closeDisabled={isSaving}
+        closeOnOverlay={false}
+        footer={(
+          <div className="flex items-center justify-end gap-3">
+            <Button type="button" variant="secondary" onClick={onClose} disabled={isSaving}>Cancel</Button>
+            <Button type="button" onClick={handleSaveSchedule} disabled={isSaving || !isFormComplete} loading={isSaving}>
+              {isSaving ? "Saving…" : submitLabel}
+            </Button>
+          </div>
+        )}
+      >
       <div className="fixed right-6 top-6 z-[80] flex w-[340px] max-w-[calc(100vw-2rem)] flex-col gap-3">
         {toast && <ToastNotification type={toast.type} message={toast.message} />}
       </div>
-      <div className="modal-content max-w-6xl w-full rounded-[30px] flex flex-col max-h-[92vh] overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-card-bg)] px-6 py-5 shrink-0">
-          <div>
-            <h2 className="text-lg font-bold text-[var(--color-text-primary)]">
-              {modalTitle}
-            </h2>
-            <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-              {modalSubtitle}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--color-card-bg)] text-[var(--color-text-secondary)] transition hover:bg-[var(--color-card-bg-hover)] hover:text-[var(--color-text-primary)]"
-            aria-label="Close schedule form"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6 scrollbar-thin scrollbar-thumb-slate-600 scrollbar-track-transparent">
+        <div className="space-y-6 px-5 py-5 sm:px-6">
           <section>
             <label htmlFor="schedule-due-date" className="mb-1.5 block text-sm font-medium">Due Date (required)</label>
             <input id="schedule-due-date" type="date" required value={targetDueDate}
@@ -1426,70 +1421,31 @@ export default function CreateScheduleModal({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-3 border-t border-[var(--color-border)] bg-[var(--color-card-bg)] px-6 py-4 shrink-0">
-          <button
-            onClick={onClose}
-            className="rounded-xl px-4 py-2 text-sm font-medium border border-[var(--color-border)] text-[var(--color-text-secondary)] transition hover:bg-[var(--color-card-bg-hover)]"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={handleSaveSchedule}
-            disabled={isSaving || !isFormComplete}
-            className="btn-primary"
-          >
-            {isSaving ? "Saving..." : submitLabel}
-          </button>
-        </div>
-      </div>
+      </Modal>
 
-      {duplicateSchedule ? (
-        <div className="modal-overlay z-[60] px-4 backdrop-blur-sm">
-          <div className="modal-content w-full max-w-lg rounded-xl p-6">
-            <h3 className="mb-3 text-lg font-bold text-[var(--color-text-primary)]">
-              Existing Maintenance Schedule
-            </h3>
-            <p className="text-sm text-[var(--color-text-secondary)]">
-              A pending schedule of this type already exists for this truck
-            </p>
-            <p className="mt-2 text-sm text-[var(--color-text-secondary)]">
-              <span className="font-semibold text-[var(--color-text-primary)]">
-                {duplicateSchedule.vehicleId}
-              </span>{" "}
-              using{" "}
-              <span className="font-semibold text-[var(--color-text-primary)]">
-                {duplicateSchedule.title}
-              </span>{" "}
-              on{" "}
-              <span className="font-semibold text-[var(--color-text-primary)]">
-                {duplicateSchedule.date}
-              </span>
-              .
-            </p>
-            <div className="mt-6 flex flex-wrap justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setDuplicateSchedule(null);
-                  onClose();
-                }}
-                disabled={isSaving}
-                className="rounded-xl px-4 py-2 text-sm font-medium border border-[var(--color-border)] text-[var(--color-text-secondary)] transition hover:bg-[var(--color-card-bg-hover)] disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => setDuplicateSchedule(null)}
-                disabled={isSaving}
-                className="rounded-xl px-4 py-2 text-sm font-medium border border-[var(--color-border)] text-[var(--color-text-primary)] transition hover:bg-[var(--color-card-bg-hover)] disabled:opacity-50"
-              >
-                Continue Editing
-              </button>
-            </div>
+      <Modal
+        isOpen={Boolean(duplicateSchedule)}
+        title="Existing Maintenance Schedule"
+        onClose={() => setDuplicateSchedule(null)}
+        size="md"
+        closeDisabled={isSaving}
+        closeOnOverlay={false}
+        footer={(
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={() => { setDuplicateSchedule(null); onClose(); }} disabled={isSaving}>Cancel</Button>
+            <Button type="button" variant="secondary" onClick={() => setDuplicateSchedule(null)} disabled={isSaving}>Continue Editing</Button>
           </div>
-        </div>
-      ) : null}
-    </div>
+        )}
+      >
+        {duplicateSchedule && <div className="space-y-2 text-sm text-[var(--color-text-secondary)]">
+          <p>A pending schedule of this type already exists for this truck.</p>
+          <p>
+            <span className="font-semibold text-[var(--color-text-primary)]">{duplicateSchedule.vehicleId}</span>{" "}
+            using <span className="font-semibold text-[var(--color-text-primary)]">{duplicateSchedule.title}</span>{" "}
+            on <span className="font-semibold text-[var(--color-text-primary)]">{duplicateSchedule.date}</span>.
+          </p>
+        </div>}
+      </Modal>
+    </>
   );
 }

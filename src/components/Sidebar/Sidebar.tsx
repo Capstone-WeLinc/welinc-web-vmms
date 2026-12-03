@@ -21,6 +21,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { UserRecord } from "../../lib/mocks/vmmsMocks";
+import Modal from "../ui/Modal";
 import { getFuelAnomalies } from "../../lib/api/fuelService";
 import {
   getMaintenanceSchedules,
@@ -169,19 +170,15 @@ function SidebarNavigation({
   onExpandForGroup?: () => void;
 }) {
   const { pathname } = useLocation();
-  const [manualOpen, setManualOpen] = useState<{
-    pathname: string;
-    categories: string[];
-  }>({ pathname: "", categories: [] });
+  const [manualOpen, setManualOpen] = useState<string[] | null>(null);
   const activeCategory = groups.find((group) =>
     group.items.some((item) => {
       const itemPath = item.path.split("?")[0];
       return pathname === itemPath || pathname.startsWith(`${itemPath}/`);
     }),
   )?.category;
-  const openCategories = manualOpen.pathname === pathname
-    ? manualOpen.categories
-    : [activeCategory ?? groups[0]?.category].filter((category): category is string => Boolean(category));
+  const openCategories = manualOpen ??
+    [activeCategory ?? groups[0]?.category].filter((category): category is string => Boolean(category));
   const groupId = (category: string) => `sidebar-group-${category.toLowerCase().replace(/\s+/g, "-")}`;
 
   return (
@@ -197,7 +194,7 @@ function SidebarNavigation({
               title={group.category}
               aria-label={groupAttentionCount > 0 ? `${group.category}, ${groupAttentionCount} items need action` : group.category}
               onClick={() => {
-                setManualOpen({ pathname, categories: [...new Set([...openCategories, group.category])] });
+                setManualOpen([...new Set([...openCategories, group.category])]);
                 onExpandForGroup?.();
               }}
               className={`relative flex size-10 w-full items-center justify-center rounded-lg outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/70 ${activeCategory === group.category ? "bg-white/[0.13] text-white" : "text-white/[0.72] hover:bg-white/[0.08] hover:text-white"} ${groupIndex > 0 ? "mt-1" : ""}`}
@@ -218,7 +215,7 @@ function SidebarNavigation({
                 const nextOpenCategories = openCategories.includes(group.category)
                   ? openCategories.filter((category) => category !== group.category)
                   : [...openCategories, group.category];
-                setManualOpen({ pathname, categories: nextOpenCategories });
+                setManualOpen(nextOpenCategories);
               }}
               className={`flex min-h-10 w-full items-center justify-between rounded-md px-2.5 text-left text-[10px] font-semibold uppercase tracking-wider text-white/65 outline-none transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:ring-2 focus-visible:ring-white/70 ${groupIndex > 0 ? "mt-1" : ""}`}
             >
@@ -412,15 +409,6 @@ export default function Sidebar({
     };
   }, [canViewFuelQueue, canViewOperationsQueues, canViewVehicleQueue, isAdmin, userId]);
 
-  useEffect(() => {
-    if (!mobileOpen) return;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onMobileClose?.();
-    };
-    document.addEventListener("keydown", closeOnEscape);
-    return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [mobileOpen, onMobileClose]);
-
   return (
     <>
       <aside className={`fixed inset-y-0 left-0 z-20 hidden flex-col bg-[#0f1445] text-white transition-[width] duration-300 ease-out xl:flex ${collapsed ? "w-16" : "w-60"}`}>
@@ -439,10 +427,17 @@ export default function Sidebar({
         <SidebarFooter collapsed={collapsed} onToggle={onToggleCollapsed} />
       </aside>
 
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 xl:hidden" role="presentation">
-          <button type="button" aria-label="Close navigation" onClick={onMobileClose} className="absolute inset-0 bg-slate-950/40" />
-          <aside role="dialog" aria-modal="true" aria-label="VMMS navigation" className="absolute inset-y-0 left-0 flex w-72 max-w-[calc(100vw-2rem)] flex-col bg-[#0f1445] text-white shadow-2xl">
+      <Modal
+        isOpen={Boolean(mobileOpen)}
+        ariaLabel="VMMS navigation"
+        onClose={() => onMobileClose?.()}
+        presentation="slide-over"
+        overlayClassName="!justify-start xl:hidden"
+        className="!h-full !max-w-none !w-72 !rounded-none !border-0 !bg-[#0f1445] !p-0 !text-white !shadow-2xl"
+        bodyClassName="!overflow-hidden !p-0"
+        showCloseButton={false}
+      >
+          <aside className="flex h-full w-72 max-w-[calc(100vw-2rem)] flex-col bg-[#0f1445] text-white">
             <div className="flex shrink-0 items-center gap-2 pt-3 pr-2 pl-3">
               <div className="min-w-0 flex-1"><SidebarIdentity user={currentUser} collapsed={false} /></div>
               <button type="button" aria-label="Close menu" onClick={onMobileClose} className="flex size-10 shrink-0 items-center justify-center rounded-lg text-white outline-none hover:bg-white/[0.08] focus-visible:ring-2 focus-visible:ring-white/70">
@@ -455,8 +450,7 @@ export default function Sidebar({
             </div>
         <SidebarFooter collapsed={false} showToggle={false} />
           </aside>
-        </div>
-      )}
+      </Modal>
     </>
   );
 }

@@ -2,12 +2,15 @@ export type VehicleBranchRecord = {
   garageId: string | null;
   garageName?: string | null;
   plateNumber: string;
+  isActive: boolean;
+  createdAt?: string | null;
+  updatedAt?: string | null;
 };
 
 export type VehicleSortMode =
+  | "RECENT"
   | "BRANCH_ASC"
-  | "BRANCH_DESC"
-  | "NONE";
+  | "BRANCH_DESC";
 
 export function filterAndSortVehiclesByBranch<T extends VehicleBranchRecord>(
   vehicles: T[],
@@ -19,14 +22,24 @@ export function filterAndSortVehiclesByBranch<T extends VehicleBranchRecord>(
     return vehicle.garageId === garageId;
   });
 
-  if (sortMode === "NONE") return filtered;
-
   return [...filtered].sort((left, right) => {
-    const direction = sortMode === "BRANCH_ASC" ? 1 : -1;
+    if (left.isActive !== right.isActive) return left.isActive ? -1 : 1;
+
     const branchOrder = (left.garageName ?? "Unassigned").localeCompare(
       right.garageName ?? "Unassigned",
     );
-    if (branchOrder !== 0) return branchOrder * direction;
+    if (left.isActive && sortMode !== "RECENT" && branchOrder !== 0) {
+      return branchOrder * (sortMode === "BRANCH_ASC" ? 1 : -1);
+    }
+
+    const leftUpdatedAt = Date.parse(left.updatedAt ?? left.createdAt ?? "");
+    const rightUpdatedAt = Date.parse(right.updatedAt ?? right.createdAt ?? "");
+    const leftTime = Number.isNaN(leftUpdatedAt) ? Number.NEGATIVE_INFINITY : leftUpdatedAt;
+    const rightTime = Number.isNaN(rightUpdatedAt) ? Number.NEGATIVE_INFINITY : rightUpdatedAt;
+    if (leftTime !== rightTime) return rightTime - leftTime;
+    if (!left.isActive && sortMode !== "RECENT" && branchOrder !== 0) {
+      return branchOrder * (sortMode === "BRANCH_ASC" ? 1 : -1);
+    }
     return left.plateNumber.localeCompare(right.plateNumber);
   });
 }

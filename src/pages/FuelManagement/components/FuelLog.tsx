@@ -1,5 +1,5 @@
 import type { FuelFillUp } from '../types';
-import { Filter, Droplet, Eye, AlertTriangle, Download, FileSpreadsheet } from 'lucide-react';
+import { Droplet, Eye, AlertTriangle, Download, FileSpreadsheet } from 'lucide-react';
 import { useEffect, useState, useMemo } from 'react';
 import { exportRowsToCsv, printRowsAsPdf } from '../../../lib/utils/frontendExport';
 import { exportRowsAsXlsx } from '../../../lib/utils/excelExport';
@@ -15,6 +15,7 @@ import {
   ExportButton,
   Pagination,
   SearchInput,
+  FilterDropdown,
   checkboxClasses,
 } from "../../../components/ui";
 
@@ -82,9 +83,7 @@ const searchRowClasses = 'flex flex-col gap-4 md:flex-row md:items-end md:justif
 const actionsGroupClasses = 'flex flex-wrap gap-2 shrink-0';
 const actionButtonBase = 'flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition-all duration-200 active:scale-95 cursor-pointer';
 const actionButtonFilter = `${actionButtonBase} rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] text-[var(--color-text-secondary)] hover:bg-[var(--color-card-bg-hover)] hover:text-[var(--color-text-primary)]`;
-const actionButtonActiveFilter = `${actionButtonFilter} active-filter hover:bg-[var(--color-brand-primary)]/20`;
 const successActionButton = `${actionButtonBase} rounded-xl border border-[var(--color-brand-primary)]/20 bg-[var(--color-brand-primary)]/15 text-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)]/25`;
-const filtersPanelClasses = 'grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 rounded-[14px] border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5';
 
 interface FuelLogProps {
   fillUps: FuelFillUp[];
@@ -262,16 +261,55 @@ export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onL
           />
         </div>
         <div className={actionsGroupClasses}>
-          <button
-            onClick={() => setShowFilters(!showFilters)}
-            className={showFilters ? actionButtonActiveFilter : actionButtonFilter}
+          <FilterDropdown
+            open={showFilters}
+            onToggle={() => setShowFilters((current) => !current)}
+            statuses={[]}
+            selectedStatuses={[]}
+            onStatusChange={() => {}}
+            dateFrom=""
+            dateTo=""
+            onDateFromChange={() => {}}
+            onDateToChange={() => {}}
+            onClear={() => {
+              resetPagination();
+              setVehicleFilter('All');
+              setStationFilter('');
+              setDateFilter('');
+            }}
+            showStatuses={false}
+            showDateRange={false}
+            activeCount={(vehicleFilter !== 'All' ? 1 : 0) + (stationFilter.trim() ? 1 : 0) + (dateFilter ? 1 : 0)}
+            notifyOnChange={false}
           >
-            <Filter size={16} strokeWidth={1.8} />
-            Filters
-          </button>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <SelectField
+                label="Vehicle"
+                id="fuelVehicleFilter"
+                value={vehicleFilter}
+                options={vehiclesOptions}
+                onChange={(e) => { resetPagination(); setVehicleFilter(e.target.value); }}
+              />
+              <InputField
+                id="fuelStationFilter"
+                label="Station"
+                placeholder="e.g. Petron"
+                value={stationFilter}
+                onChange={(e) => { resetPagination(); setStationFilter(e.target.value); }}
+              />
+              <InputField
+                id="fuelDateFilter"
+                label="Date"
+                type="date"
+                value={dateFilter}
+                onChange={(e) => { resetPagination(); setDateFilter(e.target.value); }}
+              />
+            </div>
+          </FilterDropdown>
           <ExportButton
             disabled={exportDisabled || selectableFillUps.length === 0}
             open={isExportMenuOpen}
+            onDismiss={() => setIsExportMenuOpen(false)}
             onToggle={(event) => {
                 event.stopPropagation();
                 setIsExportMenuOpen((current) => !current);
@@ -303,47 +341,6 @@ export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onL
           )}
         </div>
       </div>
-
-      {/* Filters Panel */}
-      {showFilters && (
-        <div className={filtersPanelClasses}>
-          {/* Vehicle Filter */}
-          <SelectField
-            label="Vehicle"
-            id="fuelVehicleFilter"
-            value={vehicleFilter}
-            options={vehiclesOptions}
-            onChange={(e) => {
-              resetPagination();
-              setVehicleFilter(e.target.value);
-            }}
-          />
-
-          {/* Station Filter */}
-          <InputField
-            id="fuelStationFilter"
-            label="Station"
-            placeholder="e.g. Petron"
-            value={stationFilter}
-            onChange={(e) => {
-              resetPagination();
-              setStationFilter(e.target.value);
-            }}
-          />
-
-          <InputField
-            id="fuelDateFilter"
-            label="Date"
-            type="date"
-            value={dateFilter}
-            onChange={(e) => {
-              resetPagination();
-              setDateFilter(e.target.value);
-            }}
-          />
-
-        </div>
-      )}
 
       {onDelete && selectedIds.length > 0 && (
         <div className="mb-4 rounded-xl border border-[var(--color-brand-danger)]/30 bg-[var(--color-brand-danger)]/10 p-4 animate-fadeIn">
@@ -466,6 +463,7 @@ export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onL
               render: (fillUp) => (
                 <ActionMenu
                   open={openActionMenuId === fillUp.id}
+                  onDismiss={() => setOpenActionMenuId(null)}
                   onToggle={(event) => {
                     event.stopPropagation();
                     setOpenActionMenuId((current) =>

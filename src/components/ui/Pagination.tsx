@@ -1,3 +1,9 @@
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { Check, ChevronDown } from "lucide-react";
+import { createPortal } from "react-dom";
+import { useFilterPanelPosition } from "./filterPanelPosition";
+import { moveTabOutOfPopover } from "./dropdownFocus";
+
 interface PaginationProps {
   page: number;
   totalPages: number;
@@ -17,6 +23,49 @@ export const Pagination = ({
   onPageChange,
   onPageSizeChange,
 }: PaginationProps) => {
+  const [pageSizeMenuOpen, setPageSizeMenuOpen] = useState(false);
+  const pageSizeMenuId = useId();
+  const pageSizeControlRef = useRef<HTMLDivElement>(null);
+  const pageSizeTriggerRef = useRef<HTMLButtonElement>(null);
+  const pageSizePanelRef = useRef<HTMLDivElement>(null);
+  const pageSizeOptionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const selectedPageSizeIndexRef = useRef(0);
+  const { position, preparePosition } = useFilterPanelPosition(
+    pageSizeMenuOpen,
+    pageSizeTriggerRef,
+    pageSizePanelRef,
+    { width: "trigger", minWidth: 136, maxWidth: 200, align: "right" },
+  );
+  selectedPageSizeIndexRef.current = pageSizeOptions.indexOf(pageSize);
+
+  useEffect(() => {
+    if (!pageSizeMenuOpen) return;
+    const closeOnOutsidePointer = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!pageSizeControlRef.current?.contains(target) && !pageSizePanelRef.current?.contains(target)) {
+        setPageSizeMenuOpen(false);
+      }
+    };
+    const closeOnEscape = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      setPageSizeMenuOpen(false);
+      pageSizeTriggerRef.current?.focus();
+    };
+    document.addEventListener("pointerdown", closeOnOutsidePointer);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePointer);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [pageSizeMenuOpen]);
+
+  useEffect(() => {
+    if (!pageSizeMenuOpen) return;
+    const selectedIndex = selectedPageSizeIndexRef.current;
+    pageSizeOptionRefs.current[selectedIndex >= 0 ? selectedIndex : 0]?.focus();
+  }, [pageSizeMenuOpen]);
+
   if (totalPages <= 1 || totalItems <= pageSize) return null;
 
   const pages: Array<number | "start-ellipsis" | "end-ellipsis"> = (() => {
@@ -82,20 +131,96 @@ export const Pagination = ({
         )}
       </nav>
       {onPageSizeChange && (
-        <label className="flex items-center gap-3">
-          <span>Show</span>
-          <select
-            value={pageSize}
-            onChange={(event) => onPageSizeChange(Number(event.target.value))}
-            className="rounded-full border border-[#eadede] bg-white px-3 py-1.5 text-sm font-bold text-[#070b45] outline-none focus:border-[#070b45]"
+        <div
+          ref={pageSizeControlRef}
+          role="group"
+          aria-label="Rows per page"
+          className="relative flex items-center gap-3"
+        >
+          <span id={`${pageSizeMenuId}-label`}>Show</span>
+          <button
+            ref={pageSizeTriggerRef}
+            type="button"
+            aria-labelledby={`${pageSizeMenuId}-label ${pageSizeMenuId}-value`}
+            aria-haspopup="listbox"
+            aria-expanded={pageSizeMenuOpen}
+            aria-controls={pageSizeMenuId}
+            onClick={() => {
+              if (!pageSizeMenuOpen) preparePosition();
+              setPageSizeMenuOpen((open) => !open);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                if (!pageSizeMenuOpen) preparePosition();
+                setPageSizeMenuOpen(true);
+              }
+            }}
+            className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#c8ced8] bg-white px-4 py-2 text-sm font-bold text-[#070b45] shadow-sm transition hover:border-[#070b45] hover:bg-[#f8f9ff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#070b45]/25"
           >
-            {pageSizeOptions.map((option) => (
-              <option key={option} value={option}>
-                {option} rows
-              </option>
-            ))}
-          </select>
-        </label>
+            <span id={`${pageSizeMenuId}-value`}>{pageSize} rows</span>
+            <ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform ${pageSizeMenuOpen ? "rotate-180" : ""}`} />
+          </button>
+          {pageSizeMenuOpen && typeof document !== "undefined" && createPortal(
+            <div
+              ref={pageSizePanelRef}
+              id={pageSizeMenuId}
+              role="listbox"
+              aria-label="Rows per page"
+              onKeyDownCapture={(event) => {
+                if (moveTabOutOfPopover(event, pageSizeTriggerRef.current, pageSizePanelRef.current)) setPageSizeMenuOpen(false);
+              }}
+              onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
+                const currentIndex = pageSizeOptionRefs.current.indexOf(document.activeElement as HTMLButtonElement);
+                let nextIndex: number | null = null;
+                if (event.key === "ArrowDown") nextIndex = Math.min(currentIndex + 1, pageSizeOptions.length - 1);
+                if (event.key === "ArrowUp") nextIndex = Math.max(currentIndex - 1, 0);
+                if (event.key === "Home") nextIndex = 0;
+                if (event.key === "End") nextIndex = pageSizeOptions.length - 1;
+                if (nextIndex !== null) {
+                  event.preventDefault();
+                  pageSizeOptionRefs.current[nextIndex]?.focus();
+                } else if (event.key === "Escape") {
+                  event.preventDefault();
+                  setPageSizeMenuOpen(false);
+                  pageSizeTriggerRef.current?.focus();
+                }
+              }}
+              className="fixed z-[90] max-h-[min(20rem,calc(100dvh-1rem))] overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.16)]"
+              style={{
+                top: position?.top ?? 0,
+                left: position?.left ?? 0,
+                width: position?.width ?? 0,
+                maxHeight: position?.maxHeight ?? 320,
+                visibility: position ? "visible" : "hidden",
+              }}
+            >
+              {pageSizeOptions.map((option, index) => {
+                const selected = option === pageSize;
+                return (
+                  <button
+                    key={option}
+                    ref={(element) => { pageSizeOptionRefs.current[index] = element; }}
+                    type="button"
+                    role="option"
+                    aria-selected={selected}
+                    tabIndex={-1}
+                    onClick={() => {
+                      onPageSizeChange(option);
+                      setPageSizeMenuOpen(false);
+                      pageSizeTriggerRef.current?.focus();
+                    }}
+                    className={`flex min-h-10 w-full items-center justify-between gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-brand-primary)]/30 ${selected ? "bg-[#eef2ff] font-semibold text-[var(--color-brand-primary)]" : "text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)]"}`}
+                  >
+                    {option} rows
+                    {selected && <Check aria-hidden="true" className="h-4 w-4 shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>,
+            document.body,
+          )}
+        </div>
       )}
     </div>
   );

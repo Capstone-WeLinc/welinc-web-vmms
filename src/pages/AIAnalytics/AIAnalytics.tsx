@@ -47,6 +47,7 @@ import {
   type VrmsRepeatRepairAlert,
 } from "../../lib/api/vmmsApi";
 import { useAuthStore } from "../../store/authStore";
+import { showUiNotice } from "../../lib/utils/uiNotice";
 import { canManageSchedules } from "../../lib/utils/permissions";
 import type { MaintenancePrediction } from "../../types/maintenance";
 
@@ -802,12 +803,12 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
 
   const printCleanAnalyticsReport = (isPdfOnly: boolean) => {
     if (!fullReport) {
-      alert("No analytics report data available to export or print.");
+      showUiNotice('warning', 'No analytics report data is available to export or print.');
       return;
     }
     const printWin = window.open("", "_blank");
     if (!printWin) {
-      alert("Please allow pop-ups to export or print the report.");
+      showUiNotice('error', 'The browser blocked the print window. Allow pop-ups for this site, then try again.');
       return;
     }
 

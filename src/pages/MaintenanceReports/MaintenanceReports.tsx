@@ -504,6 +504,7 @@ export default function MaintenanceReports() {
             /> : null}
             {reportTab === "maintenance" ? <ExportButton
               open={isExportMenuOpen}
+              onDismiss={() => setIsExportMenuOpen(false)}
               disabled={!canExportMaintenanceReport || maintenanceExporting}
               onToggle={(event) => {
                 event.stopPropagation();

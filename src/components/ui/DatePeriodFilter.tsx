@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useFilterPanelPosition } from './filterPanelPosition';
+import { moveTabOutOfPopover } from './dropdownFocus';
 
 export type DatePeriodOption = { value: string; label: string };
 
@@ -54,6 +55,8 @@ export default function DatePeriodFilter({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
+  const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const selectedOptionIndexRef = useRef(0);
   const { position, preparePosition } = useFilterPanelPosition(
     isOpen,
     triggerRef,
@@ -67,11 +70,12 @@ export default function DatePeriodFilter({
       a.index - b.index,
     )
     .map(({ option }) => option);
+  selectedOptionIndexRef.current = sortedOptions.findIndex((option) => option.value === value);
 
   useEffect(() => {
     if (!isOpen) return;
 
-    const handlePointerDown = (event: MouseEvent) => {
+    const handlePointerDown = (event: PointerEvent) => {
       const target = event.target as Node;
       if (
         !dropdownRef.current?.contains(target) &&
@@ -82,6 +86,7 @@ export default function DatePeriodFilter({
     };
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        event.preventDefault();
         setIsOpen(false);
         triggerRef.current?.focus();
       }
@@ -92,6 +97,12 @@ export default function DatePeriodFilter({
       document.removeEventListener('pointerdown', handlePointerDown);
       document.removeEventListener('keydown', handleKeyDown);
     };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const selectedIndex = selectedOptionIndexRef.current;
+    optionRefs.current[selectedIndex >= 0 ? selectedIndex : 0]?.focus();
   }, [isOpen]);
 
   useEffect(() => {
@@ -110,6 +121,7 @@ export default function DatePeriodFilter({
           aria-label={label}
           aria-expanded={isOpen}
           aria-controls={dropdownId}
+          aria-haspopup="dialog"
           onClick={() => {
             if (!isOpen) preparePosition();
             setIsOpen((open) => !open);
@@ -123,8 +135,11 @@ export default function DatePeriodFilter({
           <div
             ref={panelRef}
             id={dropdownId}
-            role="group"
-            aria-label={`${label} menu`}
+            role="dialog"
+            aria-label={`${label} filter options`}
+            onKeyDownCapture={(event) => {
+              if (moveTabOutOfPopover(event, triggerRef.current, panelRef.current)) setIsOpen(false);
+            }}
             className="fixed z-50 w-[min(430px,92vw)] overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-2 shadow-lg"
             style={{
               top: position?.top ?? 0,
@@ -133,18 +148,36 @@ export default function DatePeriodFilter({
               visibility: position ? 'visible' : 'hidden',
             }}
           >
-            <div role="group" aria-label={`${label} options`} className="grid gap-1">
-              {sortedOptions.map((option) => {
+            <div
+              role="group"
+              aria-label={`${label} options`}
+              className="grid gap-1"
+              onKeyDown={(event) => {
+                const currentIndex = optionRefs.current.indexOf(document.activeElement as HTMLButtonElement);
+                let nextIndex: number | null = null;
+                if (event.key === 'ArrowDown') nextIndex = Math.min(currentIndex + 1, sortedOptions.length - 1);
+                if (event.key === 'ArrowUp') nextIndex = Math.max(currentIndex - 1, 0);
+                if (event.key === 'Home') nextIndex = 0;
+                if (event.key === 'End') nextIndex = sortedOptions.length - 1;
+                if (nextIndex !== null) {
+                  event.preventDefault();
+                  optionRefs.current[nextIndex]?.focus();
+                }
+              }}
+            >
+              {sortedOptions.map((option, index) => {
                 const selected = option.value === value;
                 return (
                   <button
                     key={option.value}
+                    ref={(element) => { optionRefs.current[index] = element; }}
                     type="button"
                     aria-pressed={selected}
                     onClick={() => {
                       onChange(option.value);
                       if (option.value !== 'custom' || !customRange) {
                         setIsOpen(false);
+                        triggerRef.current?.focus();
                       }
                     }}
                     className={`flex min-h-10 items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-brand-primary)] ${

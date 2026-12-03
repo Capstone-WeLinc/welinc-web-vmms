@@ -3,15 +3,25 @@ import { useCallback, useLayoutEffect, useState, type RefObject } from "react";
 interface FilterPanelPosition {
   top: number;
   left: number;
+  width: number;
   maxHeight: number;
+}
+
+interface FilterPanelPositionOptions {
+  width?: "panel" | "trigger";
+  maxWidth?: number;
+  minWidth?: number;
+  align?: "left" | "right";
 }
 
 export function useFilterPanelPosition(
   open: boolean,
   triggerRef: RefObject<HTMLElement | null>,
   panelRef: RefObject<HTMLElement | null>,
+  options: FilterPanelPositionOptions = {},
 ): { position: FilterPanelPosition | null; preparePosition: () => void } {
   const [position, setPosition] = useState<FilterPanelPosition | null>(null);
+  const { width = "panel", maxWidth = 430, minWidth = 0, align = "right" } = options;
 
   const updatePosition = useCallback(() => {
     const trigger = triggerRef.current;
@@ -21,11 +31,12 @@ export function useFilterPanelPosition(
     const viewportHeight = window.innerHeight;
     const margin = 8;
     const gap = 8;
-    const panelWidth = Math.min(window.innerWidth * 0.92, 430);
-    const left = Math.min(
-      Math.max(margin, triggerRect.right - panelWidth),
-      Math.max(margin, window.innerWidth - panelWidth - margin),
-    );
+    const availableWidth = Math.max(0, window.innerWidth - margin * 2);
+    const panelWidth = width === "trigger"
+      ? Math.min(availableWidth, Math.max(triggerRect.width, minWidth), maxWidth)
+      : Math.min(availableWidth, window.innerWidth * 0.92, maxWidth);
+    const preferredLeft = align === "left" ? triggerRect.left : triggerRect.right - panelWidth;
+    const left = Math.min(Math.max(margin, preferredLeft), Math.max(margin, window.innerWidth - panelWidth - margin));
     const panelHeight = Math.min(
       panelRef.current?.scrollHeight || 320,
       viewportHeight - margin * 2,
@@ -38,8 +49,8 @@ export function useFilterPanelPosition(
       ? triggerRect.bottom + gap
       : triggerRect.top - gap - maxHeight;
 
-    setPosition({ top, left, maxHeight });
-  }, [panelRef, triggerRef]);
+    setPosition({ top, left, width: panelWidth, maxHeight });
+  }, [align, maxWidth, minWidth, panelRef, triggerRef, width]);
 
   useLayoutEffect(() => {
     if (!open) return;

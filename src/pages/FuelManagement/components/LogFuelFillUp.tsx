@@ -8,7 +8,8 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useBodyScrollLock } from '../../../lib/hooks/useBodyScrollLock';
+import Modal from '../../../components/ui/Modal';
+import SearchableSelect from '../../../components/ui/SearchableSelect';
 import {
   scanFuelReceipt,
   type FuelFillUpInput,
@@ -68,7 +69,6 @@ function ReviewHint({ field }: { field: FuelReceiptSuggestion<unknown> }) {
 }
 
 export default function LogFuelFillUp({ onClose, onAdd, vehicles, stations }: Props) {
-  useBodyScrollLock(true);
   const today = localDateValue(new Date());
   const fileInputRef = useRef<HTMLInputElement>(null);
   const scanControllerRef = useRef<AbortController | null>(null);
@@ -254,13 +254,20 @@ export default function LogFuelFillUp({ onClose, onAdd, vehicles, stations }: Pr
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/55 p-2 sm:p-4">
+    <Modal
+      isOpen
+      ariaLabel="Log fuel fill-up"
+      onClose={closeForm}
+      size="lg"
+      className="!max-w-3xl !h-[min(92dvh,56rem)] !p-0"
+      bodyClassName="!overflow-hidden !p-0"
+      closeDisabled={saving}
+      closeOnOverlay={false}
+      closeOnEscape={false}
+      showCloseButton={false}
+    >
       <section
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="log-fuel-fill-up-title"
-        tabIndex={-1}
-        className="flex max-h-[calc(100dvh-1rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-card-bg)] sm:max-h-[calc(100dvh-2rem)]"
+        className="flex h-full max-h-[calc(100dvh-1rem)] w-full flex-col overflow-hidden sm:max-h-[calc(100dvh-2rem)]"
       >
         <header className="flex shrink-0 items-start justify-between gap-4 border-b border-[var(--color-border)] px-4 py-4 sm:px-6">
           <div className="flex min-w-0 items-start gap-3">
@@ -298,7 +305,7 @@ export default function LogFuelFillUp({ onClose, onAdd, vehicles, stations }: Pr
                   <div className="flex items-center gap-2">
                     <FileImage size={18} className="text-[var(--color-brand-primary)]" aria-hidden="true" />
                     <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
-                      Scan receipt <span className="font-normal text-[var(--color-text-secondary)]">(optional)</span>
+                  Scan receipt <span className="font-normal text-[var(--color-text-secondary)]">(Optional)</span>
                     </h3>
                   </div>
                   <p id="fuel-receipt-help" className="mt-1 text-sm leading-5 text-[var(--color-text-secondary)]">
@@ -411,15 +418,14 @@ export default function LogFuelFillUp({ onClose, onAdd, vehicles, stations }: Pr
                 <label htmlFor="fuel-station-search" className="text-sm font-medium text-[var(--color-text-primary)]">
                   Fuel station <span className="text-[var(--color-brand-danger)]">*</span>
                   <div className="relative mt-1">
-                    <input
+                    <SearchableSelect
                       id="fuel-station-search"
                       required
-                      list="fuel-station-options"
-                      autoComplete="off"
-                      className={`${fieldClass} ${(selectedStation?.name ?? stationSearch) ? 'pr-9' : ''}`}
+                      allowCustomValue
+                      options={stations.map((station) => ({ value: station.name, label: station.name }))}
+                      className={`${fieldClass} ${(selectedStation?.name ?? stationSearch) ? '!pr-10' : ''}`}
                       value={selectedStation?.name ?? stationSearch}
-                      onChange={(event) => {
-                        const stationName = event.target.value;
+                      onChange={(stationName) => {
                         const station = stations.find((item) => item.name === stationName);
                         setStationSearch(stationName);
                         set('stationId', station?.id ?? '');
@@ -435,15 +441,12 @@ export default function LogFuelFillUp({ onClose, onAdd, vehicles, stations }: Pr
                           setStationSearch('');
                           set('stationId', '');
                         }}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-[var(--color-text-secondary)] transition hover:text-[var(--color-text-primary)]"
+                        className="absolute right-9 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-[var(--color-text-secondary)] transition hover:text-[var(--color-text-primary)]"
                       >
                         <X className="h-4 w-4" />
                       </button>
                     ) : null}
                   </div>
-                  <datalist id="fuel-station-options">
-                    {stations.map((station) => <option key={station.id} value={station.name} />)}
-                  </datalist>
                   {scanResult && (
                     <span className="mt-1 block text-xs font-normal text-[var(--color-text-secondary)]">
                       Receipt merchant: {scanResult.merchantName.value ?? 'not detected'}. Select a registered station from the suggestions.
@@ -499,7 +502,7 @@ export default function LogFuelFillUp({ onClose, onAdd, vehicles, stations }: Pr
                 </label>
 
                 <label htmlFor="fuel-product" className="text-sm font-medium text-[var(--color-text-primary)]">
-                  Product <span className="font-normal text-[var(--color-text-secondary)]">(optional)</span>
+                  Product <span className="font-normal text-[var(--color-text-secondary)]">(Optional)</span>
                   <input
                     id="fuel-product"
                     maxLength={100}
@@ -511,7 +514,7 @@ export default function LogFuelFillUp({ onClose, onAdd, vehicles, stations }: Pr
                 </label>
 
                 <label htmlFor="fuel-si-number" className="text-sm font-medium text-[var(--color-text-primary)]">
-                  SI number <span className="font-normal text-[var(--color-text-secondary)]">(optional)</span>
+                  SI number <span className="font-normal text-[var(--color-text-secondary)]">(Optional)</span>
                   <input
                     id="fuel-si-number"
                     maxLength={100}
@@ -610,6 +613,6 @@ export default function LogFuelFillUp({ onClose, onAdd, vehicles, stations }: Pr
           </footer>
         </form>
       </section>
-    </div>
+    </Modal>
   );
 }

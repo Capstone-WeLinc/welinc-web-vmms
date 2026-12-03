@@ -99,6 +99,26 @@ const formatExtensionDate = (value: string | null) => {
       });
 };
 
+const isDueWithinDashboardWindow = (task: MaintenanceTask) => {
+  if (
+    isDueStatus(task.status) ||
+    isOverdueStatus(task.status) ||
+    task.status === MaintenanceStatus.DONE ||
+    task.status === MaintenanceStatus.COMPLETED ||
+    task.status === MaintenanceStatus.CANCELLED
+  ) {
+    return false;
+  }
+  const rawDate = task.targetDueDate || task.dueDate || task.startDate || task.startReferenceDate || task.date;
+  if (!rawDate) return false;
+  const [year, month, day] = rawDate.slice(0, 10).split("-").map(Number);
+  const [todayYear, todayMonth, todayDay] = philippineToday().split("-").map(Number);
+  const dueDay = Date.UTC(year, month - 1, day);
+  const today = Date.UTC(todayYear, todayMonth - 1, todayDay);
+  const daysUntilDue = Math.floor((dueDay - today) / 86_400_000);
+  return daysUntilDue >= 0 && daysUntilDue <= 7;
+};
+
 type ScheduleStatusAction = "request-cancel" | "approve-cancel" | "reject-cancel" | "activate";
 type ScheduleSortOrder =
   | "CREATED_DATE_DESC"
@@ -252,6 +272,7 @@ const MaintenanceSchedulingCombined = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const locationSearchKey = `${location.pathname}${location.search}`;
+  const isDashboardDueSoonQueue = new URLSearchParams(location.search).get("queue") === "due-soon";
   const [currentDate, setCurrentDate] = useState(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
@@ -267,7 +288,9 @@ const MaintenanceSchedulingCombined = () => {
     const params = new URLSearchParams(location.search);
     return params.get("search") || params.get("q") || "";
   });
-  const [selectedStatusFilters, setSelectedStatusFilters] = useState<string[]>([]);
+  const [selectedStatusFilters, setSelectedStatusFilters] = useState<string[]>(() =>
+    new URLSearchParams(location.search).getAll("status"),
+  );
   const [priorityFilter, setPriorityFilter] = useState<MaintenancePriority | "All">("All");
   const [vehicleFilter, setVehicleFilter] = useState<string>("All");
   const [garageBranchFilter, setGarageBranchFilter] = useState("All");
@@ -354,11 +377,18 @@ const MaintenanceSchedulingCombined = () => {
     setHandledLocationSearch(locationSearchKey);
     const params = new URLSearchParams(location.search);
     const search = params.get("search") || params.get("q");
+    setSelectedStatusFilters(params.getAll("status"));
+    setCurrentPage(1);
     if (search) {
       setSearchQuery(search);
-      setCurrentPage(1);
     }
   }
+
+  useEffect(() => {
+    if (!isDashboardDueSoonQueue) return;
+    setPredictionsOpen(true);
+    setPredictionsPage(1);
+  }, [isDashboardDueSoonQueue]);
 
   useBodyScrollLock(Boolean(pendingAction));
 
@@ -710,6 +740,7 @@ const MaintenanceSchedulingCombined = () => {
         isDueStatus(task.status) ||
         isInProgressStatus(task.status) ||
         isOverdueStatus(task.status);
+      const dueSoonMatches = !isDashboardDueSoonQueue || isDueWithinDashboardWindow(task);
       const statusMatches =
         selectedStatusFilters.length === 0 ||
         selectedStatusFilters.some(
@@ -752,6 +783,7 @@ const MaintenanceSchedulingCombined = () => {
         task.assignedDriver.toLowerCase().includes(query);
       return (
         isVisibleSchedule &&
+        dueSoonMatches &&
         statusMatches &&
         priorityMatches &&
         vehicleMatches &&
@@ -928,12 +960,15 @@ const MaintenanceSchedulingCombined = () => {
 
   const selectedSchedule =
     selectedSchedules[selectedSchedulePage] ?? selectedSchedules[0] ?? null;
+  const visiblePredictions = isDashboardDueSoonQueue
+    ? predictions.filter((prediction) => prediction.daysUntilDue >= 0 && prediction.daysUntilDue <= 7)
+    : predictions;
   const predictionTotalPages = Math.max(
     1,
-    Math.ceil(predictions.length / predictionsPageSize),
+    Math.ceil(visiblePredictions.length / predictionsPageSize),
   );
   const activePredictionsPage = Math.min(predictionsPage, predictionTotalPages);
-  const paginatedPredictions = predictions.slice(
+  const paginatedPredictions = visiblePredictions.slice(
     (activePredictionsPage - 1) * predictionsPageSize,
     activePredictionsPage * predictionsPageSize,
   );
@@ -1296,13 +1331,13 @@ const MaintenanceSchedulingCombined = () => {
                 Projected odometer due dates
               </h2>
               <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-                Estimates from recent odometer readings, due within 30 days.
+                Estimates from recent odometer readings, due within {isDashboardDueSoonQueue ? "7" : "30"} days.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className={`rounded-full px-3 py-1 text-xs font-semibold ${predictions.length > 0 ? "bg-amber-50 text-amber-900" : "bg-slate-100 text-slate-700"}`}>
-                {predictions.length > 0
-                  ? `${predictions.length} ${predictions.length === 1 ? "projection" : "projections"}`
+              <span className={`rounded-full px-3 py-1 text-xs font-semibold ${visiblePredictions.length > 0 ? "bg-amber-50 text-amber-900" : "bg-slate-100 text-slate-700"}`}>
+                {visiblePredictions.length > 0
+                  ? `${visiblePredictions.length} ${visiblePredictions.length === 1 ? "projection" : "projections"}`
                   : predictionsLoading ? "Loading..." : predictionsError ? "Unavailable" : "0 projections"}
               </span>
               <button
@@ -1328,17 +1363,17 @@ const MaintenanceSchedulingCombined = () => {
               {predictionsError} This section will retry automatically.
             </div>
           )}
-          {!predictionsLoading && !predictionsError && predictions.length === 0 && (
+          {!predictionsLoading && !predictionsError && visiblePredictions.length === 0 && (
             <p role="status" className="px-5 py-4 text-sm text-[var(--color-text-secondary)]">
-              No eligible odometer schedules are projected to reach their due reading within 30 days.
+              No eligible odometer schedules are projected to reach their due reading within {isDashboardDueSoonQueue ? "7" : "30"} days.
             </p>
           )}
-          {predictions.length > 0 && (
+          {visiblePredictions.length > 0 && (
             <>
             <div className="hidden overflow-x-auto lg:block">
               <table className="min-w-[52rem] w-full text-left text-sm">
                 <caption className="sr-only">
-                  Odometer-based maintenance schedules projected due within 30 days
+                  Odometer-based maintenance schedules projected due within {isDashboardDueSoonQueue ? "7" : "30"} days
                 </caption>
                 <thead className="bg-[var(--color-card-bg-hover)] text-xs uppercase tracking-wide text-[var(--color-text-secondary)]">
                   <tr>
@@ -1456,12 +1491,12 @@ const MaintenanceSchedulingCombined = () => {
                 </article>
               ))}
             </div>
-            {predictions.length > predictionsPageSize && (
+            {visiblePredictions.length > predictionsPageSize && (
               <div className="border-t border-[var(--color-divider)] px-5 pb-2">
                 <Pagination
                   page={activePredictionsPage}
                   totalPages={predictionTotalPages}
-                  totalItems={predictions.length}
+                  totalItems={visiblePredictions.length}
                   pageSize={predictionsPageSize}
                   pageSizeOptions={[5, 10, 20]}
                   onPageChange={setPredictionsPage}
@@ -1983,6 +2018,7 @@ const MaintenanceSchedulingCombined = () => {
                     render: (task) => (
                       <ActionMenu
                         open={openActionMenuId === task.id}
+                        onDismiss={() => setOpenActionMenuId(null)}
                         onToggle={(event) => {
                           event.stopPropagation();
                           setOpenActionMenuId((current) =>

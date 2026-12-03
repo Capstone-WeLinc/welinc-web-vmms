@@ -1338,12 +1338,15 @@ export async function createVehicleRecord(
   dto: VehicleRecordInput,
 ): Promise<VehicleRecord> {
   if (!useBackend) {
+    const now = new Date().toISOString();
     const created: VehicleRecord = {
       ...dto,
       id: `vr${Date.now()}`,
       lastMaintenanceDate: null,
       status: "AVAILABLE",
       isActive: true,
+      createdAt: now,
+      updatedAt: now,
     };
     mockVehicleRecords.unshift(created);
     return created;
@@ -1444,12 +1447,12 @@ export async function saveOdometerImport(
 
 export async function updateVehicleRecord(
   id: string,
-  dto: Partial<Omit<VehicleRecord, "id" | "garageId" | "garageName" | "odometer">> & { garageId?: string },
+  dto: Partial<Omit<VehicleRecord, "id" | "garageId" | "garageName" | "odometer" | "createdAt" | "updatedAt">> & { garageId?: string },
 ): Promise<VehicleRecord> {
   if (!useBackend) {
     const idx = mockVehicleRecords.findIndex((v) => v.id === id);
     if (idx < 0) throw new Error("Vehicle not found");
-    mockVehicleRecords[idx] = { ...mockVehicleRecords[idx], ...dto };
+    mockVehicleRecords[idx] = { ...mockVehicleRecords[idx], ...dto, updatedAt: new Date().toISOString() };
     return { ...mockVehicleRecords[idx] };
   }
   return fetchJSON<VehicleRecord>(`/vehicles/${encodeURIComponent(id)}`, {
@@ -1650,10 +1653,11 @@ export async function getGarageRecords(): Promise<GarageFullRecord[]> {
 }
 
 export async function createGarageRecord(
-  dto: Omit<GarageFullRecord, "id">,
+  dto: Omit<GarageFullRecord, "id" | "createdAt" | "updatedAt">,
 ): Promise<GarageFullRecord> {
   if (!useBackend) {
-    const created: GarageFullRecord = { ...dto, id: `g${Date.now()}` };
+    const now = new Date().toISOString();
+    const created: GarageFullRecord = { ...dto, id: `g${Date.now()}`, createdAt: now, updatedAt: now };
     mockGarageRecords.unshift(created);
     return created;
   }
@@ -1665,12 +1669,12 @@ export async function createGarageRecord(
 
 export async function updateGarageRecord(
   id: string,
-  dto: Partial<Omit<GarageFullRecord, "id">>,
+  dto: Partial<Omit<GarageFullRecord, "id" | "createdAt" | "updatedAt">>,
 ): Promise<GarageFullRecord> {
   if (!useBackend) {
     const idx = mockGarageRecords.findIndex((g) => g.id === id);
     if (idx < 0) throw new Error("Garage not found");
-    mockGarageRecords[idx] = { ...mockGarageRecords[idx], ...dto };
+    mockGarageRecords[idx] = { ...mockGarageRecords[idx], ...dto, updatedAt: new Date().toISOString() };
     return { ...mockGarageRecords[idx] };
   }
   return fetchJSON<GarageFullRecord>(`/garages/${encodeURIComponent(id)}`, {

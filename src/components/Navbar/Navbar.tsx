@@ -134,6 +134,8 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
   const [isSigningOut, setIsSigningOut] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
   const systemSwitcherRef = useRef<HTMLDivElement | null>(null);
+  const accountMenuButtonRef = useRef<HTMLButtonElement | null>(null);
+  const systemSwitcherButtonRef = useRef<HTMLButtonElement | null>(null);
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [readFilter, setReadFilter] = useState("ALL");
   const requestUserId = useRef(userId);
@@ -249,15 +251,18 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
   const hasActiveFilters = categoryFilter !== "ALL" || readFilter !== "ALL";
 
   useEffect(() => {
-    if (!isAccountMenuOpen) return;
+    if (!isAccountMenuOpen && !isSystemSwitcherOpen) return;
     const closeOnOutsideClick = (event: PointerEvent) => {
       if (!accountMenuRef.current?.contains(event.target as Node)) setIsAccountMenuOpen(false);
       if (!systemSwitcherRef.current?.contains(event.target as Node)) setIsSystemSwitcherOpen(false);
     };
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        event.preventDefault();
         setIsAccountMenuOpen(false);
         setIsSystemSwitcherOpen(false);
+        if (isAccountMenuOpen) accountMenuButtonRef.current?.focus();
+        else if (isSystemSwitcherOpen) systemSwitcherButtonRef.current?.focus();
       }
     };
     document.addEventListener("pointerdown", closeOnOutsideClick);
@@ -267,6 +272,18 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
       document.removeEventListener("keydown", closeOnEscape);
     };
   }, [isAccountMenuOpen, isSystemSwitcherOpen]);
+
+  useEffect(() => {
+    if (isAccountMenuOpen) {
+      accountMenuRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]')?.focus();
+    }
+  }, [isAccountMenuOpen]);
+
+  useEffect(() => {
+    if (isSystemSwitcherOpen) {
+      systemSwitcherRef.current?.querySelector<HTMLAnchorElement>("a[href]")?.focus();
+    }
+  }, [isSystemSwitcherOpen]);
 
   useEffect(() => {
     setIsAccountMenuOpen(false);
@@ -367,16 +384,19 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
         {currentUser?.role === "ADMIN" && (
           <div className="relative" ref={systemSwitcherRef}>
             <button
+              ref={systemSwitcherButtonRef}
               type="button"
               aria-label="Switch system"
               aria-expanded={isSystemSwitcherOpen}
+              aria-haspopup="dialog"
+              aria-controls="system-switcher-menu"
               onClick={() => setIsSystemSwitcherOpen((open) => !open)}
               className="flex size-10 items-center justify-center rounded-full text-[var(--color-text-primary)] outline-none transition-colors hover:bg-[var(--color-card-bg-hover)] focus-visible:ring-2 focus-visible:ring-[#1a1f6e]/30"
             >
               <Grip aria-hidden="true" className="size-5" />
             </button>
             {isSystemSwitcherOpen && (
-              <div className="absolute right-0 top-full z-50 mt-2 w-[min(27rem,calc(100vw-1.5rem))] rounded-2xl border border-[var(--color-border)] bg-white p-3 shadow-xl">
+              <div id="system-switcher-menu" role="dialog" aria-label="Switch system" className="absolute right-0 top-full z-50 mt-2 w-[min(27rem,calc(100vw-1.5rem))] rounded-2xl border border-[var(--color-border)] bg-white p-3 shadow-xl">
                 <div className="flex items-center px-2 pb-2.5 pt-1">
                   <span className="flex-1 text-sm font-semibold text-[var(--color-text-secondary)]">Switch to</span>
                   <a
@@ -423,9 +443,12 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
         {currentUser && (
           <div ref={accountMenuRef} className="relative">
             <button
+              ref={accountMenuButtonRef}
               type="button"
               onClick={() => setIsAccountMenuOpen((open) => !open)}
               aria-expanded={isAccountMenuOpen}
+              aria-haspopup="menu"
+              aria-controls="account-menu"
               aria-label={`Account menu for ${currentUser.name || currentUser.email}`}
               className="flex size-10 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[#1a1f6e]/30"
             >
@@ -434,7 +457,25 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
               </span>
             </button>
             {isAccountMenuOpen && (
-              <div role="menu" aria-label="Account menu" className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-1.5 shadow-xl">
+              <div
+                id="account-menu"
+                role="menu"
+                aria-label="Account menu"
+                onKeyDown={(event) => {
+                  const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+                  const currentIndex = items.indexOf(document.activeElement as HTMLButtonElement);
+                  let nextIndex: number | null = null;
+                  if (event.key === "ArrowDown") nextIndex = (currentIndex + 1) % items.length;
+                  if (event.key === "ArrowUp") nextIndex = (currentIndex - 1 + items.length) % items.length;
+                  if (event.key === "Home") nextIndex = 0;
+                  if (event.key === "End") nextIndex = items.length - 1;
+                  if (nextIndex !== null && items.length > 0) {
+                    event.preventDefault();
+                    items[nextIndex]?.focus();
+                  }
+                }}
+                className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-1.5 shadow-xl"
+              >
                 <div className="border-b border-[var(--color-divider)] px-3 py-2.5">
                   <p className="truncate text-sm font-semibold text-[var(--color-text-primary)]">{currentUser.name}</p>
                   <p className="truncate text-xs text-[var(--color-text-secondary)]">{currentUser.email}</p>

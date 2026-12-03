@@ -106,6 +106,31 @@
     @apply outline-none border-[#1a1f6e] ring-2 ring-[#1a1f6e]/20;
   }
 
+  select:not([multiple]) {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%2364758b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 0.75rem center;
+    background-repeat: no-repeat;
+    background-size: 1rem;
+    padding-right: 2.5rem;
+    cursor: pointer;
+  }
+
+  select:not([multiple]):focus-visible {
+    border-color: var(--color-brand-primary);
+    outline: none;
+    box-shadow: 0 0 0 3px rgb(26 31 110 / 12%);
+  }
+
+  select:not([multiple]):disabled {
+    cursor: not-allowed;
+  }
+
+  select:not([multiple]) option {
+    color: var(--color-text-primary);
+    background: var(--color-card-bg);
+  }
+
   /* Labels */
   label {
     @apply text-sm font-medium;
@@ -238,11 +263,11 @@
 
   /* Modal Component */
   .modal-overlay {
-    @apply fixed inset-0 z-[70] flex items-center justify-center bg-black/45 p-2 backdrop-blur-sm sm:p-4;
+    @apply fixed inset-0 z-[70] flex items-center justify-center overscroll-contain bg-slate-950/45 p-2 sm:p-4;
   }
 
   .modal-content {
-    @apply flex max-h-[calc(100dvh-1rem)] w-full max-w-md flex-col overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-0 sm:max-h-[calc(100dvh-2rem)];
+    @apply flex max-h-[calc(100dvh-1rem)] w-full max-w-md flex-col overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-0 shadow-2xl sm:max-h-[calc(100dvh-2rem)];
   }
 
   /* Focus Ring Utility */

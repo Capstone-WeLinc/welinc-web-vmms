@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { X } from "lucide-react";
+import { Button, Modal } from "../../../components/ui";
 import type { MaintenanceLogEditValues } from "../../../lib/api/maintenanceService";
 
 type EditLog = {
@@ -47,16 +47,26 @@ export default function EditModal({ log, isSaving, onClose, onSave }: EditModalP
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget && !isSaving) onClose(); }}>
-      <form onSubmit={(event) => void submit(event)} className="w-full max-w-xl rounded-2xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-6">
-        <div className="mb-5 flex items-start justify-between border-b border-[var(--color-divider)] pb-4">
-          <div>
-            <h2 className="text-lg font-bold text-[var(--color-text-primary)]">Edit maintenance log</h2>
-            <p className="mt-1 text-xs text-[var(--color-text-secondary)]">{log.logNumber} · Save will relock this record.</p>
-          </div>
-          <button type="button" disabled={isSaving} onClick={onClose} aria-label="Close edit dialog" className="rounded-lg p-1.5 text-[var(--color-text-secondary)] hover:bg-[var(--color-input-bg)] disabled:opacity-50"><X size={18} /></button>
+    <Modal
+      isOpen={Boolean(log)}
+      title="Edit maintenance log"
+      message={`${log.logNumber} · Save will relock this record.`}
+      onClose={onClose}
+      size="lg"
+      className="max-w-xl"
+      busy={isSaving}
+      closeDisabled={isSaving}
+      closeOnOverlay={!isSaving}
+      footer={(
+        <div className="flex justify-end gap-3">
+          <Button type="button" variant="secondary" onClick={onClose} disabled={isSaving}>Cancel</Button>
+          <Button type="submit" form="maintenance-log-edit-form" disabled={!valid || isSaving} loading={isSaving}>
+            {isSaving ? "Saving…" : "Save and relock"}
+          </Button>
         </div>
-
+      )}
+    >
+      <form id="maintenance-log-edit-form" onSubmit={(event) => void submit(event)} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="text-sm font-medium text-[var(--color-text-primary)]">Maintenance type
             <select className={inputClass} value={maintenanceClass} onChange={(event) => setMaintenanceClass(event.target.value as "REPAIR" | "PREVENTIVE")}>
@@ -79,11 +89,7 @@ export default function EditModal({ log, isSaving, onClose, onSave }: EditModalP
           <textarea className={`${inputClass} min-h-28`} required maxLength={4000} value={remarks} onChange={(event) => setRemarks(event.target.value)} />
         </label>
         <p className="mt-3 text-sm font-semibold text-[var(--color-text-primary)]">Computed total: ₱{(log.partsCost + (Number.isFinite(parsedLabor) ? parsedLabor : 0)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-        <div className="mt-6 flex justify-end gap-3 border-t border-[var(--color-divider)] pt-4">
-          <button type="button" disabled={isSaving} onClick={onClose} className="rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm text-[var(--color-text-secondary)] disabled:opacity-50">Close</button>
-          <button type="submit" disabled={!valid || isSaving} className="rounded-lg bg-[var(--color-brand-primary)] px-4 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{isSaving ? "Saving…" : "Save and relock"}</button>
-        </div>
       </form>
-    </div>
+    </Modal>
   );
 }

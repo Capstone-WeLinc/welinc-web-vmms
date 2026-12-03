@@ -13,8 +13,10 @@ import PageHeader from "../../components/PageHeader/PageHeader";
 import {
   ActionButton,
   ActionMenu,
+  Button,
   ConfirmationModal,
   DataTable,
+  Modal,
   Pagination,
   SearchInput,
   ToastNotification,
@@ -24,9 +26,9 @@ import {
   getChecklistTemplates,
   saveChecklistTemplates,
 } from "../../lib/api/maintenanceService";
-import { useBodyScrollLock } from "../../lib/hooks/useBodyScrollLock";
 import { useAutoRefresh } from "../../lib/hooks/useAutoRefresh";
 import { useAuthStore } from "../../store/authStore";
+import { canManageChecklistTemplates } from "../../lib/utils/permissions";
 
 type ChecklistTemplateName = string;
 const MAX_TEMPLATE_NAME_LENGTH = 80;
@@ -57,7 +59,8 @@ function revisionSummary(revisions: Awaited<ReturnType<typeof getChecklistTempla
 
 export default function ChecklistTemplates() {
   const itemsPerPage = 8;
-  const isAdmin = useAuthStore((state) => state.currentUser?.role === "ADMIN");
+  const currentUser = useAuthStore((state) => state.currentUser);
+  const canManage = canManageChecklistTemplates(currentUser);
   const [templates, setTemplates] = useState<
     Record<ChecklistTemplateName, ChecklistItemTemplate[]>
   >({});
@@ -93,14 +96,6 @@ export default function ChecklistTemplates() {
     type: "success" | "error" | "warning" | "info";
     message: string;
   } | null>(null);
-
-  useBodyScrollLock(
-    Boolean(
-      confirmDeleteType ||
-        confirmDeleteItem ||
-        duplicateType,
-    ),
-  );
 
   useEffect(() => {
     void Promise.all([
@@ -385,6 +380,17 @@ export default function ChecklistTemplates() {
     });
   };
 
+  const cancelDuplicateType = () => {
+    setDuplicateType(null);
+    if (duplicateTypeSource) {
+      handleCancelEditType();
+    } else {
+      setNewTypeName("");
+      setIsAddingType(false);
+    }
+    setDuplicateTypeSource(null);
+  };
+
   const performDeleteType = (typeToDelete: string) => {
     const newTemplates = { ...templates };
     delete newTemplates[typeToDelete];
@@ -585,7 +591,7 @@ export default function ChecklistTemplates() {
             placeholder="Search templates..."
           />
 
-          {isAddingType && isAdmin ? (
+          {isAddingType && canManage ? (
             <div className="flex w-full flex-col gap-2 rounded-xl border border-[#d8dee8] bg-white p-3">
               <input
                 type="text"
@@ -628,7 +634,7 @@ export default function ChecklistTemplates() {
               </div>
             </div>
           ) : (
-            isAdmin ? (
+            canManage ? (
               <ActionButton className="w-full" onClick={() => {
                 setNewTypeNameError("");
                 setIsAddingType(true);
@@ -737,9 +743,10 @@ export default function ChecklistTemplates() {
                       <X className="h-4 w-4" />
                     </button>
                   </div>
-                ) : isAdmin ? (
+                ) : canManage ? (
                   <ActionMenu
                     open={openTemplateActionMenuId === type}
+                    onDismiss={() => setOpenTemplateActionMenuId(null)}
                     onToggle={(event) => {
                       event.stopPropagation();
                       setOpenTemplateActionMenuId((current) =>
@@ -800,34 +807,34 @@ export default function ChecklistTemplates() {
             <p className="mt-1 text-sm text-[#6f7790]">
               Set instructions, expected results, and evidence mechanics must provide before completing execution.
             </p>
-            {!isAdmin ? (
+            {!canManage ? (
               <p className="mt-2 text-xs font-medium text-[#64748b]">
-                Checklist templates are read-only. An Admin can publish template changes.
+                Checklist templates are read-only for this role. Admin and Operations can publish template changes.
               </p>
             ) : null}
-            {isAdmin && isEditingChecklist && !hasNamedChecklistItem ? (
+            {canManage && isEditingChecklist && !hasNamedChecklistItem ? (
               <p role="status" className="mt-2 text-xs font-medium text-amber-800">
                 Add at least one named checklist item before publishing.
               </p>
             ) : null}
-            {isAdmin && isEditingChecklist && hasNamedChecklistItem && !allChecklistItemsNamed ? (
+            {canManage && isEditingChecklist && hasNamedChecklistItem && !allChecklistItemsNamed ? (
               <p role="status" className="mt-2 text-xs font-medium text-amber-800">
                 Every checklist item needs a name before publishing.
               </p>
             ) : null}
-            {isAdmin && isEditingChecklist && allChecklistItemsNamed && !allOptionalGuidanceValid ? (
+            {canManage && isEditingChecklist && allChecklistItemsNamed && !allOptionalGuidanceValid ? (
               <p role="status" className="mt-2 text-xs font-medium text-amber-800">
                 Optional guidance must contain text or be cleared before publishing.
               </p>
             ) : null}
           </div>
           <div className="flex min-w-0 flex-wrap items-center gap-2 lg:flex-nowrap">
-            {isAdmin && isEditingChecklist ? (
+            {canManage && isEditingChecklist ? (
               <ActionButton variant="secondary" className="shrink-0 px-3" onClick={handleCancelEditChecklist} disabled={isPublishingChecklist}>
                 Cancel
               </ActionButton>
             ) : null}
-            {isAdmin ? <ActionButton
+            {canManage ? <ActionButton
               className="shrink-0 px-3"
               onClick={() => {
                 if (isEditingChecklist) {
@@ -840,7 +847,7 @@ export default function ChecklistTemplates() {
             >
               {isPublishingChecklist ? "Publishing…" : isEditingChecklist ? "Publish" : "Edit Checklist"}
             </ActionButton> : null}
-            {isAdmin && isEditingChecklist ? <ActionButton
+            {canManage && isEditingChecklist ? <ActionButton
               className="shrink-0 px-3"
               onClick={handleAddItem}
               disabled={isPublishingChecklist}
@@ -899,7 +906,7 @@ export default function ChecklistTemplates() {
                   <span className="mt-1 inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-md bg-slate-100 px-2 text-xs font-semibold tabular-nums text-[#536078]">
                     {(activeChecklistPage - 1) * itemsPerPage + index + 1}
                   </span>
-                  {isAdmin && isEditingChecklist ? (
+                  {canManage && isEditingChecklist ? (
                     <span
                       draggable={!isPublishingChecklist}
                       onDragStart={() => setDraggedItemId(item.id)}
@@ -931,7 +938,7 @@ export default function ChecklistTemplates() {
                       <h3 className="font-semibold text-[#141827]">{item.text || "Untitled checklist item"}</h3>
                     )}
                   </div>
-                  {isAdmin ? (
+                  {canManage ? (
                     <button
                       type="button"
                       aria-label={`Delete ${item.text || "checklist item"}`}
@@ -952,7 +959,7 @@ export default function ChecklistTemplates() {
                   <div className="mt-3 ml-[4.25rem] grid min-w-0 items-start gap-3 lg:grid-cols-2">
                     <label className="flex min-w-0 flex-col gap-1.5 self-start text-xs font-semibold text-[#536078]">
                       <span className="flex items-baseline gap-1.5">
-                        Mechanic instruction <span className="font-normal">(optional)</span>
+                        Mechanic instruction <span className="font-normal">(Optional)</span>
                       </span>
                       <textarea
                         value={item.instruction ?? ""}
@@ -969,7 +976,7 @@ export default function ChecklistTemplates() {
                     </label>
                     <label className="flex min-w-0 flex-col gap-1.5 self-start text-xs font-semibold text-[#536078]">
                       <span className="flex items-baseline gap-1.5">
-                        Expected result <span className="font-normal">(optional)</span>
+                        Expected result <span className="font-normal">(Optional)</span>
                       </span>
                       <textarea
                         value={item.expectedResult ?? ""}
@@ -1081,54 +1088,24 @@ export default function ChecklistTemplates() {
         onCancel={() => setIsAddTypeConfirmOpen(false)}
       />
 
-      {duplicateType && (
-        <div className="modal-overlay z-[60] px-4 backdrop-blur-sm">
-          <div className="modal-content w-full max-w-md rounded-xl p-6">
-            <h3 className="mb-3 text-lg font-bold text-[var(--color-text-primary)]">
-              Existing Checklist Template
-            </h3>
-            <p className="text-sm text-[var(--color-text-secondary)]">
-              A template named{" "}
-              <span className="font-semibold text-[var(--color-text-primary)]">
-                {duplicateType}
-              </span>{" "}
-              already exists.
-            </p>
-            <div className="mt-6 flex flex-wrap justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setDuplicateType(null);
-                  if (duplicateTypeSource) {
-                    handleCancelEditType();
-                  } else {
-                    setNewTypeName("");
-                    setIsAddingType(false);
-                  }
-                  setDuplicateTypeSource(null);
-                }}
-                className="rounded-xl border border-[var(--color-border)] px-4 py-2 text-sm font-medium text-[var(--color-text-secondary)] transition hover:bg-[var(--color-input-bg)]"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => setDuplicateType(null)}
-                className="rounded-xl border border-[var(--color-border)] px-4 py-2 text-sm font-medium text-[var(--color-text-primary)] transition hover:bg-[var(--color-input-bg)]"
-              >
-                Continue Editing
-              </button>
-              <button
-                type="button"
-                onClick={replaceDuplicateType}
-                className="rounded-xl bg-[var(--color-brand-primary)] px-4 py-2 text-sm font-medium text-[var(--color-brand-surface)] transition hover:bg-[var(--color-brand-primary)]/90"
-              >
-                Replace
-              </button>
-            </div>
+      <Modal
+        isOpen={Boolean(duplicateType)}
+        title="Existing Checklist Template"
+        onClose={cancelDuplicateType}
+        size="md"
+        closeOnOverlay={false}
+        footer={(
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={cancelDuplicateType}>Cancel</Button>
+            <Button type="button" variant="secondary" onClick={() => setDuplicateType(null)}>Continue Editing</Button>
+            <Button type="button" onClick={replaceDuplicateType}>Replace</Button>
           </div>
-        </div>
-      )}
+        )}
+      >
+        <p className="text-sm text-[var(--color-text-secondary)]">
+          A template named <span className="font-semibold text-[var(--color-text-primary)]">{duplicateType}</span> already exists.
+        </p>
+      </Modal>
 
       <ConfirmationModal
         isOpen={Boolean(confirmDeleteItem)}

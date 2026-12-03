@@ -37,6 +37,13 @@ function hasVmmsOperationsRole(user?: {
 export const canManageVehicles = hasVmmsOperationsRole;
 export const canManageSchedules = hasVmmsOperationsRole;
 
+export function canManageChecklistTemplates(user?: {
+  role?: string | null;
+  roles?: Array<{ role?: string | null; system?: string | null }> | null;
+} | null): boolean {
+  return ["ADMIN", "OPERATIONS"].includes(resolveVmmsRole(user));
+}
+
 export function canEditWorkOrderPriority(user?: {
   role?: string | null;
   roles?: Array<{ role?: string | null; system?: string | null }> | null;
@@ -55,7 +62,7 @@ export function canSeeVmmsWebNavigation(user?: {
   return role === "ADMIN" || role === "OPERATIONS";
 }
 
-const OPERATIONS_NAV_PATHS = new Set([
+const ADMIN_OPERATIONS_NAV_PATHS = new Set([
   "/dashboard",
   "/vehicles",
   "/garages",
@@ -70,6 +77,12 @@ const OPERATIONS_NAV_PATHS = new Set([
   "/ai-analytics",
 ]);
 
+const ADMIN_ONLY_NAV_PATHS = new Set([
+  "/settings",
+  "/audit-logs",
+  "/admin/people?system=VMMS",
+]);
+
 export function canSeeVmmsNavigationPath(
   path: string,
   user?: {
@@ -78,11 +91,14 @@ export function canSeeVmmsNavigationPath(
   } | null,
 ): boolean {
   const role = resolveVmmsRole(user);
-  if (role === "OPERATIONS") return OPERATIONS_NAV_PATHS.has(path);
+  if (role === "ADMIN") {
+    return ADMIN_OPERATIONS_NAV_PATHS.has(path) || ADMIN_ONLY_NAV_PATHS.has(path);
+  }
+  if (role === "OPERATIONS") return ADMIN_OPERATIONS_NAV_PATHS.has(path);
   if (role === "CHIEF_MECHANIC") {
     return path === "/work-orders" || path === "/fuel-management";
   }
-  return role === "ADMIN";
+  return false;
 }
 
 function extractRoleFromUser(
