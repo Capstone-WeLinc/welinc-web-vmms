@@ -34,6 +34,33 @@ const MaintenanceCosting = lazy(() => import('./pages/MaintenanceCosting/Mainten
 const AuditLogs = lazy(() => import('./pages/AuditLogs/AuditLogs'));
 const Settings = lazy(() => import('./pages/Settings/Settings'));
 
+function PageLoadingState() {
+  return (
+    <div role="status" aria-label="Loading page" className="space-y-6">
+      <span className="sr-only">Loading page…</span>
+      <div aria-hidden="true" className="animate-pulse">
+        <div className="mb-6 flex items-center gap-4 border-b border-[var(--color-border)] pb-5">
+          <div className="h-11 w-11 shrink-0 rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)]" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="h-5 w-44 max-w-full rounded bg-[var(--color-card-bg)]" />
+            <div className="h-3 w-64 max-w-full rounded bg-[var(--color-card-bg)]" />
+          </div>
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {Array.from({ length: 4 }, (_, index) => (
+            <div key={index} className="min-h-32 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4">
+              <div className="h-8 w-8 rounded-lg bg-[var(--color-page-bg)]" />
+              <div className="mt-4 h-5 w-16 rounded bg-[var(--color-page-bg)]" />
+              <div className="mt-2 h-3 w-28 max-w-full rounded bg-[var(--color-page-bg)]" />
+            </div>
+          ))}
+        </div>
+        <div className="h-64 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]" />
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const { pathname } = useLocation();
   const [adminCodeRequired, setAdminCodeRequired] = useState(false);
@@ -75,7 +102,7 @@ export default function App() {
             <p className="mt-2 text-sm text-[var(--color-text-secondary)]">Check your connection, then try again.</p>
             <button
               type="button"
-              className="mt-4 rounded-md bg-[var(--color-primary)] px-4 py-2 font-semibold text-white"
+              className="mt-4 inline-flex min-h-10 items-center rounded-lg bg-[var(--color-brand-primary)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--color-brand-dark)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]/30 focus-visible:ring-offset-2"
               onClick={() => void bootSession()}
             >
               Retry
@@ -126,11 +153,7 @@ export default function App() {
           <SessionExpiryNotice />
           <PageErrorBoundary key={pathname}>
           <Suspense
-            fallback={
-              <p role="status" className="text-sm text-[var(--color-text-secondary)]">
-                Loading page…
-              </p>
-            }
+            fallback={<PageLoadingState />}
           >
             <Routes>
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
