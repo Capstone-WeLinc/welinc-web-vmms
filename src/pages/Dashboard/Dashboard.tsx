@@ -462,13 +462,13 @@ export default function Dashboard() {
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-8">
+      <div className="dashboard-kpi-strip grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:flex xl:flex-nowrap xl:overflow-x-auto xl:pb-2">
         {loading
           ? Array.from({ length: loadingCards }).map((_, index) => (
-              <div key={index} className="h-36 animate-pulse rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5">
-                <div className="h-9 w-9 rounded-lg bg-[var(--color-input-bg)]" />
-                <div className="mt-4 h-6 w-20 rounded bg-[var(--color-input-bg)]" />
-                <div className="mt-2 h-3 w-28 rounded bg-[var(--color-input-bg)]" />
+              <div key={index} className="min-h-[124px] animate-pulse rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-3 xl:min-w-[128px] xl:flex-1">
+                <div className="h-8 w-8 rounded-lg bg-[var(--color-input-bg)]" />
+                <div className="mt-3 h-5 w-16 rounded bg-[var(--color-input-bg)]" />
+                <div className="mt-2 h-3 w-24 rounded bg-[var(--color-input-bg)]" />
               </div>
             ))
           : summaryCards.map((card) => {
@@ -481,6 +481,7 @@ export default function Dashboard() {
                   icon={<Icon size={20} />}
                   color={card.color}
                   hint={card.hint}
+                  size="compact"
                   onClick={() => navigate(card.path)}
                 />
               );
@@ -651,8 +652,27 @@ export default function Dashboard() {
       </div>
 
       <Panel title="Recent work orders" subtitle="Latest visible work orders by recorded date">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+        <div className="divide-y divide-[var(--color-divider)] sm:hidden">
+          {model.recentWorkOrders.map((item) => (
+            <article key={item.id} className="px-4 py-3">
+              <div className="flex items-start justify-between gap-3">
+                <p className="min-w-0 break-words font-bold text-[var(--color-text-primary)]">{item.primary}</p>
+                {item.status && (Object.values(MaintenanceStatus) as string[]).includes(item.status) ? (
+                  <MaintenanceStatusBadge status={item.status as MaintenanceStatus} />
+                ) : (
+                  <span className="shrink-0 text-sm text-[var(--color-text-secondary)]">{item.status ?? "—"}</span>
+                )}
+              </div>
+              <p className="mt-1 break-words text-sm text-[var(--color-text-primary)]">{item.secondary}</p>
+              <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Recorded {item.meta ?? "—"}</p>
+            </article>
+          ))}
+          {!loading && model.recentWorkOrders.length === 0 ? (
+            <p className="px-4 py-8 text-center text-sm text-[var(--color-text-secondary)]">No work orders found.</p>
+          ) : null}
+        </div>
+        <div className="hidden overflow-x-auto sm:block">
+          <table className="w-full min-w-[40rem] text-left text-sm">
             <thead className="bg-[#070b45] text-xs uppercase text-white">
               <tr>
                 {["Work Order", "Vehicle / Assignee", "Recorded Date", "Status"].map((heading) => (
@@ -675,11 +695,6 @@ export default function Dashboard() {
                   </td>
                 </tr>
               ))}
-              {!loading && model.recentWorkOrders.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="px-4 py-10 text-center text-[var(--color-text-secondary)]">No work orders found.</td>
-                </tr>
-              ) : null}
             </tbody>
           </table>
         </div>

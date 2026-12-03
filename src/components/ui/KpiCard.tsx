@@ -8,7 +8,7 @@ interface KpiCardProps {
   color?: string;
   iconBackgroundColor?: string;
   onClick?: () => void;
-  size?: 'default' | 'comfortable';
+  size?: 'default' | 'comfortable' | 'compact';
 }
 
 export default function KpiCard({
@@ -22,17 +22,18 @@ export default function KpiCard({
   size = 'default',
 }: KpiCardProps) {
   const comfortable = size === 'comfortable';
+  const compact = size === 'compact';
   const contents = (
     <>
-      <div className={`flex min-w-0 ${comfortable ? 'min-h-10' : 'min-h-9'} items-center justify-start gap-2`}>
+      <div className={`flex min-w-0 ${comfortable ? 'min-h-10' : compact ? 'min-h-8 gap-1.5' : 'min-h-9 gap-2'} items-center justify-start`}>
         <div
-          className={`flex shrink-0 items-center justify-center rounded-lg ${comfortable ? 'h-10 w-10' : 'h-9 w-9'}`}
+          className={`flex shrink-0 items-center justify-center rounded-lg ${comfortable ? 'h-10 w-10' : compact ? 'h-8 w-8' : 'h-9 w-9'}`}
           style={{ color, backgroundColor: iconBackgroundColor }}
           aria-hidden="true"
         >
           {icon}
         </div>
-        <div className={`min-w-0 break-words text-left font-bold leading-7 tabular-nums text-[var(--color-text-primary)] ${comfortable ? 'text-2xl sm:text-[1.7rem]' : 'text-xl sm:text-2xl'}`}>
+        <div className={`min-w-0 break-words text-left font-bold leading-7 tabular-nums text-[var(--color-text-primary)] ${comfortable ? 'text-2xl sm:text-[1.7rem]' : compact ? 'text-lg sm:text-xl' : 'text-xl sm:text-2xl'}`}>
           {value}
         </div>
       </div>
@@ -40,14 +41,14 @@ export default function KpiCard({
         {label}
       </div>
       {hint ? (
-        <div className={`mt-auto min-h-8 pt-1 text-[var(--color-text-secondary)] ${comfortable ? 'text-sm leading-5' : 'text-xs leading-4'}`}>{hint}</div>
+        <div className={`mt-auto pt-1 text-[var(--color-text-secondary)] ${comfortable ? 'min-h-8 text-sm leading-5' : compact ? 'min-h-7 text-[11px] leading-4' : 'min-h-8 text-xs leading-4'}`}>{hint}</div>
       ) : (
-        <div className="mt-auto min-h-8 pt-1" aria-hidden="true" />
+        <div className={`mt-auto pt-1 ${compact ? 'min-h-7' : 'min-h-8'}`} aria-hidden="true" />
       )}
     </>
   );
   const cardClassName =
-    `flex h-full w-full flex-col rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] text-left ${comfortable ? 'min-h-[156px] p-5 sm:p-6' : 'min-h-[140px] p-4 sm:p-5'}`;
+    `flex h-full w-full flex-col rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] text-left ${comfortable ? 'min-h-[156px] p-5 sm:p-6' : compact ? 'min-h-[124px] min-w-0 p-3 xl:min-w-[128px] xl:flex-1' : 'min-h-[140px] p-4 sm:p-5'}`;
 
   if (onClick) {
     return (

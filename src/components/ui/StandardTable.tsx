@@ -585,7 +585,15 @@ export function DataTable<T>({
   const bodyCellClasses = tableCellClasses;
 
   return (
-    <div className={`${tableShellClasses} overflow-x-auto`}>
+    <div
+      className={`${tableShellClasses} overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2`}
+      role="region"
+      aria-label="Scrollable results table"
+      tabIndex={0}
+    >
+      <p className="border-b border-[#dde4ef] px-3 py-2 text-xs text-[#5f6d82] sm:hidden">
+        Swipe horizontally to see all columns.
+      </p>
       <table className={tableClasses} style={{ minWidth, tableLayout: "fixed" }}>
         <thead className={tableHeadClasses}>
           <tr>
