@@ -126,6 +126,8 @@ export interface MaintenanceTask {
   status: MaintenanceStatus;
   priority?: MaintenancePriority;
   date: string;
+  completedAt?: string | null;
+  updatedAt?: string | null;
   assignedDriver: string;
   assignedMechanicId?: string;
   assignedMechanicEmail?: string;

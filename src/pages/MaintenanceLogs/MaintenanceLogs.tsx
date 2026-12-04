@@ -45,6 +45,7 @@ type MaintenanceStatus = "Completed" | "Cancelled" | "Flagged";
 
 interface MaintenanceLog extends MaintenanceLogDetail {
   id: string;
+  completedAt: string | null;
   cancellations: NonNullable<MaintenanceTask["cancellations"]>;
   maintenanceLogUnlockRequests: NonNullable<MaintenanceTask["maintenanceLogUnlockRequests"]>;
 }
@@ -294,6 +295,7 @@ const mapScheduleToLog = (
     workOrder: task.title || "Untitled work order",
     class: classifyMaintenance(progress?.maintenanceClass),
     date: task.date || "",
+    completedAt: task.completedAt ?? null,
     garage: task.garageId ? garageNames[task.garageId] ?? task.garageId : "Unassigned",
     accountType: task.accountType || "N/A",
     triggerType: task.triggerType || "MANUAL",
@@ -606,6 +608,16 @@ export default function MaintenanceLogs() {
       const matchesDateTo = !dateTo || log.date <= dateTo;
 
       return matchesSearch && matchesStatus && matchesDateFrom && matchesDateTo;
+    }).sort((left, right) => {
+      const leftCompletedAt = left.completedAt ? Date.parse(left.completedAt) : Number.NaN;
+      const rightCompletedAt = right.completedAt ? Date.parse(right.completedAt) : Number.NaN;
+      const leftHasCompletion = Number.isFinite(leftCompletedAt);
+      const rightHasCompletion = Number.isFinite(rightCompletedAt);
+      if (leftHasCompletion !== rightHasCompletion) return leftHasCompletion ? -1 : 1;
+      if (leftHasCompletion && rightHasCompletion && leftCompletedAt !== rightCompletedAt) {
+        return rightCompletedAt - leftCompletedAt;
+      }
+      return right.date.localeCompare(left.date) || left.id.localeCompare(right.id);
     });
   }, [logs, searchQuery, selectedStatuses, dateFrom, dateTo, isAssignedToCurrentMechanic]);
 

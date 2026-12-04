@@ -254,6 +254,7 @@ export default function WorkOrders() {
   const location = useLocation();
   const navigate = useNavigate();
   const locationSearchKey = `${location.pathname}${location.search}`;
+  const notificationScheduleId = new URLSearchParams(location.search).get("schedule");
   const [tasks, setTasks] = useState<MaintenanceTask[]>([]);
   const [selectedTask, setSelectedTask] = useState<MaintenanceTask | null>(
     null,
@@ -266,6 +267,7 @@ export default function WorkOrders() {
   const [attachmentDeleteBusy, setAttachmentDeleteBusy] = useState(false);
   const [attachmentDeleteError, setAttachmentDeleteError] = useState("");
   const [currentUser, setCurrentUser] = useState<UserRecord | null>(null);
+  const [toast, setToast] = useState<ToastState | null>(null);
   const [garages, setGarages] = useState<{ id: string; name: string }[]>([]);
   const [vehicles, setVehicles] = useState<VehicleOption[]>([]);
   const [templates, setTemplates] =
@@ -351,13 +353,12 @@ export default function WorkOrders() {
   const [priorityFilter, setPriorityFilter] = useState<MaintenancePriority | "All">("All");
   const [dateFromFilter, setDateFromFilter] = useState("");
   const [dateToFilter, setDateToFilter] = useState("");
-  const [sortField, setSortField] = useState<"date" | "workOrderNumber" | "priority">("date");
+  const [sortField, setSortField] = useState<"updatedAt" | "date" | "workOrderNumber" | "priority">("updatedAt");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
   const [currentPage, setCurrentPage] = useState(1);
   const [workOrdersPerPage, setWorkOrdersPerPage] = useState(8);
   const [workOrderStep, setWorkOrderStep] = useState(1);
   const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
-  const [toast, setToast] = useState<ToastState | null>(null);
   const [cancellingTaskId, setCancellingTaskId] = useState<string | null>(null);
   const [cancellationTarget, setCancellationTarget] = useState<MaintenanceTask | null>(null);
   const [cancellationError, setCancellationError] = useState("");
@@ -393,6 +394,20 @@ export default function WorkOrders() {
       setSearchQuery(search);
     }
   }
+
+  useEffect(() => {
+    if (!notificationScheduleId) return;
+    const task = tasks.find((candidate) => candidate.id === notificationScheduleId);
+    if (!task) return;
+    setSelectedTask(task);
+    setWorkOrderStep(1);
+    const params = new URLSearchParams(location.search);
+    params.delete("schedule");
+    navigate(
+      `${location.pathname}${params.size ? `?${params.toString()}` : ""}`,
+      { replace: true },
+    );
+  }, [location.pathname, location.search, navigate, notificationScheduleId, tasks]);
 
   useEffect(() => {
     const closeActionMenu = () => setOpenActionMenuId(null);
@@ -523,8 +538,16 @@ export default function WorkOrders() {
   activeTasks = activeTasks.sort((a, b) => {
     const dateA = new Date(a.date).getTime();
     const dateB = new Date(b.date).getTime();
+    const updatedAtA = Date.parse(a.updatedAt ?? a.date);
+    const updatedAtB = Date.parse(b.updatedAt ?? b.date);
     const numberComparison = (a.workOrderNumber ?? "").localeCompare(b.workOrderNumber ?? "", undefined, { numeric: true });
     const idTieBreak = a.id.localeCompare(b.id);
+    if (sortField === "updatedAt") {
+      const updatedTimeA = Number.isNaN(updatedAtA) ? Number.NEGATIVE_INFINITY : updatedAtA;
+      const updatedTimeB = Number.isNaN(updatedAtB) ? Number.NEGATIVE_INFINITY : updatedAtB;
+      if (updatedTimeA !== updatedTimeB) return updatedTimeB - updatedTimeA;
+      return dateB - dateA || numberComparison || idTieBreak;
+    }
     if (sortField === "priority") {
       const rank: Record<MaintenancePriority, number> = {
         [MaintenancePriority.HIGH]: 3,
@@ -1624,7 +1647,7 @@ export default function WorkOrders() {
                   setPriorityFilter("All");
                   setDateFromFilter("");
                   setDateToFilter("");
-                  setSortField("date");
+                  setSortField("updatedAt");
                   setSortDirection("desc");
                   setCurrentPage(1);
                 }}
@@ -1637,7 +1660,7 @@ export default function WorkOrders() {
                     value={`${sortField}-${sortDirection}`}
                     onChange={(e) => {
                       const [field, direction] = e.target.value.split("-") as [
-                        "date" | "workOrderNumber" | "priority",
+                        "updatedAt" | "date" | "workOrderNumber" | "priority",
                         "asc" | "desc",
                       ];
                       setSortField(field);
@@ -1646,6 +1669,7 @@ export default function WorkOrders() {
                     }}
                     className="mt-2 h-10 w-full rounded-lg border border-[#cbd3df] bg-white px-3 text-sm font-semibold text-[#141827] outline-none transition focus:border-[#070b45] focus:ring-2 focus:ring-[#070b45]/10"
                   >
+                    <option value="updatedAt-desc">Recently Updated</option>
                     <option value="date-asc">
                       {"Date Created - Ascending"}
                     </option>
