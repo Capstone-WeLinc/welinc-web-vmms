@@ -9,6 +9,7 @@ import {
 } from "lucide-react";
 
 import PageHeader from "../../components/PageHeader/PageHeader";
+import WorkOrderAttachmentPreview from "../../components/WorkOrderAttachmentPreview";
 import { DetailField, DetailGrid, DetailSection } from "../../components/ui/DetailSection";
 import {
   ActionButton,
@@ -26,7 +27,6 @@ import {
 } from "../../components/ui";
 import { useAutoRefresh } from "../../lib/hooks/useAutoRefresh";
 import {
-  MaintenanceIntervalType,
   MaintenancePriority,
   MaintenanceStatus,
   MaintenanceTriggerType,
@@ -38,23 +38,24 @@ import {
   type ChecklistTemplateName,
 } from "../../data/ChecklistData";
 import {
-  createMaintenanceSchedule,
   cancelMaintenanceLog,
   getChecklistTemplates,
   getWorkOrders,
+  getMaintenanceScheduleExtensionHistory,
   updateWorkOrder,
   updateWorkOrderProgress,
   uploadWorkOrderAttachment,
   deleteWorkOrderAttachment,
-  openWorkOrderAttachment,
   retryWorkOrderRepairReferral,
   getWorkOrderRepairStatus,
   type WorkOrderAttachment,
+  type MaintenanceScheduleExtensionHistory,
 } from "../../lib/api/maintenanceService";
 import { getVehicles, type VehicleOption } from "../../lib/api/vehicleService";
 import { getCurrentUser, type UserRecord } from "../../lib/api/authService";
 import { getGarages } from "../../lib/api/locationService";
 import { isMechanicRole } from "../../lib/utils/permissions";
+import { getWorkOrderStatusLabel } from "../../lib/utils/maintenanceStatusPresentation";
 import { showUiNotice } from "../../lib/utils/uiNotice";
 
 import {
@@ -109,6 +110,9 @@ interface ExecutionRecord {
   items: ExecutionItem[];
   attachments?: string[];
   remarks?: string;
+  maintenanceRemarks?: string;
+  serviceOdometerReading?: string;
+  laborCost?: string;
   technicianSignature?: string;
 }
 
@@ -156,21 +160,48 @@ const saveWorkOrderProgress = (progress: WorkOrderProgress) => {
 const normalizeTemplateName = (value?: string | null) =>
   value?.trim().toLowerCase() ?? "";
 
+const uniqueChecklistItems = <T extends { id: string }>(items: T[]) =>
+  items.filter(
+    (item, index) =>
+      items.findIndex((candidate) => candidate.id === item.id) === index,
+  );
+
+const findMatchingProgressItem = <T extends { id: string; text: string }>(
+  item: T,
+  templateItems: ChecklistItemTemplate[],
+  currentItems: T[],
+) => {
+  const byId = currentItems.find((current) => current.id === item.id);
+  if (byId) return byId;
+  const normalizedText = normalizeTemplateName(item.text);
+  const matchingTemplateItems = templateItems.filter(
+    (candidate) => normalizeTemplateName(candidate.text) === normalizedText,
+  );
+  const matchingCurrentItems = currentItems.filter(
+    (candidate) => normalizeTemplateName(candidate.text) === normalizedText,
+  );
+  return matchingTemplateItems.length === 1 && matchingCurrentItems.length === 1
+    ? matchingCurrentItems[0]
+    : undefined;
+};
+
 const findTemplateItems = (
   templates: Record<ChecklistTemplateName, ChecklistItemTemplate[]>,
   templateName: string,
 ) => {
   const exactItems = templates[templateName];
-  if (exactItems) return exactItems;
+  if (exactItems) return uniqueChecklistItems(exactItems);
 
   const normalizedName = normalizeTemplateName(templateName);
   const matchedTemplateName = Object.keys(templates).find(
     (name) => normalizeTemplateName(name) === normalizedName,
   );
 
-  return matchedTemplateName
-    ? templates[matchedTemplateName]
-    : templates["General Inspection"] || [];
+  return uniqueChecklistItems(
+    matchedTemplateName
+      ? templates[matchedTemplateName]
+      : templates["General Inspection"] || [],
+  );
 };
 
 const syncChecklistWithTemplate = (
@@ -178,11 +209,7 @@ const syncChecklistWithTemplate = (
   currentItems: ChecklistItem[] = [],
 ) =>
   templateItems.map((item) => {
-    const existing = currentItems.find(
-      (current) =>
-        current.id === item.id ||
-        normalizeTemplateName(current.text) === normalizeTemplateName(item.text),
-    );
+    const existing = findMatchingProgressItem(item, templateItems, currentItems);
 
     return {
       id: item.id,
@@ -198,11 +225,7 @@ const syncExecutionWithTemplate = (
   currentItems: ExecutionItem[] = [],
 ) =>
   templateItems.map((item) => {
-    const existing = currentItems.find(
-      (current) =>
-        current.id === item.id ||
-        normalizeTemplateName(current.text) === normalizeTemplateName(item.text),
-    );
+    const existing = findMatchingProgressItem(item, templateItems, currentItems);
 
     return {
       id: item.id,
@@ -232,6 +255,13 @@ export default function WorkOrders() {
   const [selectedTask, setSelectedTask] = useState<MaintenanceTask | null>(
     null,
   );
+  const [attachmentDeleteTarget, setAttachmentDeleteTarget] = useState<{
+    taskId: string;
+    itemId: string;
+    attachment: WorkOrderAttachment;
+  } | null>(null);
+  const [attachmentDeleteBusy, setAttachmentDeleteBusy] = useState(false);
+  const [attachmentDeleteError, setAttachmentDeleteError] = useState("");
   const [currentUser, setCurrentUser] = useState<UserRecord | null>(null);
   const [garages, setGarages] = useState<{ id: string; name: string }[]>([]);
   const [vehicles, setVehicles] = useState<VehicleOption[]>([]);
@@ -265,7 +295,19 @@ export default function WorkOrders() {
       const next = new Map(current);
       loadedTasks.forEach((task) => {
         const progress = mapWorkOrderProgress(task.workOrderProgress);
-        if (progress?.execution) next.set(task.id, progress.execution);
+        if (progress?.execution) {
+          const serviceOdometerFromSchedule =
+            task.status === MaintenanceStatus.DONE ||
+            task.status === MaintenanceStatus.COMPLETED
+              ? task.odometerReading ?? ""
+              : "";
+          next.set(task.id, {
+            ...progress.execution,
+            serviceOdometerReading:
+              progress.execution.serviceOdometerReading || serviceOdometerFromSchedule,
+            laborCost: progress.execution.laborCost || String(task.laborCost ?? ""),
+          });
+        }
       });
       return next;
     });
@@ -328,6 +370,12 @@ export default function WorkOrders() {
   const [pendingWorkOrderAction, setPendingWorkOrderAction] =
     useState<PendingWorkOrderAction>(null);
   const [pendingStartChange, setPendingStartChange] = useState<(() => void) | null>(null);
+  const [scheduleHistoryState, setScheduleHistoryState] = useState<{
+    scheduleId: string;
+    loading: boolean;
+    error: string;
+    history: MaintenanceScheduleExtensionHistory | null;
+  } | null>(null);
 
   const [handledLocationSearch, setHandledLocationSearch] =
     useState(locationSearchKey);
@@ -354,6 +402,31 @@ export default function WorkOrders() {
     const timeout = window.setTimeout(() => setToast(null), 3500);
     return () => window.clearTimeout(timeout);
   }, [toast]);
+
+  useEffect(() => {
+    const scheduleId = selectedTask?.id;
+    if (!scheduleId) {
+      setScheduleHistoryState(null);
+      return;
+    }
+    let cancelled = false;
+    setScheduleHistoryState({ scheduleId, loading: true, error: "", history: null });
+    void getMaintenanceScheduleExtensionHistory(scheduleId)
+      .then((history) => {
+        if (!cancelled) setScheduleHistoryState({ scheduleId, loading: false, error: "", history });
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setScheduleHistoryState({
+            scheduleId,
+            loading: false,
+            error: error instanceof Error ? error.message : "Could not load extension history.",
+            history: null,
+          });
+        }
+      });
+    return () => { cancelled = true; };
+  }, [selectedTask?.id]);
 
   const normalizeText = (value?: string | null) =>
     value?.trim().toLowerCase() ?? "";
@@ -498,6 +571,9 @@ export default function WorkOrders() {
         items: syncExecutionWithTemplate(templateItems, current?.items),
         attachments: current?.attachments ?? [],
         remarks: current?.remarks ?? "",
+        maintenanceRemarks: current?.maintenanceRemarks ?? "",
+        serviceOdometerReading: current?.serviceOdometerReading ?? "",
+        laborCost: current?.laborCost || String(task.laborCost ?? ""),
         technicianSignature: current?.technicianSignature ?? "",
       });
       return next;
@@ -536,9 +612,11 @@ export default function WorkOrders() {
     try {
       const cancelled = await cancelMaintenanceLog(task, reason);
       setTasks((current) => current.map((entry) => entry.id === task.id ? { ...entry, ...cancelled } : entry));
-      setSelectedTask((current) => current?.id === task.id ? { ...current, ...cancelled } : current);
       setToast({ type: "success", message: "Maintenance log cancelled and locked." });
       setCancellationTarget(null);
+      navigate(`/maintenance-logs/${encodeURIComponent(task.id)}`, {
+        state: { returnTo: "/work-orders" },
+      });
     } catch (error) {
       setCancellationError(error instanceof Error ? error.message : "Could not cancel maintenance log.");
     } finally {
@@ -688,6 +766,17 @@ export default function WorkOrders() {
       day: "numeric",
       year: "numeric",
     }).format(date);
+
+  const formatHistoryTimestamp = (value: string) => {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime())
+      ? value
+      : new Intl.DateTimeFormat("en-PH", {
+          dateStyle: "medium",
+          timeStyle: "short",
+          timeZone: "Asia/Manila",
+        }).format(date);
+  };
 
   const getStartLockMessage = (task: MaintenanceTask) => {
     if (task.triggerType === MaintenanceTriggerType.TIME) {
@@ -1062,9 +1151,17 @@ export default function WorkOrders() {
   };
   const getItemLineTotal = (item: ExecutionItem) =>
     Math.round((getItemQuantity(item) * parseCostValue(item.partsCost) + Number.EPSILON) * 100) / 100;
+  const hasRecordedMaterials = (item: ExecutionItem) =>
+    Boolean(
+      item.partsUsed?.trim() ||
+      parseCostValue(item.partsCost) > 0 ||
+      item.attachments?.length,
+    );
+  const materialItems = currentExecution.items.filter(
+    (item) => item.status === "changed" || hasRecordedMaterials(item),
+  );
   const materialCostTotal = Math.round(
-    currentExecution.items
-      .filter((item) => item.status === "changed")
+    materialItems
       .reduce((total, item) => total + getItemLineTotal(item), 0) * 100,
   ) / 100;
   const laborCost = parseCostValue(String(selectedTask?.laborCost ?? "0"));
@@ -1227,6 +1324,8 @@ export default function WorkOrders() {
   };
 
   const removeExecutionItemAttachment = async (taskId: string, itemId: string, attachment: WorkOrderAttachment) => {
+    setAttachmentDeleteBusy(true);
+    setAttachmentDeleteError("");
     try {
       await deleteWorkOrderAttachment(taskId, attachment.id);
       setExecutions((prev) => {
@@ -1242,8 +1341,12 @@ export default function WorkOrders() {
         return next;
       });
       setToast({ type: "success", message: "Attachment deleted." });
+      setAttachmentDeleteTarget(null);
     } catch (error) {
+      setAttachmentDeleteError(error instanceof Error ? error.message : "Could not delete attachment.");
       setToast({ type: "error", message: error instanceof Error ? error.message : "Could not delete attachment." });
+    } finally {
+      setAttachmentDeleteBusy(false);
     }
   };
 
@@ -1302,120 +1405,55 @@ export default function WorkOrders() {
   const showCannotCompleteWarning =
     canMechanicStartTask && (pendingCount > 0 || !currentExecution.done);
 
-  const formatDateInput = (date: Date) => {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
-  };
-
-  const getNextRecurringDate = (completedAt: Date, intervalType?: MaintenanceIntervalType) => {
-    const nextDate = new Date(completedAt);
-    if (intervalType === MaintenanceIntervalType.DAILY) nextDate.setDate(nextDate.getDate() + 1);
-    else if (intervalType === MaintenanceIntervalType.WEEKLY) nextDate.setDate(nextDate.getDate() + 7);
-    else if (intervalType === MaintenanceIntervalType.MONTHLY) nextDate.setMonth(nextDate.getMonth() + 1);
-    else if (intervalType === MaintenanceIntervalType.QUARTERLY) nextDate.setMonth(nextDate.getMonth() + 3);
-    else if (intervalType === MaintenanceIntervalType.SEMI_ANNUALLY) nextDate.setMonth(nextDate.getMonth() + 6);
-    else if (intervalType === MaintenanceIntervalType.ANNUALLY) nextDate.setFullYear(nextDate.getFullYear() + 1);
-    else return null;
-    return formatDateInput(nextDate);
-  };
-
-  const getLatestVehicleOdometer = async (task: MaintenanceTask) => {
-    const vehicles = await getVehicles().catch(() => []);
-    const vehicle = vehicles.find((item) => item.value === task.vehicleId);
-    return vehicle?.odometer !== undefined
-      ? String(vehicle.odometer)
-      : task.odometerReading?.trim();
-  };
-
-  const createNextRecurringSchedule = async (completedTask: MaintenanceTask) => {
-    if (completedTask.deletedAt) {
-      return null;
-    }
-
-    if (completedTask.triggerType === MaintenanceTriggerType.MANUAL || !completedTask.triggerType) {
-      return null;
-    }
-
-    const completedDate = new Date();
-    const completedDateText = formatDateInput(completedDate);
-    let nextSchedule: Omit<MaintenanceTask, "id">;
-
-    if (completedTask.triggerType === MaintenanceTriggerType.ODOMETER) {
-      const interval = Number(completedTask.intervalKm);
-      if (!Number.isFinite(interval) || interval <= 0) return null;
-
-      const latestOdometer = await getLatestVehicleOdometer(completedTask);
-      if (!latestOdometer) return null;
-
-      const duplicateExists = tasks.some(
-        (task) =>
-          task.id !== completedTask.id &&
-          task.status !== MaintenanceStatus.COMPLETED &&
-          task.vehicleId === completedTask.vehicleId &&
-          task.title === completedTask.title &&
-          task.triggerType === MaintenanceTriggerType.ODOMETER &&
-          task.startingReferenceReadingKm === latestOdometer,
-      );
-      if (duplicateExists) return null;
-
-      nextSchedule = {
-        ...completedTask,
-        status: MaintenanceStatus.PENDING,
-        date: completedDateText,
-        odometerReading: latestOdometer,
-        startingReferenceReadingKm: latestOdometer,
-      };
-    } else {
-      const nextDate = getNextRecurringDate(completedDate, completedTask.intervalType);
-      if (!nextDate) return null;
-      const latestOdometer = await getLatestVehicleOdometer(completedTask);
-
-      const duplicateExists = tasks.some(
-        (task) =>
-          task.id !== completedTask.id &&
-          task.status !== MaintenanceStatus.COMPLETED &&
-          task.vehicleId === completedTask.vehicleId &&
-          task.title === completedTask.title &&
-          task.triggerType === MaintenanceTriggerType.TIME &&
-          task.startReferenceDate === nextDate,
-      );
-      if (duplicateExists) return null;
-
-      nextSchedule = {
-        ...completedTask,
-        status: MaintenanceStatus.PENDING,
-        date: completedDateText,
-        odometerReading: latestOdometer,
-        startReferenceDate: nextDate,
-      };
-    }
-
-    const created = await createMaintenanceSchedule(nextSchedule);
-    setTasks((current) => [created, ...current]);
-    return created;
-  };
-
   const handleMarkComplete = async () => {
     if (!selectedTask || !canModifySelectedTask) return;
+    const serviceOdometerReading = Number(currentExecution.serviceOdometerReading);
+    const laborCostValue = Number(currentExecution.laborCost);
+    if (!Number.isSafeInteger(serviceOdometerReading) || serviceOdometerReading <= 0) {
+      throw new Error("Enter the odometer reading at time of service.");
+    }
+    if (!Number.isFinite(laborCostValue) || laborCostValue < 0) {
+      throw new Error("Enter a valid labor cost of zero or more.");
+    }
+    if (!currentExecution.maintenanceRemarks?.trim()) {
+      throw new Error("Describe the work performed before submitting.");
+    }
 
-    const latestOdometer =
-      selectedTask.triggerType === MaintenanceTriggerType.TIME
-        ? await getLatestVehicleOdometer(selectedTask)
-        : selectedTask.odometerReading;
-    const completedTask = {
+    const submitted = await updateWorkOrderProgress(
+      selectedTask.id,
+      {
+        ...buildBackendWorkOrderProgress(
+          currentChecklist,
+          currentExecution,
+          selectedTask.workOrderProgress,
+        ),
+        action: "SUBMIT",
+        maintenanceClass: "PREVENTIVE",
+        serviceOdometerReading,
+        laborCost: laborCostValue,
+        maintenanceRemarks: currentExecution.maintenanceRemarks.trim(),
+      },
+    );
+    const submittedTask: MaintenanceTask = {
       ...selectedTask,
-      status: MaintenanceStatus.COMPLETED,
-      odometerReading: latestOdometer ?? selectedTask.odometerReading,
+      ...submitted,
+      status: submitted.status ?? MaintenanceStatus.DONE,
+      odometerReading: String(serviceOdometerReading),
+      laborCost: submitted.laborCost ?? laborCostValue,
     };
     setTasks((prev) =>
-      prev.map((t) => (t.id === selectedTask.id ? completedTask : t)),
+      prev.map((task) =>
+        task.id === submittedTask.id ? submittedTask : task,
+      ),
     );
-    // keep the task visible but update it to Completed
-    setSelectedTask(completedTask);
-    await updateWorkOrder(completedTask);
-    return createNextRecurringSchedule(completedTask);
+    setSelectedTask(submittedTask);
+    const savedProgress = mapWorkOrderProgress(submitted.workOrderProgress);
+    if (savedProgress?.execution) {
+      setExecutions((prev) => new Map(prev).set(submittedTask.id, savedProgress.execution!));
+    }
+    if (savedProgress?.checklist) {
+      setChecklists((prev) => new Map(prev).set(submittedTask.id, savedProgress.checklist!));
+    }
   };
 
   const setExecutionDone = (taskId: string, done: boolean) => {
@@ -1481,18 +1519,16 @@ export default function WorkOrders() {
 
     if (pendingWorkOrderAction === "inspectionComplete") {
       try {
-        const nextSchedule = await handleMarkComplete();
+        await handleMarkComplete();
         setToast({
           type: "success",
-          message: nextSchedule
-            ? "Work order completed and the next recurring schedule was created."
-            : "Work order completed successfully.",
+          message: "Work order submitted to the Chief Mechanic for review.",
         });
       } catch (error) {
-        console.error("Failed to complete recurring work order", error);
+        console.error("Failed to submit work order for chief mechanic review", error);
         setToast({
-          type: "warning",
-          message: "Work order was completed, but the next recurring schedule could not be created.",
+          type: "error",
+          message: error instanceof Error ? error.message : "Could not submit this work order.",
         });
       }
     }
@@ -1523,6 +1559,12 @@ export default function WorkOrders() {
         (cur as ExecutionRecord).remarks = value as string;
       } else if (field === "technicianSignature") {
         (cur as ExecutionRecord).technicianSignature = value as string;
+      } else if (field === "maintenanceRemarks") {
+        (cur as ExecutionRecord).maintenanceRemarks = value as string;
+      } else if (field === "serviceOdometerReading") {
+        (cur as ExecutionRecord).serviceOdometerReading = value as string;
+      } else if (field === "laborCost") {
+        (cur as ExecutionRecord).laborCost = value as string;
       }
       next.set(taskId, cur);
       return next;
@@ -1697,7 +1739,12 @@ export default function WorkOrders() {
                 key: "status",
                 header: "Status",
                 width: "17%",
-                render: (task) => <MaintenanceStatusBadge status={task.status} />,
+                render: (task) => (
+                  <MaintenanceStatusBadge
+                    status={task.status}
+                    label={getWorkOrderStatusLabel(task.status, task.workOrderProgress)}
+                  />
+                ),
               },
               {
                 key: "actions",
@@ -1770,7 +1817,10 @@ export default function WorkOrders() {
                     {selectedTask.title}
                   </p>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <MaintenanceStatusBadge status={selectedTask.status} />
+                    <MaintenanceStatusBadge
+                      status={selectedTask.status}
+                      label={getWorkOrderStatusLabel(selectedTask.status, selectedTask.workOrderProgress)}
+                    />
                     <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${selectedTask.priority === MaintenancePriority.HIGH ? "bg-rose-100 text-rose-800" : selectedTask.priority === MaintenancePriority.LOW ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
                       {maintenancePriorityLabels[selectedTask.priority ?? MaintenancePriority.MEDIUM]} priority
                     </span>
@@ -1921,6 +1971,55 @@ export default function WorkOrders() {
           {(!isMechanic || workOrderStep === 1) && (
             <>
               {renderScheduleDetails(selectedTask)}
+              <section className="mb-6 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-divider)] px-5 py-4">
+                  <div>
+                    <h3 className="text-base font-bold text-[var(--color-text-primary)]">Schedule extension history</h3>
+                    <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Requests and due date changes for this work order.</p>
+                  </div>
+                  <span className="rounded-full bg-[var(--color-card-bg-hover)] px-3 py-1 text-xs font-semibold text-[var(--color-text-secondary)]">
+                    {scheduleHistoryState?.scheduleId === selectedTask.id && scheduleHistoryState.loading
+                      ? "Loading"
+                      : scheduleHistoryState?.scheduleId === selectedTask.id && scheduleHistoryState.history
+                        ? `${scheduleHistoryState.history.requests.length + scheduleHistoryState.history.rescheduleEvents.length} records`
+                        : "History"}
+                  </span>
+                </div>
+                <div className="space-y-3 p-4">
+                  {scheduleHistoryState?.scheduleId !== selectedTask.id || scheduleHistoryState.loading ? (
+                    <p role="status" className="text-sm text-[var(--color-text-secondary)]">Loading extension history…</p>
+                  ) : scheduleHistoryState.error ? (
+                    <p role="alert" className="text-sm text-red-700">{scheduleHistoryState.error}</p>
+                  ) : scheduleHistoryState.history ? (
+                    <>
+                      {scheduleHistoryState.history.requests.map((request) => (
+                        <article key={request.id} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] p-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-sm font-semibold text-[var(--color-text-primary)]">
+                              {request.reviewStatus === "PENDING" ? "Extension requested" : `Extension ${request.reviewStatus.toLowerCase()}`}
+                            </p>
+                            <span className="text-xs text-[var(--color-text-secondary)]">{formatHistoryTimestamp(request.requestedAt)}</span>
+                          </div>
+                          <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Requested by {request.actorName} · New due date {request.requestedDueDate}</p>
+                          <p className="mt-1 whitespace-pre-wrap text-sm text-[var(--color-text-primary)]">{request.reason}</p>
+                          {request.reviewedByName && <p className="mt-2 text-xs text-[var(--color-text-secondary)]">Reviewed by {request.reviewedByName}{request.reviewedAt ? ` · ${formatHistoryTimestamp(request.reviewedAt)}` : ""}</p>}
+                          {request.reviewReason && <p className="mt-1 whitespace-pre-wrap text-sm text-[var(--color-text-secondary)]">Review note: {request.reviewReason}</p>}
+                        </article>
+                      ))}
+                      {scheduleHistoryState.history.rescheduleEvents.map((event, index) => (
+                        <article key={`${event.changedAt}-${event.source}-${index}`} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] p-3">
+                          <p className="text-sm font-semibold text-[var(--color-text-primary)]">{event.source === "EXTENSION_APPROVAL" ? "Extension date change" : "Manual schedule date change"}</p>
+                          <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Changed by {event.actorName} · {formatHistoryTimestamp(event.changedAt)}</p>
+                          <p className="mt-1 text-sm text-[var(--color-text-primary)]">Due date: {event.previousTargetDueDate ?? "Not recorded"} → {event.newTargetDueDate ?? "Not recorded"}</p>
+                        </article>
+                      ))}
+                      {!scheduleHistoryState.history.requests.length && !scheduleHistoryState.history.rescheduleEvents.length && (
+                        <p role="status" className="text-sm text-[var(--color-text-secondary)]">No extension or reschedule history recorded.</p>
+                      )}
+                    </>
+                  ) : <p role="status" className="text-sm text-[var(--color-text-secondary)]">No extension or reschedule history recorded.</p>}
+                </div>
+              </section>
             </>
           )}
 
@@ -2173,7 +2272,7 @@ export default function WorkOrders() {
             </>
           )}
 
-          {selectedTask && currentExecution.items.some((item) => item.status === "changed") && (!isMechanic || workOrderStep === 2) && (
+          {selectedTask && (!isMechanic || workOrderStep === 2) && (
             <div className="mb-6 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
               <div className="border-b border-[var(--color-divider)] px-6 py-4">
                 <h3 className="text-lg font-bold text-[var(--color-text-primary)]">
@@ -2185,7 +2284,7 @@ export default function WorkOrders() {
               </div>
 
               <div className="divide-y divide-[var(--color-divider)]">
-                {currentExecution.items.filter((item) => item.status === "changed").map((item) => (
+                {materialItems.map((item) => (
                   <div key={item.id} className="grid gap-4 px-6 py-4 lg:grid-cols-[1.2fr_1fr_100px_160px_1.2fr]">
                     <div>
                       <p className="text-sm font-semibold text-[var(--color-text-primary)]">
@@ -2282,16 +2381,10 @@ export default function WorkOrders() {
                           {item.attachments.map((attachment) => (
                             <div key={attachment.id || attachment.name} className="flex items-center gap-2 text-xs">
                               {attachment.storageName ? (
-                                <button
-                                  type="button"
-                                  className="text-[var(--color-brand-primary)] underline"
-                                  onClick={() => void openWorkOrderAttachment(selectedTask.id, attachment).catch((error) => setToast({
-                                    type: "error",
-                                    message: error instanceof Error ? error.message : "Could not open attachment.",
-                                  }))}
-                                >
-                                  View {attachment.name}
-                                </button>
+                                <WorkOrderAttachmentPreview
+                                  taskId={selectedTask.id}
+                                  attachment={attachment}
+                                />
                               ) : (
                                 <span className="text-amber-800">Re-upload “{attachment.name}” to make it viewable.</span>
                               )}
@@ -2299,7 +2392,10 @@ export default function WorkOrders() {
                                 <button
                                   type="button"
                                   className="text-red-700 underline"
-                                  onClick={() => void removeExecutionItemAttachment(selectedTask.id, item.id, attachment)}
+                                  onClick={() => {
+                                    setAttachmentDeleteError("");
+                                    setAttachmentDeleteTarget({ taskId: selectedTask.id, itemId: item.id, attachment });
+                                  }}
                                 >
                                   Delete
                                 </button>
@@ -2315,6 +2411,7 @@ export default function WorkOrders() {
                     </div>
                   </div>
                 ))}
+                {!materialItems.length && <p className="px-6 py-5 text-sm text-[var(--color-text-secondary)]">No parts or material attachments were recorded.</p>}
               </div>
 
               <div className="grid gap-3 border-t border-[var(--color-divider)] bg-[var(--color-input-bg)] px-6 py-4 md:grid-cols-3">
@@ -2344,6 +2441,38 @@ export default function WorkOrders() {
                 </div>
               </div>
             </div>
+          )}
+
+          {(!isMechanic || workOrderStep === 2) && (
+            <section className="mb-6 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5">
+              <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-bold text-[var(--color-text-primary)]">Service record</h3>
+                  <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Captured with the mechanic submission and shown in maintenance history.</p>
+                </div>
+                <span className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800">Preventive maintenance</span>
+              </div>
+              <div className="grid gap-4 md:grid-cols-2">
+                <div>
+                  <label htmlFor="service-odometer" className="block text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">Odometer at service (km)</label>
+                  {isMechanic ? (
+                    <input id="service-odometer" type="number" min="1" step="1" value={currentExecution.serviceOdometerReading ?? ""} disabled={!canModifySelectedTask} onChange={(event) => updateExecutionField(selectedTask.id, "serviceOdometerReading", event.target.value)} className="mt-2 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] disabled:opacity-60" />
+                  ) : <p className="mt-2 rounded-lg bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]">{currentExecution.serviceOdometerReading || "Not recorded"}</p>}
+                </div>
+                <div>
+                  <label htmlFor="work-order-labor-cost" className="block text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">Labor cost (PHP)</label>
+                  {isMechanic ? (
+                    <input id="work-order-labor-cost" type="number" min="0" step="0.01" value={currentExecution.laborCost ?? ""} disabled={!canModifySelectedTask} onChange={(event) => updateExecutionField(selectedTask.id, "laborCost", event.target.value)} className="mt-2 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] disabled:opacity-60" />
+                  ) : <p className="mt-2 rounded-lg bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]">{formatCurrency(laborCost)}</p>}
+                </div>
+                <div className="md:col-span-2">
+                  <label htmlFor="maintenance-remarks" className="block text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">Maintenance work remarks</label>
+                  {isMechanic ? (
+                    <textarea id="maintenance-remarks" rows={3} value={currentExecution.maintenanceRemarks ?? ""} disabled={!canModifySelectedTask} onChange={(event) => updateExecutionField(selectedTask.id, "maintenanceRemarks", event.target.value)} placeholder="Describe the work performed" className="mt-2 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] disabled:opacity-60" />
+                  ) : <p className="mt-2 min-h-16 whitespace-pre-wrap rounded-lg bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]">{currentExecution.maintenanceRemarks || "No remarks recorded"}</p>}
+                </div>
+              </div>
+            </section>
           )}
 
           {/* Checklist Table - gated by execution */}
@@ -2595,13 +2724,17 @@ export default function WorkOrders() {
                 >
                   Completed
                 </button>
+              ) : selectedTask?.status === MaintenanceStatus.DONE ? (
+                <button className="no-print flex items-center gap-2 rounded-lg bg-emerald-100 px-6 py-2.5 text-sm font-bold text-emerald-800" disabled>
+                  Submitted for review
+                </button>
               ) : (
                 <ActionButton
                   variant="primary"
                   disabled={!canComplete}
                   onClick={() => setPendingWorkOrderAction("inspectionComplete")}
                 >
-                  {"Mark Inspection Complete"}
+                  Submit to Chief Mechanic
                 </ActionButton>
               )}
             </div>
@@ -2658,11 +2791,37 @@ export default function WorkOrders() {
         message={
           pendingWorkOrderAction === "executionComplete"
             ? "Are you sure you want to mark this execution checklist complete?"
-            : "Are you sure you want to mark this inspection complete?"
+            : "Submit this work order to the Chief Mechanic for inspection and approval?"
         }
-        confirmLabel="Yes"
+        confirmLabel={pendingWorkOrderAction === "executionComplete" ? "Yes" : "Submit work order"}
         onConfirm={confirmWorkOrderAction}
         onCancel={() => setPendingWorkOrderAction(null)}
+      />
+      <ConfirmationModal
+        isOpen={attachmentDeleteTarget !== null}
+        busy={attachmentDeleteBusy}
+        title="Delete work order attachment?"
+        variant="danger"
+        message={attachmentDeleteTarget ? (
+          <div className="space-y-2 text-left">
+            <p>Delete this uploaded file? It will be removed from the work order and cannot be recovered from this page.</p>
+            <p className="font-semibold break-all">{attachmentDeleteTarget.attachment.name}</p>
+            {attachmentDeleteError && <p role="alert" className="text-sm text-red-700">{attachmentDeleteError}</p>}
+          </div>
+        ) : ""}
+        confirmLabel={attachmentDeleteBusy ? "Deleting…" : "Delete attachment"}
+        onConfirm={() => {
+          if (attachmentDeleteTarget) {
+            void removeExecutionItemAttachment(
+              attachmentDeleteTarget.taskId,
+              attachmentDeleteTarget.itemId,
+              attachmentDeleteTarget.attachment,
+            );
+          }
+        }}
+        onCancel={() => {
+          if (!attachmentDeleteBusy) setAttachmentDeleteTarget(null);
+        }}
       />
     </div>
   );

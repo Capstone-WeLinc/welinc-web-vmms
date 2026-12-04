@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import Modal from '../../../components/ui/Modal';
+import { ConfirmationModal } from '../../../components/ui';
 import SearchableSelect from '../../../components/ui/SearchableSelect';
 import {
   scanFuelReceipt,
@@ -88,6 +89,7 @@ export default function LogFuelFillUp({ onClose, onAdd, vehicles, stations }: Pr
   const [error, setError] = useState('');
   const [scanError, setScanError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [receiptPreview, setReceiptPreview] = useState('');
@@ -224,7 +226,7 @@ export default function LogFuelFillUp({ onClose, onAdd, vehicles, stations }: Pr
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+  const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!form.stationId || !stations.some((station) => station.id === form.stationId)) {
       setError('Select a registered fuel station.');
@@ -235,7 +237,14 @@ export default function LogFuelFillUp({ onClose, onAdd, vehicles, stations }: Pr
       return;
     }
 
+    setError('');
+    setConfirmSaveOpen(true);
+  };
+
+  const confirmSave = async () => {
+    if (saving) return;
     setSaving(true);
+    setConfirmSaveOpen(false);
     setError('');
     try {
       await onAdd?.({
@@ -613,6 +622,24 @@ export default function LogFuelFillUp({ onClose, onAdd, vehicles, stations }: Pr
           </footer>
         </form>
       </section>
+      <ConfirmationModal
+        isOpen={confirmSaveOpen}
+        title="Save fuel fill-up?"
+        message={(
+          <div className="space-y-2 text-left">
+            <p>This records a fuel expense in the vehicle’s fuel history.</p>
+            <p className="font-semibold">{vehicles.find((vehicle) => vehicle.id === form.vehicleId)?.plateNumber ?? 'Selected vehicle'}</p>
+            <p>{form.liters || '0'} L × ₱{Number(form.pricePerLiter || 0).toFixed(2)}/L = ₱{total.toFixed(2)}</p>
+            <p>Date: {form.date} · Station: {selectedStation?.name ?? 'Selected station'}</p>
+          </div>
+        )}
+        confirmLabel={saving ? 'Saving…' : 'Save fuel entry'}
+        busy={saving}
+        onConfirm={() => void confirmSave()}
+        onCancel={() => {
+          if (!saving) setConfirmSaveOpen(false);
+        }}
+      />
     </Modal>
   );
 }

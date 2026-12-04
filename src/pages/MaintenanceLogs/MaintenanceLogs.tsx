@@ -17,13 +17,11 @@ import {
   updateMaintenanceLog,
   voidMaintenanceLog,
   deleteMaintenanceSchedule,
-  openWorkOrderAttachment,
   type MaintenanceLogEditValues,
 } from "../../lib/api/maintenanceService";
 import type { MaintenanceTask } from "../../lib/api/maintenanceService";
 import { getVehicles, type VehicleOption } from "../../lib/api/vehicleService";
 import { getGarages } from "../../lib/api/locationService";
-import { getTaskTotalCost } from "../../lib/utils/maintenanceCosts";
 import { isMechanicRole } from "../../lib/utils/permissions";
 import {
   MaintenanceStatus as MaintenanceStatusEnum,
@@ -101,6 +99,9 @@ const readProgress = (task: MaintenanceTask) => {
   if (!progress || typeof progress !== "object") return null;
   return progress as {
     maintenanceClass?: string;
+    laborCost?: string | number;
+    serviceOdometerReading?: number | string;
+    inspectionItems?: Array<{ id?: string; label?: string; text?: string; status?: string; note?: string }>;
     checklist?: Array<{ id?: string; label?: string; text?: string; status?: string; note?: string }>;
     maintenanceRemarks?: string;
     executionItems?: Array<{
@@ -148,6 +149,16 @@ const parseCost = (value?: string) => {
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
+const uniqueProgressItems = <T extends { id?: string }>(items: T[]) => {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    if (!item.id) return true;
+    if (seen.has(item.id)) return false;
+    seen.add(item.id);
+    return true;
+  });
+};
+
 const getVehiclePlateNumber = (
   vehicleId: string | undefined,
   vehicles: VehicleOption[],
@@ -174,37 +185,69 @@ const mapScheduleToLog = (
     task as MaintenanceTask & { vehicle?: { plateNumber?: string } }
   ).vehicle?.plateNumber;
   const progress = readProgress(task);
-  const checklist = progress?.checklist ?? [];
+  const checklist = uniqueProgressItems(progress?.inspectionItems ?? progress?.checklist ?? []);
   const execution = progress?.execution;
-  const executionItems = progress?.executionItems ?? execution?.items ?? [];
-  const materialCost = getTaskTotalCost(task);
+  const executionItems = uniqueProgressItems(progress?.executionItems ?? execution?.items ?? []);
   const partDetails = progress?.partDetails ?? {};
   const makeCostLine = (item: (typeof executionItems)[number]) => {
     const details = item.id ? partDetails[item.id] : undefined;
     const partsUsed = details?.partsUsed?.trim() || item.partsUsed?.trim() || "";
-    if (!partsUsed) return null;
-    const quantity = Number(details?.quantity ?? 1);
-    const safeQuantity = Number.isFinite(quantity) && quantity > 0 ? quantity : 1;
+    const rawQuantity = details?.quantity ?? item.quantity;
+    const quantity = Number(rawQuantity);
+    const safeQuantity = Number.isFinite(quantity) && quantity > 0 ? quantity : null;
     const unitPrice = parseCost(String(details?.materialCost ?? item.partsCost ?? "0"));
     return {
       item: item.label?.trim() || item.text?.trim() || "Checklist item",
-      partsUsed,
-      quantity: String(safeQuantity),
+      partsUsed: partsUsed || "Not recorded",
+      quantity: safeQuantity == null ? "Not recorded" : String(safeQuantity),
       unitPrice,
-      lineTotal: Math.round((safeQuantity * unitPrice + Number.EPSILON) * 100) / 100,
+      lineTotal: safeQuantity == null ? 0 : Math.round((safeQuantity * unitPrice + Number.EPSILON) * 100) / 100,
     };
+  };
+  const hasMaterialDetail = (item: (typeof executionItems)[number]) => {
+    const details = item.id ? partDetails[item.id] : undefined;
+    return Boolean(
+      details?.partsUsed?.trim() ||
+      item.partsUsed?.trim() ||
+      details?.materialCost != null ||
+      item.partsCost != null ||
+      (Array.isArray(details?.attachments) && details.attachments.length),
+    );
   };
   const costBreakdown = progress?.partDetails
     ? executionItems.flatMap((item) => {
         const line = makeCostLine(item);
-        return item.status === "changed" && line ? [line] : [];
+        return (item.status === "changed" || hasMaterialDetail(item)) && line ? [line] : [];
       })
     : executionItems
-        .filter((item) => item.status === "changed")
+        .filter((item) => item.status === "changed" || hasMaterialDetail(item))
         .flatMap((item) => {
           const line = makeCostLine(item);
           return line ? [line] : [];
         });
+  const itemizedPartsCost = costBreakdown.reduce((total, line) => total + line.lineTotal, 0);
+  const partsSubtotalFromTask = readNumber(task, ["partsCost"]);
+  const partsSubtotal =
+    partsSubtotalFromTask > 0 || itemizedPartsCost === 0
+      ? partsSubtotalFromTask
+      : itemizedPartsCost;
+  const source = task as unknown as Record<string, unknown>;
+  const laborSubtotal =
+    source.laborCost != null
+      ? readNumber(task, ["laborCost"])
+      : parseCost(String(progress?.laborCost ?? ""));
+  const derivedTotalCost = partsSubtotal + laborSubtotal;
+  const storedTotalCost = source.totalCost;
+  const materialCost =
+    storedTotalCost != null &&
+    (derivedTotalCost === 0 || readNumber(task, ["totalCost"]) === derivedTotalCost)
+      ? readNumber(task, ["totalCost"])
+      : derivedTotalCost;
+  const rawServiceOdometer = Number(progress?.serviceOdometerReading);
+  const serviceOdometerReading =
+    Number.isFinite(rawServiceOdometer) && rawServiceOdometer > 0
+      ? rawServiceOdometer
+      : readNumber(task, ["odometerReading", "startingReferenceReadingKm"]);
   const checklistItems = checklist.map((item) => ({
     item: item.label?.trim() || item.text?.trim() || "Checklist item",
     status: item.status || "Not recorded",
@@ -220,7 +263,7 @@ const mapScheduleToLog = (
       item: item.label?.trim() || item.text?.trim() || "Checklist item",
       status: item.status || "Not recorded",
       note: item.note || "",
-      partsUsed: line?.partsUsed || "",
+      partsUsed: line?.partsUsed || "Not recorded",
       quantity: line?.quantity || "Not recorded",
       unitPrice: line?.unitPrice || 0,
       lineTotal: line?.lineTotal || 0,
@@ -233,6 +276,7 @@ const mapScheduleToLog = (
           id: typeof file.id === "string" ? file.id : `${item.id}-${index}`,
           name: file.name,
           ...(typeof file.storageName === "string" ? { storageName: file.storageName } : {}),
+          ...(typeof file.contentType === "string" ? { contentType: file.contentType } : {}),
         }];
       }),
     };
@@ -256,9 +300,9 @@ const mapScheduleToLog = (
     intervalKm: task.intervalKm || "N/A",
     bufferDistanceKm: task.bufferDistanceKm || "N/A",
     startReferenceDate: task.startReferenceDate || "N/A",
-    odometerReading: readNumber(task, ["odometerReading", "startingReferenceReadingKm"]),
-    laborCost: readNumber(task, ["laborCost"]),
-    partsCost: readNumber(task, ["partsCost"]),
+    odometerReading: serviceOdometerReading,
+    laborCost: laborSubtotal,
+    partsCost: partsSubtotal,
     status,
     mechanic: task.assignedDriver || "Unassigned",
     chiefMechanic: progress?.chiefMechanic?.trim() || task.chiefMechanic?.trim() || "Not assigned",
@@ -313,6 +357,7 @@ export default function MaintenanceLogs() {
   const [dateFrom, setDateFrom] = useState(preservedListState?.dateFrom ?? "");
   const [dateTo, setDateTo] = useState(preservedListState?.dateTo ?? "");
   const [editingLog, setEditingLog] = useState<MaintenanceLog | null>(null);
+  const [pendingEditChanges, setPendingEditChanges] = useState<MaintenanceLogEditValues | null>(null);
   const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
   const [pendingLogConfirmation, setPendingLogConfirmation] = useState<LogConfirmation | null>(null);
   const [logActionReason, setLogActionReason] = useState("");
@@ -369,8 +414,8 @@ export default function MaintenanceLogs() {
     showToast({ type: "success", message: decision === "APPROVE" ? "Unlock approved. Operations has 15 minutes to make the audited correction." : "Unlock request rejected." });
   };
 
-  const handleSaveEdit = async (changes: MaintenanceLogEditValues) => {
-    if (!editingLog) return;
+  const handleSaveEdit = async (changes: MaintenanceLogEditValues): Promise<boolean> => {
+    if (!editingLog) return false;
     setIsSavingEdit(true);
     try {
       const updated = await updateMaintenanceLog(editingLog.id, changes);
@@ -386,11 +431,19 @@ export default function MaintenanceLogs() {
       setLogs((current) => current.map((log) => log.id === updatedLog.id ? updatedLog : log));
       setEditingLog(null);
       showToast({ type: "success", message: "Maintenance log saved, audited, and relocked." });
+      return true;
     } catch (error) {
       showToast({ type: "error", message: error instanceof Error ? error.message : "Could not save maintenance-log changes." });
+      return false;
     } finally {
       setIsSavingEdit(false);
     }
+  };
+
+  const confirmSaveEdit = async () => {
+    if (!pendingEditChanges || isSavingEdit) return;
+    const saved = await handleSaveEdit(pendingEditChanges);
+    if (saved) setPendingEditChanges(null);
   };
 
   const handleVoidLog = async (log: MaintenanceLog, reason: string) => {
@@ -740,11 +793,6 @@ export default function MaintenanceLogs() {
             }}
             onAction={handleDetailAction}
             onEdit={(log) => setEditingLog(log as MaintenanceLog)}
-            onOpenAttachment={(attachment) => {
-              void openWorkOrderAttachment(viewingLog.id, attachment as never).catch((error) => {
-                showToast({ type: "error", message: error instanceof Error ? error.message : "Could not open attachment." });
-              });
-            }}
           />
         ) : (
           <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-8 text-center">
@@ -1102,7 +1150,29 @@ export default function MaintenanceLogs() {
         log={editingLog}
         isSaving={isSavingEdit}
         onClose={() => { if (!isSavingEdit) setEditingLog(null); }}
-        onSave={handleSaveEdit}
+        onSave={async (changes) => {
+          setPendingEditChanges(changes);
+        }}
+      />
+      <ConfirmationModal
+        isOpen={pendingEditChanges !== null}
+        busy={isSavingEdit}
+        title="Save audited maintenance log correction?"
+        message={pendingEditChanges && editingLog ? (
+          <div className="space-y-2 text-left">
+            <p>This updates a completed service record. The correction will be audited and the log relocked.</p>
+            <p className="font-semibold">{editingLog.logNumber} · {editingLog.plateNo}</p>
+            <p>Maintenance type: {pendingEditChanges.maintenanceClass === "REPAIR" ? "Repair" : "Preventive"}</p>
+            <p>Odometer at service: {pendingEditChanges.serviceOdometerReading?.toLocaleString()} km</p>
+            <p>Labor cost: {formatCurrency(pendingEditChanges.laborCost ?? editingLog.laborCost)} · Parts cost: {formatCurrency(editingLog.partsCost)}</p>
+            <p>Total maintenance cost: {formatCurrency((pendingEditChanges.laborCost ?? editingLog.laborCost) + editingLog.partsCost)}</p>
+          </div>
+        ) : ""}
+        confirmLabel={isSavingEdit ? "Saving correction…" : "Save correction"}
+        onConfirm={() => void confirmSaveEdit()}
+        onCancel={() => {
+          if (!isSavingEdit) setPendingEditChanges(null);
+        }}
       />
     </div>
   );

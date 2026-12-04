@@ -42,6 +42,7 @@ export default function Garages() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deleteName, setDeleteName] = useState("");
   const [deleteError, setDeleteError] = useState("");
+  const [activeChangeTarget, setActiveChangeTarget] = useState<GarageFullRecord | null>(null);
   const [busyGarageId, setBusyGarageId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
@@ -229,7 +230,8 @@ export default function Garages() {
               icon: g.isActive ? X : Check,
               onClick: () => {
                 setOpenMenuId(null);
-                void toggleGarageActive(g);
+                if (g.isActive) setActiveChangeTarget(g);
+                else void toggleGarageActive(g);
               },
             },
           ]}
@@ -371,6 +373,23 @@ export default function Garages() {
             setDeleteId(null);
             setDeleteError("");
           }
+        }}
+      />
+      <ConfirmationModal
+        isOpen={activeChangeTarget !== null}
+        title="Deactivate garage?"
+        message={activeChangeTarget ? (
+          <p>Deactivate {activeChangeTarget.name}? It will no longer be available for new scheduling and assignments. Existing records remain linked to it.</p>
+        ) : ""}
+        confirmLabel={busyGarageId === activeChangeTarget?.id ? "Deactivating…" : "Deactivate garage"}
+        variant="danger"
+        busy={busyGarageId === activeChangeTarget?.id}
+        onConfirm={() => {
+          if (!activeChangeTarget) return;
+          void toggleGarageActive(activeChangeTarget).then(() => setActiveChangeTarget(null));
+        }}
+        onCancel={() => {
+          if (busyGarageId === null) setActiveChangeTarget(null);
         }}
       />
     </div>

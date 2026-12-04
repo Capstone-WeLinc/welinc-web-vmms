@@ -80,6 +80,7 @@ export default function ChecklistTemplates() {
   const [editingTypeError, setEditingTypeError] = useState("");
   const [isEditingChecklist, setIsEditingChecklist] = useState(false);
   const [isPublishingChecklist, setIsPublishingChecklist] = useState(false);
+  const [saveConfirmOpen, setSaveConfirmOpen] = useState(false);
   const [draftTemplateType, setDraftTemplateType] = useState<string | null>(null);
   const [draftPreviousTemplateType, setDraftPreviousTemplateType] = useState<string | null>(null);
   const [draggedItemId, setDraggedItemId] = useState<string | null>(null);
@@ -278,6 +279,7 @@ export default function ChecklistTemplates() {
       setTemplates(savedTemplates);
       setEditingItems(savedTemplates[selectedType]);
       setIsEditingChecklist(false);
+      setSaveConfirmOpen(false);
       setDraftTemplateType(null);
       setDraftPreviousTemplateType(null);
 
@@ -838,7 +840,7 @@ export default function ChecklistTemplates() {
               className="shrink-0 px-3"
               onClick={() => {
                 if (isEditingChecklist) {
-                  void handleSave();
+                  setSaveConfirmOpen(true);
                 } else {
                   setIsEditingChecklist(true);
                 }
@@ -1073,6 +1075,21 @@ export default function ChecklistTemplates() {
           if (confirmDeleteType) performDeleteType(confirmDeleteType);
         }}
         onCancel={() => setConfirmDeleteType(null)}
+      />
+
+      <ConfirmationModal
+        isOpen={canManage && saveConfirmOpen}
+        busy={isPublishingChecklist}
+        title="Publish checklist version?"
+        message={(
+          <p>Publish the current {selectedType} checklist with {editingItems.filter((item) => item.text.trim()).length} item(s)? New work orders will use this version; existing work orders keep their assigned version.</p>
+        )}
+        confirmLabel={isPublishingChecklist ? "Publishing…" : "Publish checklist"}
+        confirmDisabled={!canSaveTemplate || isPublishingChecklist}
+        onConfirm={() => void handleSave()}
+        onCancel={() => {
+          if (!isPublishingChecklist) setSaveConfirmOpen(false);
+        }}
       />
 
       <ConfirmationModal

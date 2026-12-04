@@ -1,6 +1,7 @@
 import { ArrowLeft, Ban, KeyRound, Pencil, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { DetailField as LabelValue, DetailGrid, DetailSection } from "../../../components/ui/DetailSection";
+import WorkOrderAttachmentPreview from "../../../components/WorkOrderAttachmentPreview";
 
 export interface MaintenanceLogDetail {
   id: string;
@@ -35,7 +36,7 @@ export interface MaintenanceLogDetail {
     quantity: string;
     unitPrice: number;
     lineTotal: number;
-    attachments: Array<{ id: string; name: string; storageName?: string }>;
+    attachments: Array<{ id: string; name: string; storageName?: string; contentType?: string }>;
   }>;
   changedParts: number;
   laborCost: number;
@@ -92,9 +93,6 @@ interface ViewPageProps {
     requestId?: string,
   ) => void;
   onEdit: (log: MaintenanceLogDetail) => void;
-  onOpenAttachment?: (
-    attachment: { id: string; name: string; storageName?: string },
-  ) => void;
 }
 
 const formatCurrency = (value: number) =>
@@ -169,7 +167,6 @@ export default function MaintenanceLogDetailsPage({
   onBack,
   onAction,
   onEdit,
-  onOpenAttachment,
 }: ViewPageProps) {
   const pendingVoid = log.cancellationRequests.find(
     (request) => request.reviewStatus === "PENDING",
@@ -321,7 +318,7 @@ export default function MaintenanceLogDetailsPage({
                     {getProgressStatusBadge(item.status).label}
                   </span>
                 </div>
-                {item.partsUsed && (
+                {(item.partsUsed !== "Not recorded" || item.quantity !== "Not recorded" || item.unitPrice > 0 || item.lineTotal > 0) && (
                   <dl className="mt-3 grid gap-3 rounded-lg bg-[var(--color-input-bg)] p-3 sm:grid-cols-4">
                     <LabelValue label="Parts used" value={item.partsUsed} />
                     <LabelValue label="Quantity" value={item.quantity} />
@@ -333,11 +330,7 @@ export default function MaintenanceLogDetailsPage({
                   <ul className="mt-3 flex flex-wrap gap-3 text-sm">
                     {item.attachments.map((attachment) => (
                       <li key={attachment.id || attachment.name}>
-                        {attachment.storageName && onOpenAttachment ? (
-                          <button type="button" className="font-semibold text-[var(--color-brand-primary)] underline underline-offset-2" onClick={() => onOpenAttachment(attachment)}>
-                            Open {attachment.name}
-                          </button>
-                        ) : <span className="text-[var(--color-text-secondary)]">{attachment.name} · filename only</span>}
+                        <WorkOrderAttachmentPreview taskId={log.id} attachment={attachment} />
                       </li>
                     ))}
                   </ul>

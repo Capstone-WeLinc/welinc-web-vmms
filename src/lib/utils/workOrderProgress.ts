@@ -42,6 +42,8 @@ export type WebExecutionRecord = {
   attachments?: string[];
   remarks?: string;
   maintenanceRemarks?: string;
+  serviceOdometerReading?: string;
+  laborCost?: string;
   technicianSignature?: string;
 };
 
@@ -52,6 +54,16 @@ const asRecord = (value: unknown): Record<string, unknown> | null =>
 
 const asText = (value: unknown): string =>
   typeof value === "string" || typeof value === "number" ? String(value) : "";
+
+const uniqueRowsById = (rows: unknown[]) => {
+  const seen = new Set<string>();
+  return rows.filter((raw) => {
+    const item = asRecord(raw);
+    if (!item || typeof item.id !== "string" || seen.has(item.id)) return false;
+    seen.add(item.id);
+    return true;
+  });
+};
 
 export function mapWorkOrderProgress(value: unknown): {
   checklist?: WebChecklistItem[];
@@ -74,7 +86,8 @@ export function mapWorkOrderProgress(value: unknown): {
           progress.mechanicSubmitted === true ||
           progress.workflowStatus === "Done" ||
           (mobileExecution === null && legacyExecution?.done === true),
-        items: rawExecution.flatMap((raw): WebExecutionItem[] => {
+        items: uniqueRowsById(rawExecution).flatMap(
+          (raw): WebExecutionItem[] => {
           const item = asRecord(raw);
           if (!item || typeof item.id !== "string") return [];
           const part = asRecord(partDetails[item.id]) ?? {};
@@ -112,12 +125,15 @@ export function mapWorkOrderProgress(value: unknown): {
               }];
             }),
           }];
-        }),
+          },
+        ),
         attachments: Array.isArray(legacyExecution?.attachments)
           ? legacyExecution.attachments.filter((item): item is string => typeof item === "string")
           : [],
         remarks: asText(progress.inspectorRemarks) || asText(legacyExecution?.remarks),
         maintenanceRemarks: asText(progress.maintenanceRemarks) || asText(legacyExecution?.maintenanceRemarks),
+        serviceOdometerReading: asText(progress.serviceOdometerReading),
+        laborCost: asText(progress.laborCost),
         technicianSignature: asText(progress.chiefMechanic) || asText(legacyExecution?.technicianSignature),
       }
     : undefined;
@@ -128,7 +144,7 @@ export function mapWorkOrderProgress(value: unknown): {
       ? progress.checklist
       : null;
   const checklist = rawChecklist
-    ? rawChecklist.flatMap((raw): WebChecklistItem[] => {
+    ? uniqueRowsById(rawChecklist).flatMap((raw): WebChecklistItem[] => {
         const item = asRecord(raw);
         if (!item || typeof item.id !== "string") return [];
         const status = ["pass", "fail", "pending"].includes(String(item.status))
@@ -187,13 +203,11 @@ export function buildBackendWorkOrderProgress(
       note: item.note,
     })),
     inspectorRemarks:
-      typeof previous.inspectorRemarks === "string"
-        ? previous.inspectorRemarks
-        : execution.remarks ?? "",
+      execution.remarks ?? asText(previous.inspectorRemarks),
     maintenanceRemarks:
-      typeof previous.maintenanceRemarks === "string"
-        ? previous.maintenanceRemarks
-        : execution.maintenanceRemarks ?? "",
+      execution.maintenanceRemarks ?? asText(previous.maintenanceRemarks),
+    serviceOdometerReading: execution.serviceOdometerReading ?? "",
+    laborCost: execution.laborCost ?? "",
     rejectionRemarks: asText(previous.rejectionRemarks),
   };
 }

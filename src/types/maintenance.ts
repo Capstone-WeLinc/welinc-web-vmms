@@ -193,3 +193,15 @@ export interface MaintenancePrediction {
   historyStartDate: string;
   historyEndDate: string;
 }
+
+export type MaintenancePredictionPreview = Pick<
+  MaintenancePrediction,
+  | "dueOdometer"
+  | "remainingKm"
+  | "daysUntilDue"
+  | "dailyRateKm"
+  | "estimatedDueDate"
+  | "historyCount"
+  | "historyStartDate"
+  | "historyEndDate"
+>;

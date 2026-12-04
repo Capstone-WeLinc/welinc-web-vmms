@@ -301,8 +301,10 @@ export default function Vehicles() {
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
   const [importRows, setImportRows] = useState<VehicleImportRow[] | null>(null);
+  const [vehicleImportConfirmOpen, setVehicleImportConfirmOpen] = useState(false);
   const importInputRef = useRef<HTMLInputElement>(null);
   const [odometerImportRows, setOdometerImportRows] = useState<OdometerImportRow[] | null>(null);
+  const [odometerImportConfirmOpen, setOdometerImportConfirmOpen] = useState(false);
   const odometerImportInputRef = useRef<HTMLInputElement>(null);
   const [isManualBulkOdometerOpen, setIsManualBulkOdometerOpen] = useState(false);
   const [manualBulkOdometerRows, setManualBulkOdometerRows] = useState<Array<{
@@ -330,6 +332,7 @@ export default function Vehicles() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deletePlate, setDeletePlate] = useState("");
   const [deleteError, setDeleteError] = useState("");
+  const [activeChangeTarget, setActiveChangeTarget] = useState<VehicleRecord | null>(null);
   const [busyVehicleId, setBusyVehicleId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
@@ -1439,6 +1442,16 @@ export default function Vehicles() {
     }
   };
 
+  const confirmVehicleImport = async () => {
+    await handleSaveImport();
+    setVehicleImportConfirmOpen(false);
+  };
+
+  const confirmOdometerImport = async () => {
+    await handleSaveOdometerImport();
+    setOdometerImportConfirmOpen(false);
+  };
+
   const filtered = filterAndSortVehiclesByBranch(
     vehicles.filter(
       (v) =>
@@ -1604,7 +1617,11 @@ export default function Vehicles() {
               {
                 label: v.isActive ? "Deactivate" : "Activate",
                 icon: v.isActive ? X : Check,
-                onClick: () => void toggleVehicleActive(v),
+                onClick: () => {
+                  setOpenMenuId(null);
+                  if (v.isActive) setActiveChangeTarget(v);
+                  else void toggleVehicleActive(v);
+                },
               },
             ] : []),
           ]}
@@ -2119,7 +2136,7 @@ export default function Vehicles() {
                 <button type="button" onClick={() => setOdometerImportRows(null)} disabled={importing} className="rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#344158] disabled:opacity-60">Cancel</button>
                 <button
                   type="button"
-                  onClick={handleSaveOdometerImport}
+                  onClick={() => setOdometerImportConfirmOpen(true)}
                   disabled={importing || !odometerImportRows.some((row) => row.status === "READY" || row.status === "ERROR")}
                   className="rounded-lg bg-[#070b45] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
                 >
@@ -2174,7 +2191,7 @@ export default function Vehicles() {
               </div>
               <div className="flex gap-2">
                 <button type="button" onClick={() => setImportRows(null)} disabled={importing} className="rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#344158] disabled:opacity-60">Cancel</button>
-                <button type="button" onClick={handleSaveImport} disabled={importing || importRows.length === 0} className="rounded-lg bg-[#070b45] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">{importing ? "Saving…" : "Save vehicles"}</button>
+                <button type="button" onClick={() => setVehicleImportConfirmOpen(true)} disabled={importing || importRows.length === 0} className="rounded-lg bg-[#070b45] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">{importing ? "Saving…" : "Save vehicles"}</button>
               </div>
             </div>
             <div className="overflow-x-auto rounded-lg border border-[#dde4ef] bg-white">
@@ -3369,6 +3386,51 @@ export default function Vehicles() {
             setDeleteId(null);
             setDeleteError("");
           }
+        }}
+      />
+      <ConfirmationModal
+        isOpen={canManage && activeChangeTarget !== null}
+        title="Deactivate vehicle?"
+        variant="danger"
+        message={activeChangeTarget ? (
+          <p>Deactivate {activeChangeTarget.plateNumber}? It will leave active fleet and scheduling views. Its maintenance, fuel, and audit history will remain.</p>
+        ) : ""}
+        confirmLabel={busyVehicleId === activeChangeTarget?.id ? "Deactivating…" : "Deactivate vehicle"}
+        busy={busyVehicleId === activeChangeTarget?.id}
+        onConfirm={() => {
+          if (!activeChangeTarget) return;
+          void toggleVehicleActive(activeChangeTarget).then(() => setActiveChangeTarget(null));
+        }}
+        onCancel={() => {
+          if (busyVehicleId === null) setActiveChangeTarget(null);
+        }}
+      />
+      <ConfirmationModal
+        isOpen={canManage && vehicleImportConfirmOpen}
+        title="Save vehicle import?"
+        message={importRows ? (
+          <p>Save {importRows.filter((row) => row.errors.length === 0).length} valid vehicle row(s)? Rows with validation errors will remain for correction, and successful rows will be added to the fleet.</p>
+        ) : ""}
+        confirmLabel={importing ? "Saving…" : "Save valid vehicles"}
+        confirmDisabled={importing || !importRows?.some((row) => row.errors.length === 0)}
+        busy={importing}
+        onConfirm={() => void confirmVehicleImport()}
+        onCancel={() => {
+          if (!importing) setVehicleImportConfirmOpen(false);
+        }}
+      />
+      <ConfirmationModal
+        isOpen={canManage && odometerImportConfirmOpen}
+        title="Save odometer import?"
+        message={odometerImportRows ? (
+          <p>Update {odometerImportRows.filter((row) => row.status === "READY").length} vehicle odometer reading(s)? Failed or unchanged rows will be reported; saved readings update the fleet’s master odometer history.</p>
+        ) : ""}
+        confirmLabel={importing ? "Saving…" : "Update odometers"}
+        confirmDisabled={importing || !odometerImportRows?.some((row) => row.status === "READY")}
+        busy={importing}
+        onConfirm={() => void confirmOdometerImport()}
+        onCancel={() => {
+          if (!importing) setOdometerImportConfirmOpen(false);
         }}
       />
     </div>

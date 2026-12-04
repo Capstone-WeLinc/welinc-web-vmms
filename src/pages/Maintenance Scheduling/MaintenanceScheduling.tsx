@@ -257,7 +257,8 @@ const getTaskStyle = (status: MaintenanceStatus) => {
   return `border ${getMaintenanceStatusClasses(status)}`;
 };
 
-const calendarLegendStatuses = Object.values(MaintenanceStatus) as MaintenanceStatus[];
+const calendarLegendStatuses = (Object.values(MaintenanceStatus) as MaintenanceStatus[])
+  .filter((status) => status !== MaintenanceStatus.CANCELLED);
 
 const getPendingCancellationRequest = (task: MaintenanceTask) =>
   task.logNumber
@@ -345,6 +346,10 @@ const MaintenanceSchedulingCombined = () => {
   const [extensionQueueLoading, setExtensionQueueLoading] = useState(false);
   const [extensionQueueError, setExtensionQueueError] = useState("");
   const [extensionReviewingId, setExtensionReviewingId] = useState<string | null>(null);
+  const [pendingExtensionReview, setPendingExtensionReview] = useState<{
+    request: PendingMaintenanceScheduleExtension;
+    decision: "APPROVE" | "REJECT";
+  } | null>(null);
   const [extensionReviewReasons, setExtensionReviewReasons] = useState<
     Record<string, string>
   >({});
@@ -545,6 +550,7 @@ const MaintenanceSchedulingCombined = () => {
             ? "Schedule extension approved."
             : "Schedule extension rejected.",
       });
+      setPendingExtensionReview(null);
       if (selectedSchedule?.id === result.scheduleId) {
         void loadExtensionHistory(result.scheduleId);
       }
@@ -860,6 +866,9 @@ const MaintenanceSchedulingCombined = () => {
   );
 
   const noTasks = tasks.length === 0;
+  const onlyCancelledSchedules =
+    tasks.length > 0 &&
+    tasks.every((task) => task.status === MaintenanceStatus.CANCELLED);
 
   const pendingCount = tasks.filter((task) => isPendingStatus(task.status)).length;
   const dueCount = tasks.filter((task) => isDueStatus(task.status)).length;
@@ -960,6 +969,9 @@ const MaintenanceSchedulingCombined = () => {
 
   const selectedSchedule =
     selectedSchedules[selectedSchedulePage] ?? selectedSchedules[0] ?? null;
+  const getEstimatedScheduleDate = (scheduleId: string) =>
+    predictions.find((prediction) => prediction.scheduleId === scheduleId)
+      ?.estimatedDueDate ?? null;
   const visiblePredictions = isDashboardDueSoonQueue
     ? predictions.filter((prediction) => prediction.daysUntilDue >= 0 && prediction.daysUntilDue <= 7)
     : predictions;
@@ -1068,7 +1080,7 @@ const MaintenanceSchedulingCombined = () => {
     ? [
         {
           title: "Schedule overview",
-          description: "Vehicle and upcoming service target.",
+          description: "Vehicle and service target. Calendar dates for odometer schedules are estimates.",
           details: [
             { label: "Vehicle", value: getVehiclePlateNumber(selectedSchedule.vehicleId) },
             {
@@ -1089,7 +1101,12 @@ const MaintenanceSchedulingCombined = () => {
                 selectedSchedule.triggerType === MaintenanceTriggerType.ODOMETER
                   ? "Estimated Due Date"
                   : "Due Date",
-              value: selectedSchedule.dueDate,
+              value:
+                selectedSchedule.triggerType === MaintenanceTriggerType.ODOMETER
+                  ? getEstimatedScheduleDate(selectedSchedule.id)
+                    ? `${formatExtensionDate(getEstimatedScheduleDate(selectedSchedule.id))} (estimate)`
+                    : "Estimate unavailable"
+                  : formatExtensionDate(selectedSchedule.dueDate ?? null),
             },
             {
               label: "Due Odometer",
@@ -1240,6 +1257,11 @@ const MaintenanceSchedulingCombined = () => {
             ? "Cancellation approved. The schedule is now retained as CANCELLED."
             : "Cancellation request rejected. The schedule remains active.",
         });
+        if (action === "approve-cancel") {
+          navigate(`/maintenance-logs/${encodeURIComponent(task.id)}`, {
+            state: { returnTo: "/maintenance-scheduling" },
+          });
+        }
       } else {
         const updatedTask = await updateMaintenanceSchedule({ ...task, status: MaintenanceStatus.PENDING });
         setTasks((current) =>
@@ -1598,8 +1620,8 @@ const MaintenanceSchedulingCombined = () => {
                           className="mt-2 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] focus:border-[var(--color-brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)]/20 disabled:opacity-60"
                         />
                         <div className="mt-2 flex flex-wrap justify-end gap-2">
-                          <ActionButton disabled={extensionReviewingId === request.id} onClick={() => void reviewExtension(request, "APPROVE")}>Approve</ActionButton>
-                          <ActionButton variant="danger" disabled={extensionReviewingId === request.id || !(extensionReviewReasons[request.id] ?? "").trim()} onClick={() => void reviewExtension(request, "REJECT")}>Reject</ActionButton>
+                          <ActionButton disabled={extensionReviewingId === request.id} onClick={() => setPendingExtensionReview({ request, decision: "APPROVE" })}>Approve</ActionButton>
+                          <ActionButton variant="danger" disabled={extensionReviewingId === request.id || !(extensionReviewReasons[request.id] ?? "").trim()} onClick={() => setPendingExtensionReview({ request, decision: "REJECT" })}>Reject</ActionButton>
                         </div>
                       </td>
                     </tr>
@@ -1656,7 +1678,7 @@ const MaintenanceSchedulingCombined = () => {
                     <div className="flex flex-wrap justify-end gap-2">
                       <ActionButton
                         disabled={extensionReviewingId === request.id}
-                        onClick={() => void reviewExtension(request, "APPROVE")}
+                        onClick={() => setPendingExtensionReview({ request, decision: "APPROVE" })}
                       >
                         Approve
                       </ActionButton>
@@ -1666,7 +1688,7 @@ const MaintenanceSchedulingCombined = () => {
                           extensionReviewingId === request.id ||
                           !(extensionReviewReasons[request.id] ?? "").trim()
                         }
-                        onClick={() => void reviewExtension(request, "REJECT")}
+                        onClick={() => setPendingExtensionReview({ request, decision: "REJECT" })}
                       >
                         Reject
                       </ActionButton>
@@ -1932,7 +1954,9 @@ const MaintenanceSchedulingCombined = () => {
                 density="compact"
                 onRowClick={(task) => openScheduleDetails([task])}
                 emptyMessage={
-                  noTasks
+                  onlyCancelledSchedules
+                    ? "Cancelled schedules are available in Service Logs."
+                    : noTasks
                     ? "No maintenance schedules exist."
                     : "No maintenance schedules match the current filters."
                 }
@@ -1987,9 +2011,13 @@ const MaintenanceSchedulingCombined = () => {
                   },
                   {
                     key: "dueDate",
-                    header: "Due Date",
+                    header: "Due Date / Estimate",
                     width: "12%",
-                    render: (task) => task.dueDate || 'Not recorded',
+                    render: (task) => task.triggerType === MaintenanceTriggerType.ODOMETER
+                      ? getEstimatedScheduleDate(task.id)
+                        ? `${formatExtensionDate(getEstimatedScheduleDate(task.id))} (estimate)`
+                        : 'Estimate unavailable'
+                      : formatExtensionDate(task.dueDate ?? null),
                   },
                   {
                     key: "mechanic",
@@ -2727,6 +2755,44 @@ const MaintenanceSchedulingCombined = () => {
         }
         onConfirm={confirmScheduleAction}
         onCancel={() => setPendingAction(null)}
+      />
+      <ConfirmationModal
+        isOpen={pendingExtensionReview !== null}
+        busy={Boolean(pendingExtensionReview && extensionReviewingId === pendingExtensionReview.request.id)}
+        title={pendingExtensionReview?.decision === "APPROVE" ? "Approve schedule extension?" : "Reject schedule extension?"}
+        variant={pendingExtensionReview?.decision === "REJECT" ? "danger" : "primary"}
+        confirmDisabled={Boolean(
+          pendingExtensionReview?.decision === "REJECT" &&
+          !(extensionReviewReasons[pendingExtensionReview.request.id] ?? "").trim(),
+        )}
+        message={pendingExtensionReview ? (
+          <div className="space-y-2 text-left">
+            <p>
+              {pendingExtensionReview.decision === "APPROVE"
+                ? "Approving changes the schedule's due date and may postpone the next required maintenance."
+                : "Rejecting keeps the current due date. The rejection reason will be recorded in the request history."}
+            </p>
+            <p className="font-semibold">
+              {pendingExtensionReview.request.schedule.workOrderNumber ?? pendingExtensionReview.request.schedule.title}
+              {" · "}{getVehiclePlateNumber(pendingExtensionReview.request.schedule.vehicleId)}
+            </p>
+            <p>Current due date: {formatExtensionDate(pendingExtensionReview.request.schedule.targetDueDate)}</p>
+            <p>Requested due date: {formatExtensionDate(pendingExtensionReview.request.requestedDueDate)}</p>
+            {pendingExtensionReview.decision === "REJECT" && (
+              <p>Reason: {extensionReviewReasons[pendingExtensionReview.request.id]?.trim() || "Required"}</p>
+            )}
+            {extensionQueueError && <p role="alert" className="text-sm text-red-700">{extensionQueueError}</p>}
+          </div>
+        ) : ""}
+        confirmLabel={pendingExtensionReview?.decision === "APPROVE" ? "Approve extension" : "Reject request"}
+        onConfirm={() => {
+          if (pendingExtensionReview) {
+            void reviewExtension(pendingExtensionReview.request, pendingExtensionReview.decision);
+          }
+        }}
+        onCancel={() => {
+          if (!extensionReviewingId) setPendingExtensionReview(null);
+        }}
       />
     </div>
   );

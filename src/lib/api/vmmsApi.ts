@@ -111,6 +111,7 @@ import {
   MaintenanceStatus,
   MaintenanceTriggerType,
   type MaintenancePrediction,
+  type MaintenancePredictionPreview,
   type MaintenanceTask,
   type VehicleRepairHistoryItem,
   type WorkOrderRepairReferral,
@@ -194,6 +195,7 @@ function normalizeMaintenanceStatusValue(status?: string | null): MaintenanceSta
   const normalized = (status ?? "").trim().toLowerCase().replace(/[\s_]+/g, "-");
 
   if (normalized === "in-progress") return MaintenanceStatus.IN_PROGRESS;
+  if (normalized === "done") return MaintenanceStatus.DONE;
   if (normalized === "completed") return MaintenanceStatus.COMPLETED;
   if (normalized === "due") return MaintenanceStatus.DUE;
   if (normalized === "overdue") return MaintenanceStatus.OVERDUE;
@@ -277,7 +279,12 @@ function normalizeMaintenanceTask(
     chiefMechanic: task.chiefMechanic,
   };
 
-  const backendPreferredStatus = normalizedTask.computedStatus ?? normalizedTask.status;
+  const backendPreferredStatus =
+    normalizedTask.status === MaintenanceStatus.DONE ||
+    normalizedTask.status === MaintenanceStatus.COMPLETED ||
+    normalizedTask.status === MaintenanceStatus.CANCELLED
+      ? normalizedTask.status
+      : normalizedTask.computedStatus ?? normalizedTask.status;
   return {
     ...normalizedTask,
     status: recalculateStatus
@@ -579,6 +586,9 @@ export async function updateWorkOrderProgress(
     approvalStatus?: string;
     workOrderProgress: unknown;
     repairReferral?: WorkOrderRepairReferral | null;
+    partsCost?: number | string;
+    laborCost?: number | string;
+    totalCost?: number | string;
   }>(
     `/maintenance-schedules/${encodeURIComponent(taskId)}/progress`,
     {
@@ -645,11 +655,23 @@ export async function deleteWorkOrderAttachment(taskId: string, attachmentId: st
   });
 }
 
-export async function openWorkOrderAttachment(taskId: string, attachment: WorkOrderAttachment): Promise<void> {
+export async function getWorkOrderAttachmentBlob(
+  taskId: string,
+  attachmentId: string,
+): Promise<Blob> {
+  return apiRequest<Blob>(
+    `/maintenance-schedules/${encodeURIComponent(taskId)}/attachments/${encodeURIComponent(attachmentId)}`,
+  );
+}
+
+export async function openWorkOrderAttachment(
+  taskId: string,
+  attachment: Pick<WorkOrderAttachment, "id" | "name">,
+): Promise<void> {
   const preview = window.open("about:blank", "_blank");
   if (!preview) throw new Error("Allow pop-ups to open this attachment.");
   try {
-    const blob = await apiRequest<Blob>(`/maintenance-schedules/${encodeURIComponent(taskId)}/attachments/${encodeURIComponent(attachment.id)}`);
+    const blob = await getWorkOrderAttachmentBlob(taskId, attachment.id);
     const objectUrl = URL.createObjectURL(blob);
     preview.location.href = objectUrl;
     window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
@@ -827,6 +849,17 @@ export async function getMaintenancePredictions(): Promise<
     throw new Error("Predictive maintenance requires the VMMS API.");
   }
   return fetchJSON<MaintenancePrediction[]>("/maintenance-schedules/predictions");
+}
+
+export async function previewMaintenanceSchedulePrediction(
+  vehiclePlate: string,
+  dueOdometer: number,
+): Promise<MaintenancePredictionPreview | null> {
+  if (!useMaintenanceScheduleBackend) return null;
+  const query = new URLSearchParams({ vehiclePlate, dueOdometer: String(dueOdometer) });
+  return fetchJSON<MaintenancePredictionPreview | null>(
+    `/maintenance-schedules/predictions/preview?${query.toString()}`,
+  );
 }
 
 export async function createMaintenanceSchedule(
