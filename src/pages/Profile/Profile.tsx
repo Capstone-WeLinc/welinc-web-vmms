@@ -1,199 +1,199 @@
-import { useEffect, useState } from 'react';
-import { CircleUserRound } from 'lucide-react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { BadgeCheck, CircleUserRound, ImagePlus, Phone, UserRound } from 'lucide-react';
+import Button from '../../components/ui/Button';
+import Card from '../../components/ui/Card';
+import FormInput from '../../components/ui/FormInput';
 import PageHeader from '../../components/PageHeader/PageHeader';
-import { apiRequest, fetchJSON } from '../../lib/api/httpClient';
 import { PORTAL_URL } from '../../lib/session/session';
 import { useAuthStore } from '../../store/authStore';
-
-type DeletionRequest = {
-  id: string;
-  status: string;
-  reason: string | null;
-  requestedAt: string;
-  decisionNote: string | null;
-  eraseAfter: string | null;
-};
-
-type SharedProfile = {
-  name: string;
-  contact: string | null;
-  profilePicture: string | null;
-};
+import EmailAddress from './EmailAddress';
+import {
+  getOwnProfile,
+  updateOwnProfile,
+  uploadOwnProfilePicture,
+  type SharedProfile,
+} from './profileApi';
+import { ActivityCard, DeleteAccountCard, PasswordCard, SessionsCard } from './ProfileSecurity';
 
 const API_BASE_URL = String(import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
 
 function pictureUrl(picture: string | null | undefined): string | null {
-  return picture?.startsWith('/uploads/') ? `${API_BASE_URL}${picture}` : null;
+  if (!picture) return null;
+  return picture.startsWith('/uploads/') ? `${API_BASE_URL}${picture}` : picture;
+}
+
+function initials(name: string) {
+  return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('') || 'U';
 }
 
 export default function Profile() {
   const user = useAuthStore((state) => state.currentUser);
+  const [profile, setProfile] = useState<SharedProfile | null>(null);
   const [name, setName] = useState(user?.name ?? '');
   const [contact, setContact] = useState(user?.contact ?? '');
-  const [request, setRequest] = useState<DeletionRequest | null>(null);
-  const [password, setPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [reason, setReason] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
-    void Promise.all([
-      fetchJSON<SharedProfile>('/auth/me'),
-      fetchJSON<{ request: DeletionRequest | null }>('/auth/profile/deletion-request'),
-    ]).then(([profile, deletion]) => {
+    setLoading(true);
+    setError('');
+    getOwnProfile().then((result) => {
       if (!active) return;
-      setName(profile.name);
-      setContact(profile.contact ?? '');
+      setProfile(result);
+      setName(result.name);
+      setContact(result.contact ?? '');
       const currentUser = useAuthStore.getState().currentUser;
-      if (currentUser) useAuthStore.setState({ currentUser: { ...currentUser, name: profile.name, contact: profile.contact, profilePicture: profile.profilePicture } });
-      setRequest(deletion.request ?? null);
-    }).catch(() => {
-      if (active) setMessage('Some account details could not be loaded.');
-    });
+      if (currentUser) {
+        useAuthStore.setState({ currentUser: {
+          ...currentUser,
+          name: result.name,
+          email: result.email,
+          contact: result.contact,
+          profilePicture: result.profilePicture,
+        } });
+      }
+    }).catch((reason: unknown) => {
+      if (active) setError(reason instanceof Error ? reason.message : 'Your account details could not be loaded.');
+    }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, []);
+  }, [attempt]);
 
-  async function saveProfile() {
-    setBusy(true);
+  const saveProfile = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (saving) return;
+    setSaving(true);
     setMessage('');
+    setError('');
     try {
-      await fetchJSON('/auth/profile', {
-        method: 'PATCH',
-        body: JSON.stringify({ name, contact }),
-      });
-      if (user) useAuthStore.setState({ currentUser: { ...user, name, contact } });
-      setMessage('Profile saved.');
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Unable to save the profile.');
+      const updated = await updateOwnProfile({ name: name.trim(), contact: contact.trim() || null });
+      setProfile((current) => current ? { ...current, ...updated } : updated);
+      setName(updated.name);
+      setContact(updated.contact ?? '');
+      const currentUser = useAuthStore.getState().currentUser;
+      if (currentUser) useAuthStore.setState({ currentUser: { ...currentUser, name: updated.name, contact: updated.contact } });
+      setMessage('Your profile details have been saved.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Your profile details could not be saved.');
     } finally {
-      setBusy(false);
+      setSaving(false);
     }
-  }
+  };
 
-  async function uploadPicture(file: File | undefined) {
+  const uploadPicture = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
     if (!file) return;
-    setBusy(true);
-    setMessage('');
-    try {
-      const body = new FormData();
-      body.append('file', file);
-      const profile = await apiRequest<SharedProfile>('/auth/profile/picture', {
-        method: 'POST',
-        body,
-      });
-      if (user) useAuthStore.setState({ currentUser: { ...user, profilePicture: profile.profilePicture } });
-      setMessage('Profile picture updated.');
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Unable to update the profile picture.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function changePassword() {
-    if (newPassword.length < 6) {
-      setMessage('New password must be at least 6 characters.');
+    if (!['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(file.type)) {
+      setError('Choose a PNG, JPEG, GIF, or WebP image.');
       return;
     }
-    if (newPassword !== confirmPassword) {
-      setMessage('New password and confirmation do not match.');
+    if (file.size > 5 * 1024 * 1024) {
+      setError('The image must be 5 MB or smaller.');
       return;
     }
-    setBusy(true);
+    setUploading(true);
+    setError('');
     setMessage('');
     try {
-      await fetchJSON('/auth/profile/password', {
-        method: 'PATCH',
-        body: JSON.stringify({ currentPassword: password, newPassword, confirmPassword }),
-      });
-      setPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-      setMessage('Password updated.');
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Unable to update the password.');
+      const updated = await uploadOwnProfilePicture(file);
+      setProfile((current) => current ? { ...current, ...updated } : updated);
+      const currentUser = useAuthStore.getState().currentUser;
+      if (currentUser) useAuthStore.setState({ currentUser: { ...currentUser, profilePicture: updated.profilePicture } });
+      setMessage('Your profile photo has been updated.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'The profile photo could not be updated.');
     } finally {
-      setBusy(false);
+      setUploading(false);
     }
-  }
+  };
 
-  async function requestDeletion() {
-    setBusy(true);
-    setMessage('');
-    try {
-      const verified = await fetchJSON<{ reauthToken: string }>('/auth/profile/verify-password', {
-        method: 'POST',
-        body: JSON.stringify({ password, purpose: 'ACCOUNT_DELETION' }),
-      });
-      const result = await fetchJSON<{ id: string; status: string; reason: string | null; requestedAt: string; decisionNote: string | null; eraseAfter: string | null }>('/auth/profile/deletion-request', {
-        method: 'POST',
-        body: JSON.stringify({ reauthToken: verified.reauthToken, reason }),
-      });
-      setRequest(result);
-      setPassword('');
-      setReason('');
-      setMessage('Account deletion request submitted. Your account stays available while it is reviewed.');
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Unable to request account deletion.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function cancelDeletion() {
-    setBusy(true);
-    try {
-      await fetchJSON('/auth/profile/deletion-request', { method: 'DELETE' });
-      setRequest(null);
-      setMessage('Account deletion request cancelled.');
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Unable to cancel the request.');
-    } finally {
-      setBusy(false);
-    }
-  }
+  const photo = pictureUrl(profile?.profilePicture ?? user?.profilePicture);
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <PageHeader title="Profile" subtitle="Manage your shared WeLinc account." icon={CircleUserRound} />
-      {message && <p role="status" className="rounded-lg bg-blue-50 p-3 text-sm text-blue-900">{message}</p>}
-      <section className="space-y-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-6">
-        <h2 className="text-lg font-semibold">Your details</h2>
-        {pictureUrl(user?.profilePicture) && <img src={pictureUrl(user?.profilePicture) ?? undefined} alt="Your profile" className="h-20 w-20 rounded-full object-cover" />}
-        <label className="block text-sm">Profile picture<input className="mt-1 block w-full" type="file" accept="image/png,image/jpeg,image/gif,image/webp" disabled={busy} onChange={(event) => { void uploadPicture(event.currentTarget.files?.[0]); event.currentTarget.value = ''; }} /><span className="mt-1 block text-xs text-[var(--color-text-secondary)]">PNG, JPEG, GIF, or WebP; up to 5 MB.</span></label>
-        <label className="block text-sm">Name<input className="mt-1 block w-full rounded border p-2" value={name} onChange={(event) => setName(event.target.value)} /></label>
-        <label className="block text-sm">Email<input className="mt-1 block w-full rounded border p-2" value={user?.email ?? ''} readOnly /></label>
-        <label className="block text-sm">Phone<input className="mt-1 block w-full rounded border p-2" value={contact} onChange={(event) => setContact(event.target.value)} /></label>
-        <button className="rounded bg-blue-700 px-4 py-2 text-white disabled:opacity-50" disabled={busy} onClick={() => void saveProfile()}>Save profile</button>
-      </section>
-      <section className="space-y-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-6">
-        <h2 className="text-lg font-semibold">Change password</h2>
-        <label className="block text-sm">Current password<input type="password" className="mt-1 block w-full rounded border p-2" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
-        <label className="block text-sm">New password<input type="password" className="mt-1 block w-full rounded border p-2" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} /></label>
-        <label className="block text-sm">Confirm new password<input type="password" className="mt-1 block w-full rounded border p-2" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} /></label>
-        <button className="rounded bg-blue-700 px-4 py-2 text-white disabled:opacity-50" disabled={busy || !password || !newPassword || !confirmPassword} onClick={() => void changePassword()}>Update password</button>
-      </section>
-      {user?.role === 'ADMIN' && <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-6">
-        <h2 className="mb-2 text-lg font-semibold">Sign-in activity</h2>
-        <p className="mb-3 text-sm text-[var(--color-text-secondary)]">Review account sign-ins and changes in the WeLinc portal.</p>
-        <a className="font-semibold text-[var(--color-brand-primary)] underline underline-offset-4" href={`${PORTAL_URL}/admin/activity?system=VMMS`} target="_blank" rel="noreferrer">
-          Open portal activity
-        </a>
-      </section>}
-      <section className="space-y-4 rounded-xl border border-red-200 bg-[var(--color-card-bg)] p-6">
-        <h2 className="text-lg font-semibold">Delete account</h2>
-        {request?.status === 'PENDING' ? <>
-          <p className="text-sm">Your request is pending review. Your account remains active.</p>
-          <button className="rounded border border-red-700 px-4 py-2 text-red-700" disabled={busy} onClick={() => void cancelDeletion()}>Cancel request</button>
-        </> : request?.status === 'REJECTED' ? <p className="text-sm">Request rejected: {request.decisionNote ?? 'No note provided.'}</p> : <>
-          <p className="text-sm">Confirm your password to ask an administrator to delete your account.</p>
-          <label className="block text-sm">Reason (Optional)<textarea className="mt-1 block w-full rounded border p-2" maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} /></label>
-          <button className="rounded bg-red-700 px-4 py-2 text-white disabled:opacity-50" disabled={busy || !password} onClick={() => void requestDeletion()}>Request account deletion</button>
-        </>}
-      </section>
+    <div className="mx-auto max-w-4xl space-y-5 pb-8">
+      <PageHeader title="Profile" subtitle="Manage your shared WeLinc account and security." icon={CircleUserRound} />
+
+      {(message || error) && (
+        <div className={`rounded-lg border px-4 py-3 text-sm ${error ? 'border-[var(--color-brand-danger)]/30 bg-[var(--color-brand-danger)]/5 text-[var(--color-brand-danger)]' : 'border-[var(--color-brand-success)]/30 bg-[var(--color-brand-success)]/5 text-[var(--color-text-primary)]'}`} role={error ? 'alert' : 'status'}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span>{error || message}</span>
+            {error && !profile && <Button type="button" size="sm" variant="secondary" onClick={() => setAttempt((value) => value + 1)}>Try again</Button>}
+          </div>
+        </div>
+      )}
+
+      <Card title="Your details" subtitle="These details are shared across your WeLinc account." icon={<UserRound className="size-5 text-[var(--color-brand-primary)]" aria-hidden="true" />}>
+        {loading ? <p className="text-sm text-[var(--color-text-secondary)]" role="status">Loading your account details…</p> : profile && (
+          <div className="space-y-6">
+            <div className="flex flex-col gap-4 border-b border-[var(--color-divider)] pb-5 sm:flex-row sm:items-center">
+              <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--color-border)] bg-[var(--color-input-bg)] text-xl font-semibold text-[var(--color-text-secondary)]" aria-label={`${name || profile.name} profile photo`}>
+                {photo ? <img src={photo} alt="" className="size-full object-cover" /> : initials(name || profile.name)}
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-[var(--color-text-primary)]">Profile photo</p>
+                <p className="mt-1 text-sm text-[var(--color-text-secondary)]">PNG, JPEG, GIF, or WebP · up to 5 MB</p>
+                <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-md border border-[var(--color-border)] px-3 py-2 text-sm font-medium text-[var(--color-text-primary)] transition hover:bg-[var(--color-input-bg)] focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--color-brand-primary)] has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
+                  <ImagePlus aria-hidden="true" className="size-4" />
+                  {uploading ? 'Uploading…' : photo ? 'Replace photo' : 'Add photo'}
+                  <input className="sr-only" type="file" accept="image/png,image/jpeg,image/gif,image/webp" disabled={uploading} onChange={(event) => void uploadPicture(event)} />
+                </label>
+              </div>
+              <div className="flex flex-wrap gap-2 text-xs">
+                <span className="rounded-full bg-[var(--color-input-bg)] px-3 py-1.5 font-medium text-[var(--color-text-secondary)]">VMMS · {user?.role?.replaceAll('_', ' ') ?? 'User'}</span>
+                {profile.emailVerified && <span className="flex items-center gap-1 rounded-full bg-[var(--color-brand-success)]/10 px-3 py-1.5 font-medium text-[var(--color-brand-success)]"><BadgeCheck aria-hidden="true" className="size-3.5" /> Verified</span>}
+              </div>
+            </div>
+
+            <form className="space-y-5" onSubmit={(event) => void saveProfile(event)}>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="profile-name" className="mb-1.5 block text-sm font-medium text-[var(--color-text-primary)]">Full name</label>
+                  <FormInput id="profile-name" value={name} autoComplete="name" onChange={(event) => setName(event.target.value)} maxLength={120} required disabled={saving || loading} />
+                </div>
+                <div>
+                  <label htmlFor="profile-contact" className="mb-1.5 block text-sm font-medium text-[var(--color-text-primary)]">Phone number <span className="font-normal text-[var(--color-text-secondary)]">(optional)</span></label>
+                  <FormInput id="profile-contact" type="tel" autoComplete="tel" icon={<Phone className="size-4" aria-hidden="true" />} value={contact} onChange={(event) => setContact(event.target.value)} maxLength={30} disabled={saving || loading} />
+                </div>
+              </div>
+              <div className="rounded-lg border border-[var(--color-divider)] p-4">
+                <EmailAddress
+                  email={profile.email}
+                  emailVerified={profile.emailVerified}
+                  pendingEmail={profile.pendingEmail}
+                  onPendingChange={(pendingEmail) => setProfile((current) => current ? { ...current, pendingEmail } : current)}
+                  onChanged={async () => {
+                    const refreshed = await getOwnProfile();
+                    setProfile(refreshed);
+                    const currentUser = useAuthStore.getState().currentUser;
+                    if (currentUser) useAuthStore.setState({ currentUser: { ...currentUser, email: refreshed.email } });
+                  }}
+                />
+              </div>
+              <div className="flex justify-end border-t border-[var(--color-divider)] pt-4">
+                <Button type="submit" loading={saving} disabled={loading || !name.trim() || (name.trim() === profile.name && (contact.trim() || '') === (profile.contact ?? ''))}>Save details</Button>
+              </div>
+            </form>
+          </div>
+        )}
+        {!loading && !profile && <p className="text-sm text-[var(--color-text-secondary)]">Account details are unavailable. Try again to reload them.</p>}
+      </Card>
+
+      <PasswordCard />
+      <SessionsCard />
+      <ActivityCard />
+      {user?.role === 'ADMIN' && (
+        <Card title="Administration" subtitle="Manage organization activity in the WeLinc portal." icon={<BadgeCheck className="size-5 text-[var(--color-brand-primary)]" aria-hidden="true" />}>
+          <a className="inline-flex min-h-10 items-center font-semibold text-[var(--color-brand-primary)] underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2" href={`${PORTAL_URL}/admin/activity?system=VMMS`} target="_blank" rel="noreferrer">
+            Open portal activity
+          </a>
+        </Card>
+      )}
+      <DeleteAccountCard />
     </div>
   );
 }
