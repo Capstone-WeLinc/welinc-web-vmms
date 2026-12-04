@@ -126,6 +126,8 @@ export interface MaintenanceTask {
   status: MaintenanceStatus;
   priority?: MaintenancePriority;
   date: string;
+  completedAt?: string | null;
+  updatedAt?: string | null;
   assignedDriver: string;
   assignedMechanicId?: string;
   assignedMechanicEmail?: string;
@@ -193,3 +195,15 @@ export interface MaintenancePrediction {
   historyStartDate: string;
   historyEndDate: string;
 }
+
+export type MaintenancePredictionPreview = Pick<
+  MaintenancePrediction,
+  | "dueOdometer"
+  | "remainingKm"
+  | "daysUntilDue"
+  | "dailyRateKm"
+  | "estimatedDueDate"
+  | "historyCount"
+  | "historyStartDate"
+  | "historyEndDate"
+>;

@@ -1,66 +1,9 @@
 import type { AnomalyLog } from '../types';
 import FuelStatusBadge from './FuelStatusBadge';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState, useMemo } from 'react';
 import { FilterDropdown } from '../../../components/ui';
-
-interface InputFieldProps extends React.InputHTMLAttributes<HTMLInputElement> {
-  label: string;
-  id: string;
-  className?: string;
-  onClear?: () => void;
-}
-
-function InputField({ label, id, className, onClear, value, onChange, ...props }: InputFieldProps) {
-  const hasValue = value !== undefined && String(value).length > 0;
-  const clearable = hasValue && Boolean(onClear || onChange);
-
-  const handleClear = () => {
-    if (onClear) {
-      onClear();
-      return;
-    }
-    if (onChange) {
-      (onChange as (event: { target: { value: string }; currentTarget: { value: string } }) => void)({
-        target: { value: '' },
-        currentTarget: { value: '' },
-      });
-    }
-  };
-
-  return (
-    <div className="flex flex-col gap-1 w-full">
-      {label && (
-        <label
-          htmlFor={id}
-          className="text-xs font-medium text-[var(--color-text-secondary)] uppercase tracking-wider"
-        >
-          {label}
-        </label>
-      )}
-      <div className="relative w-full">
-        <input
-          id={id}
-          value={value}
-          onChange={onChange}
-          className={`w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 ${clearable ? 'pr-9' : 'pr-3'} py-2 text-sm text-[var(--color-text-primary)] placeholder-[var(--color-text-secondary)] focus:border-[var(--color-brand-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-brand-primary)]/30 ${className || ''}`}
-          {...props}
-        />
-        {clearable ? (
-          <button
-            type="button"
-            aria-label="Clear field"
-            title="Clear"
-            onClick={handleClear}
-            className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-[var(--color-text-secondary)] transition hover:bg-[var(--color-page-bg)] hover:text-[var(--color-text-primary)]"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        ) : null}
-      </div>
-    </div>
-  );
-}
+import { SearchInput } from '../../../components/ui/StandardTable';
 
 interface SelectOption {
   value: string;
@@ -187,8 +130,8 @@ export default function AnomalyDetectionLog({ logs = [] }: AnomalyDetectionLogPr
       <div className={headerRowClasses}>
         <div className={headerContentClasses}>
           <div className={searchContainerClasses}>
-            <InputField
-              label=""
+            <SearchInput
+              aria-label="Search anomaly log"
               id="anomalySearch"
               placeholder="Search by vehicle name, plate, or model..."
               value={search}
@@ -247,7 +190,7 @@ export default function AnomalyDetectionLog({ logs = [] }: AnomalyDetectionLogPr
                   <td className={`${tableCellClasses} text-[var(--color-text-secondary)] font-mono text-xs`}>{log.timestamp}</td>
                   <td className={tableCellClasses}>
                     <div className="font-bold text-[var(--color-text-primary)]">{log.vehicleName}</div>
-                    <div className="text-xs text-[var(--color-text-secondary)] font-mono">{log.vehicleId} · {log.model}</div>
+                    <div className="text-xs text-[var(--color-text-secondary)]">{log.model}</div>
                   </td>
                   <td className={tableCellClasses}>
                     <FuelStatusBadge status={log.alertType === 'Anomaly' ? 'Anomaly' : 'Below Avg'} size="sm" />

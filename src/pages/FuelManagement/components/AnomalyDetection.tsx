@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import type { FuelAnomaly } from '../types';
 import FuelStatusBadge from './FuelStatusBadge';
-import { AlertTriangle, Zap, X } from 'lucide-react';
+import { AlertTriangle, Zap } from 'lucide-react';
 import { FilterDropdown } from '../../../components/ui';
+import { SearchInput } from '../../../components/ui/StandardTable';
 
 interface AnomalyDetectionProps {
   anomalies: FuelAnomaly[];
@@ -35,7 +36,6 @@ export default function AnomalyDetection({ anomalies }: AnomalyDetectionProps) {
   const metricsGridClasses = 'grid gap-4 sm:grid-cols-2';
   const infoBannerClasses = 'rounded-[14px] border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4';
   const searchRowClasses = 'flex items-center gap-3 w-full';
-  const searchInputClasses = 'w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]';
   const cardBaseClasses = 'rounded-[14px] p-5 border border-[var(--color-border)] bg-[var(--color-card-bg)] transition-all duration-200';
   const countCardClasses = 'rounded-[14px] p-5 border border-[var(--color-border)] bg-[var(--color-card-bg)]';
 
@@ -68,26 +68,13 @@ export default function AnomalyDetection({ anomalies }: AnomalyDetectionProps) {
       </div>
 
       <div className={searchRowClasses}>
-        <div className="relative flex-1">
-          <input
-            type="text"
-            placeholder="Search by name, plate, or model..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className={`${searchInputClasses} ${searchQuery ? 'pr-9' : ''}`}
-          />
-          {searchQuery ? (
-            <button
-              type="button"
-              aria-label="Clear search"
-              title="Clear search"
-              onClick={() => setSearchQuery('')}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-[var(--color-text-secondary)] transition hover:bg-[var(--color-page-bg)] hover:text-[var(--color-text-primary)]"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          ) : null}
-        </div>
+        <SearchInput
+          className="flex-1"
+          aria-label="Search fuel anomalies"
+          placeholder="Search by name, plate, or model..."
+          value={searchQuery}
+          onChange={(event) => setSearchQuery(event.target.value)}
+        />
 
         <FilterDropdown
           open={showFilters}
@@ -139,7 +126,7 @@ export default function AnomalyDetection({ anomalies }: AnomalyDetectionProps) {
                 <div className="flex items-start justify-between gap-3 mb-4">
                   <div>
                     <h3 className="font-bold text-[var(--color-text-primary)]">{anomaly.vehicleName}</h3>
-                    <p className="text-xs text-[var(--color-text-secondary)] font-mono">{anomaly.vehicleId} · {anomaly.model}</p>
+                    <p className="text-xs text-[var(--color-text-secondary)]">{anomaly.model}</p>
                   </div>
                   <FuelStatusBadge status={anomaly.status} size="sm" />
                 </div>

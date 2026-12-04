@@ -28,7 +28,9 @@ const readExecutionItems = (task: MaintenanceTask) => {
   const progress = task.workOrderProgress as unknown;
   if (!progress || typeof progress !== "object" || Array.isArray(progress)) return [];
 
-  const execution = (progress as { execution?: unknown }).execution;
+  const progressRecord = progress as { executionItems?: unknown; execution?: unknown };
+  if (Array.isArray(progressRecord.executionItems)) return progressRecord.executionItems;
+  const execution = progressRecord.execution;
   if (!execution || typeof execution !== "object" || Array.isArray(execution)) return [];
 
   const items = (execution as { items?: unknown }).items;
@@ -64,15 +66,12 @@ export const getTaskExecutionCost = (task: MaintenanceTask) => {
 };
 
 export const getTaskTotalCost = (task: MaintenanceTask) => {
-  const taskCost =
-    parseCostValue((task as unknown as Record<string, unknown>).totalCost) ||
-    parseCostValue((task as unknown as Record<string, unknown>).partsCost) ||
-    parseCostValue((task as unknown as Record<string, unknown>).laborCost) ||
-    parseCostValue((task as unknown as Record<string, unknown>).materialCost);
-
-  if (taskCost > 0) {
-    return taskCost;
+  const source = task as unknown as Record<string, unknown>;
+  if (source.totalCost != null) return parseCostValue(source.totalCost);
+  if (source.partsCost != null || source.laborCost != null) {
+    return parseCostValue(source.partsCost) + parseCostValue(source.laborCost);
   }
+  if (source.materialCost != null) return parseCostValue(source.materialCost);
 
   return getTaskExecutionCost(task);
 };

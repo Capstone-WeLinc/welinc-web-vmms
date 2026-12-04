@@ -135,6 +135,7 @@ export default function ImportFuelStatement({
   const [rows, setRows] = useState<FuelImportRow[]>([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
   const [fileName, setFileName] = useState('');
   const [resultMessage, setResultMessage] = useState('');
   const [reconciliation, setReconciliation] =
@@ -738,6 +739,11 @@ export default function ImportFuelStatement({
     } finally {
       setBusy(false);
     }
+  };
+
+  const confirmSaveRows = async () => {
+    setConfirmSaveOpen(false);
+    await save();
   };
 
   const updateSearch = (value: string) => {
@@ -1434,7 +1440,7 @@ export default function ImportFuelStatement({
               type="button"
               variant="primary"
               disabled={busy || readyCount === 0}
-              onClick={() => void save()}
+              onClick={() => setConfirmSaveOpen(true)}
               icon={busy ? <LoaderCircle size={16} className="animate-spin" aria-hidden="true" /> : undefined}
               className="min-h-11"
             >
@@ -1443,6 +1449,25 @@ export default function ImportFuelStatement({
           </div>
         </footer>
       </section>
+      <ConfirmationModal
+        isOpen={confirmSaveOpen}
+        title="Save fuel fill-ups?"
+        message={(
+          <div className="space-y-2 text-left">
+            <p>This adds reviewed fuel expenses to the fleet fuel history.</p>
+            <p>Ready rows: <strong>{readyCount}</strong></p>
+            <p>Estimated total: <strong>₱{rows.filter(canSaveRow).reduce((sum, row) => sum + (row.liters ?? 0) * (row.pricePerLiter ?? 0), 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></p>
+            <p>Rows needing review are not included and will remain in this import.</p>
+          </div>
+        )}
+        confirmLabel={busy ? 'Saving…' : `Save ${readyCount} fill-ups`}
+        busy={busy}
+        confirmDisabled={busy || readyCount === 0}
+        onConfirm={() => void confirmSaveRows()}
+        onCancel={() => {
+          if (!busy) setConfirmSaveOpen(false);
+        }}
+      />
       <ConfirmationModal
         isOpen={draftToDelete !== null}
         title="Delete saved draft"

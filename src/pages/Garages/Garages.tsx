@@ -28,7 +28,7 @@ const emptyForm = (): Omit<GarageFullRecord, "id"> => ({ name: "", isActive: tru
 export default function Garages() {
   const [garages, setGarages] = useState<GarageFullRecord[]>([]);
   const [vehicles, setVehicles] = useState<VehicleRecord[] | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -42,6 +42,7 @@ export default function Garages() {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [deleteName, setDeleteName] = useState("");
   const [deleteError, setDeleteError] = useState("");
+  const [activeChangeTarget, setActiveChangeTarget] = useState<GarageFullRecord | null>(null);
   const [busyGarageId, setBusyGarageId] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" } | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
@@ -229,7 +230,8 @@ export default function Garages() {
               icon: g.isActive ? X : Check,
               onClick: () => {
                 setOpenMenuId(null);
-                void toggleGarageActive(g);
+                if (g.isActive) setActiveChangeTarget(g);
+                else void toggleGarageActive(g);
               },
             },
           ]}
@@ -273,16 +275,13 @@ export default function Garages() {
           />
         </div>
 
-        {loading ? (
-          <div className="flex items-center justify-center py-16 text-sm text-[#64748b]">Loading garages…</div>
-        ) : (
-          <DataTable<GarageFullRecord>
+        <DataTable<GarageFullRecord>
             columns={columns}
             data={pageRows}
             getRowKey={(g) => g.id}
+            loading={loading}
             emptyMessage="No garages found."
           />
-        )}
         {!loading && filtered.length > pageSize && <div className="border-t border-[#dde4ef] px-5">
           <Pagination page={currentPage} totalPages={totalPages} totalItems={filtered.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
         </div>}
@@ -371,6 +370,23 @@ export default function Garages() {
             setDeleteId(null);
             setDeleteError("");
           }
+        }}
+      />
+      <ConfirmationModal
+        isOpen={activeChangeTarget !== null}
+        title="Deactivate garage?"
+        message={activeChangeTarget ? (
+          <p>Deactivate {activeChangeTarget.name}? It will no longer be available for new scheduling and assignments. Existing records remain linked to it.</p>
+        ) : ""}
+        confirmLabel={busyGarageId === activeChangeTarget?.id ? "Deactivating…" : "Deactivate garage"}
+        variant="danger"
+        busy={busyGarageId === activeChangeTarget?.id}
+        onConfirm={() => {
+          if (!activeChangeTarget) return;
+          void toggleGarageActive(activeChangeTarget).then(() => setActiveChangeTarget(null));
+        }}
+        onCancel={() => {
+          if (busyGarageId === null) setActiveChangeTarget(null);
         }}
       />
     </div>

@@ -121,6 +121,7 @@ const isDueWithinDashboardWindow = (task: MaintenanceTask) => {
 
 type ScheduleStatusAction = "request-cancel" | "approve-cancel" | "reject-cancel" | "activate";
 type ScheduleSortOrder =
+  | "UPDATED_DATE_DESC"
   | "CREATED_DATE_DESC"
   | "CREATED_DATE_ASC"
   | "WORK_ORDER_DESC"
@@ -257,7 +258,8 @@ const getTaskStyle = (status: MaintenanceStatus) => {
   return `border ${getMaintenanceStatusClasses(status)}`;
 };
 
-const calendarLegendStatuses = Object.values(MaintenanceStatus) as MaintenanceStatus[];
+const calendarLegendStatuses = (Object.values(MaintenanceStatus) as MaintenanceStatus[])
+  .filter((status) => status !== MaintenanceStatus.CANCELLED);
 
 const getPendingCancellationRequest = (task: MaintenanceTask) =>
   task.logNumber
@@ -273,6 +275,7 @@ const MaintenanceSchedulingCombined = () => {
   const navigate = useNavigate();
   const locationSearchKey = `${location.pathname}${location.search}`;
   const isDashboardDueSoonQueue = new URLSearchParams(location.search).get("queue") === "due-soon";
+  const isExtensionQueueRoute = new URLSearchParams(location.search).get("queue") === "extensions";
   const [currentDate, setCurrentDate] = useState(() => {
     const now = new Date();
     return new Date(now.getFullYear(), now.getMonth(), 1);
@@ -301,12 +304,13 @@ const MaintenanceSchedulingCombined = () => {
   const [dateToFilter, setDateToFilter] = useState("");
   const [showFilters, setShowFilters] = useState(false);
   const [sortOrder, setSortOrder] =
-    useState<ScheduleSortOrder>("CREATED_DATE_DESC");
+    useState<ScheduleSortOrder>("UPDATED_DATE_DESC");
   const [currentPage, setCurrentPage] = useState(1);
   const [handledLocationSearch, setHandledLocationSearch] =
     useState(locationSearchKey);
   const [schedulesPerPage, setSchedulesPerPage] = useState(8);
   const [tasks, setTasks] = useState<MaintenanceTask[]>([]);
+  const [schedulesLoading, setSchedulesLoading] = useState(true);
   const [predictions, setPredictions] = useState<MaintenancePrediction[]>([]);
   const [predictionsLoading, setPredictionsLoading] = useState(true);
   const [predictionsError, setPredictionsError] = useState("");
@@ -345,6 +349,11 @@ const MaintenanceSchedulingCombined = () => {
   const [extensionQueueLoading, setExtensionQueueLoading] = useState(false);
   const [extensionQueueError, setExtensionQueueError] = useState("");
   const [extensionReviewingId, setExtensionReviewingId] = useState<string | null>(null);
+  const extensionQueueAutoOpened = useRef(false);
+  const [pendingExtensionReview, setPendingExtensionReview] = useState<{
+    request: PendingMaintenanceScheduleExtension;
+    decision: "APPROVE" | "REJECT";
+  } | null>(null);
   const [extensionReviewReasons, setExtensionReviewReasons] = useState<
     Record<string, string>
   >({});
@@ -436,7 +445,7 @@ const MaintenanceSchedulingCombined = () => {
     }
   }, []);
 
-  const loadPendingExtensions = async (
+  const loadPendingExtensions = useCallback(async (
     cursor: string | null = null,
     append = false,
   ) => {
@@ -457,7 +466,7 @@ const MaintenanceSchedulingCombined = () => {
     } finally {
       setExtensionQueueLoading(false);
     }
-  };
+  }, []);
 
   const refreshPendingExtensionCount = useCallback(async () => {
     if (!isAdmin) {
@@ -465,20 +474,35 @@ const MaintenanceSchedulingCombined = () => {
       return;
     }
     try {
-      setPendingExtensionCount(await getPendingMaintenanceScheduleExtensionCount());
+      const count = await getPendingMaintenanceScheduleExtensionCount();
+      setPendingExtensionCount(count);
+      if (count === 0) {
+        extensionQueueAutoOpened.current = false;
+      } else if (!extensionQueueAutoOpened.current) {
+        extensionQueueAutoOpened.current = true;
+        if (!isExtensionQueueRoute) {
+          setExtensionQueueOpen(true);
+          void loadPendingExtensions();
+        }
+      }
     } catch {
       setPendingExtensionCount(null);
     }
-  }, [isAdmin]);
+  }, [isAdmin, isExtensionQueueRoute, loadPendingExtensions]);
 
   const refreshPage = async (showError = true) => {
+    const schedulesRequest = loadMaintenanceSchedules().finally(() =>
+      setSchedulesLoading(false),
+    );
     const results = await Promise.allSettled([
-      loadMaintenanceSchedules(),
+      schedulesRequest,
       getVehicles(false).then(setVehicles),
       getGarages().then(setGarages),
       canSchedule ? refreshMaintenancePredictions() : Promise.resolve(),
       isAdmin ? refreshPendingExtensionCount() : Promise.resolve(),
-      isAdmin && extensionQueueOpen ? loadPendingExtensions() : Promise.resolve(),
+      isAdmin && (extensionQueueOpen || isExtensionQueueRoute)
+        ? loadPendingExtensions()
+        : Promise.resolve(),
     ]);
     if (showError && results[0].status === "rejected") {
       setToast({
@@ -498,6 +522,10 @@ const MaintenanceSchedulingCombined = () => {
     const interval = window.setInterval(() => void refreshPendingExtensionCount(), 30_000);
     return () => window.clearInterval(interval);
   }, [isAdmin, refreshPendingExtensionCount]);
+
+  useEffect(() => {
+    if (isAdmin && isExtensionQueueRoute) void loadPendingExtensions();
+  }, [isAdmin, isExtensionQueueRoute, loadPendingExtensions]);
 
   const reviewExtension = async (
     request: PendingMaintenanceScheduleExtension,
@@ -545,6 +573,7 @@ const MaintenanceSchedulingCombined = () => {
             ? "Schedule extension approved."
             : "Schedule extension rejected.",
       });
+      setPendingExtensionReview(null);
       if (selectedSchedule?.id === result.scheduleId) {
         void loadExtensionHistory(result.scheduleId);
       }
@@ -806,6 +835,14 @@ const MaintenanceSchedulingCombined = () => {
         if (createdDateOrder !== 0) return createdDateOrder;
         return workOrderComparison || right.id.localeCompare(left.id);
       }
+      if (sortOrder === "UPDATED_DATE_DESC") {
+        const leftUpdatedAt = Date.parse(left.updatedAt ?? left.date ?? "");
+        const rightUpdatedAt = Date.parse(right.updatedAt ?? right.date ?? "");
+        const leftTime = Number.isNaN(leftUpdatedAt) ? Number.NEGATIVE_INFINITY : leftUpdatedAt;
+        const rightTime = Number.isNaN(rightUpdatedAt) ? Number.NEGATIVE_INFINITY : rightUpdatedAt;
+        if (leftTime !== rightTime) return rightTime - leftTime;
+        return createdDateComparison || workOrderComparison || right.id.localeCompare(left.id);
+      }
       if (sortOrder === "WORK_ORDER_ASC" || sortOrder === "WORK_ORDER_DESC") {
         const workOrderOrder = sortOrder === "WORK_ORDER_ASC"
           ? workOrderComparison
@@ -860,6 +897,9 @@ const MaintenanceSchedulingCombined = () => {
   );
 
   const noTasks = tasks.length === 0;
+  const onlyCancelledSchedules =
+    tasks.length > 0 &&
+    tasks.every((task) => task.status === MaintenanceStatus.CANCELLED);
 
   const pendingCount = tasks.filter((task) => isPendingStatus(task.status)).length;
   const dueCount = tasks.filter((task) => isDueStatus(task.status)).length;
@@ -960,6 +1000,20 @@ const MaintenanceSchedulingCombined = () => {
 
   const selectedSchedule =
     selectedSchedules[selectedSchedulePage] ?? selectedSchedules[0] ?? null;
+  const getEstimatedScheduleDate = (scheduleId: string) =>
+    predictions.find((prediction) => prediction.scheduleId === scheduleId)
+      ?.estimatedDueDate ?? null;
+  const getScheduleDueDateLabel = (task: MaintenanceTask) => {
+    if (task.triggerType !== MaintenanceTriggerType.ODOMETER) {
+      return formatExtensionDate(task.dueDate ?? null);
+    }
+    if (isInProgressWorkOrder(task)) return "In progress";
+    if (isOverdueStatus(task.status)) return "Threshold passed";
+    const estimatedDate = getEstimatedScheduleDate(task.id);
+    return estimatedDate
+      ? `${formatExtensionDate(estimatedDate)} (estimate)`
+      : "Estimate unavailable";
+  };
   const visiblePredictions = isDashboardDueSoonQueue
     ? predictions.filter((prediction) => prediction.daysUntilDue >= 0 && prediction.daysUntilDue <= 7)
     : predictions;
@@ -1068,7 +1122,7 @@ const MaintenanceSchedulingCombined = () => {
     ? [
         {
           title: "Schedule overview",
-          description: "Vehicle and upcoming service target.",
+          description: "Vehicle and service target. Calendar dates for odometer schedules are estimates.",
           details: [
             { label: "Vehicle", value: getVehiclePlateNumber(selectedSchedule.vehicleId) },
             {
@@ -1089,7 +1143,7 @@ const MaintenanceSchedulingCombined = () => {
                 selectedSchedule.triggerType === MaintenanceTriggerType.ODOMETER
                   ? "Estimated Due Date"
                   : "Due Date",
-              value: selectedSchedule.dueDate,
+              value: getScheduleDueDateLabel(selectedSchedule),
             },
             {
               label: "Due Odometer",
@@ -1240,6 +1294,11 @@ const MaintenanceSchedulingCombined = () => {
             ? "Cancellation approved. The schedule is now retained as CANCELLED."
             : "Cancellation request rejected. The schedule remains active.",
         });
+        if (action === "approve-cancel") {
+          navigate(`/maintenance-logs/${encodeURIComponent(task.id)}`, {
+            state: { returnTo: "/maintenance-scheduling" },
+          });
+        }
       } else {
         const updatedTask = await updateMaintenanceSchedule({ ...task, status: MaintenanceStatus.PENDING });
         setTasks((current) =>
@@ -1279,17 +1338,24 @@ const MaintenanceSchedulingCombined = () => {
               {(canSchedule || isAdmin) && <>
               {isAdmin && (
                 <ActionButton
-                  variant={extensionQueueOpen ? "secondary" : "primary"}
+                  variant={extensionQueueOpen || isExtensionQueueRoute ? "secondary" : "primary"}
                   onClick={() => {
-                    const nextOpen = !extensionQueueOpen;
+                    const nextOpen = !(extensionQueueOpen || isExtensionQueueRoute);
                     setExtensionQueueOpen(nextOpen);
                     if (nextOpen) {
                       void loadPendingExtensions();
                       void refreshPendingExtensionCount();
+                    } else if (isExtensionQueueRoute) {
+                      const params = new URLSearchParams(location.search);
+                      params.delete("queue");
+                      navigate(
+                        `${location.pathname}${params.size ? `?${params.toString()}` : ""}`,
+                        { replace: true },
+                      );
                     }
                   }}
                 >
-                  {extensionQueueOpen ? "Hide Extension Requests" : "Review Extensions"}
+                  {extensionQueueOpen || isExtensionQueueRoute ? "Hide Extension Requests" : "Review Extensions"}
                   {pendingExtensionCount !== null && pendingExtensionCount > 0 && (
                     <span className="ml-2 inline-flex min-w-5 items-center justify-center rounded-full bg-white/20 px-1.5 py-0.5 text-xs font-bold tabular-nums">
                       {pendingExtensionCount > 99 ? "99+" : pendingExtensionCount}
@@ -1513,7 +1579,7 @@ const MaintenanceSchedulingCombined = () => {
         </section>
       )}
 
-      {isAdmin && extensionQueueOpen && (
+      {isAdmin && (extensionQueueOpen || isExtensionQueueRoute) && (
         <section
           aria-labelledby="schedule-extension-queue-title"
           className="order-2 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]"
@@ -1598,8 +1664,8 @@ const MaintenanceSchedulingCombined = () => {
                           className="mt-2 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] focus:border-[var(--color-brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)]/20 disabled:opacity-60"
                         />
                         <div className="mt-2 flex flex-wrap justify-end gap-2">
-                          <ActionButton disabled={extensionReviewingId === request.id} onClick={() => void reviewExtension(request, "APPROVE")}>Approve</ActionButton>
-                          <ActionButton variant="danger" disabled={extensionReviewingId === request.id || !(extensionReviewReasons[request.id] ?? "").trim()} onClick={() => void reviewExtension(request, "REJECT")}>Reject</ActionButton>
+                          <ActionButton disabled={extensionReviewingId === request.id} onClick={() => setPendingExtensionReview({ request, decision: "APPROVE" })}>Approve</ActionButton>
+                          <ActionButton variant="danger" disabled={extensionReviewingId === request.id || !(extensionReviewReasons[request.id] ?? "").trim()} onClick={() => setPendingExtensionReview({ request, decision: "REJECT" })}>Reject</ActionButton>
                         </div>
                       </td>
                     </tr>
@@ -1656,7 +1722,7 @@ const MaintenanceSchedulingCombined = () => {
                     <div className="flex flex-wrap justify-end gap-2">
                       <ActionButton
                         disabled={extensionReviewingId === request.id}
-                        onClick={() => void reviewExtension(request, "APPROVE")}
+                        onClick={() => setPendingExtensionReview({ request, decision: "APPROVE" })}
                       >
                         Approve
                       </ActionButton>
@@ -1666,7 +1732,7 @@ const MaintenanceSchedulingCombined = () => {
                           extensionReviewingId === request.id ||
                           !(extensionReviewReasons[request.id] ?? "").trim()
                         }
-                        onClick={() => void reviewExtension(request, "REJECT")}
+                        onClick={() => setPendingExtensionReview({ request, decision: "REJECT" })}
                       >
                         Reject
                       </ActionButton>
@@ -1824,7 +1890,7 @@ const MaintenanceSchedulingCombined = () => {
                   setSelectedStatusFilters([]);
                   setPriorityFilter("All");
                   setGarageBranchFilter("All");
-                  setSortOrder("CREATED_DATE_DESC");
+                  setSortOrder("UPDATED_DATE_DESC");
                   setDateFromFilter("");
                   setDateToFilter("");
                   setVehicleFilter("All");
@@ -1884,6 +1950,7 @@ const MaintenanceSchedulingCombined = () => {
                     label="Sort by"
                     id="sortOrderF"
                     options={[
+                      { value: "UPDATED_DATE_DESC", label: "Recently Updated" },
                       { value: "CREATED_DATE_DESC", label: "Date Created: Descending" },
                       { value: "CREATED_DATE_ASC", label: "Date Created: Ascending" },
                       { value: "WORK_ORDER_DESC", label: "Work Order No.: Descending" },
@@ -1927,12 +1994,15 @@ const MaintenanceSchedulingCombined = () => {
             <div className="overflow-visible">
               <DataTable
                 data={paginatedTasks}
+                loading={schedulesLoading}
                 getRowKey={(task) => task.id}
                 minWidth="900px"
                 density="compact"
                 onRowClick={(task) => openScheduleDetails([task])}
                 emptyMessage={
-                  noTasks
+                  onlyCancelledSchedules
+                    ? "Cancelled schedules are available in Service Logs."
+                    : noTasks
                     ? "No maintenance schedules exist."
                     : "No maintenance schedules match the current filters."
                 }
@@ -1987,9 +2057,9 @@ const MaintenanceSchedulingCombined = () => {
                   },
                   {
                     key: "dueDate",
-                    header: "Due Date",
+                    header: "Due Date / Estimate",
                     width: "12%",
-                    render: (task) => task.dueDate || 'Not recorded',
+                    render: (task) => getScheduleDueDateLabel(task),
                   },
                   {
                     key: "mechanic",
@@ -2179,6 +2249,13 @@ const MaintenanceSchedulingCombined = () => {
                   ),
                 )}
               </div>
+              {schedulesLoading ? (
+                <div role="status" aria-label="Loading maintenance calendar" className="grid grid-cols-7 gap-1 sm:gap-2">
+                  {Array.from({ length: 35 }, (_, index) => (
+                    <div key={index} aria-hidden="true" className="min-h-16 animate-pulse rounded-lg border border-[#dde4ef] bg-white sm:min-h-20 lg:min-h-32" />
+                  ))}
+                </div>
+              ) : (
               <div className="grid grid-cols-7 gap-1 sm:gap-2">
                 {calendarCells.map((cell, idx) => {
                   const schedulesForDay = filteredTasks.filter(
@@ -2355,6 +2432,7 @@ const MaintenanceSchedulingCombined = () => {
                   );
                 })}
               </div>
+              )}
             </Card>
           )}
         </section>
@@ -2727,6 +2805,44 @@ const MaintenanceSchedulingCombined = () => {
         }
         onConfirm={confirmScheduleAction}
         onCancel={() => setPendingAction(null)}
+      />
+      <ConfirmationModal
+        isOpen={pendingExtensionReview !== null}
+        busy={Boolean(pendingExtensionReview && extensionReviewingId === pendingExtensionReview.request.id)}
+        title={pendingExtensionReview?.decision === "APPROVE" ? "Approve schedule extension?" : "Reject schedule extension?"}
+        variant={pendingExtensionReview?.decision === "REJECT" ? "danger" : "primary"}
+        confirmDisabled={Boolean(
+          pendingExtensionReview?.decision === "REJECT" &&
+          !(extensionReviewReasons[pendingExtensionReview.request.id] ?? "").trim(),
+        )}
+        message={pendingExtensionReview ? (
+          <div className="space-y-2 text-left">
+            <p>
+              {pendingExtensionReview.decision === "APPROVE"
+                ? "Approving changes the schedule's due date and may postpone the next required maintenance."
+                : "Rejecting keeps the current due date. The rejection reason will be recorded in the request history."}
+            </p>
+            <p className="font-semibold">
+              {pendingExtensionReview.request.schedule.workOrderNumber ?? pendingExtensionReview.request.schedule.title}
+              {" · "}{getVehiclePlateNumber(pendingExtensionReview.request.schedule.vehicleId)}
+            </p>
+            <p>Current due date: {formatExtensionDate(pendingExtensionReview.request.schedule.targetDueDate)}</p>
+            <p>Requested due date: {formatExtensionDate(pendingExtensionReview.request.requestedDueDate)}</p>
+            {pendingExtensionReview.decision === "REJECT" && (
+              <p>Reason: {extensionReviewReasons[pendingExtensionReview.request.id]?.trim() || "Required"}</p>
+            )}
+            {extensionQueueError && <p role="alert" className="text-sm text-red-700">{extensionQueueError}</p>}
+          </div>
+        ) : ""}
+        confirmLabel={pendingExtensionReview?.decision === "APPROVE" ? "Approve extension" : "Reject request"}
+        onConfirm={() => {
+          if (pendingExtensionReview) {
+            void reviewExtension(pendingExtensionReview.request, pendingExtensionReview.decision);
+          }
+        }}
+        onCancel={() => {
+          if (!extensionReviewingId) setPendingExtensionReview(null);
+        }}
       />
     </div>
   );

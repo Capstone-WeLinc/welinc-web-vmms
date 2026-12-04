@@ -9,19 +9,26 @@ import {
   timeIntervalReferenceDate,
 } from "../../lib/utils/timeInterval";
 import {
+  CalendarDays,
   ClipboardCheck,
   Wrench,
   ShieldCheck,
   Clock3,
 } from "lucide-react";
-import { Button, Modal, SearchableSelect, ToastNotification } from "../../components/ui";
+import { Button, FormSelect, Modal, SearchableSelect, ToastNotification } from "../../components/ui";
 import {
   createMaintenanceSchedule,
   updateMaintenanceSchedule,
   getChecklistTemplates,
   getChecklistTemplateId,
 } from "../../lib/api/maintenanceService";
-import { getOutsourcedProviders, getUsers, type OutsourcedProviderRecord, type UserRecord } from "../../lib/api/vmmsApi";
+import {
+  getOutsourcedProviders,
+  getUsers,
+  previewMaintenanceSchedulePrediction,
+  type OutsourcedProviderRecord,
+  type UserRecord,
+} from "../../lib/api/vmmsApi";
 import {
   getGarages,
 } from "../../lib/api/locationService";
@@ -39,6 +46,7 @@ import {
   MaintenanceStatus,
   MaintenanceTriggerType,
   maintenanceTriggerTypeLabels,
+  type MaintenancePredictionPreview,
   type MaintenanceTask,
 } from "../../types/maintenance";
 
@@ -50,6 +58,11 @@ interface ChecklistItemTemplate {
 }
 
 const NON_NEGATIVE_NUMBER_PATTERN = /^\d+$/;
+const SCHEDULE_SECTION_CLASS = "space-y-4 border-b border-[var(--color-border)] pb-6";
+const SCHEDULE_SECTION_HEADER_CLASS = "mb-4 flex items-center gap-3";
+const SCHEDULE_SECTION_TITLE_CLASS = "text-sm font-bold text-[var(--color-text-primary)]";
+const SCHEDULE_FIELD_LABEL_CLASS = "mb-1.5 block text-sm font-medium text-[var(--color-text-secondary)]";
+const SCHEDULE_FIELD_CONTROL_CLASS = "w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2.5 text-sm text-[var(--color-text-primary)] focus:border-[var(--color-brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)]/20 disabled:cursor-not-allowed disabled:opacity-60";
 const ACCOUNT_TYPE_OPTIONS = [
   AccountType.IN_HOUSE,
   AccountType.OUTSOURCED,
@@ -103,9 +116,14 @@ export default function CreateScheduleModal({
   const [systemAffected, setSystemAffected] = useState("");
   const [odometerReading, setOdometerReading] = useState("");
   const [intervalKm, setIntervalKm] = useState("");
+  const [intervalFieldTouched, setIntervalFieldTouched] = useState(false);
   const [bufferDistanceKm, setBufferDistanceKm] = useState("");
   const [startingReferenceReadingKm, setStartingReferenceReadingKm] =
     useState("");
+  const [odometerEstimate, setOdometerEstimate] =
+    useState<MaintenancePredictionPreview | null>(null);
+  const [odometerEstimateLoading, setOdometerEstimateLoading] = useState(false);
+  const [odometerEstimateError, setOdometerEstimateError] = useState("");
   const [odometerMileageMode, setOdometerMileageMode] = useState<
     "DEFAULT" | "CUSTOM"
   >("CUSTOM");
@@ -167,6 +185,7 @@ export default function CreateScheduleModal({
   useEffect(() => {
     if (isOpen) {
       requestAnimationFrame(() => {
+        setIntervalFieldTouched(false);
         if (editingTask) {
           setOdometerMileageMode("CUSTOM");
           setOdometerMileageModeTouched(true);
@@ -377,6 +396,18 @@ export default function CreateScheduleModal({
     odometerMileageMode === "DEFAULT" && resolvedMaintenanceDefault
       ? String(resolvedMaintenanceDefault.bufferDistanceKm)
       : bufferDistanceKm;
+  const startingReferenceNumber = Number(startingReferenceReadingKm);
+  const intervalNumber = Number(effectiveIntervalKm);
+  const estimatedDueOdometer =
+    triggerType === MaintenanceTriggerType.ODOMETER &&
+    NON_NEGATIVE_NUMBER_PATTERN.test(startingReferenceReadingKm.trim()) &&
+    NON_NEGATIVE_NUMBER_PATTERN.test(effectiveIntervalKm.trim()) &&
+    Number.isSafeInteger(startingReferenceNumber) &&
+    Number.isSafeInteger(intervalNumber) &&
+    intervalNumber > 0 &&
+    Number.isSafeInteger(startingReferenceNumber + intervalNumber)
+      ? startingReferenceNumber + intervalNumber
+      : null;
   const odometerDefaultsError =
     triggerType === MaintenanceTriggerType.ODOMETER &&
     vehicleId &&
@@ -390,37 +421,40 @@ export default function CreateScheduleModal({
   const internalStartDate = editingTask?.startDate || philippineToday();
   const requiredFieldValues = [
     vehicleId,
-    targetDueDate,
     odometerReading,
     accountType,
+    ...(triggerType !== MaintenanceTriggerType.ODOMETER
+      ? [targetDueDate]
+      : []),
     ...(accountType === AccountType.OUTSOURCED ? [outsourcedProvider] : []),
     checklistTemplate,
     assignedMechanic,
-    ...(triggerType !== MaintenanceTriggerType.TIME
+    ...(triggerType === MaintenanceTriggerType.ODOMETER
       ? [
           effectiveIntervalKm,
           effectiveBufferDistanceKm,
           startingReferenceReadingKm,
         ]
       : []),
-    ...(triggerType !== MaintenanceTriggerType.ODOMETER
+    ...(triggerType === MaintenanceTriggerType.TIME
       ? [timeIntervalValue, timeIntervalUnit]
       : []),
   ];
-  const targetDueDateError = !targetDueDate
-    ? 'Due date is required.'
-    : targetDueDate < internalStartDate
-      ? 'Due date cannot be earlier than the schedule start date.'
-      : '';
+  const targetDueDateError = triggerType === MaintenanceTriggerType.ODOMETER
+    ? ''
+    : !targetDueDate
+      ? 'Due date is required for calendar-based schedules.'
+      : targetDueDate < internalStartDate
+        ? 'Due date cannot be earlier than the schedule start date.'
+        : '';
   const mileageError = odometerDefaultsError || scheduleMileageError({
     vehicleId, title: checklistTemplate, triggerType, odometerReading,
     intervalKm:
-      triggerType === MaintenanceTriggerType.TIME ? "" : effectiveIntervalKm,
+      triggerType === MaintenanceTriggerType.ODOMETER ? effectiveIntervalKm : "",
     bufferDistanceKm:
-      triggerType === MaintenanceTriggerType.TIME
-        ? ""
-        : effectiveBufferDistanceKm,
-    startingReferenceReadingKm: triggerType === MaintenanceTriggerType.TIME ? '' : startingReferenceReadingKm,
+      triggerType === MaintenanceTriggerType.ODOMETER ? effectiveBufferDistanceKm : "",
+    startingReferenceReadingKm:
+      triggerType === MaintenanceTriggerType.ODOMETER ? startingReferenceReadingKm : "",
   }, vehicles.find((vehicle) => vehicle.value === vehicleId)?.odometer, editingTask);
   const startingReferenceReadingError = mileageError ===
     'A non-negative starting reference reading is required for odometer scheduling.'
@@ -429,7 +463,47 @@ export default function CreateScheduleModal({
   const maintenanceIntervalError = mileageError === 'Maintenance interval must be greater than zero.'
     ? mileageError
     : '';
+  const showMaintenanceIntervalError =
+    intervalFieldTouched && Boolean(maintenanceIntervalError);
   const intervalError = triggerType === MaintenanceTriggerType.TIME ? timeIntervalError(timeIntervalValue, timeIntervalUnit) : '';
+
+  useEffect(() => {
+    if (
+      !isOpen ||
+      triggerType !== MaintenanceTriggerType.ODOMETER ||
+      !vehicleId ||
+      estimatedDueOdometer == null
+    ) {
+      setOdometerEstimate(null);
+      setOdometerEstimateLoading(false);
+      setOdometerEstimateError("");
+      return;
+    }
+
+    let cancelled = false;
+    setOdometerEstimateLoading(true);
+    setOdometerEstimateError("");
+    const timeout = window.setTimeout(() => {
+      void previewMaintenanceSchedulePrediction(vehicleId, estimatedDueOdometer)
+        .then((estimate) => {
+          if (!cancelled) setOdometerEstimate(estimate);
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setOdometerEstimate(null);
+            setOdometerEstimateError("Could not load the estimate. Try again shortly.");
+          }
+        })
+        .finally(() => {
+          if (!cancelled) setOdometerEstimateLoading(false);
+        });
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeout);
+    };
+  }, [isOpen, triggerType, vehicleId, estimatedDueOdometer]);
   const isFormComplete =
     !targetDueDateError &&
     !mileageError &&
@@ -439,7 +513,7 @@ export default function CreateScheduleModal({
     isSelectedTemplateUsable &&
     [
       odometerReading,
-      ...(triggerType !== MaintenanceTriggerType.TIME
+      ...(triggerType === MaintenanceTriggerType.ODOMETER
         ? [
             effectiveIntervalKm,
             effectiveBufferDistanceKm,
@@ -458,9 +532,11 @@ export default function CreateScheduleModal({
     if (mileageError) { setToast({ type: 'error', message: mileageError }); return; }
     if (intervalError) { setToast({ type: 'error', message: intervalError }); return; }
     const isTimeBased = triggerType === MaintenanceTriggerType.TIME;
+    const submittedTargetDueDate =
+      triggerType === MaintenanceTriggerType.ODOMETER ? '' : targetDueDate;
     const submittedStartReferenceDate = isTimeBased
       ? timeIntervalReferenceDate(
-          targetDueDate,
+          submittedTargetDueDate,
           timeIntervalValue,
           timeIntervalUnit,
         )
@@ -485,13 +561,12 @@ export default function CreateScheduleModal({
       const resolvedChiefMechanicName = selectedChiefMechanic?.name || (chiefMechanic ? chiefMechanic : undefined);
 
       const timeConfig = isTimeBased ? { timeIntervalValue: Number(timeIntervalValue), timeIntervalUnit } : {};
-      const submittedIntervalKm = isTimeBased ? "" : effectiveIntervalKm;
-      const submittedBufferDistanceKm = isTimeBased
-        ? ""
-        : effectiveBufferDistanceKm;
-      const submittedStartingReferenceReadingKm = isTimeBased
-        ? ""
-        : startingReferenceReadingKm;
+      const isOdometerBased = triggerType === MaintenanceTriggerType.ODOMETER;
+      const submittedIntervalKm = isOdometerBased ? effectiveIntervalKm : "";
+      const submittedBufferDistanceKm = isOdometerBased ? effectiveBufferDistanceKm : "";
+      const submittedStartingReferenceReadingKm = isOdometerBased
+        ? startingReferenceReadingKm
+        : "";
 
       if (editingTask) {
         const targetSchedule = editingTask;
@@ -500,7 +575,7 @@ export default function CreateScheduleModal({
           ...targetSchedule,
           vehicleId,
           startDate: internalStartDate,
-          targetDueDate,
+          targetDueDate: submittedTargetDueDate,
           title: checklistTemplate,
           checklistTemplateId,
           assignedDriver: assignedMechanic,
@@ -531,7 +606,7 @@ export default function CreateScheduleModal({
       } else {
         const task = await createMaintenanceSchedule({
           startDate: internalStartDate,
-          targetDueDate,
+          targetDueDate: submittedTargetDueDate,
           vehicleId,
           title: checklistTemplate,
           checklistTemplateId,
@@ -713,11 +788,20 @@ export default function CreateScheduleModal({
         closeDisabled={isSaving}
         closeOnOverlay={false}
         footer={(
-          <div className="flex items-center justify-end gap-3">
-            <Button type="button" variant="secondary" onClick={onClose} disabled={isSaving}>Cancel</Button>
-            <Button type="button" onClick={handleSaveSchedule} disabled={isSaving || !isFormComplete} loading={isSaving}>
-              {isSaving ? "Saving…" : submitLabel}
-            </Button>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p role="status" className="text-xs text-[var(--color-text-secondary)]">
+              {isSaving
+                ? "Saving schedule…"
+                : isFormComplete
+                  ? "All required information is ready."
+                  : "Complete the required fields to enable saving."}
+            </p>
+            <div className="flex items-center justify-end gap-3">
+              <Button type="button" variant="secondary" onClick={onClose} disabled={isSaving}>Cancel</Button>
+              <Button type="button" onClick={handleSaveSchedule} disabled={isSaving || !isFormComplete} loading={isSaving}>
+                {isSaving ? "Saving…" : submitLabel}
+              </Button>
+            </div>
           </div>
         )}
       >
@@ -725,45 +809,92 @@ export default function CreateScheduleModal({
         {toast && <ToastNotification type={toast.type} message={toast.message} />}
       </div>
         {/* Body */}
-        <div className="space-y-6 px-5 py-5 sm:px-6">
-          <section>
-            <label htmlFor="schedule-due-date" className="mb-1.5 block text-sm font-medium">Due Date (required)</label>
-            <input id="schedule-due-date" type="date" required value={targetDueDate}
-              min={internalStartDate}
-              onChange={(event) => setTargetDueDate(event.target.value)}
-              aria-invalid={Boolean(targetDueDateError)} aria-describedby="schedule-due-date-error"
-              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] p-3" />
-            {targetDueDateError && <p id="schedule-due-date-error" role="alert" className="mt-1 text-sm text-red-600">{targetDueDateError}</p>}
+        <div className="flex flex-col gap-6 px-5 py-5 sm:px-6">
+          <section className={`order-4 ${SCHEDULE_SECTION_CLASS}`}>
+            <div className={SCHEDULE_SECTION_HEADER_CLASS}>
+              <div className="rounded-2xl border border-amber-400/30 bg-amber-400/10 p-2 text-amber-700">
+                <CalendarDays className="h-4 w-4" />
+              </div>
+              <h3 className={SCHEDULE_SECTION_TITLE_CLASS}>Schedule Timing and Priority</h3>
+            </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {triggerType === MaintenanceTriggerType.ODOMETER && (
+                <div>
+                  <label htmlFor="schedule-estimated-due-date" className={SCHEDULE_FIELD_LABEL_CLASS}>
+                    Estimated due date
+                  </label>
+                  <input
+                    id="schedule-estimated-due-date"
+                    type="text"
+                    readOnly
+                    value={odometerEstimate?.estimatedDueDate
+                      ? new Date(`${odometerEstimate.estimatedDueDate}T00:00:00+08:00`).toLocaleDateString(
+                          "en-PH",
+                          { timeZone: "Asia/Manila", dateStyle: "medium" },
+                        )
+                      : ""}
+                    placeholder={odometerEstimateLoading ? "Calculating estimate…" : "Estimate unavailable"}
+                    aria-describedby="schedule-estimated-due-date-help"
+                    className={`${SCHEDULE_FIELD_CONTROL_CLASS} cursor-default`}
+                  />
+                  <p id="schedule-estimated-due-date-help" className="mt-1 text-xs text-[var(--color-text-secondary)]">
+                    {odometerEstimateLoading
+                      ? "Calculating from recent odometer readings…"
+                      : odometerEstimate
+                        ? `Estimated at ${odometerEstimate.dueOdometer.toLocaleString("en-PH")} km, based on ${odometerEstimate.historyCount} readings.`
+                        : odometerEstimateError
+                          ? odometerEstimateError
+                        : estimatedDueOdometer == null || !vehicleId
+                          ? "Select a vehicle and enter an interval to calculate an estimate."
+                          : vehicles.find((vehicle) => vehicle.value === vehicleId)?.odometer != null &&
+                              estimatedDueOdometer <= (vehicles.find((vehicle) => vehicle.value === vehicleId)?.odometer ?? 0)
+                            ? "The odometer threshold has already been reached."
+                            : "At least 3 increasing odometer readings across 30 days, including the current reading, are needed."}
+                  </p>
+                </div>
+              )}
+              {triggerType !== MaintenanceTriggerType.ODOMETER && (
+                <div>
+                  <label htmlFor="schedule-due-date" className={SCHEDULE_FIELD_LABEL_CLASS}>Due Date *</label>
+                  <input id="schedule-due-date" type="date" required value={targetDueDate}
+                    min={internalStartDate}
+                    onChange={(event) => setTargetDueDate(event.target.value)}
+                    aria-invalid={Boolean(targetDueDateError)} aria-describedby="schedule-due-date-error"
+                    className={SCHEDULE_FIELD_CONTROL_CLASS} />
+                  {targetDueDateError && <p id="schedule-due-date-error" role="alert" className="mt-1 text-sm text-red-600">{targetDueDateError}</p>}
+                </div>
+              )}
+              <div>
+                <label htmlFor="schedule-priority" className={SCHEDULE_FIELD_LABEL_CLASS}>Work-order priority</label>
+                <FormSelect
+                  id="schedule-priority"
+                  value={priority}
+                  options={Object.values(MaintenancePriority).map((value) => ({
+                    value,
+                    label: maintenancePriorityLabels[value],
+                  }))}
+                  onChange={(value) => setPriority(value as MaintenancePriority)}
+                  placeholder="Select priority"
+                />
+              </div>
+            </div>
           </section>
-          <section>
-            <label htmlFor="schedule-priority" className="mb-1.5 block text-sm font-medium">Work-order priority</label>
-            <select
-              id="schedule-priority"
-              value={priority}
-              onChange={(event) => setPriority(event.target.value as MaintenancePriority)}
-              className="w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] p-3"
-            >
-              {Object.values(MaintenancePriority).map((value) => (
-                <option key={value} value={value}>{maintenancePriorityLabels[value]}</option>
-              ))}
-            </select>
-          </section>
-          {mileageError && !startingReferenceReadingError && !maintenanceIntervalError && <p role="alert" className="text-sm text-red-600">{mileageError}</p>}
-          {intervalError && <p role="alert" className="text-sm text-red-600">{intervalError}</p>}
+          {mileageError && !startingReferenceReadingError && !maintenanceIntervalError && <p role="alert" className="order-5 text-sm text-red-600">{mileageError}</p>}
+          {intervalError && <p role="alert" className="order-5 text-sm text-red-600">{intervalError}</p>}
           {/* Vehicle Information */}
-          <section className="space-y-4 border-b border-[var(--color-border)] pb-6">
-            <div className="mb-4 flex items-center gap-3">
+          <section className={`order-2 ${SCHEDULE_SECTION_CLASS}`}>
+            <div className={SCHEDULE_SECTION_HEADER_CLASS}>
               <div className="rounded-2xl border border-[var(--color-status-info)]/30 bg-[var(--color-status-info)]/10 p-2 text-[#0369a1]">
                 <Wrench className="h-4 w-4" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-[var(--color-text-primary)]">Vehicle Information</h3>
+                <h3 className={SCHEDULE_SECTION_TITLE_CLASS}>Vehicle Information</h3>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
-                <label htmlFor="schedule-vehicle" className="mb-1.5 block text-sm font-medium text-[var(--color-text-secondary)]">
-                  VEHICLE
+                <label htmlFor="schedule-vehicle" className={SCHEDULE_FIELD_LABEL_CLASS}>
+                  Vehicle *
                 </label>
                 <SearchableSelect
                     id="schedule-vehicle"
@@ -782,6 +913,11 @@ export default function CreateScheduleModal({
                           ? String(selectedVehicle.odometer)
                           : "",
                       );
+                      setStartingReferenceReadingKm(
+                        selectedVehicle?.odometer !== undefined
+                          ? String(selectedVehicle.odometer)
+                          : "",
+                      );
                     }}
                     placeholder={
                       availableVehicles.length > 0
@@ -789,42 +925,42 @@ export default function CreateScheduleModal({
                         : "No vehicles available"
                     }
                     disabled={availableVehicles.length === 0}
-                    className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)] focus:border-[var(--color-brand-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-brand-primary)]/30 disabled:cursor-not-allowed disabled:opacity-60"
+                    className={SCHEDULE_FIELD_CONTROL_CLASS}
                   />
               </div>
               <div className="flex gap-4">
                 <div className="flex-1">
-                  <label className="mb-1.5 block text-sm font-medium text-[var(--color-text-secondary)]">
-                    ODOMETER READING (km)
+                  <label htmlFor="schedule-odometer-reading" className={SCHEDULE_FIELD_LABEL_CLASS}>
+                    Starting odometer (km) *
                   </label>
                   <input
+                    id="schedule-odometer-reading"
                     type="text"
                     inputMode="numeric"
                     placeholder="e.g., 12000"
                     value={odometerReading}
+                    aria-describedby="schedule-odometer-reading-help"
                     onChange={(e) =>
                       setOdometerReading(
                         e.target.value,
                       )
                     }
-                    className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] placeholder-[var(--color-text-secondary)] focus:border-[var(--color-brand-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-brand-primary)]/30"
+                    className={SCHEDULE_FIELD_CONTROL_CLASS}
                   />
+                  <p id="schedule-odometer-reading-help" className="mt-1 text-xs text-[var(--color-text-secondary)]">Prefilled from the selected vehicle’s current odometer. Verify the reading before scheduling.</p>
                 </div>
               </div>
 
-              <div className="col-start-2 row-start-1">
-                <label
-                  htmlFor="schedule-garage"
-                  className="mb-1.5 block text-sm font-medium text-[var(--color-text-secondary)]"
-                >
-                  GARAGE (ASSIGNED TO VEHICLE)
+              <div>
+                  <label htmlFor="schedule-garage" className={SCHEDULE_FIELD_LABEL_CLASS}>
+                  Garage (assigned to vehicle)
                 </label>
                 <input
                   id="schedule-garage"
                   readOnly
                   value={selectedGarageName}
                   aria-describedby="schedule-garage-help"
-                  className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]"
+                  className={SCHEDULE_FIELD_CONTROL_CLASS}
                 />
                 <p
                   id="schedule-garage-help"
@@ -835,41 +971,31 @@ export default function CreateScheduleModal({
               </div>
 
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-[var(--color-text-secondary)]">
-                  ACCOUNT TYPE
+                <label htmlFor="schedule-account-type" className={SCHEDULE_FIELD_LABEL_CLASS}>
+                  Account type *
                 </label>
-                <div className="relative">
-                  <select
-                    value={accountType}
-                    onChange={(e) => {
-                      setAccountType(e.target.value as AccountType);
-                      if (e.target.value !== AccountType.OUTSOURCED) {
-                        setOutsourcedProvider("");
-                      }
-                    }}
-                    className="select-control w-full appearance-none rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] focus:border-[var(--color-brand-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-brand-primary)]/30"
-                  >
-                    <option value="" disabled>
-                      Select account type
-                    </option>
-                    {ACCOUNT_TYPE_OPTIONS.map((option) => (
-                      <option key={option} value={option}>
-                        {accountTypeLabels[option]}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-[var(--color-text-secondary)]">
-                    <svg className="h-4 w-4 fill-current" viewBox="0 0 20 20">
-                      <path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" />
-                    </svg>
-                  </div>
-                </div>
+                <FormSelect
+                  id="schedule-account-type"
+                  value={accountType}
+                  options={ACCOUNT_TYPE_OPTIONS.map((option) => ({
+                    value: option,
+                    label: accountTypeLabels[option],
+                  }))}
+                  onChange={(value) => {
+                    setAccountType(value as AccountType);
+                    if (value !== AccountType.OUTSOURCED) {
+                      setOutsourcedProvider("");
+                    }
+                  }}
+                  placeholder="Select account type"
+                  required
+                />
               </div>
 
               {accountType === AccountType.OUTSOURCED ? (
                 <div>
                   <label htmlFor="schedule-provider" className="mb-1.5 block text-sm font-medium text-[var(--color-text-secondary)]">
-                    OUTSOURCED COMPANY / SERVICE PROVIDER
+                    Outsourced company / service provider *
                   </label>
                   <SearchableSelect
                     id="schedule-provider"
@@ -882,7 +1008,7 @@ export default function CreateScheduleModal({
                     value={outsourcedProvider}
                     onChange={setOutsourcedProvider}
                     placeholder="Search registered providers"
-                    className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)] focus:border-[var(--color-brand-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-brand-primary)]/30"
+                    className={SCHEDULE_FIELD_CONTROL_CLASS}
                   />
                   {outsourcedProviders.filter((provider) => provider.isActive).length === 0 && (
                     <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Operations must register an active provider before outsourced work can be scheduled.</p>
@@ -894,16 +1020,18 @@ export default function CreateScheduleModal({
           </section>
 
           {/* Schedule Trigger */}
-          <section className="space-y-4 border-b border-[var(--color-border)] pb-6">
-            <div className="mb-4 flex items-center gap-3">
+          <section className={`order-3 ${SCHEDULE_SECTION_CLASS}`}>
+            <div className={SCHEDULE_SECTION_HEADER_CLASS}>
               <div className="rounded-2xl border border-violet-400/30 bg-violet-400/10 p-2 text-violet-700">
                 <Clock3 className="h-4 w-4" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-[var(--color-text-primary)]">Schedule Trigger</h3>
+                <h3 className={SCHEDULE_SECTION_TITLE_CLASS}>Schedule Trigger</h3>
               </div>
             </div>
-            <div className="mb-5 flex flex-wrap gap-3">
+            <fieldset className="mb-5">
+              <legend className="sr-only">Schedule trigger</legend>
+              <div className="flex flex-wrap gap-3">
               {(
                 [
                   { value: MaintenanceTriggerType.ODOMETER, label: "Odometer-Based" },
@@ -917,7 +1045,7 @@ export default function CreateScheduleModal({
                     triggerType === option.value
                       ? "border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)]/10 text-[var(--color-brand-primary)]"
                       : "border-[var(--color-border)] bg-[var(--color-card-bg)] text-[var(--color-text-secondary)] hover:border-[var(--color-brand-primary)]/50 hover:bg-[var(--color-card-bg-hover)]"
-                  }`}
+                  } focus-within:ring-2 focus-within:ring-[var(--color-brand-primary)]/40 focus-within:ring-offset-2`}
                 >
                   <input
                     type="radio"
@@ -925,7 +1053,7 @@ export default function CreateScheduleModal({
                     value={option.value}
                     checked={triggerType === option.value}
                     onChange={() => setTriggerType(option.value)}
-                    className="sr-only"
+                    className="peer sr-only"
                   />
                   <span
                     className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition ${
@@ -942,6 +1070,7 @@ export default function CreateScheduleModal({
                 </label>
               ))}
             </div>
+            </fieldset>
 
             {triggerType === MaintenanceTriggerType.ODOMETER && (
               <fieldset className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4">
@@ -1041,17 +1170,13 @@ export default function CreateScheduleModal({
               </fieldset>
             )}
 
+            {triggerType === MaintenanceTriggerType.ODOMETER && (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3 md:items-start mb-4">
               <div
                 className="flex h-full flex-col"
-                onPointerDownCapture={() => {
-                  if (triggerType === MaintenanceTriggerType.TIME) {
-                    notifyDisabledField("Interval is disabled for time-based schedules because distance rules do not apply.");
-                  }
-                }}
               >
-                <label className="mb-1.5 min-h-[2.2rem] text-sm font-medium text-[var(--color-text-secondary)]">
-                  INTERVAL (km)
+                <label htmlFor="schedule-interval-km" className={SCHEDULE_FIELD_LABEL_CLASS}>
+                  Interval (km) *
                 </label>
                 <input
                   id="schedule-interval-km"
@@ -1059,25 +1184,16 @@ export default function CreateScheduleModal({
                   inputMode="numeric"
                   placeholder="e.g., 5000"
                   value={effectiveIntervalKm}
-                  aria-invalid={Boolean(maintenanceIntervalError)}
-                  aria-describedby={maintenanceIntervalError ? "schedule-interval-km-error" : undefined}
-                  onChange={(e) =>
+                  aria-invalid={showMaintenanceIntervalError}
+                  aria-describedby={showMaintenanceIntervalError ? "schedule-interval-km-error" : undefined}
+                  onChange={(e) => {
+                    setIntervalFieldTouched(true);
                     setIntervalKm(e.target.value)
-                  }
-                  disabled={
-                    triggerType === MaintenanceTriggerType.TIME ||
-                    (triggerType === MaintenanceTriggerType.ODOMETER &&
-                      odometerMileageMode === "DEFAULT")
-                  }
-                  className={`w-full rounded-md border px-3 py-2 text-sm placeholder-[var(--color-text-secondary)] focus:border-[var(--color-brand-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-brand-primary)]/30 ${
-                    triggerType === MaintenanceTriggerType.TIME ||
-                    (triggerType === MaintenanceTriggerType.ODOMETER &&
-                      odometerMileageMode === "DEFAULT")
-                      ? "border-[var(--color-border)] bg-[var(--color-input-bg)] text-[var(--color-text-secondary)] cursor-not-allowed opacity-80"
-                      : "border-[var(--color-border)] bg-[var(--color-input-bg)] text-[var(--color-text-primary)]"
-                  }`}
+                  }}
+                  disabled={odometerMileageMode === "DEFAULT"}
+                  className={`${SCHEDULE_FIELD_CONTROL_CLASS} ${odometerMileageMode === "DEFAULT" ? "text-[var(--color-text-secondary)]" : ""}`}
                 />
-                {maintenanceIntervalError && (
+                {showMaintenanceIntervalError && (
                   <p id="schedule-interval-km-error" role="alert" className="mt-1 text-sm text-red-600">
                     {maintenanceIntervalError}
                   </p>
@@ -1085,16 +1201,12 @@ export default function CreateScheduleModal({
               </div>
               <div
                 className="flex h-full flex-col"
-                onPointerDownCapture={() => {
-                  if (triggerType === MaintenanceTriggerType.TIME) {
-                    notifyDisabledField("Buffer distance is disabled for time-based schedules because odometer activation is not used.");
-                  }
-                }}
               >
-                <label className="mb-1.5 min-h-[2.2rem] text-sm font-medium text-[var(--color-text-secondary)]">
-                  BUFFER DISTANCE(km)
+                <label htmlFor="schedule-buffer-km" className={SCHEDULE_FIELD_LABEL_CLASS}>
+                  Buffer distance (km) *
                 </label>
                 <input
+                  id="schedule-buffer-km"
                   type="text"
                   inputMode="numeric"
                   placeholder="e.g., 500"
@@ -1104,30 +1216,15 @@ export default function CreateScheduleModal({
                       e.target.value,
                     )
                   }
-                  disabled={
-                    triggerType === MaintenanceTriggerType.TIME ||
-                    (triggerType === MaintenanceTriggerType.ODOMETER &&
-                      odometerMileageMode === "DEFAULT")
-                  }
-                  className={`w-full rounded-md border px-3 py-2 text-sm placeholder-[var(--color-text-secondary)] focus:border-[var(--color-brand-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-brand-primary)]/30 ${
-                    triggerType === MaintenanceTriggerType.TIME ||
-                    (triggerType === MaintenanceTriggerType.ODOMETER &&
-                      odometerMileageMode === "DEFAULT")
-                      ? "border-[var(--color-border)] bg-[var(--color-input-bg)] text-[var(--color-text-secondary)] cursor-not-allowed opacity-80"
-                      : "border-[var(--color-border)] bg-[var(--color-input-bg)] text-[var(--color-text-primary)]"
-                  }`}
+                  disabled={odometerMileageMode === "DEFAULT"}
+                  className={`${SCHEDULE_FIELD_CONTROL_CLASS} ${odometerMileageMode === "DEFAULT" ? "text-[var(--color-text-secondary)]" : ""}`}
                 />
               </div>
               <div
                 className="flex h-full flex-col"
-                onPointerDownCapture={() => {
-                  if (triggerType === MaintenanceTriggerType.TIME) {
-                    notifyDisabledField("Starting reference reading is disabled for time-based schedules because mileage is not used.");
-                  }
-                }}
               >
-                <label className="mb-1.5 min-h-[2.2rem] text-sm font-medium leading-tight text-[var(--color-text-secondary)]">
-                  STARTING REFERENCE READING(km)
+                <label htmlFor="schedule-starting-reference-reading" className={SCHEDULE_FIELD_LABEL_CLASS}>
+                  Starting reference reading (km) *
                 </label>
                 <input
                   id="schedule-starting-reference-reading"
@@ -1142,12 +1239,7 @@ export default function CreateScheduleModal({
                       e.target.value,
                     )
                   }
-                  disabled={triggerType === MaintenanceTriggerType.TIME}
-                  className={`w-full rounded-md border px-3 py-2 text-sm placeholder-[var(--color-text-secondary)] focus:border-[var(--color-brand-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-brand-primary)]/30 ${
-                    triggerType === MaintenanceTriggerType.TIME
-                      ? "border-[var(--color-border)] bg-[var(--color-input-bg)] text-[var(--color-text-secondary)] cursor-not-allowed opacity-80"
-                      : "border-[var(--color-border)] bg-[var(--color-input-bg)] text-[var(--color-text-primary)]"
-                  }`}
+                  className={SCHEDULE_FIELD_CONTROL_CLASS}
                 />
                 {startingReferenceReadingError && (
                   <p id="schedule-starting-reference-reading-error" role="alert" className="mt-1 text-sm text-red-600">
@@ -1157,143 +1249,92 @@ export default function CreateScheduleModal({
               </div>
             </div>
 
+            )}
+            {triggerType === MaintenanceTriggerType.TIME && (
             <div className="grid grid-cols-2 gap-4">
-              <div
-                onPointerDownCapture={() => {
-                  if (triggerType === MaintenanceTriggerType.ODOMETER) {
-                    notifyDisabledField("Interval type is disabled for odometer-based schedules because mileage rules determine activation.");
-                  }
-                }}
-              >
+              <div>
                 <label className="mb-1.5 block text-sm font-medium text-[var(--color-text-secondary)]">
-                  TIME INTERVAL
+                  Repeat every *
                 </label>
-                <div
-                  className="relative"
-                  onPointerDownCapture={() => {
-                    if (isTemplatesLoading) {
-                      notifyDisabledField("Checklist templates are disabled while checklist templates are loading.");
-                    }
-                  }}
-                >
+                <div className="relative">
                   <input aria-label="Time interval value" type="text" inputMode="numeric"
                     value={timeIntervalValue} onChange={(event) => setTimeIntervalValue(event.target.value)}
-                    disabled={triggerType !== MaintenanceTriggerType.TIME} className="mb-2 w-full rounded border border-[var(--color-border)] bg-[var(--color-input-bg)] p-2" />
-                  <select
-                    disabled={triggerType === MaintenanceTriggerType.ODOMETER}
-                    aria-label="Time interval unit"
+                    className="mb-2 w-full rounded border border-[var(--color-border)] bg-[var(--color-input-bg)] p-2" />
+                  <FormSelect
+                    id="schedule-time-interval-unit"
                     value={timeIntervalUnit}
-                    onChange={(e) =>
-                      setTimeIntervalUnit(
-                        e.target.value as 'DAYS' | 'MONTHS',
-                      )
-                    }
-                    className={`select-control w-full appearance-none rounded-md border px-3 py-2 text-sm text-[var(--color-text-primary)] focus:border-[var(--color-brand-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-brand-primary)]/30 ${
-                      triggerType === MaintenanceTriggerType.ODOMETER
-                        ? "border-[var(--color-border)] bg-[var(--color-card-bg)] text-[var(--color-text-secondary)] cursor-not-allowed opacity-80"
-                        : "border-[var(--color-border)] bg-[var(--color-input-bg)]"
-                    }`}
-                  >
-                    <option value="DAYS">Days</option>
-                    <option value="MONTHS">Months</option>
-                  </select>
-                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-[var(--color-text-secondary)]">
-                    <svg className="h-4 w-4 fill-current" viewBox="0 0 20 20">
-                      <path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" />
-                    </svg>
-                  </div>
+                    options={[
+                      { value: "DAYS", label: "Days" },
+                      { value: "MONTHS", label: "Months" },
+                    ]}
+                    onChange={(value) => setTimeIntervalUnit(value as "DAYS" | "MONTHS")}
+                    placeholder="Select unit"
+                  ariaLabel="Time interval unit"
+                  />
                 </div>
               </div>
-              {triggerType === MaintenanceTriggerType.TIME && (
-                <p className="self-center text-sm text-[var(--color-text-secondary)]">
-                  The reference date is calculated from Due Date and this interval.
-                </p>
-              )}
+              <p className="self-center text-sm text-[var(--color-text-secondary)]">
+                The reference date is calculated from the due date and this interval.
+              </p>
             </div>
+            )}
+            {triggerType === MaintenanceTriggerType.MANUAL && (
+              <p className="text-sm text-[var(--color-text-secondary)]">Manual schedules use the calendar due date and do not repeat automatically.</p>
+            )}
           </section>
 
           {/* Maintenance Details */}
-          <section className="space-y-4 border-b border-[var(--color-border)] pb-6">
-            <div className="mb-4 flex items-center gap-3">
+          <section className={`order-1 ${SCHEDULE_SECTION_CLASS}`}>
+            <div className={SCHEDULE_SECTION_HEADER_CLASS}>
               <div className="rounded-2xl border border-emerald-400/30 bg-emerald-400/10 p-2 text-emerald-700">
                 <ShieldCheck className="h-4 w-4" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-[var(--color-text-primary)]">Maintenance Details</h3>
+                <h3
+                  data-autofocus
+                  tabIndex={-1}
+                  className={SCHEDULE_SECTION_TITLE_CLASS}
+                >
+                  Maintenance Details
+                </h3>
               </div>
             </div>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div>
-                <label className="mb-1.5 block text-sm font-medium text-[var(--color-text-secondary)]">
-                  CHECKLIST TEMPLATE
+                <label htmlFor="schedule-checklist-template" className={SCHEDULE_FIELD_LABEL_CLASS}>
+                  Checklist template *
                 </label>
                 <div className="relative">
-                  <select
+                  <FormSelect
+                    id="schedule-checklist-template"
                     value={checklistTemplate}
                     disabled={isTemplatesLoading}
-                    onChange={(e) =>
-                      setChecklistTemplateName(e.target.value as ChecklistTemplateName)
-                    }
-                    className="select-control w-full appearance-none rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] focus:border-[var(--color-brand-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-brand-primary)]/30"
-                  >
-                    <option value="" disabled>
-                      {isTemplatesLoading
-                        ? "Loading templates..."
-                        : selectableTemplateNames.length === 0
-                          ? "No templates with checklist items available"
-                          : "Select a checklist template"}
-                    </option>
-                    {isTemplatesLoading ? (
-                      <option
-                        value=""
-                        disabled
-                        style={{ backgroundColor: "var(--color-input-bg)", color: "var(--color-text-primary)" }}
-                      >
-                        Loading templates...
-                      </option>
-                    ) : (
-                      <>
-                        {checklistTemplate && !templateExists ? (
-                          <option value={checklistTemplate}>
-                            {checklistTemplate}
-                          </option>
-                        ) : null}
-                        {(Object.keys(templates) as ChecklistTemplateName[]).map(
-                          (type) => {
-                            const hasChecklistItems =
-                              selectableTemplateNames.includes(type);
-
-                            return (
-                              <option
-                                key={type}
-                                value={type}
-                                disabled={!hasChecklistItems}
-                                style={{
-                                  backgroundColor: "var(--color-input-bg)",
-                                  color: "var(--color-text-primary)",
-                                }}
-                              >
-                                {type}
-                                {hasChecklistItems
-                                  ? ""
-                                  : " (No checklist items)"}
-                              </option>
-                            );
-                          },
-                        )}
-                      </>
-                    )}
-                  </select>
-                  <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-[var(--color-text-secondary)]">
-                    <svg className="h-4 w-4 fill-current" viewBox="0 0 20 20">
-                      <path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" />
-                    </svg>
-                  </div>
+                    options={[
+                      ...(checklistTemplate && !templateExists
+                        ? [{ value: checklistTemplate, label: checklistTemplate }]
+                        : []),
+                      ...(Object.keys(templates) as ChecklistTemplateName[]).map((type) => {
+                        const hasChecklistItems = selectableTemplateNames.includes(type);
+                        return {
+                          value: type,
+                          label: `${type}${hasChecklistItems ? "" : " (No checklist items)"}`,
+                          disabled: !hasChecklistItems,
+                        };
+                      }),
+                    ]}
+                    onChange={setChecklistTemplateName}
+                    placeholder={isTemplatesLoading
+                      ? "Loading templates…"
+                      : selectableTemplateNames.length === 0
+                        ? "No templates with checklist items available"
+                        : "Select a checklist template"}
+                    required
+                  />
                 </div>
               </div>
               <div>
-              <label htmlFor="schedule-assigned-mechanic" className="mb-1.5 block text-sm font-medium text-[var(--color-text-secondary)]">
-                ASSIGNED MECHANIC
+              <label htmlFor="schedule-assigned-mechanic" className={SCHEDULE_FIELD_LABEL_CLASS}>
+                Assigned mechanic *
               </label>
               <div
                 className="relative"
@@ -1318,14 +1359,14 @@ export default function CreateScheduleModal({
                   disabled={mechanics.length === 0 && !assignedMechanic}
                   onChange={setAssignedMechanic}
                   placeholder={mechanics.length > 0 ? "Search mechanics" : "No mechanics available"}
-                  className="select-control w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)] focus:border-[var(--color-brand-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-brand-primary)]/30 disabled:cursor-not-allowed disabled:opacity-60"
+                  className={SCHEDULE_FIELD_CONTROL_CLASS}
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="schedule-chief-mechanic" className="mb-1.5 block text-sm font-medium text-[var(--color-text-secondary)]">
-                CHIEF MECHANIC
+              <label htmlFor="schedule-chief-mechanic" className={SCHEDULE_FIELD_LABEL_CLASS}>
+                Chief mechanic
               </label>
               <div
                 className="relative"
@@ -1370,7 +1411,7 @@ export default function CreateScheduleModal({
                         ? "Search chief mechanics"
                         : "No chief mechanics available"
                   }
-                  className="select-control w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)] focus:border-[var(--color-brand-primary)] focus:outline-none focus:ring-1 focus:ring-[var(--color-brand-primary)]/30 disabled:cursor-not-allowed disabled:opacity-60"
+                  className={SCHEDULE_FIELD_CONTROL_CLASS}
                 />
               </div>
             </div>
@@ -1378,13 +1419,13 @@ export default function CreateScheduleModal({
           </section>
 
           {/* Work Order Checklist Preview */}
-          <section className="space-y-4">
-            <div className="mb-4 flex items-center gap-3">
+          <section className={`order-6 ${SCHEDULE_SECTION_CLASS}`}>
+            <div className={SCHEDULE_SECTION_HEADER_CLASS}>
               <div className="rounded-2xl border border-[var(--color-status-info)]/30 bg-[var(--color-status-info)]/10 p-2 text-[#0369a1]">
                 <ClipboardCheck className="h-4 w-4" />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-[var(--color-text-primary)]">Work Order Checklist Preview</h3>
+                <h3 className={SCHEDULE_SECTION_TITLE_CLASS}>Work Order Checklist Preview</h3>
               </div>
             </div>
             <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] p-4">

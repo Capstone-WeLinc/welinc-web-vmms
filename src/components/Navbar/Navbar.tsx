@@ -75,6 +75,25 @@ function formatNotificationDate(value: string): string {
   });
 }
 
+function mergeNotifications(...groups: NotificationRecord[][]): NotificationRecord[] {
+  const byKey = new Map<string, NotificationRecord>();
+  for (const notification of groups.flat()) {
+    byKey.set(`${notification.source}:${notification.id}`, notification);
+  }
+  return [...byKey.values()].sort((left, right) =>
+    Date.parse(right.createdAt) - Date.parse(left.createdAt)
+    || right.id.localeCompare(left.id)
+    || left.source.localeCompare(right.source),
+  );
+}
+
+function matchesNotificationFilters(notification: NotificationRecord, category: string, readState: string) {
+  if (category !== "ALL" && notification.category !== category) return false;
+  if (readState === "UNREAD" && notification.isRead) return false;
+  if (readState === "READ" && !notification.isRead) return false;
+  return true;
+}
+
 const routeMeta: Record<string, { group: string; label: string }> = {
   "/dashboard": { group: "Overview", label: "Dashboard" },
   "/ai-analytics": { group: "Overview", label: "Analytics" },
@@ -139,14 +158,25 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [readFilter, setReadFilter] = useState("ALL");
   const requestUserId = useRef(userId);
+  const queryKey = JSON.stringify([userId, categoryFilter, readFilter]);
+  const notificationQueryRef = useRef(queryKey);
+  const notificationRevisionRef = useRef(0);
+  const loadMoreInFlightRef = useRef(false);
 
-  const loadNotifications = useCallback(async (cursor?: string, append = false) => {
+  const loadNotifications = useCallback(async (cursor?: string, append = false, preserveLoadedPages = false) => {
     if (!userId) {
       setNotifications([]);
       setCounts({ total: 0, unread: 0 });
       setNextCursor(null);
       return;
     }
+    if (append && loadMoreInFlightRef.current) return;
+    if (append) loadMoreInFlightRef.current = true;
+    const requestQuery = JSON.stringify([userId, categoryFilter, readFilter]);
+    const requestRevision = notificationRevisionRef.current;
+    const isCurrentRequest = () => requestUserId.current === userId
+      && notificationQueryRef.current === requestQuery
+      && notificationRevisionRef.current === requestRevision;
 
     try {
       if (append) setIsLoadingMore(true);
@@ -156,16 +186,28 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
       if (categoryFilter !== "ALL") params.set("category", categoryFilter);
       if (cursor) params.set("cursor", cursor);
       const response = await fetchJSON<NotificationInboxResponse>(`/notifications/inbox?${params.toString()}`);
-      if (requestUserId.current !== userId) return;
-      setNotifications((current) => append ? [...current, ...response.items] : response.items);
+      if (!response || !Array.isArray(response.items) || !response.counts
+        || !Number.isFinite(response.counts.total) || !Number.isFinite(response.counts.unread)) {
+        throw new Error("The notification service returned an invalid inbox response.");
+      }
+      if (!isCurrentRequest()) return;
+      setNotifications((current) => {
+        if (append || preserveLoadedPages) {
+          const retained = current.filter((item) => matchesNotificationFilters(item, categoryFilter, readFilter));
+          return mergeNotifications(retained, response.items);
+        }
+        return response.items;
+      });
       setCounts(response.counts);
-      setNextCursor(response.nextCursor);
+      if (!preserveLoadedPages) setNextCursor(response.nextCursor);
+      else setNextCursor((current) => current ?? response.nextCursor);
     } catch (error) {
-      if (requestUserId.current === userId) {
+      if (isCurrentRequest()) {
         setNotificationError(error instanceof Error ? error.message : "Unable to load notifications.");
       }
     } finally {
-      if (requestUserId.current === userId) {
+      if (append) loadMoreInFlightRef.current = false;
+      if (isCurrentRequest()) {
         setIsLoadingNotifications(false);
         setIsLoadingMore(false);
       }
@@ -175,26 +217,33 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
   useEffect(() => {
     const userChanged = requestUserId.current !== userId;
     requestUserId.current = userId;
+    notificationQueryRef.current = queryKey;
     if (userChanged) {
       setNotificationUserId(userId);
-    }
-    if (!userId) return;
-    if (userChanged) {
       setNotifications([]);
       setCounts({ total: 0, unread: 0 });
       setNextCursor(null);
+      setNotificationError(null);
     }
+    if (!userId) return;
     const initialLoad = window.setTimeout(() => void loadNotifications(), 0);
-    const interval = window.setInterval(() => {
-      void loadNotifications();
-    }, 30_000);
+    const refreshInbox = () => void loadNotifications(undefined, false, true);
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") refreshInbox();
+    };
+    const interval = window.setInterval(refreshInbox, 15_000);
+    window.addEventListener("focus", refreshInbox);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
     return () => {
       window.clearTimeout(initialLoad);
       window.clearInterval(interval);
+      window.removeEventListener("focus", refreshInbox);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
     };
-  }, [userId, loadNotifications]);
+  }, [userId, loadNotifications, queryKey]);
 
   const markNotificationAsRead = async (notification: NotificationRecord) => {
+    notificationRevisionRef.current += 1;
     try {
       const result = await fetchJSON<{ updated: number }>(
         `/notifications/inbox/${notification.source}/${notification.id}/read`,
@@ -204,19 +253,15 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
       );
       if (requestUserId.current !== userId) return;
       setNotificationError(null);
-      setNotifications((current) =>
-        current.map((item) =>
-          item.id === notification.id && item.source === notification.source
-            ? { ...item, isRead: true }
-            : item,
-        ),
-      );
+      setNotifications((current) => current.flatMap((item) => {
+        if (item.id !== notification.id || item.source !== notification.source) return [item];
+        if (readFilter === "UNREAD") return [];
+        return [{ ...item, isRead: true }];
+      }));
       if (!notification.isRead && result.updated > 0) {
-        setCounts((current) => ({
-          ...current,
-          unread: Math.max(0, current.unread - 1),
-        }));
+        setCounts((current) => ({ ...current, unread: Math.max(0, current.unread - 1) }));
       }
+      void loadNotifications(undefined, false, true);
     } catch (error) {
       if (requestUserId.current === userId) {
         setNotificationError(error instanceof Error ? error.message : "Unable to mark the notification as read.");
@@ -227,13 +272,17 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
   const markAllNotificationsAsRead = async () => {
     if (!userId || isMarkingAllRead || visibleCounts.unread === 0) return;
 
+    notificationRevisionRef.current += 1;
     setIsMarkingAllRead(true);
     try {
       await fetchJSON<{ updated: number }>("/notifications/inbox/read-all", { method: "PATCH" });
       if (requestUserId.current !== userId) return;
-      setNotifications((current) => current.map((notification) => ({ ...notification, isRead: true })));
+      setNotifications((current) => readFilter === "UNREAD"
+        ? []
+        : current.map((notification) => ({ ...notification, isRead: true })));
       setCounts((current) => ({ ...current, unread: 0 }));
       setNotificationError(null);
+      void loadNotifications(undefined, false, true);
     } catch (error) {
       if (requestUserId.current === userId) {
         setNotificationError(error instanceof Error ? error.message : "Unable to mark notifications as read.");
@@ -323,9 +372,19 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
     if (target.type === "MAINTENANCE_SCHEDULE") {
       const params = new URLSearchParams();
       if (searchTerm) params.set("search", searchTerm);
-      setActionToast(searchTerm ? `Searching schedules for ${searchTerm}.` : "Opening Maintenance Scheduling.");
       setIsNotificationsOpen(false);
-      navigate(`/maintenance-scheduling${params.size ? `?${params.toString()}` : ""}`);
+      if (/^schedule extension requested$/i.test(notification.title)) {
+        params.set("queue", "extensions");
+        setActionToast("Opening pending schedule extension requests.");
+        navigate(`/maintenance-scheduling?${params.toString()}`);
+      } else if (/^schedule extension (approved|rejected)$/i.test(notification.title)) {
+        if (target.id) params.set("schedule", target.id);
+        setActionToast("Opening the work order and extension history.");
+        navigate(`/work-orders${params.size ? `?${params.toString()}` : ""}`);
+      } else {
+        setActionToast(searchTerm ? `Searching schedules for ${searchTerm}.` : "Opening Maintenance Scheduling.");
+        navigate(`/maintenance-scheduling${params.size ? `?${params.toString()}` : ""}`);
+      }
     } else if (target.type === "FUEL_MANAGEMENT") {
       const params = new URLSearchParams();
       params.set("period", "all");
@@ -559,7 +618,11 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
                   aria-label="Filter by category"
                   id="notification-category-filter"
                   value={categoryFilter}
-                  onChange={(event) => setCategoryFilter(event.target.value)}
+                  onChange={(event) => {
+                    const nextCategory = event.target.value;
+                    notificationQueryRef.current = JSON.stringify([userId, nextCategory, readFilter]);
+                    setCategoryFilter(nextCategory);
+                  }}
                   className="min-h-10 w-full rounded-lg border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-3 text-sm font-normal text-[var(--color-text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
                 >
                   <option value="ALL">All categories</option>
@@ -578,7 +641,11 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
                   aria-label="Filter by read state"
                   id="notification-read-filter"
                   value={readFilter}
-                  onChange={(event) => setReadFilter(event.target.value)}
+                  onChange={(event) => {
+                    const nextReadState = event.target.value;
+                    notificationQueryRef.current = JSON.stringify([userId, categoryFilter, nextReadState]);
+                    setReadFilter(nextReadState);
+                  }}
                   className="min-h-10 w-full rounded-lg border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-3 text-sm font-normal text-[var(--color-text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
                 >
                   <option value="ALL">All states</option>
@@ -620,6 +687,7 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
                 <button
                   type="button"
                   onClick={() => {
+                    notificationQueryRef.current = JSON.stringify([userId, "ALL", "ALL"]);
                     setCategoryFilter("ALL");
                     setReadFilter("ALL");
                   }}
@@ -642,7 +710,7 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
                       type="button"
                       onClick={() => openNotification(notification)}
                       disabled={notification.isRead && !actionable}
-                      aria-label={`${notification.title}. ${notification.message}. ${notification.isRead ? "Read." : "Unread."}${actionable ? " Open related item." : notification.isRead ? "" : " Mark as read."}`}
+                      aria-label={`${critical ? "Critical alert. " : ""}${notification.title}. ${notification.message}. ${notification.isRead ? "Read." : "Unread."}${actionable ? " Open related item." : notification.isRead ? "" : " Mark as read."}`}
                       className={`group flex w-full items-start gap-3 px-4 py-4 text-left transition-colors hover:bg-[var(--color-card-bg-hover)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-default disabled:opacity-100 ${
                         notification.isRead ? "" : "bg-[#fffaf0] hover:bg-[#fff6df]"
                       }`}

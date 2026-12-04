@@ -1,4 +1,8 @@
-import { MaintenanceStatus } from "../../types/maintenance";
+import {
+  MaintenanceStatus,
+  maintenanceStatusLabels,
+  type MaintenanceStatus as MaintenanceStatusValue,
+} from "../../types/maintenance";
 
 export const maintenanceStatusColors: Record<MaintenanceStatus, string> = {
   [MaintenanceStatus.PENDING]: "#047857",
@@ -22,3 +26,25 @@ const maintenanceStatusClasses: Record<MaintenanceStatus, string> = {
 
 export const getMaintenanceStatusClasses = (status: MaintenanceStatus) =>
   maintenanceStatusClasses[status];
+
+export function getWorkOrderStatusLabel(
+  status: MaintenanceStatusValue,
+  progress: unknown,
+): string {
+  const details =
+    progress && typeof progress === "object" && !Array.isArray(progress)
+      ? (progress as Record<string, unknown>)
+      : {};
+  const progressStatuses = [details.workflowStatus, details.approvalStatus]
+    .filter((value): value is string => typeof value === "string")
+    .map((value) => value.trim().toUpperCase().replace(/[\s-]+/g, "_"));
+
+  if (status === MaintenanceStatus.DONE) return "Done";
+  if (
+    status === MaintenanceStatus.IN_PROGRESS &&
+    progressStatuses.includes("FOR_REPAIR")
+  ) {
+    return "For Repair";
+  }
+  return maintenanceStatusLabels[status] ?? status;
+}

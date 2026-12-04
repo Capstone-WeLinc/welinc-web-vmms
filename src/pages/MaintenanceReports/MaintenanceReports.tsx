@@ -580,10 +580,10 @@ export default function MaintenanceReports() {
       {!loading && !dashboardError && !invalidCustomPeriod && (
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <KpiCard size="comfortable" label="Due in 7 days" value={report.upcomingThisWeek.length} icon={<CalendarClock size={20} />} color="#2563eb" hint="Selected report period" />
-            <KpiCard size="comfortable" label="Completed services" value={report.completedRecordCount} icon={<CheckCircle2 size={20} />} color="#059669" hint="Selected report period" />
-            <KpiCard size="comfortable" label="Work orders in progress" value={report.inProgressCount} icon={<TimerReset size={20} />} color="#dc2626" hint="Current fleet status" />
-            <KpiCard size="comfortable" label="Fleet availability" value={report.maintenanceAvailability === null ? "Unavailable" : `${report.maintenanceAvailability}%`} icon={<Truck size={20} />} color="#2563eb" hint="Current fleet status" />
+            <KpiCard size="compact" label="Due in 7 days" value={report.upcomingThisWeek.length} icon={<CalendarClock size={20} />} color="#2563eb" hint="Selected report period" />
+            <KpiCard size="compact" label="Completed services" value={report.completedRecordCount} icon={<CheckCircle2 size={20} />} color="#059669" hint="Selected report period" />
+            <KpiCard size="compact" label="Work orders in progress" value={report.inProgressCount} icon={<TimerReset size={20} />} color="#dc2626" hint="Current fleet status" />
+            <KpiCard size="compact" label="Fleet availability" value={report.maintenanceAvailability === null ? "Unavailable" : `${report.maintenanceAvailability}%`} icon={<Truck size={20} />} color="#2563eb" hint="Current fleet status" />
           </div>
         </>
       )}

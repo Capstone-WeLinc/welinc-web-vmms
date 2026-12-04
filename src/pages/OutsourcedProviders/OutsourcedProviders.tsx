@@ -38,6 +38,8 @@ export default function OutsourcedProviders() {
   const [showModal, setShowModal] = useState(false);
   const [deleteTarget, setDeleteTarget] =
     useState<OutsourcedProviderRecord | null>(null);
+  const [statusChangeTarget, setStatusChangeTarget] =
+    useState<OutsourcedProviderRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [busyProviderId, setBusyProviderId] = useState<string | null>(null);
@@ -128,6 +130,7 @@ export default function OutsourcedProviders() {
         isActive: !provider.isActive,
       });
       await refresh();
+      if (provider.isActive) setStatusChangeTarget(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to update provider.");
     } finally {
@@ -247,7 +250,8 @@ export default function OutsourcedProviders() {
                 icon: provider.isActive ? X : Check,
                 onClick: () => {
                   setOpenMenuId(null);
-                  void toggle(provider);
+                  if (provider.isActive) setStatusChangeTarget(provider);
+                  else void toggle(provider);
                 },
               },
             ]}
@@ -294,16 +298,13 @@ export default function OutsourcedProviders() {
             className="max-w-sm"
           />
         </div>
-        {loading ? (
-          <div className="flex items-center justify-center py-16 text-sm text-[#64748b]">Loading providers…</div>
-        ) : (
-          <DataTable<OutsourcedProviderRecord>
+        <DataTable<OutsourcedProviderRecord>
             columns={columns}
             data={pageProviders}
             getRowKey={(provider) => provider.id}
+            loading={loading}
             emptyMessage={providers.length ? "No providers match your search." : "No providers registered."}
           />
-        )}
         {!loading && filteredProviders.length > pageSize && <div className="border-t border-[#dde4ef] px-5">
           <Pagination page={currentPage} totalPages={totalPages} totalItems={filteredProviders.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
         </div>}
@@ -376,6 +377,22 @@ export default function OutsourcedProviders() {
         onConfirm={() => void removeProvider()}
         onCancel={() => {
           if (busyProviderId === null) setDeleteTarget(null);
+        }}
+      />
+      <ConfirmationModal
+        isOpen={statusChangeTarget !== null}
+        title="Deactivate outsourced provider?"
+        variant="danger"
+        message={statusChangeTarget ? (
+          <p>Deactivate {statusChangeTarget.name}? It will no longer be available for new outsourced maintenance schedules. Existing schedule and service history will remain.</p>
+        ) : ""}
+        confirmLabel={busyProviderId === statusChangeTarget?.id ? "Deactivating…" : "Deactivate provider"}
+        busy={busyProviderId === statusChangeTarget?.id}
+        onConfirm={() => {
+          if (statusChangeTarget) void toggle(statusChangeTarget);
+        }}
+        onCancel={() => {
+          if (busyProviderId === null) setStatusChangeTarget(null);
         }}
       />
     </div>

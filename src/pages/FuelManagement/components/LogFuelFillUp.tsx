@@ -9,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import Modal from '../../../components/ui/Modal';
+import { ConfirmationModal } from '../../../components/ui';
 import SearchableSelect from '../../../components/ui/SearchableSelect';
 import {
   scanFuelReceipt,
@@ -22,6 +23,7 @@ import {
 interface Props {
   onClose?: () => void;
   onAdd?: (input: FuelFillUpInput, receipt?: File) => Promise<void> | void;
+  onCreateStation: (name: string) => Promise<FuelStation>;
   vehicles: FuelVehicle[];
   stations: FuelStation[];
 }
@@ -47,6 +49,10 @@ function localDateValue(date: Date) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
+function normalizeStationName(name: string) {
+  return name.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+}
+
 function reviewHint(field: FuelReceiptSuggestion<unknown> | undefined) {
   if (!field) return null;
   if (field.value === null) return 'Not detected. Enter this field manually.';
@@ -68,7 +74,7 @@ function ReviewHint({ field }: { field: FuelReceiptSuggestion<unknown> }) {
   );
 }
 
-export default function LogFuelFillUp({ onClose, onAdd, vehicles, stations }: Props) {
+export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicles, stations }: Props) {
   const today = localDateValue(new Date());
   const fileInputRef = useRef<HTMLInputElement>(null);
   const scanControllerRef = useRef<AbortController | null>(null);
@@ -88,6 +94,7 @@ export default function LogFuelFillUp({ onClose, onAdd, vehicles, stations }: Pr
   const [error, setError] = useState('');
   const [scanError, setScanError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [receiptPreview, setReceiptPreview] = useState('');
@@ -101,6 +108,12 @@ export default function LogFuelFillUp({ onClose, onAdd, vehicles, stations }: Pr
     printedTotal !== undefined &&
     Math.abs(Math.round(total * 100) / 100 - printedTotal) >= 0.02;
   const selectedStation = stations.find((station) => station.id === form.stationId);
+  const stationNameInput = stationSearch.trim();
+  const matchingStation = stations.find((station) =>
+    normalizeStationName(station.name) === normalizeStationName(stationNameInput),
+  );
+  const displayedStation = matchingStation ?? selectedStation;
+  const stationWillBeCreated = Boolean(stationNameInput && !matchingStation);
   const set = <K extends keyof FuelEntryForm>(key: K, value: FuelEntryForm[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
     setError('');
@@ -224,10 +237,10 @@ export default function LogFuelFillUp({ onClose, onAdd, vehicles, stations }: Pr
     if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
-  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+  const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!form.stationId || !stations.some((station) => station.id === form.stationId)) {
-      setError('Select a registered fuel station.');
+    if (!matchingStation && !selectedStation && !stationNameInput) {
+      setError('Choose a registered station or enter a station name.');
       return;
     }
     if (form.isFullTank === null) {
@@ -235,15 +248,30 @@ export default function LogFuelFillUp({ onClose, onAdd, vehicles, stations }: Pr
       return;
     }
 
+    setError('');
+    setConfirmSaveOpen(true);
+  };
+
+  const confirmSave = async () => {
+    if (saving) return;
+    const isFullTank = form.isFullTank;
+    if (isFullTank === null) {
+      setError('Confirm whether this was a full or partial tank.');
+      setConfirmSaveOpen(false);
+      return;
+    }
     setSaving(true);
+    setConfirmSaveOpen(false);
     setError('');
     try {
+      const station = matchingStation ?? selectedStation ?? await onCreateStation(stationNameInput);
       await onAdd?.({
         ...form,
+        stationId: station.id,
         liters: Number(form.liters),
         pricePerLiter: Number(form.pricePerLiter),
         odometer: Number(form.odometer),
-        isFullTank: form.isFullTank,
+        isFullTank,
       }, receiptFile ?? undefined);
       onClose?.();
     } catch (submitError) {
@@ -421,16 +449,19 @@ export default function LogFuelFillUp({ onClose, onAdd, vehicles, stations }: Pr
                     <SearchableSelect
                       id="fuel-station-search"
                       required
+                      maxLength={100}
                       allowCustomValue
                       options={stations.map((station) => ({ value: station.name, label: station.name }))}
                       className={`${fieldClass} ${(selectedStation?.name ?? stationSearch) ? '!pr-10' : ''}`}
                       value={selectedStation?.name ?? stationSearch}
                       onChange={(stationName) => {
-                        const station = stations.find((item) => item.name === stationName);
+                        const station = stations.find((item) =>
+                          normalizeStationName(item.name) === normalizeStationName(stationName),
+                        );
                         setStationSearch(stationName);
                         set('stationId', station?.id ?? '');
                       }}
-                      placeholder="Search registered stations"
+                      placeholder="Choose or type a station"
                     />
                     {(selectedStation?.name ?? stationSearch) ? (
                       <button
@@ -449,12 +480,15 @@ export default function LogFuelFillUp({ onClose, onAdd, vehicles, stations }: Pr
                   </div>
                   {scanResult && (
                     <span className="mt-1 block text-xs font-normal text-[var(--color-text-secondary)]">
-                      Receipt merchant: {scanResult.merchantName.value ?? 'not detected'}. Select a registered station from the suggestions.
+                      Receipt merchant: {scanResult.merchantName.value ?? 'not detected'}. Select a match or keep the typed name to add it as a station.
                     </span>
                   )}
+                  <span className="mt-1 block text-xs font-normal text-[var(--color-text-secondary)]">
+                    Select an existing station or type a new name. A new station is registered when you save this fill-up.
+                  </span>
                   {stations.length === 0 && (
-                    <span className="mt-1 block text-xs font-normal text-[var(--color-brand-danger)]">
-                      No active stations are available. Add a station before logging fuel.
+                    <span className="mt-1 block text-xs font-normal text-[var(--color-text-secondary)]">
+                      No registered stations are available yet. Enter a name to add the first one.
                     </span>
                   )}
                 </label>
@@ -603,7 +637,7 @@ export default function LogFuelFillUp({ onClose, onAdd, vehicles, stations }: Pr
               </button>
               <button
                 type="submit"
-                disabled={saving || scanning || vehicles.length === 0 || stations.length === 0}
+                disabled={saving || scanning || vehicles.length === 0}
                 className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--color-brand-primary)] px-5 text-sm font-semibold text-white hover:bg-[var(--color-brand-dark)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed"
               >
                 {saving && <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />}
@@ -613,6 +647,27 @@ export default function LogFuelFillUp({ onClose, onAdd, vehicles, stations }: Pr
           </footer>
         </form>
       </section>
+      <ConfirmationModal
+        isOpen={confirmSaveOpen}
+        title="Save fuel fill-up?"
+        message={(
+          <div className="space-y-2 text-left">
+            <p>This records a fuel expense in the vehicle’s fuel history.</p>
+            <p className="font-semibold">{vehicles.find((vehicle) => vehicle.id === form.vehicleId)?.plateNumber ?? 'Selected vehicle'}</p>
+            <p>{form.liters || '0'} L × ₱{Number(form.pricePerLiter || 0).toFixed(2)}/L = ₱{total.toFixed(2)}</p>
+            <p>Date: {form.date} · Station: {displayedStation?.name ?? stationNameInput ?? 'Not selected'}</p>
+            {stationWillBeCreated && (
+              <p>The new station will be added to the registered station list.</p>
+            )}
+          </div>
+        )}
+        confirmLabel={saving ? 'Saving…' : 'Save fuel entry'}
+        busy={saving}
+        onConfirm={() => void confirmSave()}
+        onCancel={() => {
+          if (!saving) setConfirmSaveOpen(false);
+        }}
+      />
     </Modal>
   );
 }

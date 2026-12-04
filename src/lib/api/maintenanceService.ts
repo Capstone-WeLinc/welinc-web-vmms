@@ -27,6 +27,7 @@ export {
   reviewMaintenanceScheduleExtension,
   uploadWorkOrderAttachment,
   deleteWorkOrderAttachment,
+  getWorkOrderAttachmentBlob,
   openWorkOrderAttachment,
 } from "./vmmsApi";
 

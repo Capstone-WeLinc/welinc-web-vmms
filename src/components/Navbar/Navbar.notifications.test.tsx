@@ -7,7 +7,7 @@ import { fetchJSON } from "../../lib/api/httpClient";
 
 const { navigateMock, authState } = vi.hoisted(() => ({
   navigateMock: vi.fn(),
-  authState: { userId: "notification-user" },
+  authState: { userId: "notification-user" as string | null },
 }));
 
 vi.mock("react-router-dom", () => ({
@@ -20,8 +20,8 @@ vi.mock("../../lib/api/httpClient", () => ({
 }));
 
 vi.mock("../../store/authStore", () => ({
-  useAuthStore: (selector: (state: { currentUser: { id: string } }) => unknown) =>
-    selector({ currentUser: { id: authState.userId } }),
+  useAuthStore: (selector: (state: { currentUser: { id: string } | null }) => unknown) =>
+    selector(authState.userId ? { currentUser: { id: authState.userId } } : { currentUser: null }),
 }));
 
 const inbox = {
@@ -51,7 +51,11 @@ function deferred<T>() {
 }
 
 describe("Navbar notifications inbox", () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -85,6 +89,79 @@ describe("Navbar notifications inbox", () => {
     });
   });
 
+  it("does not append repeated page rows more than once", async () => {
+    const user = userEvent.setup();
+    const repeatedPage = {
+      ...inbox,
+      items: [
+        inbox.items[0],
+        { ...inbox.items[0], id: "notification-older", title: "Older notice", createdAt: "2026-11-27T01:00:00.000Z" },
+      ],
+      nextCursor: "same-older-page",
+    };
+    vi.mocked(fetchJSON)
+      .mockResolvedValueOnce(inbox)
+      .mockResolvedValue(repeatedPage);
+    render(<Navbar />);
+
+    await user.click(await screen.findByRole("button", { name: "Notifications, 2 unread" }));
+    await user.click(screen.getByRole("button", { name: "Load older notifications" }));
+    await screen.findByText("Older notice");
+    await user.click(screen.getByRole("button", { name: "Load older notifications" }));
+
+    await waitFor(() => expect(screen.getAllByText("Older notice")).toHaveLength(1));
+    expect(screen.getAllByText("Fuel efficiency anomaly")).toHaveLength(1);
+  });
+
+  it("merges real-time refreshes into loaded pages without stacking duplicate rows", async () => {
+    const intervalCallbacks: (() => void)[] = [];
+    vi.spyOn(window, "setInterval").mockImplementation((handler) => {
+      if (typeof handler === "function") intervalCallbacks.push(handler as () => void);
+      return 1;
+    });
+    vi.mocked(fetchJSON)
+      .mockResolvedValueOnce({ ...inbox, nextCursor: "older-page" })
+      .mockResolvedValueOnce({
+        ...inbox,
+        items: [{ ...inbox.items[0], title: "Older retained alert", id: "notification-retained", createdAt: "2026-11-27T01:00:00.000Z" }],
+        nextCursor: null,
+      })
+      .mockResolvedValueOnce({
+        ...inbox,
+        items: [
+          { ...inbox.items[0], title: "New urgent alert", id: "notification-new", createdAt: "2026-11-29T01:00:00.000Z" },
+          inbox.items[0],
+        ],
+        nextCursor: "newer-older-page",
+        counts: { total: 35, unread: 3 },
+      })
+      .mockResolvedValueOnce({
+        ...inbox,
+        items: [{ ...inbox.items[0], title: "Older retained alert", id: "notification-retained", createdAt: "2026-11-27T01:00:00.000Z" }],
+        nextCursor: null,
+      });
+    render(<Navbar />);
+
+    const user = userEvent.setup();
+    await waitFor(() => expect(fetchJSON).toHaveBeenCalledTimes(1));
+    await user.click(screen.getByRole("button", { name: "Notifications, 2 unread" }));
+    await user.click(screen.getByRole("button", { name: "Load older notifications" }));
+    expect(await screen.findByText("Older retained alert")).toBeTruthy();
+    const pollNotifications = intervalCallbacks.find((callback) => callback.toString().includes("loadNotifications"));
+    expect(pollNotifications).toBeTypeOf("function");
+    await act(async () => {
+      pollNotifications?.();
+      await new Promise((resolve) => window.setTimeout(resolve, 0));
+    });
+    await waitFor(() => expect(fetchJSON).toHaveBeenCalledTimes(3));
+    expect(await screen.findByRole("button", { name: "Notifications, 3 unread" })).toBeTruthy();
+    expect(await screen.findByText("New urgent alert")).toBeTruthy();
+    expect(screen.getByText("Older retained alert")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Load older notifications" }));
+    await waitFor(() => expect(fetchJSON).toHaveBeenCalledTimes(4));
+    expect(screen.getAllByText("Fuel efficiency anomaly")).toHaveLength(1);
+  });
+
   it("applies category and read filters without carrying forward a page cursor", async () => {
     const user = userEvent.setup();
     render(<Navbar />);
@@ -105,6 +182,66 @@ describe("Navbar notifications inbox", () => {
       expect(filteredRequest).toBeTruthy();
       expect(new URLSearchParams(filteredRequest?.split("?")[1]).has("cursor")).toBe(false);
     });
+  });
+
+  it("ignores an older response after notification filters change", async () => {
+    const user = userEvent.setup();
+    const previousFilter = deferred<typeof inbox>();
+    vi.mocked(fetchJSON)
+      .mockReturnValueOnce(previousFilter.promise)
+      .mockResolvedValue({
+        ...inbox,
+        items: [{ ...inbox.items[0], title: "Filtered notice", id: "filtered-notice" }],
+      });
+    render(<Navbar />);
+
+    await user.click(screen.getByRole("button", { name: "Notifications" }));
+    await user.selectOptions(screen.getByLabelText("Filter by category"), "FUEL");
+    await user.selectOptions(screen.getByLabelText("Filter by read state"), "UNREAD");
+    expect(await screen.findByText("Filtered notice")).toBeTruthy();
+
+    await act(async () => previousFilter.resolve({
+      ...inbox,
+      items: [{ ...inbox.items[0], title: "Stale unfiltered notice", id: "stale-notice" }],
+    }));
+    expect(screen.queryByText("Stale unfiltered notice")).toBeNull();
+    expect(screen.getByText("Filtered notice")).toBeTruthy();
+  });
+
+  it("reconciles an already-read response with the server's unread count", async () => {
+    const user = userEvent.setup();
+    const unread = { ...inbox, items: [{ ...inbox.items[0], actionTarget: null }] };
+    const read = { ...unread, items: [{ ...unread.items[0], isRead: true }], counts: { total: 34, unread: 1 } };
+    vi.mocked(fetchJSON)
+      .mockResolvedValueOnce(unread)
+      .mockResolvedValueOnce({ updated: 0 })
+      .mockResolvedValueOnce(read);
+    render(<Navbar />);
+
+    await user.click(await screen.findByRole("button", { name: "Notifications, 2 unread" }));
+    await user.click(await screen.findByRole("button", { name: /Fuel efficiency anomaly.*Mark as read/ }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Notifications, 1 unread" })).toBeTruthy());
+    expect(screen.getByText("1 unread · 34 total")).toBeTruthy();
+  });
+
+  it("removes a notification immediately when it is read inside the unread filter", async () => {
+    const user = userEvent.setup();
+    const unread = { ...inbox, items: [{ ...inbox.items[0], actionTarget: null }] };
+    const afterRead = { ...unread, items: [], counts: { total: 34, unread: 1 } };
+    vi.mocked(fetchJSON)
+      .mockResolvedValueOnce(unread)
+      .mockResolvedValueOnce(unread)
+      .mockResolvedValueOnce({ updated: 1 })
+      .mockResolvedValueOnce(afterRead);
+    render(<Navbar />);
+
+    await user.click(await screen.findByRole("button", { name: "Notifications, 2 unread" }));
+    await user.selectOptions(screen.getByLabelText("Filter by read state"), "UNREAD");
+    const notification = await screen.findByRole("button", { name: /Fuel efficiency anomaly.*Mark as read/ });
+    await user.click(notification);
+
+    await waitFor(() => expect(screen.queryByText("Fuel efficiency anomaly")).toBeNull());
+    expect(screen.getByText("1 unread · 34 total")).toBeTruthy();
   });
 
   it("hides the previous account inbox while the new account is loading", async () => {
@@ -133,6 +270,10 @@ describe("Navbar notifications inbox", () => {
       });
     });
     expect(await screen.findByText("Another account notice")).toBeTruthy();
+    authState.userId = null;
+    view.rerender(<Navbar />);
+    expect(screen.queryByText("Another account notice")).toBeNull();
+    expect(screen.getByRole("button", { name: "Notifications" })).toBeTruthy();
   });
 
   it("ignores a pending response from the previous account", async () => {
@@ -166,7 +307,8 @@ describe("Navbar notifications inbox", () => {
     vi.mocked(fetchJSON)
       .mockRejectedValueOnce(new Error("Inbox unavailable"))
       .mockResolvedValueOnce(inbox)
-      .mockResolvedValue({ updated: 1 });
+      .mockResolvedValueOnce({ updated: 1 })
+      .mockResolvedValue(inbox);
     render(<Navbar />);
 
     await user.click(screen.getByRole("button", { name: "Notifications" }));
@@ -174,10 +316,54 @@ describe("Navbar notifications inbox", () => {
     await user.click(screen.getByRole("button", { name: "Retry" }));
     await user.click(await screen.findByRole("button", { name: /Fuel efficiency anomaly/ }));
 
-    expect(navigateMock).toHaveBeenCalledWith("/fuel-management");
+    expect(navigateMock).toHaveBeenCalledWith("/fuel-management?period=all&record=anomaly-1");
     expect(fetchJSON).toHaveBeenCalledWith(
       "/notifications/inbox/general/notification-1/read",
       { method: "PATCH" },
+    );
+  });
+
+  it("opens pending extension requests on the scheduling page", async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetchJSON).mockResolvedValueOnce({
+      ...inbox,
+      items: [{
+        ...inbox.items[0],
+        category: "MAINTENANCE",
+        title: "Schedule extension requested",
+        message: "WO-123456 (ABC 1234): Mechanic One requested a new due date.",
+        actionTarget: { type: "MAINTENANCE_SCHEDULE", id: "schedule-1" },
+      }],
+    });
+    render(<Navbar />);
+
+    await user.click(await screen.findByRole("button", { name: "Notifications, 2 unread" }));
+    await user.click(await screen.findByRole("button", { name: /Schedule extension requested/ }));
+
+    expect(navigateMock).toHaveBeenCalledWith(
+      "/maintenance-scheduling?search=WO-123456&queue=extensions",
+    );
+  });
+
+  it("opens the work order and its extension history for an extension decision", async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetchJSON).mockResolvedValueOnce({
+      ...inbox,
+      items: [{
+        ...inbox.items[0],
+        category: "MAINTENANCE",
+        title: "Schedule extension approved",
+        message: "WO-123456 (ABC 1234): your requested due date was approved.",
+        actionTarget: { type: "MAINTENANCE_SCHEDULE", id: "schedule-1" },
+      }],
+    });
+    render(<Navbar />);
+
+    await user.click(await screen.findByRole("button", { name: "Notifications, 2 unread" }));
+    await user.click(await screen.findByRole("button", { name: /Schedule extension approved/ }));
+
+    expect(navigateMock).toHaveBeenCalledWith(
+      "/work-orders?search=WO-123456&schedule=schedule-1",
     );
   });
 
@@ -190,7 +376,8 @@ describe("Navbar notifications inbox", () => {
     vi.mocked(fetchJSON)
       .mockResolvedValueOnce(noActionInbox)
       .mockRejectedValueOnce(new Error("Read update failed"))
-      .mockResolvedValueOnce({ updated: 1 });
+      .mockResolvedValueOnce({ updated: 1 })
+      .mockResolvedValueOnce(noActionInbox);
     render(<Navbar />);
 
     await user.click(await screen.findByRole("button", { name: "Notifications, 2 unread" }));
@@ -223,5 +410,22 @@ describe("Navbar notifications inbox", () => {
     await user.click(screen.getByRole("button", { name: /Notifications/ }));
     await user.click(await screen.findByRole("button", { name: /Unknown action/ }));
     expect(navigateMock).not.toHaveBeenCalled();
+  });
+
+  it("announces and emphasizes critical notifications", async () => {
+    const user = userEvent.setup();
+    vi.mocked(fetchJSON).mockResolvedValueOnce({
+      ...inbox,
+      items: [{
+        ...inbox.items[0],
+        title: "Critical fuel anomaly",
+        severity: "critical",
+      }],
+    });
+    render(<Navbar />);
+
+    await user.click(await screen.findByRole("button", { name: "Notifications, 2 unread" }));
+    const alert = await screen.findByRole("button", { name: /Critical alert\. Critical fuel anomaly/ });
+    expect(alert.querySelector("span.text-red-900")).toBeTruthy();
   });
 });

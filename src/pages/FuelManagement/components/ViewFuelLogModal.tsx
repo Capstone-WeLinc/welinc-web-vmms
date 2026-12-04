@@ -21,7 +21,6 @@ export default function ViewFuelLogModal({ isOpen, onClose, fillUp }: ViewFuelLo
     <Modal
       isOpen={isOpen && Boolean(fillUp)}
       title="Fuel Fill-up Details"
-      message={<span className="font-mono text-xs">{fillUp.id}</span>}
       onClose={onClose}
       size="lg"
       className="max-w-2xl"
@@ -34,9 +33,7 @@ export default function ViewFuelLogModal({ isOpen, onClose, fillUp }: ViewFuelLo
             <div>
               <div className="text-xs text-[var(--color-text-secondary)] font-medium uppercase tracking-wider">Vehicle Profile</div>
               <div className="text-lg font-bold text-[var(--color-text-primary)] mt-0.5">{fillUp.vehicleName ?? 'N/A'}</div>
-              <div className="text-xs text-[var(--color-text-secondary)] font-mono mt-0.5">
-                {fillUp.vehicleId} &middot; {fillUp.vehicleModel}
-              </div>
+              {fillUp.vehicleModel && <div className="mt-0.5 text-xs text-[var(--color-text-secondary)]">{fillUp.vehicleModel}</div>}
             </div>
 
               <div className="flex flex-col items-start sm:items-end">

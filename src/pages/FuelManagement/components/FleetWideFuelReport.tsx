@@ -9,10 +9,12 @@ import { DataTable, Pagination, SearchInput, SortSelect, TableToolbar } from '..
 
 export default function FleetWideReport({
   fillUps,
+  loading = false,
   onExport,
   exportDisabled = false,
 }: {
   fillUps: FuelFillUp[];
+  loading?: boolean;
   onExport?: (format: 'csv' | 'excel' | 'pdf' | 'print', filters: FuelReportExportFilters) => Promise<boolean>;
   exportDisabled?: boolean;
 }) {
@@ -86,6 +88,7 @@ export default function FleetWideReport({
       <div id="fuel-fleet-report-table" className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
         <DataTable
           data={pageRows}
+          loading={loading}
           getRowKey={(row) => row.plate}
           minWidth="1050px"
           emptyMessage="No vehicles match this search for the selected period."

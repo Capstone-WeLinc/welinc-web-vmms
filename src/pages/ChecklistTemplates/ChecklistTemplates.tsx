@@ -64,6 +64,7 @@ export default function ChecklistTemplates() {
   const [templates, setTemplates] = useState<
     Record<ChecklistTemplateName, ChecklistItemTemplate[]>
   >({});
+  const [templatesLoading, setTemplatesLoading] = useState(true);
   const [activeVersions, setActiveVersions] = useState<Record<string, { version: number; historyCount: number }>>({});
   const [selectedType, setSelectedType] = useState<ChecklistTemplateName>("");
   const [editingItems, setEditingItems] = useState<ChecklistItemTemplate[]>([]);
@@ -80,6 +81,7 @@ export default function ChecklistTemplates() {
   const [editingTypeError, setEditingTypeError] = useState("");
   const [isEditingChecklist, setIsEditingChecklist] = useState(false);
   const [isPublishingChecklist, setIsPublishingChecklist] = useState(false);
+  const [saveConfirmOpen, setSaveConfirmOpen] = useState(false);
   const [draftTemplateType, setDraftTemplateType] = useState<string | null>(null);
   const [draftPreviousTemplateType, setDraftPreviousTemplateType] = useState<string | null>(null);
   const [draggedItemId, setDraggedItemId] = useState<string | null>(null);
@@ -98,24 +100,23 @@ export default function ChecklistTemplates() {
   } | null>(null);
 
   useEffect(() => {
-    void Promise.all([
-      getChecklistTemplates()
-        .then((loadedTemplates) => {
-          setTemplates(loadedTemplates);
-          const availableTypes = Object.keys(loadedTemplates);
-          const initialType = availableTypes.length > 0 ? availableTypes[0] : "";
-          setSelectedType(initialType as ChecklistTemplateName);
-          setEditingItems(initialType ? [...loadedTemplates[initialType]] : []);
-        })
-        .catch(() => {
-          setTemplates({});
-          setSelectedType("");
-          setEditingItems([]);
-        }),
-      getChecklistTemplateRevisions()
-        .then((revisions) => setActiveVersions(revisionSummary(revisions)))
-        .catch(() => setActiveVersions({})),
-    ]);
+    void getChecklistTemplates()
+      .then((loadedTemplates) => {
+        setTemplates(loadedTemplates);
+        const availableTypes = Object.keys(loadedTemplates);
+        const initialType = availableTypes.length > 0 ? availableTypes[0] : "";
+        setSelectedType(initialType as ChecklistTemplateName);
+        setEditingItems(initialType ? [...loadedTemplates[initialType]] : []);
+      })
+      .catch(() => {
+        setTemplates({});
+        setSelectedType("");
+        setEditingItems([]);
+      })
+      .finally(() => setTemplatesLoading(false));
+    void getChecklistTemplateRevisions()
+      .then((revisions) => setActiveVersions(revisionSummary(revisions)))
+      .catch(() => setActiveVersions({}));
 
   }, []);
 
@@ -278,6 +279,7 @@ export default function ChecklistTemplates() {
       setTemplates(savedTemplates);
       setEditingItems(savedTemplates[selectedType]);
       setIsEditingChecklist(false);
+      setSaveConfirmOpen(false);
       setDraftTemplateType(null);
       setDraftPreviousTemplateType(null);
 
@@ -648,6 +650,7 @@ export default function ChecklistTemplates() {
 
         <DataTable
           data={paginatedTemplates}
+          loading={templatesLoading}
           getRowKey={(type) => type}
           minWidth="100%"
           onRowClick={selectTemplate}
@@ -838,7 +841,7 @@ export default function ChecklistTemplates() {
               className="shrink-0 px-3"
               onClick={() => {
                 if (isEditingChecklist) {
-                  void handleSave();
+                  setSaveConfirmOpen(true);
                 } else {
                   setIsEditingChecklist(true);
                 }
@@ -873,7 +876,13 @@ export default function ChecklistTemplates() {
           </p>
         </div>
 
-        {paginatedItems.length === 0 ? (
+        {templatesLoading ? (
+          <div role="status" className="space-y-3" aria-label="Loading checklist items">
+            {Array.from({ length: 4 }, (_, index) => (
+              <div key={index} className="h-20 animate-pulse rounded-xl border border-[#dde4ef] bg-white" />
+            ))}
+          </div>
+        ) : paginatedItems.length === 0 ? (
           <div className="rounded-xl border border-dashed border-[#cbd3df] px-5 py-8 text-center text-sm text-[#6f7790]">
             {hasChecklistItemSearch
               ? "No checklist items match your filter."
@@ -1073,6 +1082,21 @@ export default function ChecklistTemplates() {
           if (confirmDeleteType) performDeleteType(confirmDeleteType);
         }}
         onCancel={() => setConfirmDeleteType(null)}
+      />
+
+      <ConfirmationModal
+        isOpen={canManage && saveConfirmOpen}
+        busy={isPublishingChecklist}
+        title="Publish checklist version?"
+        message={(
+          <p>Publish the current {selectedType} checklist with {editingItems.filter((item) => item.text.trim()).length} item(s)? New work orders will use this version; existing work orders keep their assigned version.</p>
+        )}
+        confirmLabel={isPublishingChecklist ? "Publishing…" : "Publish checklist"}
+        confirmDisabled={!canSaveTemplate || isPublishingChecklist}
+        onConfirm={() => void handleSave()}
+        onCancel={() => {
+          if (!isPublishingChecklist) setSaveConfirmOpen(false);
+        }}
       />
 
       <ConfirmationModal

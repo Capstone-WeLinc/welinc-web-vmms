@@ -10,6 +10,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import Button from '../../../components/ui/Button';
+import { ConfirmationModal } from '../../../components/ui';
 import Modal from '../../../components/ui/Modal';
 import {
   getFuelStationManagement,
@@ -452,43 +453,6 @@ export default function ConfigureFuelStations({
                           )}
                         </div>
                       </div>
-                      {deactivationCandidate?.id === station.id && (
-                        <div
-                          role="group"
-                          aria-labelledby={`deactivate-station-${station.id}`}
-                          aria-live="polite"
-                          className="mt-3 space-y-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"
-                        >
-                          <p id={`deactivate-station-${station.id}`}>
-                            Deactivate {station.name}? It will no longer appear
-                            in new fuel forms, but existing records will remain.
-                          </p>
-                          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              size="sm"
-                              disabled={saving}
-                              onClick={() => setDeactivationCandidate(null)}
-                              className="min-h-10"
-                            >
-                              Keep active
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="warning"
-                              size="sm"
-                              disabled={saving}
-                              onClick={() =>
-                                void updateStatus(station, false)
-                              }
-                              className="min-h-10"
-                            >
-                              {saving ? 'Deactivating…' : 'Confirm deactivation'}
-                            </Button>
-                          </div>
-                        </div>
-                      )}
                     </>
                   )}
                 </li>
@@ -503,6 +467,22 @@ export default function ConfigureFuelStations({
           )}
         </section>
       </div>
+      <ConfirmationModal
+        isOpen={deactivationCandidate !== null}
+        title="Deactivate fuel station?"
+        variant="danger"
+        message={deactivationCandidate ? (
+          <p>Deactivate {deactivationCandidate.name}? It will no longer appear in new fuel forms or imports. Existing fuel records remain unchanged.</p>
+        ) : ""}
+        confirmLabel={saving ? 'Deactivating…' : 'Deactivate station'}
+        busy={saving}
+        onConfirm={() => {
+          if (deactivationCandidate) void updateStatus(deactivationCandidate, false);
+        }}
+        onCancel={() => {
+          if (!saving) setDeactivationCandidate(null);
+        }}
+      />
     </Modal>
   );
 }

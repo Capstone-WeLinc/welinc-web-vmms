@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   BrainCircuit,
   Search,
-  X,
   TrendingUp,
   AlertTriangle,
   ShieldCheck,
@@ -20,6 +19,7 @@ import {
 } from "lucide-react";
 import PageHeader from "../../components/PageHeader/PageHeader";
 import { Card, Button, Badge, KpiCard } from "../../components/ui";
+import { SearchInput } from "../../components/ui/StandardTable";
 import { useAutoRefresh } from "../../lib/hooks/useAutoRefresh";
 import {
   getAnalyticsDataHealth,
@@ -1298,15 +1298,13 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                 </h3>
                 <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">Search maintenance schedules by title, vehicle plate, mechanic, or status.</p>
               </div>
-              <div className="relative w-full max-w-sm flex-shrink-0">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-secondary)]" />
-                <input
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Try 'brake', 'oil', or plate number…"
-                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] py-2.5 pl-10 pr-3 text-sm text-[var(--color-text-primary)] focus:border-[var(--color-brand-primary)] focus:outline-none"
-                />
-              </div>
+              <SearchInput
+                className="w-full max-w-sm flex-shrink-0"
+                aria-label="Search maintenance schedules"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Try 'brake', 'oil', or plate number…"
+              />
             </div>
 
             {/* Search Results */}
@@ -1635,26 +1633,14 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
 
               {/* Filters */}
               <div className="flex flex-wrap items-center gap-3">
-                <div className="relative w-full max-w-xs">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-secondary)]" />
-                  <input
-                    value={vehicleSearch}
-                    onChange={(e) => setVehicleSearch(e.target.value)}
-                    placeholder="Search plate or model..."
-                    className={`w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] py-2 pl-9 ${vehicleSearch ? "pr-8" : "pr-3"} text-xs text-[var(--color-text-primary)] focus:outline-none`}
-                  />
-                  {vehicleSearch ? (
-                    <button
-                      type="button"
-                      aria-label="Clear search"
-                      title="Clear search"
-                      onClick={() => setVehicleSearch("")}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-[var(--color-text-secondary)] transition hover:text-[var(--color-text-primary)]"
-                    >
-                      <X className="h-4 w-4" />
-                    </button>
-                  ) : null}
-                </div>
+                <SearchInput
+                  className="w-full max-w-xs"
+                  aria-label="Search vehicles by plate or model"
+                  value={vehicleSearch}
+                  onChange={(event) => setVehicleSearch(event.target.value)}
+                  onClear={() => setVehicleSearch("")}
+                  placeholder="Search plate or model..."
+                />
                 <div className="flex items-center gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] p-1 text-xs font-medium">
                   <button
                     onClick={() => setVehicleRiskFilter("ALL")}
