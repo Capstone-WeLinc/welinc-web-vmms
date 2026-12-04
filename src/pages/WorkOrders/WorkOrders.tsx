@@ -166,11 +166,14 @@ const uniqueChecklistItems = <T extends { id: string }>(items: T[]) =>
       items.findIndex((candidate) => candidate.id === item.id) === index,
   );
 
-const findMatchingProgressItem = <T extends { id: string; text: string }>(
-  item: T,
+const findMatchingProgressItem = <
+  TemplateItem extends { id: string; text: string },
+  CurrentItem extends { id: string; text: string },
+>(
+  item: TemplateItem,
   templateItems: ChecklistItemTemplate[],
-  currentItems: T[],
-) => {
+  currentItems: CurrentItem[],
+): CurrentItem | undefined => {
   const byId = currentItems.find((current) => current.id === item.id);
   if (byId) return byId;
   const normalizedText = normalizeTemplateName(item.text);

@@ -1252,30 +1252,16 @@ export default function CreateScheduleModal({
             )}
             {triggerType === MaintenanceTriggerType.TIME && (
             <div className="grid grid-cols-2 gap-4">
-              <div
-                onPointerDownCapture={() => {
-                  if (triggerType === MaintenanceTriggerType.ODOMETER) {
-                    notifyDisabledField("Interval type is disabled for odometer-based schedules because mileage rules determine activation.");
-                  }
-                }}
-              >
+              <div>
                 <label className="mb-1.5 block text-sm font-medium text-[var(--color-text-secondary)]">
                   Repeat every *
                 </label>
-                <div
-                  className="relative"
-                  onPointerDownCapture={() => {
-                    if (isTemplatesLoading) {
-                      notifyDisabledField("Checklist templates are disabled while checklist templates are loading.");
-                    }
-                  }}
-                >
+                <div className="relative">
                   <input aria-label="Time interval value" type="text" inputMode="numeric"
                     value={timeIntervalValue} onChange={(event) => setTimeIntervalValue(event.target.value)}
-                    disabled={triggerType !== MaintenanceTriggerType.TIME} className="mb-2 w-full rounded border border-[var(--color-border)] bg-[var(--color-input-bg)] p-2" />
+                    className="mb-2 w-full rounded border border-[var(--color-border)] bg-[var(--color-input-bg)] p-2" />
                   <FormSelect
                     id="schedule-time-interval-unit"
-                    disabled={triggerType === MaintenanceTriggerType.ODOMETER}
                     value={timeIntervalUnit}
                     options={[
                       { value: "DAYS", label: "Days" },

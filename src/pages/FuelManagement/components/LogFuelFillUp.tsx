@@ -243,6 +243,12 @@ export default function LogFuelFillUp({ onClose, onAdd, vehicles, stations }: Pr
 
   const confirmSave = async () => {
     if (saving) return;
+    const isFullTank = form.isFullTank;
+    if (isFullTank === null) {
+      setError('Confirm whether this was a full or partial tank.');
+      setConfirmSaveOpen(false);
+      return;
+    }
     setSaving(true);
     setConfirmSaveOpen(false);
     setError('');
@@ -252,7 +258,7 @@ export default function LogFuelFillUp({ onClose, onAdd, vehicles, stations }: Pr
         liters: Number(form.liters),
         pricePerLiter: Number(form.pricePerLiter),
         odometer: Number(form.odometer),
-        isFullTank: form.isFullTank,
+        isFullTank,
       }, receiptFile ?? undefined);
       onClose?.();
     } catch (submitError) {
