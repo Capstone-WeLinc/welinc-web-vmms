@@ -28,7 +28,7 @@ const emptyForm = (): Omit<GarageFullRecord, "id"> => ({ name: "", isActive: tru
 export default function Garages() {
   const [garages, setGarages] = useState<GarageFullRecord[]>([]);
   const [vehicles, setVehicles] = useState<VehicleRecord[] | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -275,16 +275,13 @@ export default function Garages() {
           />
         </div>
 
-        {loading ? (
-          <div className="flex items-center justify-center py-16 text-sm text-[#64748b]">Loading garages…</div>
-        ) : (
-          <DataTable<GarageFullRecord>
+        <DataTable<GarageFullRecord>
             columns={columns}
             data={pageRows}
             getRowKey={(g) => g.id}
+            loading={loading}
             emptyMessage="No garages found."
           />
-        )}
         {!loading && filtered.length > pageSize && <div className="border-t border-[#dde4ef] px-5">
           <Pagination page={currentPage} totalPages={totalPages} totalItems={filtered.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
         </div>}

@@ -202,30 +202,37 @@ export default function Dashboard() {
     async (showLoading = true) => {
       if (showLoading && !hasLoadedOnce.current) setLoading(true);
       setError(null);
+      const supportingDataRequest = Promise.all([
+        canSeeOpsPanels
+          ? getFuelAnomalies().catch((error) => {
+              console.warn("Unable to load dashboard fuel anomalies", error);
+              return [];
+            })
+          : Promise.resolve([]),
+        canViewSchedulePredictions
+          ? getMaintenancePredictions().catch((predictionError) => {
+              console.warn("Unable to load projected maintenance dates for dashboard", predictionError);
+              return [];
+            })
+          : Promise.resolve([]),
+        canManageVehicleRequests
+          ? Promise.all([
+              getPendingVrmsVehicleRegisterRequests().then((requests) => requests.length).catch(() => null),
+              getPendingVrmsRetirementRequestCount().catch(() => null),
+              getPendingVrmsOdometerReviewCount().catch(() => null),
+            ]).then(([registration, retirement, odometer]) => ({ registration, retirement, odometer }))
+          : Promise.resolve(null),
+      ]);
       try {
-        const [dashboardData, anomalyRows, predictions, pendingRequestReviewCounts] = await Promise.all([
-          getVmmsDashboardData(),
-          canSeeOpsPanels ? getFuelAnomalies() : Promise.resolve([]),
-          canViewSchedulePredictions
-            ? getMaintenancePredictions().catch((predictionError) => {
-                console.warn("Unable to load projected maintenance dates for dashboard", predictionError);
-                return [];
-              })
-            : Promise.resolve([]),
-          canManageVehicleRequests
-            ? Promise.all([
-                getPendingVrmsVehicleRegisterRequests().then((requests) => requests.length).catch(() => null),
-                getPendingVrmsRetirementRequestCount().catch(() => null),
-                getPendingVrmsOdometerReviewCount().catch(() => null),
-              ]).then(([registration, retirement, odometer]) => ({ registration, retirement, odometer }))
-            : Promise.resolve(null),
-        ]);
+        const dashboardData = await getVmmsDashboardData();
         setData(dashboardData);
-        setFuelAnomalies(anomalyRows);
-        setSchedulePredictions(predictions);
-        setRequestReviewCounts(pendingRequestReviewCounts);
         hasLoadedOnce.current = true;
         setLastUpdated(new Date());
+        void supportingDataRequest.then(([anomalyRows, predictions, pendingRequestReviewCounts]) => {
+          setFuelAnomalies(anomalyRows);
+          setSchedulePredictions(predictions);
+          setRequestReviewCounts(pendingRequestReviewCounts);
+        });
       } catch (loadError) {
         console.error("Unable to load dashboard", loadError);
         setError(
@@ -653,7 +660,12 @@ export default function Dashboard() {
 
       <Panel title="Recent work orders" subtitle="Latest visible work orders by recorded date">
         <div className="divide-y divide-[var(--color-divider)] sm:hidden">
-          {model.recentWorkOrders.map((item) => (
+          {loading ? Array.from({ length: 4 }, (_, index) => (
+            <div key={`recent-loading-${index}`} aria-hidden="true" className="space-y-2 px-4 py-4">
+              <div className="h-4 w-2/3 animate-pulse rounded bg-[var(--color-input-bg)]" />
+              <div className="h-3 w-1/2 animate-pulse rounded bg-[var(--color-input-bg)]" />
+            </div>
+          )) : model.recentWorkOrders.map((item) => (
             <article key={item.id} className="px-4 py-3">
               <div className="flex items-start justify-between gap-3">
                 <p className="min-w-0 break-words font-bold text-[var(--color-text-primary)]">{item.primary}</p>
@@ -681,7 +693,13 @@ export default function Dashboard() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--color-divider)]">
-              {model.recentWorkOrders.map((item) => (
+              {loading ? Array.from({ length: 5 }, (_, index) => (
+                <tr key={`recent-loading-${index}`} aria-hidden="true">
+                  {Array.from({ length: 4 }, (_, cellIndex) => (
+                    <td key={cellIndex} className="px-3 py-3"><span className="block h-4 animate-pulse rounded bg-[var(--color-input-bg)]" /></td>
+                  ))}
+                </tr>
+              )) : model.recentWorkOrders.map((item) => (
                 <tr key={item.id} className="hover:bg-[var(--color-input-bg)]">
                   <td className="px-3 py-2 font-bold text-[var(--color-text-primary)]">{item.primary}</td>
                   <td className="px-3 py-2 text-[var(--color-text-primary)]">{item.secondary}</td>

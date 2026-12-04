@@ -633,6 +633,7 @@ export default function FuelManagement() {
         <div hidden={activeTab !== 'fuel-log'}>
           <FuelLog
             fillUps={fillUps}
+            loading={loading}
             exportDisabled={loading || Boolean(pageError) || fuelExporting}
             onDelete={canWrite ? handleVoid : undefined}
             onDownloadReceipt={canWrite ? handleDownloadReceipt : undefined}

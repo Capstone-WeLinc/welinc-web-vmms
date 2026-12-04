@@ -352,6 +352,9 @@ export default function MaintenanceLogs() {
     itemsPerPage?: number;
   } } | null)?.maintenanceLogsListState;
   const [logs, setLogs] = useState<MaintenanceLog[]>([]);
+  const [scheduleRecords, setScheduleRecords] = useState<MaintenanceTask[]>([]);
+  const [garageNames, setGarageNames] = useState<Record<string, string>>({});
+  const [logVehicles, setLogVehicles] = useState<VehicleOption[]>([]);
   const [currentUser, setCurrentUser] = useState<UserRecord | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState(preservedListState?.searchQuery ?? "");
@@ -371,6 +374,14 @@ export default function MaintenanceLogs() {
   const [toast, setToast] = useState<ToastState | null>(null);
   const [currentPage, setCurrentPage] = useState(preservedListState?.currentPage ?? 1);
   const [itemsPerPage, setItemsPerPage] = useState(preservedListState?.itemsPerPage ?? 10);
+
+  useEffect(() => {
+    setLogs(
+      scheduleRecords
+        .map((task) => mapScheduleToLog(task, garageNames, logVehicles))
+        .filter((log): log is MaintenanceLog => Boolean(log)),
+    );
+  }, [scheduleRecords, garageNames, logVehicles]);
 
   const isMechanic = isMechanicRole(currentUser);
   const isAdmin = currentUser?.role === "ADMIN";
@@ -522,32 +533,22 @@ export default function MaintenanceLogs() {
 
   const loadLogs = useCallback(async (showLoading = true) => {
     if (showLoading) setIsLoading(true);
-    try {
-      const [userResult, logsResult, garagesResult, vehiclesResult] = await Promise.allSettled([
-        getCurrentUser(),
-        getMaintenanceSchedules({ includeDeleted: true }),
-        getGarages(),
-        getVehicles(),
-      ]);
-      setCurrentUser(userResult.status === "fulfilled" ? userResult.value : null);
-      const garageNames = garagesResult.status === "fulfilled"
-        ? Object.fromEntries(garagesResult.value.map((garage) => [garage.id, garage.name]))
-        : {};
-      const loadedVehicles = vehiclesResult.status === "fulfilled" ? vehiclesResult.value : [];
-      if (logsResult.status === "fulfilled") {
-        setLogs(
-          logsResult.value
-            .map((task) => mapScheduleToLog(task, garageNames, loadedVehicles))
-            .filter((log): log is MaintenanceLog => Boolean(log)),
-        );
-      } else if (showLoading) {
-        setToast({ type: "error", message: "Unable to load maintenance logs from the backend." });
-      }
-    } catch {
-      if (showLoading) setToast({ type: "error", message: "Unable to load maintenance logs from the backend." });
-    } finally {
-      if (showLoading) setIsLoading(false);
-    }
+    const recordsRequest = getMaintenanceSchedules({ includeDeleted: true })
+      .then(setScheduleRecords)
+      .catch(() => {
+        if (showLoading) {
+          setToast({ type: "error", message: "Unable to load maintenance logs from the backend." });
+        }
+      })
+      .finally(() => setIsLoading(false));
+    const supportingRequests = Promise.allSettled([
+      getCurrentUser().then(setCurrentUser),
+      getGarages().then((garages) =>
+        setGarageNames(Object.fromEntries(garages.map((garage) => [garage.id, garage.name]))),
+      ),
+      getVehicles().then(setLogVehicles),
+    ]);
+    await Promise.all([recordsRequest, supportingRequests]);
   }, []);
 
   useAutoRefresh(() => loadLogs(false), {
@@ -891,6 +892,7 @@ export default function MaintenanceLogs() {
           <DataTable
             data={paginatedLogs}
             getRowKey={(log) => log.id}
+            loading={isLoading}
             onRowClick={(log) => {
               setOpenActionMenuId(null);
               openLogDetails(log);

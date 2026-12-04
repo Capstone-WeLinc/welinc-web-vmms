@@ -10,11 +10,12 @@ import FormSelect from '../../../components/ui/FormSelect';
 
 interface FuelCostSummaryProps {
   fillUps: FuelFillUp[];
+  loading?: boolean;
   onExport?: (format: 'csv' | 'excel' | 'pdf' | 'print', filters: FuelReportExportFilters) => Promise<boolean>;
   exportDisabled?: boolean;
 }
 
-export default function FuelCostSummary({ fillUps = [], onExport, exportDisabled = false }: FuelCostSummaryProps) {
+export default function FuelCostSummary({ fillUps = [], loading = false, onExport, exportDisabled = false }: FuelCostSummaryProps) {
   const [selectedVehicle, setSelectedVehicle] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -184,7 +185,17 @@ export default function FuelCostSummary({ fillUps = [], onExport, exportDisabled
           </thead>
 
           <tbody>
-            {paginatedSummaryData.length === 0 ? (
+            {loading ? (
+              Array.from({ length: 6 }, (_, rowIndex) => (
+                <tr key={`fuel-cost-loading-${rowIndex}`} aria-hidden="true">
+                  {Array.from({ length: 8 }, (_, cellIndex) => (
+                    <td key={cellIndex} className={tableCellClasses}>
+                      <span className={`block h-4 animate-pulse rounded bg-[var(--color-card-bg)] ${cellIndex === 0 ? "w-3/4" : "w-1/2"}`} />
+                    </td>
+                  ))}
+                </tr>
+              ))
+            ) : paginatedSummaryData.length === 0 ? (
               <tr>
                 <td colSpan={8} className={`${tableCellClasses} py-8 text-center text-[#70747c]`}>
                   No fuel records match this period and filters.

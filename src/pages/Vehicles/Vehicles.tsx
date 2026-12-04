@@ -153,7 +153,7 @@ export default function Vehicles() {
   const auditReadStorageKey = `vmms:vehicle-audit-read:${currentUser?.id ?? currentUser?.email ?? "guest"}`;
   const [vehicles, setVehicles] = useState<VehicleRecord[]>([]);
   const [garages, setGarages] = useState<GarageFullRecord[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -2313,18 +2313,15 @@ export default function Vehicles() {
           </div>
         </div>
 
-        {loading ? (
-          <div className="flex items-center justify-center py-16 text-sm text-[#64748b]">Loading vehicles…</div>
-        ) : (
-          <div className="overflow-x-auto">
+        <div className="overflow-x-auto">
           <DataTable<VehicleRecord>
             columns={columns}
             data={pageVehicles}
             getRowKey={(v) => v.id}
+            loading={loading}
             emptyMessage="No vehicles found."
           />
-          </div>
-        )}
+        </div>
         {!loading && filtered.length > pageSize && <div className="border-t border-[#dde4ef] px-5">
           <Pagination page={currentPage} totalPages={totalPages} totalItems={filtered.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
         </div>}

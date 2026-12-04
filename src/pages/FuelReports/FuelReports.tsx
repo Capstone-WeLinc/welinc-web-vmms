@@ -302,7 +302,7 @@ export default function FuelReports() {
           {fuelReportTab === "fleet-wide" && (
             <div className="space-y-3">
               <h3 className="text-base font-bold text-[var(--color-text-primary)]">Fleet-wide fuel costs</h3>
-              <FleetWideFuelReport fillUps={filteredFuelFillUps} exportDisabled={fuelReportUnavailable || fuelExporting} onExport={(format, filters) => exportFuelReport(format, "FLEET_WIDE", filters)} />
+              <FleetWideFuelReport fillUps={filteredFuelFillUps} loading={fuelLoading} exportDisabled={fuelReportUnavailable || fuelExporting} onExport={(format, filters) => exportFuelReport(format, "FLEET_WIDE", filters)} />
             </div>
           )}
           {fuelReportTab === "per-vehicle" && (
@@ -311,7 +311,7 @@ export default function FuelReports() {
                 <h3 className="text-base font-bold text-[var(--color-text-primary)]">Fuel cost by vehicle</h3>
                 <div className="rounded bg-[var(--color-card-bg-hover)] px-2 py-0.5 font-mono text-xs text-[var(--color-text-secondary)]">{fuelReportPeriodLabel}</div>
               </div>
-              <FuelCostSummary fillUps={filteredFuelFillUps} exportDisabled={fuelReportUnavailable || fuelExporting} onExport={(format, filters) => exportFuelReport(format, "PER_VEHICLE", filters)} />
+              <FuelCostSummary fillUps={filteredFuelFillUps} loading={fuelLoading} exportDisabled={fuelReportUnavailable || fuelExporting} onExport={(format, filters) => exportFuelReport(format, "PER_VEHICLE", filters)} />
             </div>
           )}
           {fuelReportTab === "anomaly-log" && (
@@ -326,6 +326,7 @@ export default function FuelReports() {
               </div>
               <DataTable
                 data={fuelAnomalies}
+                loading={fuelLoading}
                 getRowKey={(item) => item.id}
                 minWidth="1300px"
                 emptyMessage={fuelReportUnavailable ? "Fuel anomaly data is unavailable for this period." : "No anomaly history for this period."}

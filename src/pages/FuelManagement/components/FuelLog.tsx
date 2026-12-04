@@ -87,6 +87,7 @@ const successActionButton = `${actionButtonBase} rounded-xl border border-[var(-
 
 interface FuelLogProps {
   fillUps: FuelFillUp[];
+  loading?: boolean;
   onDelete?: (id: string, reason: string) => Promise<void> | void;
   onDownloadReceipt?: (fillUpId: string, name: string) => void;
   onLogFillUp?: () => void;
@@ -100,7 +101,7 @@ interface FuelLogProps {
   onFiltersChange?: (filters: FuelLogFilters) => void;
 }
 
-export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onLogFillUp, stations = [], vehicles = [], onImportComplete, onExport, exportDisabled = false, initialSearch = '', targetFuelEntryId, onFiltersChange }: FuelLogProps) {
+export default function FuelLog({ fillUps = [], loading = false, onDelete, onDownloadReceipt, onLogFillUp, stations = [], vehicles = [], onImportComplete, onExport, exportDisabled = false, initialSearch = '', targetFuelEntryId, onFiltersChange }: FuelLogProps) {
   const [search, setSearch] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [vehicleFilter, setVehicleFilter] = useState('All');
@@ -373,6 +374,7 @@ export default function FuelLog({ fillUps = [], onDelete, onDownloadReceipt, onL
       <div id="fuel-log-table">
         <DataTable
           data={paginatedFillUps}
+          loading={loading}
           getRowKey={(fillUp) => fillUp.id}
           getRowClassName={(fillUp) => fillUp.id === targetFuelEntryId
             ? 'fuel-entry-target-row bg-[var(--color-brand-warning)]/10 outline outline-1 outline-[var(--color-brand-warning)]'

@@ -298,16 +298,13 @@ export default function OutsourcedProviders() {
             className="max-w-sm"
           />
         </div>
-        {loading ? (
-          <div className="flex items-center justify-center py-16 text-sm text-[#64748b]">Loading providers…</div>
-        ) : (
-          <DataTable<OutsourcedProviderRecord>
+        <DataTable<OutsourcedProviderRecord>
             columns={columns}
             data={pageProviders}
             getRowKey={(provider) => provider.id}
+            loading={loading}
             emptyMessage={providers.length ? "No providers match your search." : "No providers registered."}
           />
-        )}
         {!loading && filteredProviders.length > pageSize && <div className="border-t border-[#dde4ef] px-5">
           <Pagination page={currentPage} totalPages={totalPages} totalItems={filteredProviders.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
         </div>}

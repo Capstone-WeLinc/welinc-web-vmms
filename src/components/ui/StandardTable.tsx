@@ -564,6 +564,7 @@ interface DataTableProps<T> {
   columns: DataTableColumn<T>[];
   data: T[];
   getRowKey: (row: T) => string;
+  loading?: boolean;
   getRowClassName?: (row: T) => string;
   emptyMessage?: ReactNode;
   minWidth?: string;
@@ -575,6 +576,7 @@ export function DataTable<T>({
   columns,
   data,
   getRowKey,
+  loading = false,
   getRowClassName,
   emptyMessage = "No records found.",
   minWidth = "760px",
@@ -589,6 +591,7 @@ export function DataTable<T>({
       className={`${tableShellClasses} overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2`}
       role="region"
       aria-label="Scrollable results table"
+      aria-busy={loading || undefined}
       tabIndex={0}
     >
       <p className="border-b border-[#dde4ef] px-3 py-2 text-xs text-[#5f6d82] sm:hidden">
@@ -618,7 +621,19 @@ export function DataTable<T>({
           </tr>
         </thead>
         <tbody>
-          {data.length === 0 ? (
+          {loading ? (
+            Array.from({ length: 6 }, (_, rowIndex) => (
+              <tr key={`loading-${rowIndex}`} aria-hidden="true">
+                {columns.map((column, columnIndex) => (
+                  <td key={column.key} className={`${bodyCellClasses} min-w-0`}>
+                    <span
+                      className={`block h-4 animate-pulse rounded bg-[var(--color-card-bg)] ${columnIndex === 0 ? "w-3/4" : "w-1/2"}`}
+                    />
+                  </td>
+                ))}
+              </tr>
+            ))
+          ) : data.length === 0 ? (
             <tr>
               <td
                 colSpan={columns.length}

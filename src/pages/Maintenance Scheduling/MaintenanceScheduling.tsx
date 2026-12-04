@@ -310,6 +310,7 @@ const MaintenanceSchedulingCombined = () => {
     useState(locationSearchKey);
   const [schedulesPerPage, setSchedulesPerPage] = useState(8);
   const [tasks, setTasks] = useState<MaintenanceTask[]>([]);
+  const [schedulesLoading, setSchedulesLoading] = useState(true);
   const [predictions, setPredictions] = useState<MaintenancePrediction[]>([]);
   const [predictionsLoading, setPredictionsLoading] = useState(true);
   const [predictionsError, setPredictionsError] = useState("");
@@ -490,8 +491,11 @@ const MaintenanceSchedulingCombined = () => {
   }, [isAdmin, isExtensionQueueRoute, loadPendingExtensions]);
 
   const refreshPage = async (showError = true) => {
+    const schedulesRequest = loadMaintenanceSchedules().finally(() =>
+      setSchedulesLoading(false),
+    );
     const results = await Promise.allSettled([
-      loadMaintenanceSchedules(),
+      schedulesRequest,
       getVehicles(false).then(setVehicles),
       getGarages().then(setGarages),
       canSchedule ? refreshMaintenancePredictions() : Promise.resolve(),
@@ -1990,6 +1994,7 @@ const MaintenanceSchedulingCombined = () => {
             <div className="overflow-visible">
               <DataTable
                 data={paginatedTasks}
+                loading={schedulesLoading}
                 getRowKey={(task) => task.id}
                 minWidth="900px"
                 density="compact"
@@ -2244,6 +2249,13 @@ const MaintenanceSchedulingCombined = () => {
                   ),
                 )}
               </div>
+              {schedulesLoading ? (
+                <div role="status" aria-label="Loading maintenance calendar" className="grid grid-cols-7 gap-1 sm:gap-2">
+                  {Array.from({ length: 35 }, (_, index) => (
+                    <div key={index} aria-hidden="true" className="min-h-16 animate-pulse rounded-lg border border-[#dde4ef] bg-white sm:min-h-20 lg:min-h-32" />
+                  ))}
+                </div>
+              ) : (
               <div className="grid grid-cols-7 gap-1 sm:gap-2">
                 {calendarCells.map((cell, idx) => {
                   const schedulesForDay = filteredTasks.filter(
@@ -2420,6 +2432,7 @@ const MaintenanceSchedulingCombined = () => {
                   );
                 })}
               </div>
+              )}
             </Card>
           )}
         </section>

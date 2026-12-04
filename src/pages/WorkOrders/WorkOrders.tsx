@@ -256,6 +256,7 @@ export default function WorkOrders() {
   const locationSearchKey = `${location.pathname}${location.search}`;
   const notificationScheduleId = new URLSearchParams(location.search).get("schedule");
   const [tasks, setTasks] = useState<MaintenanceTask[]>([]);
+  const [workOrdersLoading, setWorkOrdersLoading] = useState(true);
   const [selectedTask, setSelectedTask] = useState<MaintenanceTask | null>(
     null,
   );
@@ -320,20 +321,21 @@ export default function WorkOrders() {
   }, []);
 
   const refreshWorkOrders = useCallback(async (showLoading = true) => {
-    const [tasksResult, templatesResult, garagesResult, vehiclesResult, userResult] = await Promise.allSettled([
-      getWorkOrders(),
-      getChecklistTemplates(),
-      getGarages(),
-      getVehicles(),
-      getCurrentUser(),
+    const tasksRequest = getWorkOrders()
+      .then(applyLoadedWorkOrders)
+      .catch(() => {
+        if (showLoading) {
+          setToast({ type: "error", message: "Unable to refresh work orders. Showing the last loaded list." });
+        }
+      })
+      .finally(() => setWorkOrdersLoading(false));
+    const supportingRequests = Promise.allSettled([
+      getChecklistTemplates().then(setTemplates),
+      getGarages().then(setGarages),
+      getVehicles().then(setVehicles),
+      getCurrentUser().then(setCurrentUser),
     ]);
-    if (tasksResult.status === "fulfilled") {
-      applyLoadedWorkOrders(tasksResult.value);
-    } else if (showLoading) setToast({ type: "error", message: "Unable to refresh work orders. Showing the last loaded list." });
-    if (templatesResult.status === "fulfilled") setTemplates(templatesResult.value);
-    if (garagesResult.status === "fulfilled") setGarages(garagesResult.value);
-    if (vehiclesResult.status === "fulfilled") setVehicles(vehiclesResult.value);
-    if (userResult.status === "fulfilled") setCurrentUser(userResult.value);
+    await Promise.all([tasksRequest, supportingRequests]);
   }, [applyLoadedWorkOrders]);
 
   useEffect(() => {
@@ -1708,6 +1710,7 @@ export default function WorkOrders() {
 
           <DataTable
             data={paginatedTasks}
+            loading={workOrdersLoading}
             getRowKey={(task) => task.id}
             minWidth="900px"
             density="compact"
