@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Pagination } from '../../../components/ui/Pagination';
-import { Search } from 'lucide-react';
+import { SearchInput } from '../../../components/ui/StandardTable';
 import type { FuelFillUp, VehicleEfficiency } from '../types';
 import { summarizeFuelEfficiency } from '../fuelReportData';
 
@@ -160,11 +160,14 @@ export default function EfficiencyTrendsWithFilters({ vehicles, fillUps, fleetAv
             ))}
           </div>
         </div>
-        <label className="relative block max-w-lg">
-          <span className="sr-only">Search vehicles</span>
-          <Search size={17} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-secondary)]" aria-hidden="true" />
-          <input value={search} onChange={(event) => { setSearch(event.target.value); setVehiclePage(1); }} placeholder="Search by name, plate, or model" className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] py-2.5 pl-10 pr-3 text-sm text-[var(--color-text-primary)]" />
-        </label>
+        <SearchInput
+          className="w-full max-w-lg"
+          aria-label="Search vehicles"
+          value={search}
+          onChange={(event) => { setSearch(event.target.value); setVehiclePage(1); }}
+          onClear={() => { setSearch(''); setVehiclePage(1); }}
+          placeholder="Search by name, plate, or model"
+        />
         {filteredVehicles.length === 0 ? (
           <p role="status" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5 text-sm text-[var(--color-text-secondary)]">No vehicles match this comparison.</p>
         ) : (
@@ -176,7 +179,7 @@ export default function EfficiencyTrendsWithFilters({ vehicles, fillUps, fleetAv
                 <div key={vehicle.vehicleId} className={`grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(180px,1fr)_auto] sm:items-center ${index > 0 ? 'border-t border-[var(--color-divider)]' : ''}`}>
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-[var(--color-text-primary)]">{vehicle.vehicleName}</p>
-                    <p className="truncate text-xs text-[var(--color-text-secondary)]">{vehicle.vehicleId} · {vehicle.model || 'Model unavailable'}</p>
+                    <p className="truncate text-xs text-[var(--color-text-secondary)]">{vehicle.model || 'Model unavailable'}</p>
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-[var(--color-page-bg)]" aria-label={`${vehicle.vehicleName} efficiency relative to the chart scale`}>
                     {vehicle.avgEfficiency !== null && <div className={`h-full rounded-full ${above ? 'bg-[var(--color-brand-success)]' : 'bg-[var(--color-brand-warning)]'}`} style={{ width: `${ratio}%` }} />}

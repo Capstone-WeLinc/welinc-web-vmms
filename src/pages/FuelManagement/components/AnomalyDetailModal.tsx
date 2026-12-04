@@ -60,7 +60,7 @@ export default function AnomalyDetailModal({ isOpen, onClose, anomaly, onAction 
           <div className={infoCardClasses}>
             <div>
               <h3 className="text-base font-bold text-[var(--color-text-primary)]">{anomaly.vehicleName}</h3>
-              <p className="text-xs text-[var(--color-text-secondary)] font-mono mt-0.5">{anomaly.vehicleId} · {anomaly.model}</p>
+              <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">{anomaly.model}</p>
             </div>
             <FuelStatusBadge status={anomaly.status} />
           </div>

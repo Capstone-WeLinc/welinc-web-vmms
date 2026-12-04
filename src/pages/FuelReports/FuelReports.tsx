@@ -249,11 +249,11 @@ export default function FuelReports() {
       {fuelExportError && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-700">{fuelExportError}</p>}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
-        <KpiCard size="comfortable" label="Fill-ups" value={fuelLoading && !fuelReport ? "Loading…" : fuelError && !fuelReport ? "Unavailable" : fuelReportSummary.fillUps} icon={<Droplet size={20} />} color="#2563eb" hint={fuelReportPeriodLabel} />
-        <KpiCard size="comfortable" label="Fuel volume" value={fuelLoading && !fuelReport ? "Loading…" : fuelError && !fuelReport ? "Unavailable" : `${fuelReportSummary.liters.toLocaleString()} L`} icon={<Truck size={20} />} color="#059669" hint="Selected report period" />
-        <KpiCard size="comfortable" label="Fuel cost" value={fuelLoading && !fuelReport ? "Loading…" : fuelError && !fuelReport ? "Unavailable" : formatCurrency(fuelReportSummary.cost)} icon={<PhilippinePeso size={20} />} color="#d97706" hint="Selected report period" />
-        <KpiCard size="comfortable" label="Average efficiency" value={fuelLoading && !fuelReport ? "Loading…" : fuelError && !fuelReport ? "Unavailable" : fuelReportSummary.averageEfficiency === null ? "Insufficient data" : `${fuelReportSummary.averageEfficiency.toFixed(1)} km/L`} icon={<TrendingUp size={20} />} color="#10b981" hint={`${fuelReportSummary.validCycleCount} full-tank cycles`} />
-        <KpiCard size="comfortable" label="Anomalies" value={fuelLoading && !fuelReport ? "Loading…" : fuelError && !fuelReport ? "Unavailable" : fuelReportSummary.anomalies} icon={<Droplet size={20} />} color="#b45309" hint={`${fuelReportSummary.openAnomalies} open · ${fuelReportSummary.resolvedAnomalies} resolved`} />
+        <KpiCard size="compact" label="Fill-ups" value={fuelLoading && !fuelReport ? "Loading…" : fuelError && !fuelReport ? "Unavailable" : fuelReportSummary.fillUps} icon={<Droplet size={20} />} color="#2563eb" hint={fuelReportPeriodLabel} />
+        <KpiCard size="compact" label="Fuel volume" value={fuelLoading && !fuelReport ? "Loading…" : fuelError && !fuelReport ? "Unavailable" : `${fuelReportSummary.liters.toLocaleString()} L`} icon={<Truck size={20} />} color="#059669" hint="Selected report period" />
+        <KpiCard size="compact" label="Fuel cost" value={fuelLoading && !fuelReport ? "Loading…" : fuelError && !fuelReport ? "Unavailable" : formatCurrency(fuelReportSummary.cost)} icon={<PhilippinePeso size={20} />} color="#d97706" hint="Selected report period" />
+        <KpiCard size="compact" label="Average efficiency" value={fuelLoading && !fuelReport ? "Loading…" : fuelError && !fuelReport ? "Unavailable" : fuelReportSummary.averageEfficiency === null ? "Insufficient data" : `${fuelReportSummary.averageEfficiency.toFixed(1)} km/L`} icon={<TrendingUp size={20} />} color="#10b981" hint={`${fuelReportSummary.validCycleCount} full-tank cycles`} />
+        <KpiCard size="compact" label="Anomalies" value={fuelLoading && !fuelReport ? "Loading…" : fuelError && !fuelReport ? "Unavailable" : fuelReportSummary.anomalies} icon={<Droplet size={20} />} color="#b45309" hint={`${fuelReportSummary.openAnomalies} open · ${fuelReportSummary.resolvedAnomalies} resolved`} />
       </div>
 
       {!fuelLoading && !fuelError && monthlyFuelSpend.length > 0 && (

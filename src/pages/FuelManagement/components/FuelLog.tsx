@@ -422,12 +422,25 @@ export default function FuelLog({ fillUps = [], loading = false, onDelete, onDow
               key: 'vehicle',
               header: 'Vehicle',
               width: '17%',
-              render: (fillUp) => (
-                <div>
-                  <div className="font-bold text-[var(--color-text-primary)]">{fillUp.vehicleName ?? 'N/A'}</div>
-                  <div className="text-xs text-[var(--color-text-secondary)] font-mono">{fillUp.vehicleId}  -  {fillUp.vehicleModel}</div>
-                </div>
-              ),
+              render: (fillUp) => {
+                const registeredVehicle = vehicles.find((vehicle) =>
+                  vehicle.id === fillUp.vehicleId ||
+                  vehicle.value === fillUp.vehicleId ||
+                  vehicle.plateNumber === fillUp.vehicleId,
+                );
+                const responseName = fillUp.vehicleName?.trim() ?? '';
+                const responseNameIsId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(responseName);
+                const vehicleName = registeredVehicle?.plateNumber ?? registeredVehicle?.value ??
+                  (!responseNameIsId && responseName ? responseName : 'Vehicle unavailable');
+                return (
+                  <div className="min-w-0">
+                    <div className="break-words font-bold text-[var(--color-text-primary)]">{vehicleName}</div>
+                    {fillUp.vehicleModel?.trim() && (
+                      <div className="break-words text-xs text-[var(--color-text-secondary)]">{fillUp.vehicleModel}</div>
+                    )}
+                  </div>
+                );
+              },
             },
             { key: 'date', header: 'Date / Status', width: '15%', render: (fillUp) => <span>{fillUp.date}{fillUp.isVoided && <strong className="ml-2 text-red-600">VOID</strong>}<small className="block text-xs">{fillUp.isFullTank ? 'Full tank' : 'Partial'} · {fillUp.isVoided ? 'Excluded' : fillUp.fuelClassification}</small></span> },
             { key: 'liters', header: 'Liters', width: '8%', render: (fillUp) => <span className="font-mono">{fillUp.liters}L</span> },

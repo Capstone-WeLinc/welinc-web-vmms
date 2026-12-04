@@ -948,7 +948,7 @@ export default function MaintenanceLogs() {
               header: "Status",
               width: "9%",
               render: (log) => (
-                <div className="flex flex-col items-start gap-1">
+                <div className="flex min-w-0 max-w-full flex-col items-start gap-1">
                   <StatusBadge
                     status={
                       log.status === "Completed"
@@ -957,7 +957,7 @@ export default function MaintenanceLogs() {
                     }
                   />
                   {getPendingVoidRequest(log) && (
-                    <span className="text-xs font-medium text-amber-700">Void awaiting Admin approval</span>
+                    <span className="max-w-full break-words text-xs font-medium text-amber-700">Void awaiting Admin approval</span>
                   )}
                 </div>
               ),

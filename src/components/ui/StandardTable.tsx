@@ -1,5 +1,6 @@
 import type {
   ButtonHTMLAttributes,
+  ChangeEvent,
   ComponentType,
   InputHTMLAttributes,
   MouseEvent,
@@ -18,6 +19,7 @@ import {
   Edit2,
   Eye,
   Filter,
+  History,
   MoreVertical,
   Search,
   Trash2,
@@ -174,9 +176,61 @@ interface SearchInputProps
   onClear?: () => void;
 }
 
-export const SearchInput = ({ className = "", onClear, value, onChange, ...props }: SearchInputProps) => {
+const SEARCH_HISTORY_LIMIT = 6;
+const SEARCH_HISTORY_PREFIX = "vmms:search-history:v1:";
+
+const readSearchHistory = (key: string): string[] => {
+  try {
+    const stored = window.localStorage.getItem(key);
+    const parsed: unknown = stored ? JSON.parse(stored) : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === "string").slice(0, SEARCH_HISTORY_LIMIT)
+      : [];
+  } catch {
+    return [];
+  }
+};
+
+export const SearchInput = ({ className = "", onClear, value, onChange, onFocus, onBlur, onKeyDown, placeholder, "aria-label": ariaLabel, ...props }: SearchInputProps) => {
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [history, setHistory] = useState<string[]>([]);
+  const inputRef = useRef<HTMLInputElement>(null);
   const hasValue = value !== undefined && String(value).length > 0;
   const clearable = hasValue && Boolean(onClear || onChange);
+  const label = ariaLabel || placeholder || "Search";
+  const pathname = typeof window === "undefined" ? "" : window.location.pathname;
+  const historyKey = `${SEARCH_HISTORY_PREFIX}${pathname}:${label.trim().toLocaleLowerCase()}`;
+  const currentValue = value === undefined ? "" : String(value);
+  const visibleHistory = history.filter((item) => item.toLocaleLowerCase() !== currentValue.trim().toLocaleLowerCase());
+
+  const saveSearch = (query: string) => {
+    const normalized = query.trim();
+    if (!normalized) return;
+    const updated = [normalized, ...readSearchHistory(historyKey).filter((item) => item.toLocaleLowerCase() !== normalized.toLocaleLowerCase())]
+      .slice(0, SEARCH_HISTORY_LIMIT);
+    try {
+      window.localStorage.setItem(historyKey, JSON.stringify(updated));
+      setHistory(updated);
+    } catch {
+      // Search still works when browser storage is unavailable.
+    }
+  };
+
+  const selectHistory = (query: string) => {
+    onChange?.({ target: { value: query }, currentTarget: { value: query } } as ChangeEvent<HTMLInputElement>);
+    setHistoryOpen(false);
+    inputRef.current?.focus();
+  };
+
+  const clearHistory = () => {
+    try {
+      window.localStorage.removeItem(historyKey);
+    } catch {
+      // Ignore storage errors; this only clears the optional history.
+    }
+    setHistory([]);
+    setHistoryOpen(false);
+  };
 
   const handleClear = () => {
     if (onClear) {
@@ -195,8 +249,27 @@ export const SearchInput = ({ className = "", onClear, value, onChange, ...props
     <div className={`relative ${className}`}>
       <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9aa3b2]" />
       <input
+        ref={inputRef}
         value={value}
         onChange={onChange}
+        placeholder={placeholder}
+        aria-label={ariaLabel}
+        onFocus={(event) => {
+          const recent = readSearchHistory(historyKey);
+          setHistory(recent);
+          setHistoryOpen(recent.length > 0);
+          onFocus?.(event);
+        }}
+        onBlur={(event) => {
+          saveSearch(currentValue);
+          setHistoryOpen(false);
+          onBlur?.(event);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") saveSearch(currentValue);
+          if (event.key === "Escape") setHistoryOpen(false);
+          onKeyDown?.(event);
+        }}
         className={`h-11 w-full rounded-xl border border-[#c8ced8] bg-white pl-10 ${clearable ? "pr-10" : "pr-4"} text-sm text-[#141827] placeholder:text-[#9aa3b2] outline-none transition focus:border-[#070b45] focus:ring-2 focus:ring-[#070b45]/10`}
         {...props}
       />
@@ -210,6 +283,24 @@ export const SearchInput = ({ className = "", onClear, value, onChange, ...props
         >
           <X className="h-4 w-4" />
         </button>
+      ) : null}
+      {historyOpen && visibleHistory.length > 0 ? (
+        <div className="absolute inset-x-0 top-full z-40 mt-1 overflow-hidden rounded-xl border border-[#d8dee8] bg-white shadow-xl" onMouseDown={(event) => event.preventDefault()}>
+          <div className="flex items-center justify-between border-b border-[#edf0f5] px-3 py-2">
+            <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[#6d7788]"><History className="h-3.5 w-3.5" /> Recent searches</span>
+            <button type="button" onClick={clearHistory} className="text-xs font-medium text-[#64748b] hover:text-[#070b45]">Clear history</button>
+          </div>
+          <ul className="max-h-56 overflow-y-auto py-1">
+            {visibleHistory.map((query) => (
+              <li key={query}>
+                <button type="button" onClick={() => selectHistory(query)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-[#273247] hover:bg-[#f3f5f9]">
+                  <History className="h-3.5 w-3.5 shrink-0 text-[#9aa3b2]" />
+                  <span className="truncate">{query}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
       ) : null}
     </div>
   );
@@ -709,7 +800,8 @@ export const StatusBadge = ({ status }: { status: StandardStatus }) => {
 
   return (
     <span
-      className={`inline-flex min-w-24 justify-center rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wide ${style}`}
+      title={displayStatus}
+      className={`inline-flex min-w-0 max-w-full justify-center whitespace-normal break-words rounded-full border px-2 py-1 text-center text-xs font-bold uppercase leading-tight tracking-wide ${style}`}
     >
       {displayStatus}
     </span>

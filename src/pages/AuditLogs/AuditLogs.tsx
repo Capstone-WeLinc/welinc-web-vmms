@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ScrollText, X } from "lucide-react";
+import { ScrollText } from "lucide-react";
 import PageHeader from "../../components/PageHeader/PageHeader";
+import { SearchInput } from "../../components/ui/StandardTable";
 import { useAutoRefresh } from "../../lib/hooks/useAutoRefresh";
 import { getAuditLogs, type AuditLogRecord } from "../../lib/api/vmmsApi";
 
@@ -55,23 +56,15 @@ export default function AuditLogs() {
       <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
         <div className="flex flex-col gap-3 border-b border-[var(--color-border)] p-4 md:flex-row md:items-center md:justify-between">
           <div className="flex flex-col gap-3 sm:flex-row">
-            <label className="sr-only" htmlFor="audit-search">Search audit logs</label>
-            <div className="relative min-w-0 sm:w-80">
-              <input id="audit-search" value={search} onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search actor, action, or record..."
-                className={`w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 ${search ? "pr-9" : "pr-3"} py-2 text-sm text-[var(--color-text-primary)]`} />
-              {search ? (
-                <button
-                  type="button"
-                  aria-label="Clear search"
-                  title="Clear search"
-                  onClick={() => setSearch("")}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-[var(--color-text-secondary)] transition hover:bg-[var(--color-page-bg)] hover:text-[var(--color-text-primary)]"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              ) : null}
-            </div>
+            <SearchInput
+              className="min-w-0 sm:w-80"
+              id="audit-search"
+              aria-label="Search audit logs"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              onClear={() => setSearch("")}
+              placeholder="Search actor, action, or record..."
+            />
             <label className="sr-only" htmlFor="audit-category">Filter audit category</label>
             <select
               id="audit-category"

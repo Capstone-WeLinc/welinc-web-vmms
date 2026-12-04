@@ -560,6 +560,7 @@ export default function FuelManagement() {
       {/* KPI Cards */}
       <div className={kpiGridClasses}>
         <KpiCard
+          size="compact"
           icon={<Droplet size={20} strokeWidth={1.8} />}
           value={totalFillUps.toString()}
           label="Total Fill-ups"
@@ -567,6 +568,7 @@ export default function FuelManagement() {
           iconBackgroundColor="rgba(59, 130, 246, 0.12)"
         />
         <KpiCard
+          size="compact"
           icon={<BarChart3 size={20} strokeWidth={1.8} />}
           value={`${totalLiters.toLocaleString()}L`}
           label="Total Liters"
@@ -574,6 +576,7 @@ export default function FuelManagement() {
           iconBackgroundColor="rgba(16, 185, 129, 0.12)"
         />
         <KpiCard
+          size="compact"
           icon={<AlertTriangle size={20} strokeWidth={1.8} />}
           value={`₱${totalCost.toLocaleString()}`}
           label="Total Fuel Cost"
@@ -581,6 +584,7 @@ export default function FuelManagement() {
           iconBackgroundColor="rgba(239, 68, 68, 0.12)"
         />
         <KpiCard
+          size="compact"
           icon={<TrendingUp size={20} strokeWidth={1.8} />}
           value={avgEfficiency === null ? 'Insufficient Data' : `${avgEfficiency.toFixed(1)} km/L`}
           label="Avg Efficiency"
@@ -835,6 +839,7 @@ export default function FuelManagement() {
         <LogFuelFillUp
           onClose={() => setShowLogForm(false)}
           onAdd={handleAdd}
+          onCreateStation={handleAddStation}
           vehicles={vehicles}
           stations={stations}
         />

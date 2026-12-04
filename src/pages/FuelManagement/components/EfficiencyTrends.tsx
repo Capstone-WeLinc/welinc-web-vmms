@@ -34,7 +34,7 @@ export default function EfficiencyTrends({ vehicles, fleetAvg }: EfficiencyTrend
               <div className="flex items-end justify-between">
                 <div>
                   <div className="font-bold text-[var(--color-text-primary)]">{vehicle.vehicleName}</div>
-                  <div className="text-xs text-[var(--color-text-secondary)] font-mono">{vehicle.vehicleId} · {vehicle.model}</div>
+                  <div className="text-xs text-[var(--color-text-secondary)]">{vehicle.model}</div>
                 </div>
                 <div className="flex items-baseline gap-2 text-right">
                   <div className="text-sm font-bold text-[var(--color-text-primary)] font-mono">{vehicle.avgEfficiency === null ? 'Insufficient Data' : `${vehicle.avgEfficiency.toFixed(1)} km/L`}</div>

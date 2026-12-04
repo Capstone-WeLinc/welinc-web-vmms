@@ -1,11 +1,11 @@
 import type { FuelFillUp } from '../types';
-import { Download, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Download, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { printRowsAsPdf, exportRowsToCsv } from '../../../lib/utils/frontendExport';
 import { exportRowsAsXlsx } from '../../../lib/utils/excelExport';
 import { excludeVoidedFuelFillUps, formatFuelExportDate, summarizeFuelFillUps } from '../fuelReportData';
 import type { FuelReportExportFilters } from '../../../lib/api/fuelService';
-import { tableCellClasses, tableClasses, tableHeadClasses, tableHeaderCellClasses, tableRowClasses } from '../../../components/ui/StandardTable';
+import { DataTable, SearchInput } from '../../../components/ui/StandardTable';
 import FormSelect from '../../../components/ui/FormSelect';
 
 interface FuelCostSummaryProps {
@@ -108,38 +108,22 @@ export default function FuelCostSummary({ fillUps = [], loading = false, onExpor
   }, [summaryData]);
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 max-w-full space-y-6">
 
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--color-border)] pb-5">
         <div className="flex flex-wrap items-center gap-3">
 
-          <div className="relative flex items-center h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3.5 focus-within:border-[var(--color-brand-primary)]/50 focus-within:ring-1 focus-within:ring-[var(--color-brand-primary)]/30 transition-all duration-200 w-full sm:w-60">
-            <input
-              type="text"
-              value={searchQuery}
-              aria-label="Search vehicle or model"
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setCurrentPage(1);
-              }}
-              placeholder="Search vehicle or model..."
-              className={`bg-transparent text-sm text-[var(--color-text-primary)] placeholder-[var(--color-text-secondary)] focus:outline-none w-full font-medium ${searchQuery ? 'pr-6' : ''}`}
-            />
-            {searchQuery ? (
-              <button
-                type="button"
-                aria-label="Clear search"
-                title="Clear search"
-                onClick={() => {
-                  setSearchQuery('');
-                  setCurrentPage(1);
-                }}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-[var(--color-text-secondary)] transition hover:text-[var(--color-text-primary)]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            ) : null}
-          </div>
+          <SearchInput
+            className="w-full sm:w-60"
+            aria-label="Search vehicle or model"
+            value={searchQuery}
+            onChange={(event) => {
+              setSearchQuery(event.target.value);
+              setCurrentPage(1);
+            }}
+            onClear={() => { setSearchQuery(''); setCurrentPage(1); }}
+            placeholder="Search vehicle or model..."
+          />
 
           <FormSelect
             id="fuel-cost-vehicle-filter"
@@ -169,73 +153,36 @@ export default function FuelCostSummary({ fillUps = [], loading = false, onExpor
 
       </div>
 
-      <div id="fuel-cost-summary-table" className="overflow-x-auto overscroll-x-contain rounded-xl border border-[#dde4ef] bg-white shadow-sm">
-        <table aria-label="Fuel cost by vehicle" className={tableClasses} style={{ minWidth: '1100px', tableLayout: 'fixed' }}>
-          <thead className={tableHeadClasses}>
-            <tr>
-              <th scope="col" className={tableHeaderCellClasses} style={{ width: '16%' }}>Vehicle</th>
-              <th scope="col" className={tableHeaderCellClasses} style={{ width: '17%' }}>Model</th>
-              <th scope="col" className={`${tableHeaderCellClasses} text-right`} style={{ width: '9%' }}>Fill-ups</th>
-              <th scope="col" className={`${tableHeaderCellClasses} text-right`} style={{ width: '10%' }}>Liters</th>
-              <th scope="col" className={`${tableHeaderCellClasses} text-right`} style={{ width: '11%' }}>Avg price/L</th>
-              <th scope="col" className={`${tableHeaderCellClasses} text-right`} style={{ width: '13%' }}>Fuel cost</th>
-              <th scope="col" className={`${tableHeaderCellClasses} text-right`} style={{ width: '9%' }}>Cycles</th>
-              <th scope="col" className={`${tableHeaderCellClasses} text-right`} style={{ width: '15%' }}>Avg efficiency</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {loading ? (
-              Array.from({ length: 6 }, (_, rowIndex) => (
-                <tr key={`fuel-cost-loading-${rowIndex}`} aria-hidden="true">
-                  {Array.from({ length: 8 }, (_, cellIndex) => (
-                    <td key={cellIndex} className={tableCellClasses}>
-                      <span className={`block h-4 animate-pulse rounded bg-[var(--color-card-bg)] ${cellIndex === 0 ? "w-3/4" : "w-1/2"}`} />
-                    </td>
-                  ))}
-                </tr>
-              ))
-            ) : paginatedSummaryData.length === 0 ? (
-              <tr>
-                <td colSpan={8} className={`${tableCellClasses} py-8 text-center text-[#70747c]`}>
-                  No fuel records match this period and filters.
-                </td>
-              </tr>
-            ) : (
-              paginatedSummaryData.map((item) => {
-                const calculatedAvgPrice = item.totalLiters > 0 ? item.totalCost / item.totalLiters : 0;
-                const calculatedAvgEfficiency = item.averageEfficiency;
-
-                return (
-                  <tr key={item.vehicleId} className={`${tableRowClasses} even:bg-[#fafbfd]`}>
-                    <td className={`${tableCellClasses} font-semibold font-mono`}>{item.vehicleName || item.vehicleId}</td>
-                    <td className={tableCellClasses}>{item.model}</td>
-                    <td className={`${tableCellClasses} text-right font-mono tabular-nums`}>{item.fillUpsCount}</td>
-                    <td className={`${tableCellClasses} text-right font-mono tabular-nums`}>{item.totalLiters.toLocaleString()} L</td>
-                    <td className={`${tableCellClasses} text-right font-mono tabular-nums`}>₱{calculatedAvgPrice.toFixed(2)}</td>
-                    <td className={`${tableCellClasses} text-right font-semibold font-mono tabular-nums`}>₱{item.totalCost.toLocaleString()}</td>
-                    <td className={`${tableCellClasses} text-right font-mono tabular-nums`}>{item.efficiencyCount}</td>
-                    <td className={`${tableCellClasses} text-right font-semibold font-mono tabular-nums ${calculatedAvgEfficiency != null && calculatedAvgEfficiency >= 8.0 ? 'text-[var(--color-brand-success)]' : 'text-[var(--color-brand-danger)]'}`}>
-                      {calculatedAvgEfficiency == null ? 'Insufficient Data' : `${calculatedAvgEfficiency.toFixed(1)} km/L`}
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-
-            {summaryData.length > 0 && (
-              <tr className="border-t-2 border-[#c8d2e0] bg-[#eef3fa] font-semibold">
-                <td colSpan={2} className={`${tableCellClasses} font-bold`}>Fleet total</td>
-                <td className={`${tableCellClasses} text-right font-mono tabular-nums`}>{fleetTotals.fillUps}</td>
-                <td className={`${tableCellClasses} text-right font-mono tabular-nums`}>{fleetTotals.liters.toLocaleString()} L</td>
-                <td className={`${tableCellClasses} text-right font-mono tabular-nums`}>₱{fleetTotals.avgPricePerLiter.toFixed(2)}</td>
-                <td className={`${tableCellClasses} text-right font-mono tabular-nums`}>₱{fleetTotals.totalCost.toLocaleString()}</td>
-                <td className={`${tableCellClasses} text-right font-mono tabular-nums`}>{fleetTotals.efficiencyCount}</td>
-                <td className={`${tableCellClasses} text-right font-mono tabular-nums text-[var(--color-brand-primary)]`}>{fleetTotals.avgEfficiency === null ? 'Insufficient data' : `${fleetTotals.avgEfficiency.toFixed(1)} km/L`}</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+      <div id="fuel-cost-summary-table" className="min-w-0 max-w-full overflow-hidden rounded-xl border border-[#dde4ef] bg-white shadow-sm">
+        <DataTable
+          data={paginatedSummaryData}
+          getRowKey={(item) => item.vehicleId}
+          loading={loading}
+          minWidth="1100px"
+          emptyMessage="No fuel records match this period and filters."
+          columns={[
+            { key: 'vehicle', header: 'Vehicle', width: '16%', render: (item) => <span className="font-semibold">{item.vehicleName || 'Vehicle unavailable'}</span> },
+            { key: 'model', header: 'Model', width: '17%', render: (item) => item.model },
+            { key: 'fill-ups', header: 'Fill-ups', align: 'right', width: '9%', render: (item) => <span className="font-mono tabular-nums">{item.fillUpsCount}</span> },
+            { key: 'liters', header: 'Liters', align: 'right', width: '10%', render: (item) => <span className="font-mono tabular-nums">{item.totalLiters.toLocaleString()} L</span> },
+            { key: 'avg-price', header: 'Avg price/L', align: 'right', width: '11%', render: (item) => <span className="font-mono tabular-nums">₱{(item.totalLiters > 0 ? item.totalCost / item.totalLiters : 0).toFixed(2)}</span> },
+            { key: 'fuel-cost', header: 'Fuel cost', align: 'right', width: '13%', render: (item) => <span className="font-semibold font-mono tabular-nums">₱{item.totalCost.toLocaleString()}</span> },
+            { key: 'cycles', header: 'Cycles', align: 'right', width: '9%', render: (item) => <span className="font-mono tabular-nums">{item.efficiencyCount}</span> },
+            { key: 'efficiency', header: 'Avg efficiency', align: 'right', width: '15%', render: (item) => <span className={`font-semibold font-mono tabular-nums ${item.averageEfficiency != null && item.averageEfficiency >= 8.0 ? 'text-[var(--color-brand-success)]' : 'text-[var(--color-brand-danger)]'}`}>{item.averageEfficiency == null ? 'Insufficient Data' : `${item.averageEfficiency.toFixed(1)} km/L`}</span> },
+          ]}
+        />
+        {!loading && summaryData.length > 0 && (
+          <div className="grid min-w-0 grid-cols-2 gap-3 border-t border-[var(--color-divider)] bg-[var(--color-input-bg)] px-4 py-3 text-xs text-[var(--color-text-secondary)] sm:grid-cols-4 xl:grid-cols-8">
+            <strong className="text-sm text-[var(--color-text-primary)]">Fleet total</strong>
+            <span>{fleetTotals.fillUps.toLocaleString()} fill-ups</span>
+            <span>{fleetTotals.liters.toLocaleString()} L</span>
+            <span>₱{fleetTotals.avgPricePerLiter.toFixed(2)} / L</span>
+            <span className="font-semibold text-[var(--color-text-primary)]">₱{fleetTotals.totalCost.toLocaleString()}</span>
+            <span>{fleetTotals.efficiencyCount.toLocaleString()} cycles</span>
+            <span className="font-semibold text-[var(--color-brand-primary)]">{fleetTotals.avgEfficiency === null ? 'Insufficient data' : `${fleetTotals.avgEfficiency.toFixed(1)} km/L`}</span>
+            <span>{summaryData.length} vehicles</span>
+          </div>
+        )}
       </div>
 
       <div className="pt-2 flex items-center justify-between text-sm text-[var(--color-text-secondary)]">
