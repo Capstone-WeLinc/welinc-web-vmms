@@ -40,6 +40,7 @@ import {
   getCurrentRepairHistory,
   type VehicleRepairHistoryState,
 } from "./repairHistoryState";
+import BmsTripOdometerReview from "./BmsTripOdometerReview";
 import {
   DataTable,
   ConfirmationModal,
@@ -1728,12 +1729,12 @@ export default function Vehicles() {
           <button
             type="button"
             aria-expanded={requestsAndReviewsExpanded}
-            aria-controls="vrms-review-queues"
+            aria-controls="vehicle-review-queues"
             onClick={() => setRequestsAndReviewsExpanded((expanded) => !expanded)}
             className="flex w-full items-center justify-between gap-4 rounded-xl border border-[#dde4ef] bg-white px-4 py-3 text-left transition hover:border-[#b8c4d6] hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]"
           >
             <span className="min-w-0">
-              <span className="block text-sm font-bold text-[#141827]">VRMS requests &amp; reviews</span>
+              <span className="block text-sm font-bold text-[#141827]">Requests &amp; reviews</span>
               <span className="mt-0.5 block text-sm text-[#64748b]">Registration, retirement, and odometer review queues</span>
             </span>
             <span className="flex shrink-0 items-center gap-3">
@@ -1752,7 +1753,7 @@ export default function Vehicles() {
       )}
 
       {isOperations && requestsAndReviewsExpanded && (
-        <div id="vrms-review-queues">
+        <div id="vehicle-review-queues">
         <section aria-labelledby="vrms-register-requests-title" className="mb-5 overflow-hidden rounded-2xl border border-[#dde4ef] bg-white">
           <div className="grid grid-cols-[minmax(0,1fr)_6.5rem_auto] items-center gap-3 px-5 py-3">
             <div className="flex min-w-0 items-start gap-3">
@@ -1946,20 +1947,20 @@ export default function Vehicles() {
                   id="vrms-odometer-review-title"
                   className="text-base font-bold text-[#141827]"
                 >
-                  VRMS odometer review
+                  VRMS service odometer review
                 </h2>
                 <p className="mt-1 text-sm text-[#64748b]">
-                  Vehicle odometers update after Operations confirms readings.
+                  Review completed service readings against each vehicle’s master odometer.
                 </p>
               </div>
             </div>
             <span className="justify-self-center whitespace-nowrap rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">
               {pendingOdometerReviews.length} pending
             </span>
-            <button type="button" aria-expanded={odometerReviewsOpen} onClick={() => setOdometerReviewsOpen((open) => !open)} className="justify-self-end rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] hover:bg-slate-50">{odometerReviewsOpen ? "Hide" : "View"}</button>
+            <button type="button" aria-expanded={odometerReviewsOpen} aria-controls="vrms-odometer-review-content" onClick={() => setOdometerReviewsOpen((open) => !open)} className="justify-self-end rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] hover:bg-slate-50">{odometerReviewsOpen ? "Hide" : "View"}</button>
           </div>
 
-          {odometerReviewsOpen && <div className="border-t border-[#edf1f6]">
+          {odometerReviewsOpen && <div id="vrms-odometer-review-content" className="border-t border-[#edf1f6]">
           {pendingOdometerReviewsLoading ? (
             <div
               aria-label="Loading pending VRMS odometer reviews"
@@ -2118,6 +2119,12 @@ export default function Vehicles() {
           )}
           </div>}
           </section>
+          <BmsTripOdometerReview
+            vehicles={vehicles}
+            onConfirmed={async () => {
+              await load(false);
+            }}
+          />
         </div>
       )}
 

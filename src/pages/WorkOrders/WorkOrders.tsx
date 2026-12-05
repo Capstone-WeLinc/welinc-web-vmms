@@ -54,8 +54,11 @@ import {
 import { getVehicles, type VehicleOption } from "../../lib/api/vehicleService";
 import { getCurrentUser, type UserRecord } from "../../lib/api/authService";
 import { getGarages } from "../../lib/api/locationService";
-import { isMechanicRole } from "../../lib/utils/permissions";
 import { getWorkOrderStatusLabel } from "../../lib/utils/maintenanceStatusPresentation";
+import {
+  isChiefMechanicRole,
+  isMechanicRole,
+} from "../../lib/utils/permissions";
 import { showUiNotice } from "../../lib/utils/uiNotice";
 
 import {
@@ -77,7 +80,7 @@ import {
   mapWorkOrderProgress,
 } from "../../lib/utils/workOrderProgress";
 
-type ItemStatus = "pass" | "fail" | "pending";
+type ItemStatus = "pass" | "fail" | "notChecked" | "pending";
 
 type ExecutionStatus = "checked" | "changed" | "notChecked" | "pending";
 
@@ -114,6 +117,7 @@ interface ExecutionRecord {
   serviceOdometerReading?: string;
   laborCost?: string;
   technicianSignature?: string;
+  maintenanceClass?: "REPAIR" | "PREVENTIVE" | "";
 }
 
 interface WorkOrderProgress {
@@ -246,8 +250,8 @@ const syncExecutionWithTemplate = (
 const containerClasses = 'space-y-6';
 const backButtonClasses = 'mb-6 inline-flex items-center gap-2 rounded-lg py-2 pr-3 text-sm font-semibold text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-brand-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]';
 const executionTableClasses = 'mb-6 overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)]';
-const tableHeaderClasses = 'grid grid-cols-[minmax(12rem,1fr)_64px_64px_88px_minmax(10rem,1.1fr)_88px] items-center gap-2 border-b border-[var(--color-divider)] bg-[var(--color-card-bg)] px-3 py-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]';
-const checklistHeaderClasses = 'grid grid-cols-[minmax(12rem,1fr)_64px_64px_minmax(10rem,1fr)_88px] items-center gap-2 border-b border-[var(--color-divider)] bg-[var(--color-card-bg)] px-3 py-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]';
+const tableHeaderClasses = 'grid grid-cols-[minmax(12rem,1fr)_64px_64px_minmax(10rem,1.1fr)_88px] items-center gap-2 border-b border-[var(--color-divider)] bg-[var(--color-card-bg)] px-3 py-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]';
+const checklistHeaderClasses = 'grid grid-cols-[minmax(12rem,1fr)_64px_64px_64px_minmax(10rem,1fr)_88px] items-center gap-2 border-b border-[var(--color-divider)] bg-[var(--color-card-bg)] px-3 py-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]';
 const warningBannerClasses = 'mt-6 flex items-start gap-3 rounded-lg border border-[var(--color-status-error)]/20 bg-[var(--color-status-error)]/10 px-5 py-4';
 
 export default function WorkOrders() {
@@ -256,7 +260,8 @@ export default function WorkOrders() {
   const locationSearchKey = `${location.pathname}${location.search}`;
   const notificationScheduleId = new URLSearchParams(location.search).get("schedule");
   const [tasks, setTasks] = useState<MaintenanceTask[]>([]);
-  const [workOrdersLoading, setWorkOrdersLoading] = useState(true);
+  const [workOrdersState, setWorkOrdersState] = useState<"loading" | "error" | "ready">("loading");
+  const workOrdersLoading = workOrdersState === "loading";
   const [selectedTask, setSelectedTask] = useState<MaintenanceTask | null>(
     null,
   );
@@ -278,6 +283,7 @@ export default function WorkOrders() {
 
   const [initialProgress] = useState<WorkOrderProgress>(loadWorkOrderProgress);
   const isMechanic = isMechanicRole(currentUser);
+  const isChiefMechanic = isChiefMechanicRole(currentUser);
   const isAdmin = currentUser?.role === "ADMIN";
   // These state setters are used by the work-order loader below, so declare
   // both maps before registering that effect.
@@ -321,14 +327,17 @@ export default function WorkOrders() {
   }, []);
 
   const refreshWorkOrders = useCallback(async (showLoading = true) => {
+    if (showLoading) setWorkOrdersState("loading");
     const tasksRequest = getWorkOrders()
-      .then(applyLoadedWorkOrders)
+      .then((loadedTasks) => {
+        applyLoadedWorkOrders(loadedTasks);
+        setWorkOrdersState("ready");
+      })
       .catch(() => {
         if (showLoading) {
-          setToast({ type: "error", message: "Unable to refresh work orders. Showing the last loaded list." });
+          setWorkOrdersState("error");
         }
-      })
-      .finally(() => setWorkOrdersLoading(false));
+      });
     const supportingRequests = Promise.allSettled([
       getChecklistTemplates().then(setTemplates),
       getGarages().then(setGarages),
@@ -486,6 +495,10 @@ export default function WorkOrders() {
       ),
     );
   };
+  const isReturnedTask = (task: MaintenanceTask) =>
+    ["Returned", "Rejected", "For Repair"].includes(
+      mapWorkOrderProgress(task.workOrderProgress)?.workflowStatus ?? "",
+    );
 
   let activeTasks = tasks.filter(
     (task) =>
@@ -505,6 +518,7 @@ export default function WorkOrders() {
           (status === MaintenanceStatus.PENDING && isPendingStatus(t.status)) ||
           (status === MaintenanceStatus.DUE && isDueStatus(t.status)) ||
           (status === MaintenanceStatus.IN_PROGRESS && isInProgressWorkOrder(t)) ||
+          (status === "RETURNED" && isReturnedTask(t)) ||
           (status === MaintenanceStatus.DONE && isDoneStatus(t.status)) ||
           (status === MaintenanceStatus.OVERDUE && isOverdueStatus(t.status)),
       ),
@@ -734,6 +748,21 @@ export default function WorkOrders() {
         technicianSignature: "",
       }
     : { done: false, items: [] };
+  const isReturnedWorkOrder = [
+    "Rejected",
+    "Returned",
+    "For Repair",
+  ].includes(
+    mapWorkOrderProgress(selectedTask?.workOrderProgress)?.workflowStatus ?? "",
+  );
+  const canChiefReviewSelectedTask = Boolean(
+    isChiefMechanic &&
+      currentUser &&
+      selectedTask &&
+      selectedTask.chiefMechanicId === currentUser.id &&
+      isDoneStatus(selectedTask.status) &&
+      currentExecution.done,
+  );
   const partsSuggestions = useMemo(() => {
     const values = new Map<string, string>();
     for (const task of tasks) {
@@ -1163,7 +1192,7 @@ export default function WorkOrders() {
   };
 
   const executionPendingCount = currentExecution.items.filter(
-    (item) => item.status === "pending",
+    (item) => item.status !== "checked" && item.status !== "changed",
   ).length;
   const canCompleteExecution =
     currentExecution.items.length > 0 &&
@@ -1206,10 +1235,15 @@ export default function WorkOrders() {
     MaintenanceStatus.IN_PROGRESS,
     MaintenanceStatus.DONE,
     MaintenanceStatus.OVERDUE,
+    "RETURNED",
   ];
 
   const applyChangeOrConfirmStart = (change: () => void) => {
-    if (isMechanic && selectedTask && isPendingStatus(selectedTask.status)) {
+    if (
+      isMechanic &&
+      selectedTask &&
+      (isPendingStatus(selectedTask.status) || isReturnedWorkOrder)
+    ) {
       setPendingStartChange(() => change);
       return;
     }
@@ -1379,7 +1413,7 @@ export default function WorkOrders() {
   };
 
   const handleStatusChange = (id: string, newStatus: ItemStatus) => {
-    if (!selectedTask || !canModifySelectedTask) return;
+    if (!selectedTask || (!canModifySelectedTask && !canChiefReviewSelectedTask)) return;
     applyChangeOrConfirmStart(() => setChecklists((prev) => {
       const next = new Map(prev);
       const items = next.get(selectedTask.id);
@@ -1398,7 +1432,7 @@ export default function WorkOrders() {
   };
 
   const handleNoteChange = (id: string, note: string) => {
-    if (!selectedTask || !canModifySelectedTask) return;
+    if (!selectedTask || (!canModifySelectedTask && !canChiefReviewSelectedTask)) return;
     applyChangeOrConfirmStart(() => setChecklists((prev) => {
       const next = new Map(prev);
       const items = next.get(selectedTask.id);
@@ -1422,68 +1456,42 @@ export default function WorkOrders() {
   const failedCount = currentChecklist.filter(
     (item) => item.status === "fail",
   ).length;
+  const notCheckedCount = currentChecklist.filter(
+    (item) => item.status === "notChecked",
+  ).length;
   const pendingCount = currentChecklist.filter(
     (item) => item.status === "pending",
   ).length;
-  const canComplete =
-    canModifySelectedTask &&
+  const inspectionAction =
+    notCheckedCount > 0
+      ? "RETURN"
+      : failedCount > 0
+        ? "REPAIR"
+        : "APPROVE";
+  const canSubmitInspection =
+    canChiefReviewSelectedTask &&
     currentChecklist.length > 0 &&
     pendingCount === 0 &&
-    currentExecution.done;
-  const showCannotCompleteWarning =
-    canMechanicStartTask && (pendingCount > 0 || !currentExecution.done);
-
-  const handleMarkComplete = async () => {
-    if (!selectedTask || !canModifySelectedTask) return;
-    const serviceOdometerReading = Number(currentExecution.serviceOdometerReading);
-    const laborCostValue = Number(currentExecution.laborCost);
-    if (!Number.isSafeInteger(serviceOdometerReading) || serviceOdometerReading <= 0) {
-      throw new Error("Enter the odometer reading at time of service.");
-    }
-    if (!Number.isFinite(laborCostValue) || laborCostValue < 0) {
-      throw new Error("Enter a valid labor cost of zero or more.");
-    }
-    if (!currentExecution.maintenanceRemarks?.trim()) {
-      throw new Error("Describe the work performed before submitting.");
-    }
-
-    const submitted = await updateWorkOrderProgress(
-      selectedTask.id,
-      {
-        ...buildBackendWorkOrderProgress(
-          currentChecklist,
-          currentExecution,
-          selectedTask.workOrderProgress,
-        ),
-        action: "SUBMIT",
-        maintenanceClass: "PREVENTIVE",
-        serviceOdometerReading,
-        laborCost: laborCostValue,
-        maintenanceRemarks: currentExecution.maintenanceRemarks.trim(),
-      },
-    );
-    const submittedTask: MaintenanceTask = {
-      ...selectedTask,
-      ...submitted,
-      status: submitted.status ?? MaintenanceStatus.DONE,
-      odometerReading: String(serviceOdometerReading),
-      laborCost: submitted.laborCost ?? laborCostValue,
-    };
-    setTasks((prev) =>
-      prev.map((task) =>
-        task.id === submittedTask.id ? submittedTask : task,
-      ),
-    );
-    setSelectedTask(submittedTask);
-    const savedProgress = mapWorkOrderProgress(submitted.workOrderProgress);
-    if (savedProgress?.execution) {
-      setExecutions((prev) => new Map(prev).set(submittedTask.id, savedProgress.execution!));
-    }
-    if (savedProgress?.checklist) {
-      setChecklists((prev) => new Map(prev).set(submittedTask.id, savedProgress.checklist!));
-    }
-  };
-
+    (inspectionAction === "APPROVE"
+      ? Number.isFinite(Number(currentExecution.laborCost || selectedTask?.laborCost)) &&
+        Number(currentExecution.laborCost || selectedTask?.laborCost) >= 0
+      : Boolean(currentExecution.remarks?.trim()));
+  const serviceOdometerReading = Number(currentExecution.serviceOdometerReading);
+  const laborCostForSubmission =
+    currentExecution.laborCost?.trim() ||
+    (selectedTask?.laborCost == null ? "" : String(selectedTask.laborCost));
+  const canSubmitWorkOrder =
+    canModifySelectedTask &&
+    currentExecution.done &&
+    currentExecution.items.length > 0 &&
+    currentExecution.items.every(
+      (item) => item.status === "checked" || item.status === "changed",
+    ) &&
+    Number.isSafeInteger(serviceOdometerReading) &&
+    serviceOdometerReading > 0 &&
+    Boolean(currentExecution.maintenanceRemarks?.trim()) &&
+    Number.isFinite(Number(laborCostForSubmission)) &&
+    Number(laborCostForSubmission) >= 0;
   const setExecutionDone = (taskId: string, done: boolean) => {
     if (!canModifySelectedTask) return;
 
@@ -1547,16 +1555,53 @@ export default function WorkOrders() {
 
     if (pendingWorkOrderAction === "inspectionComplete") {
       try {
-        await handleMarkComplete();
-        setToast({
-          type: "success",
-          message: "Work order submitted to the Chief Mechanic for review.",
-        });
+        const progress = buildBackendWorkOrderProgress(
+          currentChecklist,
+          currentExecution,
+          selectedTask.workOrderProgress,
+        );
+        if (isChiefMechanic && canChiefReviewSelectedTask) {
+          await updateWorkOrderProgress(selectedTask.id, {
+            ...progress,
+            action: inspectionAction,
+            laborCost:
+              currentExecution.laborCost || selectedTask.laborCost,
+          });
+          setToast({
+            type: "success",
+            message:
+              inspectionAction === "APPROVE"
+                ? "Work order approved and completed."
+                : inspectionAction === "RETURN"
+                  ? "Work order returned to the mechanic."
+                  : "Work order returned for repair.",
+          });
+        } else if (isMechanic && canSubmitWorkOrder) {
+          await updateWorkOrderProgress(selectedTask.id, {
+            ...progress,
+            action: "SUBMIT",
+            maintenanceClass:
+              currentExecution.maintenanceClass || "PREVENTIVE",
+            serviceOdometerReading,
+            maintenanceRemarks: currentExecution.maintenanceRemarks,
+            laborCost: laborCostForSubmission,
+          });
+          setToast({
+            type: "success",
+            message: "Work order submitted for Chief Mechanic inspection.",
+          });
+        } else {
+          return;
+        }
+        await refreshWorkOrders(false);
+        setSelectedTask(null);
       } catch (error) {
-        console.error("Failed to submit work order for chief mechanic review", error);
         setToast({
           type: "error",
-          message: error instanceof Error ? error.message : "Could not submit this work order.",
+          message:
+            error instanceof Error
+              ? error.message
+              : "Could not update the work-order inspection status.",
         });
       }
     }
@@ -1569,7 +1614,7 @@ export default function WorkOrders() {
     field: keyof Omit<ExecutionRecord, "done" | "items">,
     value: string | string[],
   ) => {
-    if (!canModifySelectedTask) return;
+    if (!canModifySelectedTask && !canChiefReviewSelectedTask) return;
 
     applyChangeOrConfirmStart(() => setExecutions((prev) => {
       const next = new Map(prev);
@@ -1587,12 +1632,14 @@ export default function WorkOrders() {
         (cur as ExecutionRecord).remarks = value as string;
       } else if (field === "technicianSignature") {
         (cur as ExecutionRecord).technicianSignature = value as string;
-      } else if (field === "maintenanceRemarks") {
-        (cur as ExecutionRecord).maintenanceRemarks = value as string;
+      } else if (field === "maintenanceClass") {
+        cur.maintenanceClass = value as "REPAIR" | "PREVENTIVE" | "";
       } else if (field === "serviceOdometerReading") {
-        (cur as ExecutionRecord).serviceOdometerReading = value as string;
+        cur.serviceOdometerReading = value as string;
+      } else if (field === "maintenanceRemarks") {
+        cur.maintenanceRemarks = value as string;
       } else if (field === "laborCost") {
-        (cur as ExecutionRecord).laborCost = value as string;
+        cur.laborCost = value as string;
       }
       next.set(taskId, cur);
       return next;
@@ -1714,7 +1761,18 @@ export default function WorkOrders() {
             getRowKey={(task) => task.id}
             minWidth="900px"
             density="compact"
-            emptyMessage="No active work orders found."
+            emptyMessage={workOrdersState === "error" ? (
+              <div className="flex flex-col items-center gap-3 text-sm">
+                <span role="status">Work orders couldn’t load. Check your connection and try again.</span>
+                <button
+                  type="button"
+                  onClick={() => void refreshWorkOrders()}
+                  className="rounded-lg border border-[var(--color-border)] px-3 py-1.5 font-semibold text-[var(--color-text-primary)] transition-colors hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : "No active work orders found."}
             onRowClick={handleSelectTask}
             columns={[
               {
@@ -2105,7 +2163,7 @@ export default function WorkOrders() {
                   {!isMechanic
                     ? "Recorded mechanic selections, notes, parts, and costs for this work order."
                     : canMechanicStartTask
-                      ? "Select Checked, Changed, or Not Checked for each execution item before completing execution."
+                      ? "Select Checked or Changed for each execution item before completing execution."
                       : "This checklist is read-only until the schedule reaches its active stage."}
                 </p>
               </div>
@@ -2116,7 +2174,6 @@ export default function WorkOrders() {
                     {isMechanic && <>
                       <div className="text-center">Checked</div>
                       <div className="text-center">Changed</div>
-                      <div className="text-center">Not Checked</div>
                     </>}
                       <div>Note</div>
                       <div className="text-center">Status</div>
@@ -2125,7 +2182,7 @@ export default function WorkOrders() {
                       {currentExecution.items.map((item) => (
                         <div
                           key={item.id}
-                          className={`grid ${isMechanic ? "grid-cols-[minmax(12rem,1fr)_64px_64px_88px_minmax(10rem,1.1fr)_88px]" : "grid-cols-[minmax(12rem,1fr)_minmax(10rem,1.1fr)_88px]"} items-center gap-2 px-3 py-3 transition-colors duration-200 ${
+                          className={`grid $                          {isMechanic ? "grid-cols-[minmax(12rem,1fr)_64px_64px_minmax(10rem,1.1fr)_88px]" : "grid-cols-[minmax(12rem,1fr)_minmax(10rem,1.1fr)_88px]"} items-center gap-2 px-3 py-3 transition-colors duration-200 ${
                             item.status === "notChecked"
                               ? "bg-amber-500/10"
                               : item.status === "changed"
@@ -2184,27 +2241,6 @@ export default function WorkOrders() {
                             </button>
                           </div>
 
-                          <div className="flex justify-center">
-                            <button
-                              disabled={!canModifySelectedTask || currentExecution.done || !canMechanicStartTask}
-                              onClick={() =>
-                                updateExecutionItemStatus(
-                                  selectedTask.id,
-                                  item.id,
-                                  "notChecked",
-                                )
-                              }
-                              className={`flex h-8 w-8 items-center justify-center rounded-full border-2 bg-white transition-all duration-200 ${
-                                item.status === "notChecked"
-                                  ? "border-amber-400 bg-amber-400/20"
-                                  : "border-[var(--color-border)] hover:border-amber-500/60"
-                              } ${!canModifySelectedTask || currentExecution.done || !canMechanicStartTask ? "cursor-not-allowed opacity-60" : ""}`}
-                            >
-                              {item.status === "notChecked" && (
-                                <span className="h-3.5 w-3.5 rounded-full bg-amber-400" />
-                              )}
-                            </button>
-                          </div>
                           </>}
 
                           <div>
@@ -2258,6 +2294,65 @@ export default function WorkOrders() {
                         </p>
                       </div>
                     </div>
+
+                    {isMechanic && (
+                      <div className="mx-6 mb-6 grid gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4 md:grid-cols-2">
+                        <label className="space-y-1 text-sm font-semibold text-[var(--color-text-secondary)]">
+                          Maintenance type
+                          <select
+                            value={currentExecution.maintenanceClass || "PREVENTIVE"}
+                            disabled={!canModifySelectedTask || currentExecution.done}
+                            onChange={(event) =>
+                              updateExecutionField(selectedTask.id, "maintenanceClass", event.target.value as "REPAIR" | "PREVENTIVE")
+                            }
+                            className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]"
+                          >
+                            <option value="PREVENTIVE">Preventive</option>
+                            <option value="REPAIR">Repair</option>
+                          </select>
+                        </label>
+                        <label className="space-y-1 text-sm font-semibold text-[var(--color-text-secondary)]">
+                          Odometer at service
+                          <input
+                            type="number"
+                            min="1"
+                            step="1"
+                            value={currentExecution.serviceOdometerReading ?? ""}
+                            disabled={!canModifySelectedTask || currentExecution.done}
+                            onChange={(event) =>
+                              updateExecutionField(selectedTask.id, "serviceOdometerReading", event.target.value)
+                            }
+                            className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]"
+                          />
+                        </label>
+                        <label className="space-y-1 text-sm font-semibold text-[var(--color-text-secondary)] md:col-span-2">
+                          Work performed
+                          <textarea
+                            value={currentExecution.maintenanceRemarks ?? ""}
+                            disabled={!canModifySelectedTask || currentExecution.done}
+                            onChange={(event) =>
+                              updateExecutionField(selectedTask.id, "maintenanceRemarks", event.target.value)
+                            }
+                            placeholder="Describe the maintenance work performed"
+                            className="min-h-20 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]"
+                          />
+                        </label>
+                        <label className="space-y-1 text-sm font-semibold text-[var(--color-text-secondary)]">
+                          Labor cost
+                          <input
+                            type="number"
+                            min="0"
+                            step="0.01"
+                            value={currentExecution.laborCost ?? ""}
+                            disabled={!canModifySelectedTask || currentExecution.done}
+                            onChange={(event) =>
+                              updateExecutionField(selectedTask.id, "laborCost", event.target.value)
+                            }
+                            className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]"
+                          />
+                        </label>
+                      </div>
+                    )}
 
                     {isMechanic && canMechanicStartTask && !canCompleteExecution && !currentExecution.done && (
                       <div className="mt-6 flex items-start gap-3 rounded-lg border border-rose-500/20 bg-rose-500/10 px-5 py-4">
@@ -2540,18 +2635,19 @@ export default function WorkOrders() {
               {!isMechanic
                 ? "Recorded inspection results, item notes, and mechanic remarks."
                 : canMechanicStartTask
-                ? "Complete the inspection for each item after execution is finished."
+                ? "Review every submitted item as Pass, Failed, or Not Checked."
                 : "This checklist is read-only until the schedule reaches its active stage."}
             </p>
           </div>
           <div
             className={`w-full overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] ${isMechanic && (!currentExecution.done || !canMechanicStartTask) ? "opacity-60 pointer-events-none" : ""}`}
           >
-            <div className={isMechanic ? checklistHeaderClasses : "grid grid-cols-[minmax(12rem,1fr)_minmax(10rem,1fr)_88px] items-center gap-2 border-b border-[var(--color-divider)] bg-[var(--color-card-bg)] px-3 py-2.5 text-sm font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]"}>
+            <div className={canChiefReviewSelectedTask ? checklistHeaderClasses : "grid grid-cols-[minmax(12rem,1fr)_minmax(10rem,1fr)_88px] items-center gap-2 border-b border-[var(--color-divider)] bg-[var(--color-card-bg)] px-3 py-2.5 text-sm font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]"}>
               <div>{"Checklist Item"}</div>
-              {isMechanic && <>
+              {canChiefReviewSelectedTask && <>
                 <div className="text-center">{"Pass"}</div>
-                <div className="text-center">{"Fail"}</div>
+                <div className="text-center">{"Failed"}</div>
+                <div className="text-center">{"Not Checked"}</div>
               </>}
               <div>{"Note"}</div>
               <div className="text-center">{"Status"}</div>
@@ -2565,7 +2661,7 @@ export default function WorkOrders() {
                 return (
                 <div
                   key={item.id}
-                  className={`grid ${isMechanic ? "grid-cols-[minmax(12rem,1fr)_64px_64px_minmax(10rem,1fr)_88px]" : "grid-cols-[minmax(12rem,1fr)_minmax(10rem,1fr)_88px]"} items-center gap-2 px-3 py-3 transition-colors duration-200 ${
+                  className={`grid ${canChiefReviewSelectedTask ? "grid-cols-[minmax(12rem,1fr)_64px_64px_64px_minmax(10rem,1fr)_88px]" : "grid-cols-[minmax(12rem,1fr)_minmax(10rem,1fr)_88px]"} items-center gap-2 px-3 py-3 transition-colors duration-200 ${
                     item.status === "fail"
                       ? "bg-rose-500/10"
                       : "hover:bg-[var(--color-card-bg)]/80"
@@ -2575,16 +2671,16 @@ export default function WorkOrders() {
                     {item.text}
                   </div>
 
-                  {isMechanic && <>
+                  {canChiefReviewSelectedTask && <>
                   <div className="flex justify-center">
                     <button
                       onClick={() => handleStatusChange(item.id, "pass")}
-                      disabled={!canModifySelectedTask}
+                      disabled={!canChiefReviewSelectedTask}
                       className={`flex h-8 w-8 items-center justify-center rounded-full border-2 bg-white transition-all duration-200 ${
                         item.status === "pass"
                           ? "border-emerald-400 bg-emerald-400/20"
                           : "border-[var(--color-border)] hover:border-emerald-500/60"
-                      } ${!canModifySelectedTask ? "cursor-not-allowed opacity-50" : ""}`}
+                      } ${!canChiefReviewSelectedTask ? "cursor-not-allowed opacity-50" : ""}`}
                     >
                       {item.status === "pass" && (
                         <span className="h-3.5 w-3.5 rounded-full bg-emerald-400" />
@@ -2595,36 +2691,51 @@ export default function WorkOrders() {
                   <div className="flex justify-center">
                     <button
                       onClick={() => handleStatusChange(item.id, "fail")}
-                      disabled={!canModifySelectedTask}
+                      disabled={!canChiefReviewSelectedTask}
                       className={`flex h-8 w-8 items-center justify-center rounded-full border-2 bg-white transition-all duration-200 ${
                         item.status === "fail"
                           ? "border-rose-400 bg-rose-400/20"
                           : "border-[var(--color-border)] hover:border-rose-500/60"
-                      } ${!canModifySelectedTask ? "cursor-not-allowed opacity-50" : ""}`}
+                      } ${!canChiefReviewSelectedTask ? "cursor-not-allowed opacity-50" : ""}`}
                     >
                       {item.status === "fail" && (
                         <span className="h-3.5 w-3.5 rounded-full bg-rose-400" />
                       )}
                     </button>
                   </div>
+
+                  <div className="flex justify-center">
+                    <button
+                      onClick={() => handleStatusChange(item.id, "notChecked")}
+                      className={`flex h-8 w-8 items-center justify-center rounded-full border-2 bg-white transition-all duration-200 ${
+                        item.status === "notChecked"
+                          ? "border-amber-400 bg-amber-400/20"
+                          : "border-[var(--color-border)] hover:border-amber-500/60"
+                      }`}
+                      aria-label={`Mark ${item.text} as not checked`}
+                    >
+                      {item.status === "notChecked" && (
+                        <span className="h-3.5 w-3.5 rounded-full bg-amber-400" />
+                      )}
+                    </button>
+                  </div>
                   </>}
 
                   <div className="flex flex-col gap-1">
-                    {isMechanic ? (
+                    {canChiefReviewSelectedTask ? (
                       <input
                         type="text"
                         value={displayNote}
-                        disabled={!canModifySelectedTask}
                         onChange={(e) => handleNoteChange(item.id, e.target.value)}
                         placeholder="Add inspection note"
-                        className={`w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-1.5 text-sm outline-none transition-colors focus:border-[var(--color-brand-primary)] focus:bg-[var(--color-input-bg-hover)] ${item.status === "fail" ? "text-rose-700 placeholder:text-rose-500/60" : "text-[var(--color-text-primary)]"} ${!canModifySelectedTask ? "cursor-not-allowed opacity-50" : ""}`}
+                        className={`w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-1.5 text-sm outline-none transition-colors focus:border-[var(--color-brand-primary)] focus:bg-[var(--color-input-bg-hover)] ${item.status === "fail" ? "text-rose-700 placeholder:text-rose-500/60" : "text-[var(--color-text-primary)]"}`}
                       />
                     ) : (
                       <p className="text-base leading-6 text-[var(--color-text-secondary)]">{displayNote || "No note recorded"}</p>
                     )}
                     {item.status === "fail" && (
                       <span className="text-xs font-semibold text-rose-700">
-                        ⚠️ Recommended for repair
+                        Requires repair or corrective action
                       </span>
                     )}
                   </div>
@@ -2637,7 +2748,12 @@ export default function WorkOrders() {
                     )}
                     {item.status === "fail" && (
                       <span className="flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-rose-700">
-                        {"Fail"}
+                        {"Failed"}
+                      </span>
+                    )}
+                    {item.status === "notChecked" && (
+                      <span className="flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-amber-700">
+                        {"Not Checked"}
                       </span>
                     )}
                     {item.status === "pending" && (
@@ -2657,13 +2773,12 @@ export default function WorkOrders() {
               <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
                 Inspector Remarks
               </label>
-              {isMechanic ? (
+              {canChiefReviewSelectedTask ? (
                 <textarea
                   value={currentExecution.remarks || ""}
-                  disabled={!canModifySelectedTask}
                   onChange={(event) => updateExecutionField(selectedTask.id, "remarks", event.target.value)}
                   placeholder="Add inspection remarks"
-                  className={`mt-2 min-h-24 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] ${!canModifySelectedTask ? "cursor-not-allowed opacity-70" : ""}`}
+                  className="mt-2 min-h-24 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)]"
                 />
               ) : (
                 <p className="mt-2 min-h-24 whitespace-pre-wrap rounded-lg bg-[var(--color-input-bg)] px-3 py-2 text-sm leading-5 text-[var(--color-text-secondary)]">
@@ -2677,8 +2792,10 @@ export default function WorkOrders() {
                   Inspection Results
                 </p>
                 <p className="mt-2 text-sm font-semibold text-[var(--color-text-primary)]">
-                  {failedCount > 0
-                    ? `${failedCount} item(s) flagged for verification`
+                  {notCheckedCount > 0
+                    ? `${notCheckedCount} item(s) not checked; return for more maintenance`
+                    : failedCount > 0
+                    ? `${failedCount} item(s) require repair or corrective action`
                     : pendingCount > 0
                       ? `${pendingCount} item(s) pending`
                       : "Inspection passed"}
@@ -2691,34 +2808,104 @@ export default function WorkOrders() {
                 <p className="mt-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm font-semibold text-[var(--color-text-primary)]">
                   {selectedTask.status === MaintenanceStatus.COMPLETED
                     ? "Verified and completed"
-                    : canComplete
-                      ? "Ready for completion"
+                    : canSubmitInspection
+                      ? "Ready for review decision"
                       : "Pending verification"}
                 </p>
               </div>
+              {isChiefMechanic && (
+                <label className="space-y-1 text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                  Labor cost
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={currentExecution.laborCost ?? selectedTask.laborCost ?? ""}
+                    onChange={(event) =>
+                      updateExecutionField(selectedTask.id, "laborCost", event.target.value)
+                    }
+                    className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm font-normal text-[var(--color-text-primary)]"
+                  />
+                </label>
+              )}
             </div>
           </div>
 
+          {(mapWorkOrderProgress(selectedTask.workOrderProgress)?.inspectionHistory?.length ?? 0) > 0 && (
+            <section className="mt-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5">
+              <h3 className="text-sm font-bold text-[var(--color-text-primary)]">Inspection History</h3>
+              <div className="mt-3 space-y-4">
+                {mapWorkOrderProgress(selectedTask.workOrderProgress)?.inspectionHistory?.map((review, index) => (
+                  <div key={`${review.reviewedAt}-${index}`} className="border-t border-[var(--color-divider)] pt-3">
+                    <p className="font-semibold text-[var(--color-text-primary)]">
+                      Review {index + 1} · {review.outcome === "NOT_CHECKED"
+                        ? "Not Checked"
+                        : review.outcome === "FAILED"
+                          ? "Failed"
+                          : review.outcome === "PASS"
+                            ? "Pass"
+                            : "Returned"}
+                    </p>
+                    <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
+                      {new Date(review.reviewedAt).toLocaleString()}
+                    </p>
+                    <p className="mt-2 whitespace-pre-wrap text-sm text-[var(--color-text-secondary)]">{review.remarks}</p>
+                    <ul className="mt-2 space-y-1 text-sm text-[var(--color-text-secondary)]">
+                      {review.items.map((item) => (
+                        <li key={item.id}>
+                          {item.label}: {item.status === "notChecked"
+                            ? "Not Checked"
+                            : item.status === "fail"
+                              ? "Failed"
+                              : "Pass"}{item.note ? ` — ${item.note}` : ""}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           {/* Warning Banner */}
-          {isMechanic && workOrderStep === 3 && showCannotCompleteWarning && (
+          {isMechanic && workOrderStep === 3 && !canSubmitWorkOrder && (
             <div className={warningBannerClasses}>
               <AlertTriangle className="mt-0.5 text-rose-400" size={20} />
               <div>
                 <h3 className="font-semibold text-rose-700">
-                  {"Cannot mark as Complete"}
+                  {"Cannot submit work order"}
                 </h3>
                 <p className="mt-1 text-sm text-rose-700/80">
-                  {pendingCount > 0 ? `${pendingCount} item(s) pending. ` : ""}
-                  {!currentExecution.done ? "Execution not completed. " : ""}
-                  Resolve all before closing.
+                  {executionPendingCount > 0 ? `${executionPendingCount} execution item(s) need to be Checked or Changed. ` : ""}
+                  {!currentExecution.done ? "Mark execution complete. " : ""}
+                  {!currentExecution.maintenanceRemarks?.trim() ? "Add work performed remarks. " : ""}
+                  {!Number.isSafeInteger(serviceOdometerReading) || serviceOdometerReading <= 0 ? "Enter a valid service odometer. " : ""}
+                  Complete the required details before submitting for inspection.
                 </p>
               </div>
             </div>
           )}
 
-          {isMechanic && workOrderStep === 3 && failedCount > 0 && canComplete && (
-            <div className="mt-6 rounded-lg border border-amber-500/30 bg-amber-500/10 px-5 py-4 text-sm text-amber-700">
-              {`${failedCount} item(s) failed. You can still mark the inspection complete.`}
+          {canChiefReviewSelectedTask && (
+            <div className="mt-6 flex flex-col gap-3 border-t border-[var(--color-divider)] pt-6 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-[var(--color-text-secondary)]">
+                {inspectionAction === "APPROVE"
+                  ? "All items pass. Approve this work order to complete it."
+                  : inspectionAction === "RETURN"
+                    ? "Unchecked items return the work order to the assigned mechanic."
+                    : "Failed items require repair or corrective action before reinspection."}
+              </p>
+              <ActionButton
+                variant={inspectionAction === "REPAIR" ? "danger" : "primary"}
+                disabled={!canSubmitInspection}
+                onClick={() => setPendingWorkOrderAction("inspectionComplete")}
+              >
+                {inspectionAction === "APPROVE"
+                  ? "Approve Work Order"
+                  : inspectionAction === "RETURN"
+                    ? "Return to Mechanic"
+                    : "Return for Repair"}
+              </ActionButton>
             </div>
           )}
             </>
@@ -2761,10 +2948,10 @@ export default function WorkOrders() {
               ) : (
                 <ActionButton
                   variant="primary"
-                  disabled={!canComplete}
+                  disabled={!canSubmitWorkOrder}
                   onClick={() => setPendingWorkOrderAction("inspectionComplete")}
                 >
-                  Submit to Chief Mechanic
+                  {"Submit for Inspection"}
                 </ActionButton>
               )}
             </div>
@@ -2821,7 +3008,13 @@ export default function WorkOrders() {
         message={
           pendingWorkOrderAction === "executionComplete"
             ? "Are you sure you want to mark this execution checklist complete?"
-            : "Submit this work order to the Chief Mechanic for inspection and approval?"
+            : isMechanic
+              ? "Submit this work order to the Chief Mechanic for inspection?"
+              : inspectionAction === "APPROVE"
+                ? "Approve this work order and complete the maintenance log?"
+                : inspectionAction === "RETURN"
+                  ? "Return this work order to the assigned mechanic for additional maintenance?"
+                  : "Return this work order for the required repairs?"
         }
         confirmLabel={pendingWorkOrderAction === "executionComplete" ? "Yes" : "Submit work order"}
         onConfirm={confirmWorkOrderAction}

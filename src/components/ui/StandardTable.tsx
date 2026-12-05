@@ -29,6 +29,7 @@ import { maintenanceStatusLabels } from "../../types/maintenance";
 
 const filterStatusLabels: Record<string, string> = {
   ...maintenanceStatusLabels,
+  RETURNED: "Returned",
 };
 
 export type StandardStatus =
@@ -718,7 +719,7 @@ export function DataTable<T>({
                 {columns.map((column, columnIndex) => (
                   <td key={column.key} className={`${bodyCellClasses} min-w-0`}>
                     <span
-                      className={`block h-4 animate-pulse rounded bg-[var(--color-card-bg)] ${columnIndex === 0 ? "w-3/4" : "w-1/2"}`}
+                      className={`block h-4 animate-pulse rounded bg-[var(--color-card-bg-hover)] ${columnIndex === 0 ? "w-3/4" : "w-1/2"}`}
                     />
                   </td>
                 ))}

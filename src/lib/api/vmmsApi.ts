@@ -731,6 +731,36 @@ export async function saveChecklistTemplates(
 
 export type CreateMaintenanceScheduleInput = Omit<MaintenanceTask, "id">;
 
+export interface BmsOperationalHandoff {
+  id: string;
+  eventId: string;
+  handoffType: "TRIP_ODOMETER" | "UTILIZATION_SUMMARY" | "PRE_TRIP_DEFECT";
+  vehicleId: string;
+  vehiclePlate: string;
+  summaryId: string | null;
+  revision: number | null;
+  payload: Record<string, unknown>;
+  status: string;
+  receivedAt: string;
+}
+
+export async function getBmsOperationalHandoffs(): Promise<BmsOperationalHandoff[]> {
+  if (!useMaintenanceScheduleBackend) return [];
+  return fetchJSON<BmsOperationalHandoff[]>("/bms-operational-handoffs/pending");
+}
+
+export async function decideBmsOperationalHandoff(
+  id: string,
+  decision: "CONFIRMED" | "DISMISSED",
+  reason?: string,
+) {
+  if (!useMaintenanceScheduleBackend) throw new Error("BMS handoff review requires the connected backend.");
+  return fetchJSON<BmsOperationalHandoff>(`/bms-operational-handoffs/${encodeURIComponent(id)}/decision`, {
+    method: "POST",
+    body: JSON.stringify({ decision, reason }),
+  });
+}
+
 export interface MaintenanceScheduleExtensionRequest {
   id: string;
   actorName: string;

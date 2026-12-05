@@ -13,6 +13,8 @@ export {
   getChecklistTemplateId,
   getMaintenanceSchedules,
   getMaintenancePredictions,
+  getBmsOperationalHandoffs,
+  decideBmsOperationalHandoff,
   getMaintenanceScheduleExtensionHistory,
   getPendingMaintenanceScheduleExtensions,
   getPendingMaintenanceScheduleExtensionCount,
@@ -37,6 +39,7 @@ export type {
   MaintenanceScheduleExtensionHistory,
   MaintenanceScheduleExtensionReviewResult,
   PendingMaintenanceScheduleExtension,
+  BmsOperationalHandoff,
 } from "./vmmsApi";
 
 export type { MaintenancePrediction } from "../../types/maintenance";
