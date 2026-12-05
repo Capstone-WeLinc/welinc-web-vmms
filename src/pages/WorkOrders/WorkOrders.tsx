@@ -117,7 +117,6 @@ interface ExecutionRecord {
   serviceOdometerReading?: string;
   laborCost?: string;
   technicianSignature?: string;
-  maintenanceClass?: "REPAIR" | "PREVENTIVE" | "";
 }
 
 interface WorkOrderProgress {
@@ -1477,9 +1476,6 @@ export default function WorkOrders() {
         Number(currentExecution.laborCost || selectedTask?.laborCost) >= 0
       : Boolean(currentExecution.remarks?.trim()));
   const serviceOdometerReading = Number(currentExecution.serviceOdometerReading);
-  const laborCostForSubmission =
-    currentExecution.laborCost?.trim() ||
-    (selectedTask?.laborCost == null ? "" : String(selectedTask.laborCost));
   const canSubmitWorkOrder =
     canModifySelectedTask &&
     currentExecution.done &&
@@ -1489,9 +1485,7 @@ export default function WorkOrders() {
     ) &&
     Number.isSafeInteger(serviceOdometerReading) &&
     serviceOdometerReading > 0 &&
-    Boolean(currentExecution.maintenanceRemarks?.trim()) &&
-    Number.isFinite(Number(laborCostForSubmission)) &&
-    Number(laborCostForSubmission) >= 0;
+    Boolean(currentExecution.maintenanceRemarks?.trim());
   const setExecutionDone = (taskId: string, done: boolean) => {
     if (!canModifySelectedTask) return;
 
@@ -1580,11 +1574,8 @@ export default function WorkOrders() {
           await updateWorkOrderProgress(selectedTask.id, {
             ...progress,
             action: "SUBMIT",
-            maintenanceClass:
-              currentExecution.maintenanceClass || "PREVENTIVE",
             serviceOdometerReading,
             maintenanceRemarks: currentExecution.maintenanceRemarks,
-            laborCost: laborCostForSubmission,
           });
           setToast({
             type: "success",
@@ -1632,8 +1623,6 @@ export default function WorkOrders() {
         (cur as ExecutionRecord).remarks = value as string;
       } else if (field === "technicianSignature") {
         (cur as ExecutionRecord).technicianSignature = value as string;
-      } else if (field === "maintenanceClass") {
-        cur.maintenanceClass = value as "REPAIR" | "PREVENTIVE" | "";
       } else if (field === "serviceOdometerReading") {
         cur.serviceOdometerReading = value as string;
       } else if (field === "maintenanceRemarks") {
@@ -2297,20 +2286,12 @@ export default function WorkOrders() {
 
                     {isMechanic && (
                       <div className="mx-6 mb-6 grid gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4 md:grid-cols-2">
-                        <label className="space-y-1 text-sm font-semibold text-[var(--color-text-secondary)]">
+                        <div className="space-y-1 text-sm font-semibold text-[var(--color-text-secondary)]">
                           Maintenance type
-                          <select
-                            value={currentExecution.maintenanceClass || "PREVENTIVE"}
-                            disabled={!canModifySelectedTask || currentExecution.done}
-                            onChange={(event) =>
-                              updateExecutionField(selectedTask.id, "maintenanceClass", event.target.value as "REPAIR" | "PREVENTIVE")
-                            }
-                            className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]"
-                          >
-                            <option value="PREVENTIVE">Preventive</option>
-                            <option value="REPAIR">Repair</option>
-                          </select>
-                        </label>
+                          <p className="rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]">
+                            Preventive
+                          </p>
+                        </div>
                         <label className="space-y-1 text-sm font-semibold text-[var(--color-text-secondary)]">
                           Odometer at service
                           <input
@@ -2335,20 +2316,6 @@ export default function WorkOrders() {
                             }
                             placeholder="Describe the maintenance work performed"
                             className="min-h-20 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]"
-                          />
-                        </label>
-                        <label className="space-y-1 text-sm font-semibold text-[var(--color-text-secondary)]">
-                          Labor cost
-                          <input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            value={currentExecution.laborCost ?? ""}
-                            disabled={!canModifySelectedTask || currentExecution.done}
-                            onChange={(event) =>
-                              updateExecutionField(selectedTask.id, "laborCost", event.target.value)
-                            }
-                            className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]"
                           />
                         </label>
                       </div>
@@ -2573,7 +2540,7 @@ export default function WorkOrders() {
               <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <h3 className="text-base font-bold text-[var(--color-text-primary)]">Service record</h3>
-                  <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Captured with the mechanic submission and shown in maintenance history.</p>
+                  <p className="mt-1 text-sm text-[var(--color-text-secondary)]">The mechanic records the odometer and work notes. The Chief Mechanic records labor cost during inspection.</p>
                 </div>
                 <span className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800">Preventive maintenance</span>
               </div>
@@ -2583,12 +2550,6 @@ export default function WorkOrders() {
                   {isMechanic ? (
                     <input id="service-odometer" type="number" min="1" step="1" value={currentExecution.serviceOdometerReading ?? ""} disabled={!canModifySelectedTask} onChange={(event) => updateExecutionField(selectedTask.id, "serviceOdometerReading", event.target.value)} className="mt-2 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] disabled:opacity-60" />
                   ) : <p className="mt-2 rounded-lg bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]">{currentExecution.serviceOdometerReading || "Not recorded"}</p>}
-                </div>
-                <div>
-                  <label htmlFor="work-order-labor-cost" className="block text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">Labor cost (PHP)</label>
-                  {isMechanic ? (
-                    <input id="work-order-labor-cost" type="number" min="0" step="0.01" value={currentExecution.laborCost ?? ""} disabled={!canModifySelectedTask} onChange={(event) => updateExecutionField(selectedTask.id, "laborCost", event.target.value)} className="mt-2 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] disabled:opacity-60" />
-                  ) : <p className="mt-2 rounded-lg bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]">{formatCurrency(laborCost)}</p>}
                 </div>
                 <div className="md:col-span-2">
                   <label htmlFor="maintenance-remarks" className="block text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">Maintenance work remarks</label>
