@@ -29,6 +29,7 @@ import { maintenanceStatusLabels } from "../../types/maintenance";
 
 const filterStatusLabels: Record<string, string> = {
   ...maintenanceStatusLabels,
+  RETURNED: "Returned",
 };
 
 export type StandardStatus =
