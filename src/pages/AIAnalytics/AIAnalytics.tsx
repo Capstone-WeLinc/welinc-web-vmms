@@ -1371,7 +1371,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                 </div>
                 <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
                   {canViewSchedulePredictions
-                    ? "The same read-only odometer projections shown in Maintenance Scheduling, limited to 30 days."
+                    ? "Read-only odometer estimates from recent vehicle readings, limited to 30 days."
                     : "Analytics estimates from schedule intervals; these are distinct from Operations' odometer projections."}
                 </p>
                 {canViewSchedulePredictions ? (

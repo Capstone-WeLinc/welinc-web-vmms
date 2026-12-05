@@ -256,7 +256,8 @@ export default function WorkOrders() {
   const locationSearchKey = `${location.pathname}${location.search}`;
   const notificationScheduleId = new URLSearchParams(location.search).get("schedule");
   const [tasks, setTasks] = useState<MaintenanceTask[]>([]);
-  const [workOrdersLoading, setWorkOrdersLoading] = useState(true);
+  const [workOrdersState, setWorkOrdersState] = useState<"loading" | "error" | "ready">("loading");
+  const workOrdersLoading = workOrdersState === "loading";
   const [selectedTask, setSelectedTask] = useState<MaintenanceTask | null>(
     null,
   );
@@ -321,14 +322,17 @@ export default function WorkOrders() {
   }, []);
 
   const refreshWorkOrders = useCallback(async (showLoading = true) => {
+    if (showLoading) setWorkOrdersState("loading");
     const tasksRequest = getWorkOrders()
-      .then(applyLoadedWorkOrders)
+      .then((loadedTasks) => {
+        applyLoadedWorkOrders(loadedTasks);
+        setWorkOrdersState("ready");
+      })
       .catch(() => {
         if (showLoading) {
-          setToast({ type: "error", message: "Unable to refresh work orders. Showing the last loaded list." });
+          setWorkOrdersState("error");
         }
-      })
-      .finally(() => setWorkOrdersLoading(false));
+      });
     const supportingRequests = Promise.allSettled([
       getChecklistTemplates().then(setTemplates),
       getGarages().then(setGarages),
@@ -1714,7 +1718,18 @@ export default function WorkOrders() {
             getRowKey={(task) => task.id}
             minWidth="900px"
             density="compact"
-            emptyMessage="No active work orders found."
+            emptyMessage={workOrdersState === "error" ? (
+              <div className="flex flex-col items-center gap-3 text-sm">
+                <span role="status">Work orders couldn’t load. Check your connection and try again.</span>
+                <button
+                  type="button"
+                  onClick={() => void refreshWorkOrders()}
+                  className="rounded-lg border border-[var(--color-border)] px-3 py-1.5 font-semibold text-[var(--color-text-primary)] transition-colors hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : "No active work orders found."}
             onRowClick={handleSelectTask}
             columns={[
               {

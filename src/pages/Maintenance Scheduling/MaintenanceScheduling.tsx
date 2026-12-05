@@ -36,6 +36,7 @@ import {
 import KpiCard from "../../components/ui/KpiCard";
 import { useAutoRefresh } from "../../lib/hooks/useAutoRefresh";
 import CreateSchedule from "./CreateSchedule";
+import BmsOperationalHandoffsPanel from "./BmsOperationalHandoffsPanel";
 import { useAuthStore } from "../../store/authStore";
 import { canEditWorkOrderPriority, canManageSchedules } from "../../lib/utils/permissions";
 import { timeIntervalFields } from '../../lib/utils/timeInterval';
@@ -312,11 +313,6 @@ const MaintenanceSchedulingCombined = () => {
   const [tasks, setTasks] = useState<MaintenanceTask[]>([]);
   const [schedulesLoading, setSchedulesLoading] = useState(true);
   const [predictions, setPredictions] = useState<MaintenancePrediction[]>([]);
-  const [predictionsLoading, setPredictionsLoading] = useState(true);
-  const [predictionsError, setPredictionsError] = useState("");
-  const [predictionsPage, setPredictionsPage] = useState(1);
-  const [predictionsPageSize, setPredictionsPageSize] = useState(5);
-  const [predictionsOpen, setPredictionsOpen] = useState(false);
   const [vehicles, setVehicles] = useState<VehicleOption[]>([]);
   const [garages, setGarages] = useState<GarageOption[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -393,28 +389,13 @@ const MaintenanceSchedulingCombined = () => {
     }
   }
 
-  useEffect(() => {
-    if (!isDashboardDueSoonQueue) return;
-    setPredictionsOpen(true);
-    setPredictionsPage(1);
-  }, [isDashboardDueSoonQueue]);
-
   useBodyScrollLock(Boolean(pendingAction));
 
   const refreshMaintenancePredictions = async () => {
-    setPredictionsLoading(true);
     try {
       setPredictions(await getMaintenancePredictions());
-      setPredictionsError("");
-    } catch (error: unknown) {
+    } catch {
       setPredictions([]);
-      setPredictionsError(
-        error instanceof Error
-          ? error.message
-          : "Could not load maintenance predictions.",
-      );
-    } finally {
-      setPredictionsLoading(false);
     }
   };
 
@@ -606,19 +587,10 @@ const MaintenanceSchedulingCombined = () => {
       .then((loadedPredictions) => {
         if (cancelled) return;
         setPredictions(loadedPredictions);
-        setPredictionsError("");
       })
-      .catch((error: unknown) => {
+      .catch(() => {
         if (cancelled) return;
         setPredictions([]);
-        setPredictionsError(
-          error instanceof Error
-            ? error.message
-            : "Could not load maintenance predictions.",
-        );
-      })
-      .finally(() => {
-        if (!cancelled) setPredictionsLoading(false);
       });
     return () => {
       cancelled = true;
@@ -1014,18 +986,6 @@ const MaintenanceSchedulingCombined = () => {
       ? `${formatExtensionDate(estimatedDate)} (estimate)`
       : "Estimate unavailable";
   };
-  const visiblePredictions = isDashboardDueSoonQueue
-    ? predictions.filter((prediction) => prediction.daysUntilDue >= 0 && prediction.daysUntilDue <= 7)
-    : predictions;
-  const predictionTotalPages = Math.max(
-    1,
-    Math.ceil(visiblePredictions.length / predictionsPageSize),
-  );
-  const activePredictionsPage = Math.min(predictionsPage, predictionTotalPages);
-  const paginatedPredictions = visiblePredictions.slice(
-    (activePredictionsPage - 1) * predictionsPageSize,
-    activePredictionsPage * predictionsPageSize,
-  );
   const selectedScheduleId = selectedSchedule?.id;
   const currentExtensionHistory =
     extensionHistoryState?.scheduleId === selectedScheduleId
@@ -1035,7 +995,6 @@ const MaintenanceSchedulingCombined = () => {
   const extensionHistoryLoading =
     Boolean(selectedScheduleId) && !currentExtensionHistory;
   const extensionHistoryError = currentExtensionHistory?.error ?? "";
-
   useEffect(() => {
     if (!selectedScheduleId) return;
     const requestId = ++extensionHistoryRequest.current;
@@ -1383,201 +1342,7 @@ const MaintenanceSchedulingCombined = () => {
         />
       </div>
 
-      {canSchedule && (
-        <section
-          aria-labelledby="maintenance-predictions-title"
-          className="order-3 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-            <div>
-              <h2
-                id="maintenance-predictions-title"
-                className="text-base font-bold text-[var(--color-text-primary)]"
-              >
-                Projected odometer due dates
-              </h2>
-              <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-                Estimates from recent odometer readings, due within {isDashboardDueSoonQueue ? "7" : "30"} days.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className={`rounded-full px-3 py-1 text-xs font-semibold ${visiblePredictions.length > 0 ? "bg-amber-50 text-amber-900" : "bg-slate-100 text-slate-700"}`}>
-                {visiblePredictions.length > 0
-                  ? `${visiblePredictions.length} ${visiblePredictions.length === 1 ? "projection" : "projections"}`
-                  : predictionsLoading ? "Loading..." : predictionsError ? "Unavailable" : "0 projections"}
-              </span>
-              <button
-                type="button"
-                aria-expanded={predictionsOpen}
-                aria-controls="maintenance-predictions-content"
-                onClick={() => setPredictionsOpen((open) => !open)}
-                className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-medium text-[var(--color-text-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]"
-              >
-                {predictionsOpen ? "Hide" : "View"}
-              </button>
-            </div>
-          </div>
-
-          {predictionsOpen && <div id="maintenance-predictions-content" className="border-t border-[var(--color-divider)]">
-          {predictionsLoading && (
-            <p role="status" className="px-5 py-4 text-sm text-[var(--color-text-secondary)]">
-              Loading odometer projections...
-            </p>
-          )}
-          {predictionsError && (
-            <div role="alert" className="px-5 py-4 text-sm text-red-700">
-              {predictionsError} This section will retry automatically.
-            </div>
-          )}
-          {!predictionsLoading && !predictionsError && visiblePredictions.length === 0 && (
-            <p role="status" className="px-5 py-4 text-sm text-[var(--color-text-secondary)]">
-              No eligible odometer schedules are projected to reach their due reading within {isDashboardDueSoonQueue ? "7" : "30"} days.
-            </p>
-          )}
-          {visiblePredictions.length > 0 && (
-            <>
-            <div className="hidden overflow-x-auto lg:block">
-              <table className="min-w-[52rem] w-full text-left text-sm">
-                <caption className="sr-only">
-                  Odometer-based maintenance schedules projected due within {isDashboardDueSoonQueue ? "7" : "30"} days
-                </caption>
-                <thead className="bg-[var(--color-card-bg-hover)] text-xs uppercase tracking-wide text-[var(--color-text-secondary)]">
-                  <tr>
-                    <th scope="col" className="px-3 py-2">Vehicle and schedule</th>
-                    <th scope="col" className="px-3 py-2">Odometer</th>
-                    <th scope="col" className="px-3 py-2">Projected due</th>
-                    <th scope="col" className="px-3 py-2">Reading history</th>
-                    <th scope="col" className="px-3 py-2">
-                      <span className="sr-only">Action</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--color-divider)]">
-                  {paginatedPredictions.map((prediction) => (
-                    <tr key={prediction.scheduleId} className="transition-colors hover:bg-[var(--color-card-bg-hover)]">
-                      <td className="px-3 py-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="font-semibold text-[var(--color-text-primary)]">
-                            {getVehiclePlateNumber(prediction.vehicleId)}
-                          </p>
-                          <MaintenanceStatusBadge status={prediction.status} />
-                        </div>
-                        <p className="mt-1 text-[var(--color-text-secondary)]">
-                          {prediction.title} · {prediction.workOrderNumber}
-                        </p>
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2 text-[var(--color-text-primary)]">
-                        {prediction.currentOdometer.toLocaleString("en-PH")} km
-                        <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
-                          Due at {prediction.dueOdometer.toLocaleString("en-PH")} km
-                        </p>
-                        <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
-                          {prediction.remainingKm.toLocaleString("en-PH")} km remaining
-                        </p>
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-2">
-                        <span className="rounded-full border border-[var(--color-brand-primary)]/20 bg-[var(--color-brand-primary)]/5 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--color-brand-primary)]">Estimate</span>
-                        <p className="font-semibold text-[var(--color-text-primary)]">
-                          {new Date(`${prediction.estimatedDueDate}T00:00:00+08:00`).toLocaleDateString(
-                            "en-PH",
-                            { timeZone: "Asia/Manila", dateStyle: "medium" },
-                          )}
-                        </p>
-                        <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
-                          {prediction.daysUntilDue === 0
-                            ? "Expected today"
-                            : `Expected in ${prediction.daysUntilDue} days`}
-                        </p>
-                      </td>
-                      <td className="px-3 py-2 text-[var(--color-text-secondary)]">
-                        <p>{prediction.historyCount} readings · avg. {prediction.dailyRateKm.toLocaleString("en-PH")} km/day</p>
-                        <p className="mt-1 text-xs">
-                          {prediction.historyStartDate} to {prediction.historyEndDate}
-                        </p>
-                      </td>
-                      <td className="px-3 py-2 text-right">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            navigate(
-                              `${location.pathname}?search=${encodeURIComponent(prediction.workOrderNumber ?? prediction.title ?? "")}`,
-                            )
-                          }
-                          aria-label={`Open ${getVehiclePlateNumber(prediction.vehicleId)} ${prediction.title} schedule`}
-                          className="whitespace-nowrap rounded-lg px-3 py-2 text-sm font-semibold text-[var(--color-brand-primary)] underline underline-offset-4 transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]"
-                        >
-                          Open schedule
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="divide-y divide-[var(--color-divider)] lg:hidden">
-              {paginatedPredictions.map((prediction) => (
-                <article key={prediction.scheduleId} className="space-y-4 px-5 py-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="font-semibold text-[var(--color-text-primary)]">{getVehiclePlateNumber(prediction.vehicleId)}</h3>
-                        <MaintenanceStatusBadge status={prediction.status} />
-                      </div>
-                      <p className="mt-1 break-words text-sm text-[var(--color-text-secondary)]">{prediction.title} · {prediction.workOrderNumber}</p>
-                    </div>
-                    <span className="shrink-0 rounded-full border border-[var(--color-brand-primary)]/20 bg-[var(--color-brand-primary)]/5 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-[var(--color-brand-primary)]">Estimate</span>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2">
-                    <div className="rounded-lg bg-[var(--color-card-bg-hover)] p-3">
-                      <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]">Current reading</p>
-                      <p className="mt-1 text-sm font-semibold tabular-nums text-[var(--color-text-primary)]">{prediction.currentOdometer.toLocaleString("en-PH")} km</p>
-                    </div>
-                    <div className="rounded-lg bg-[var(--color-card-bg-hover)] p-3">
-                      <p className="text-[10px] font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]">Due threshold</p>
-                      <p className="mt-1 text-sm font-semibold tabular-nums text-[var(--color-text-primary)]">{prediction.dueOdometer.toLocaleString("en-PH")} km</p>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-end justify-between gap-3">
-                    <div>
-                      <p className="text-xs text-[var(--color-text-secondary)]">{prediction.remainingKm.toLocaleString("en-PH")} km remaining · {prediction.daysUntilDue === 0 ? "expected today" : `about ${prediction.daysUntilDue} days`}</p>
-                      <p className="mt-1 font-semibold text-[var(--color-text-primary)]">{new Date(`${prediction.estimatedDueDate}T00:00:00+08:00`).toLocaleDateString("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium" })}</p>
-                      <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Based on {prediction.historyCount} readings from {prediction.historyStartDate} to {prediction.historyEndDate}.</p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => navigate(`${location.pathname}?search=${encodeURIComponent(prediction.workOrderNumber || prediction.title)}`)}
-                      aria-label={`Open ${getVehiclePlateNumber(prediction.vehicleId)} ${prediction.title} schedule`}
-                      className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-semibold text-[var(--color-brand-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]"
-                    >
-                      Open schedule
-                    </button>
-                  </div>
-                </article>
-              ))}
-            </div>
-            {visiblePredictions.length > predictionsPageSize && (
-              <div className="border-t border-[var(--color-divider)] px-5 pb-2">
-                <Pagination
-                  page={activePredictionsPage}
-                  totalPages={predictionTotalPages}
-                  totalItems={visiblePredictions.length}
-                  pageSize={predictionsPageSize}
-                  pageSizeOptions={[5, 10, 20]}
-                  onPageChange={setPredictionsPage}
-                  onPageSizeChange={(pageSize) => {
-                    setPredictionsPageSize(pageSize);
-                    setPredictionsPage(1);
-                  }}
-                />
-              </div>
-            )}
-            </>
-          )}
-          </div>}
-        </section>
-      )}
+      {(canSchedule || isAdmin) && <BmsOperationalHandoffsPanel />}
 
       {isAdmin && (extensionQueueOpen || isExtensionQueueRoute) && (
         <section

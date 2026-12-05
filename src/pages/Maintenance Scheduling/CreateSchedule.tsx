@@ -67,7 +67,6 @@ const ACCOUNT_TYPE_OPTIONS = [
   AccountType.IN_HOUSE,
   AccountType.OUTSOURCED,
 ] as const;
-
 const getTodayDateText = () => {
   const today = new Date();
   const year = today.getFullYear();
@@ -858,7 +857,9 @@ export default function CreateScheduleModal({
                   <label htmlFor="schedule-due-date" className={SCHEDULE_FIELD_LABEL_CLASS}>Due Date *</label>
                   <input id="schedule-due-date" type="date" required value={targetDueDate}
                     min={internalStartDate}
-                    onChange={(event) => setTargetDueDate(event.target.value)}
+                    onChange={(event) => {
+                      setTargetDueDate(event.target.value);
+                    }}
                     aria-invalid={Boolean(targetDueDateError)} aria-describedby="schedule-due-date-error"
                     className={SCHEDULE_FIELD_CONTROL_CLASS} />
                   {targetDueDateError && <p id="schedule-due-date-error" role="alert" className="mt-1 text-sm text-red-600">{targetDueDateError}</p>}
