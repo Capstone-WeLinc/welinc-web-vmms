@@ -32,8 +32,21 @@ export function mergeUploadedWorkOrderAttachments(
 export type WebChecklistItem = {
   id: string;
   text: string;
-  status: "pass" | "fail" | "pending";
+  status: "pass" | "fail" | "notChecked" | "pending";
   note: string;
+};
+
+export type WebInspectionReview = {
+  outcome: "PASS" | "FAILED" | "NOT_CHECKED" | "REJECTED";
+  items: Array<{
+    id: string;
+    label: string;
+    status: "pass" | "fail" | "notChecked";
+    note: string;
+  }>;
+  remarks: string;
+  actorId: string;
+  reviewedAt: string;
 };
 
 export type WebExecutionRecord = {
@@ -45,6 +58,7 @@ export type WebExecutionRecord = {
   serviceOdometerReading?: string;
   laborCost?: string;
   technicianSignature?: string;
+  maintenanceClass?: "REPAIR" | "PREVENTIVE" | "";
 };
 
 const asRecord = (value: unknown): Record<string, unknown> | null =>
@@ -68,6 +82,8 @@ const uniqueRowsById = (rows: unknown[]) => {
 export function mapWorkOrderProgress(value: unknown): {
   checklist?: WebChecklistItem[];
   execution?: WebExecutionRecord;
+  inspectionHistory?: WebInspectionReview[];
+  workflowStatus?: string;
 } | null {
   const progress = asRecord(value);
   if (!progress) return null;
@@ -79,6 +95,11 @@ export function mapWorkOrderProgress(value: unknown): {
   const legacyExecution = asRecord(progress.execution);
   const rawExecution = mobileExecution ??
     (Array.isArray(legacyExecution?.items) ? legacyExecution.items : null);
+  const rawMaintenanceClass = progress.maintenanceClass;
+  const maintenanceClass: WebExecutionRecord["maintenanceClass"] =
+    rawMaintenanceClass === "REPAIR" || rawMaintenanceClass === "PREVENTIVE"
+      ? rawMaintenanceClass
+      : "";
 
   const execution = rawExecution
     ? {
@@ -135,6 +156,7 @@ export function mapWorkOrderProgress(value: unknown): {
         serviceOdometerReading: asText(progress.serviceOdometerReading),
         laborCost: asText(progress.laborCost),
         technicianSignature: asText(progress.chiefMechanic) || asText(legacyExecution?.technicianSignature),
+        maintenanceClass,
       }
     : undefined;
 
@@ -147,7 +169,7 @@ export function mapWorkOrderProgress(value: unknown): {
     ? uniqueRowsById(rawChecklist).flatMap((raw): WebChecklistItem[] => {
         const item = asRecord(raw);
         if (!item || typeof item.id !== "string") return [];
-        const status = ["pass", "fail", "pending"].includes(String(item.status))
+        const status = ["pass", "fail", "notChecked", "pending"].includes(String(item.status))
           ? (item.status as WebChecklistItem["status"])
           : "pending";
         return [{
@@ -159,7 +181,56 @@ export function mapWorkOrderProgress(value: unknown): {
       })
     : undefined;
 
-  return { checklist, execution };
+  const inspectionHistory = Array.isArray(progress.inspectionHistory)
+    ? progress.inspectionHistory.flatMap((raw): WebInspectionReview[] => {
+        const review = asRecord(raw);
+        if (
+          !review ||
+          (review.outcome !== "PASS" &&
+            review.outcome !== "FAILED" &&
+            review.outcome !== "NOT_CHECKED" &&
+            review.outcome !== "REJECTED") ||
+          typeof review.remarks !== "string" ||
+          typeof review.actorId !== "string" ||
+          typeof review.reviewedAt !== "string"
+        ) return [];
+        const items = Array.isArray(review.items)
+          ? review.items.flatMap((rawItem) => {
+              const item = asRecord(rawItem);
+              if (
+                !item ||
+                typeof item.id !== "string" ||
+                typeof item.label !== "string" ||
+                (item.status !== "pass" && item.status !== "fail" && item.status !== "notChecked")
+              ) return [];
+              const status: WebInspectionReview["items"][number]["status"] = item.status;
+              return [{
+                id: item.id,
+                label: item.label,
+                status,
+                note: asText(item.note),
+              }];
+            })
+          : [];
+        return [{
+          outcome: review.outcome,
+          items,
+          remarks: review.remarks,
+          actorId: review.actorId,
+          reviewedAt: review.reviewedAt,
+        }];
+      })
+    : [];
+
+  return {
+    checklist,
+    execution,
+    inspectionHistory,
+    workflowStatus:
+      typeof progress.workflowStatus === "string"
+        ? progress.workflowStatus
+        : undefined,
+  };
 }
 
 export function buildBackendWorkOrderProgress(
@@ -206,8 +277,10 @@ export function buildBackendWorkOrderProgress(
       execution.remarks ?? asText(previous.inspectorRemarks),
     maintenanceRemarks:
       execution.maintenanceRemarks ?? asText(previous.maintenanceRemarks),
-    serviceOdometerReading: execution.serviceOdometerReading ?? "",
-    laborCost: execution.laborCost ?? "",
+    maintenanceClass: execution.maintenanceClass ?? previous.maintenanceClass,
+    serviceOdometerReading:
+      execution.serviceOdometerReading ?? previous.serviceOdometerReading,
+    laborCost: execution.laborCost ?? previous.laborCost,
     rejectionRemarks: asText(previous.rejectionRemarks),
   };
 }
