@@ -28,6 +28,7 @@ import {
   buildModel,
   formatDateTime,
   getManilaDateString,
+  isDueSoonEligibleStatus,
   normalizeFilters,
   scopeSchedulesForUser,
   type AttentionItem,
@@ -208,33 +209,29 @@ export default function Dashboard() {
   const dueSoonSummary = useMemo(() => {
     const schedulesById = new Map(schedules.map((task) => [task.id, task]));
     const includedScheduleIds = new Set(model.queueTotals.dueSoonScheduleIds);
-    const projectedItems: AttentionItem[] = (schedulePredictions ?? [])
-      .filter((prediction) => prediction.daysUntilDue >= 0 && prediction.daysUntilDue <= 7)
-      .filter((prediction) => {
-        const schedule = schedulesById.get(prediction.scheduleId);
-        if (
-          !schedule ||
-          schedule.status === MaintenanceStatus.DONE ||
-          schedule.status === MaintenanceStatus.COMPLETED ||
-          schedule.status === MaintenanceStatus.CANCELLED
-        ) {
-          return false;
-        }
-        if (includedScheduleIds.has(prediction.scheduleId)) return false;
-        includedScheduleIds.add(prediction.scheduleId);
-        return true;
-      })
-      .map((prediction) => ({
+    const projectedItems: AttentionItem[] = (schedulePredictions ?? []).flatMap((prediction) => {
+      if (prediction.daysUntilDue < 0 || prediction.daysUntilDue > 7) return [];
+      const schedule = schedulesById.get(prediction.scheduleId);
+      if (
+        !schedule ||
+        !isDueSoonEligibleStatus(schedule.status) ||
+        includedScheduleIds.has(prediction.scheduleId)
+      ) {
+        return [];
+      }
+      includedScheduleIds.add(prediction.scheduleId);
+      return [{
         id: prediction.scheduleId,
         primary: prediction.vehicleId,
         secondary: prediction.title,
-        status: prediction.status,
+        status: schedule.status,
         href: `/maintenance-scheduling?search=${encodeURIComponent(prediction.workOrderNumber)}`,
         ctaLabel: "Open schedule",
         meta: prediction.daysUntilDue === 0
           ? `Estimated due today · ${prediction.remainingKm.toLocaleString("en-PH")} km remaining`
           : `Estimated due in ${prediction.daysUntilDue} days · ${prediction.remainingKm.toLocaleString("en-PH")} km remaining`,
-      }));
+      }];
+    });
 
     const predictionsById = new Map((schedulePredictions ?? []).map((prediction) => [prediction.scheduleId, prediction]));
     const startOfToday = new Date(getManilaDateString() + "T00:00:00+08:00");

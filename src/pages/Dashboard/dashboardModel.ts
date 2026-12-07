@@ -85,6 +85,17 @@ const ACTIVE_STATUSES = new Set<MaintenanceStatus>([
   MaintenanceStatus.IN_PROGRESS,
   MaintenanceStatus.OVERDUE,
 ]);
+const EXCLUDED_DUE_SOON_STATUSES = new Set<MaintenanceStatus>([
+  MaintenanceStatus.OVERDUE,
+  MaintenanceStatus.COMPLETED,
+  MaintenanceStatus.CANCELLED,
+  MaintenanceStatus.DONE,
+  MaintenanceStatus.DUE,
+]);
+
+export function isDueSoonEligibleStatus(status: MaintenanceStatus): boolean {
+  return !EXCLUDED_DUE_SOON_STATUSES.has(status);
+}
 
 export const DEFAULT_FILTERS: DashboardFilters = {
   range: "all",
@@ -310,15 +321,7 @@ export function buildModel(args: {
 
   const dueSoonTasks = schedules
     .filter((task) => {
-      if (
-        task.status === MaintenanceStatus.OVERDUE ||
-        task.status === MaintenanceStatus.COMPLETED ||
-        task.status === MaintenanceStatus.CANCELLED ||
-        task.status === MaintenanceStatus.DONE ||
-        task.status === MaintenanceStatus.DUE
-      ) {
-        return false;
-      }
+      if (!isDueSoonEligibleStatus(task.status)) return false;
       const dueDate = getDueCandidateDate(task);
       if (!dueDate) return false;
       const diff = daysFromNow(dueDate, now);
