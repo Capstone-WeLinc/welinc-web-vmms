@@ -225,11 +225,11 @@ export const createFuelEntry = (input: FuelFillUpInput, receipt?: File) => {
 };
 export const getFuelReceiptAttachment = (fillUpId: string) => apiRequest<Blob>(`/fuel/${fillUpId}/receipt`);
 export const voidFuelEntry = (id: string, reason: string) => fetchJSON<FuelFillUp>(`/fuel/${id}/void`, { method: 'POST', body: { reason } as unknown as BodyInit });
-export const getFuelAnomalies = (from?: string, to?: string) => {
+export const getFuelAnomalies = (from?: string, to?: string, signal?: AbortSignal) => {
   const query = new URLSearchParams();
   if (from) query.set('from', from);
   if (to) query.set('to', to);
-  return fetchJSON<FuelAnomalyRecord[]>(`/fuel/anomalies${query.size ? `?${query}` : ''}`);
+  return fetchJSON<FuelAnomalyRecord[]>(`/fuel/anomalies${query.size ? `?${query}` : ''}`, { signal });
 };
 export const referFuelAnomalyForRepair = (id: string) =>
   fetchJSON<{ id: string; created: boolean }>(

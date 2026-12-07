@@ -18,11 +18,11 @@ export type VmmsDashboardData = {
  * Loads the core dashboard datasets in parallel.
  * Keep this function API-compatible for existing callers and future server aggregation.
  */
-export async function getVmmsDashboardData(): Promise<VmmsDashboardData> {
+export async function getVmmsDashboardData(signal?: AbortSignal): Promise<VmmsDashboardData> {
   const [schedules, vehicles, garages] = await Promise.all([
-    getMaintenanceSchedules(),
-    getVehicles(),
-    getGarages(),
+    getMaintenanceSchedules({ signal }),
+    getVehicles(true, signal),
+    getGarages(signal),
   ]);
 
   return { schedules, vehicles, garages };

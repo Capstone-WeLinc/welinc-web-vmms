@@ -466,10 +466,10 @@ export async function getUsers(): Promise<UserRecord[]> {
       lastActive: '',
     }));
 }
-export async function getGarages() {
+export async function getGarages(signal?: AbortSignal) {
   if (!useBackend) return mockGarages.map((g) => ({ ...g }));
 
-  return fetchJSON<{ id: string; name: string }[]>("/garages");
+  return fetchJSON<{ id: string; name: string }[]>("/garages", { signal });
 }
 
 export async function getSystems() {
@@ -828,6 +828,7 @@ export interface MaintenanceScheduleExtensionReviewResult {
 export async function getMaintenanceSchedules(options?: {
   statuses?: string[];
   includeDeleted?: boolean;
+  signal?: AbortSignal;
 }) {
   const allowedStatuses = options?.statuses?.map((status) => status.trim()).filter(Boolean);
   const includeDeleted = options?.includeDeleted === true;
@@ -848,7 +849,7 @@ export async function getMaintenanceSchedules(options?: {
   if (includeDeleted) queryParams.set("includeDeleted", "true");
   const query = queryParams.size ? `?${queryParams.toString()}` : "";
 
-  const schedules = (await fetchJSON<MaintenanceTask[]>("/maintenance-schedules" + query))
+  const schedules = (await fetchJSON<MaintenanceTask[]>("/maintenance-schedules" + query, { signal: options?.signal }))
     .map((schedule) => normalizeMaintenanceTask(schedule));
 
   return allowedStatuses?.length
@@ -856,13 +857,13 @@ export async function getMaintenanceSchedules(options?: {
     : schedules;
 }
 
-export async function getMaintenancePredictions(): Promise<
+export async function getMaintenancePredictions(signal?: AbortSignal): Promise<
   MaintenancePrediction[]
 > {
   if (!useMaintenanceScheduleBackend) {
     throw new Error("Predictive maintenance requires the VMMS API.");
   }
-  return fetchJSON<MaintenancePrediction[]>("/maintenance-schedules/predictions");
+  return fetchJSON<MaintenancePrediction[]>("/maintenance-schedules/predictions", { signal });
 }
 
 export async function previewMaintenanceSchedulePrediction(
@@ -1156,7 +1157,7 @@ export async function deleteMaintenanceSchedule(id: string) {
   });
 }
 
-export async function getVehicles(activeOnly = true): Promise<VehicleOption[]> {
+export async function getVehicles(activeOnly = true, signal?: AbortSignal): Promise<VehicleOption[]> {
   if (!useBackend) {
     const statuses = loadMockVehicleStatuses();
     return fallbackVehicleOptions.map((vehicle) => ({
@@ -1174,7 +1175,7 @@ export async function getVehicles(activeOnly = true): Promise<VehicleOption[]> {
       odometer?: number;
       garageId?: string | null;
     }>
-  >(`/vehicles${activeOnly ? "?activeOnly=true" : ""}`);
+  >(`/vehicles${activeOnly ? "?activeOnly=true" : ""}`, { signal });
 
   return vehicles.map((vehicle) => ({
     id: vehicle.id,
@@ -1534,19 +1535,21 @@ export async function updateVehicleOdometerRecord(
 
 export async function getPendingVrmsOdometerReviews(
   cursor?: string,
+  signal?: AbortSignal,
 ): Promise<PendingVrmsOdometerReviewPage> {
   if (!useBackend) return { items: [], nextCursor: null };
   const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
   return fetchJSON<PendingVrmsOdometerReviewPage>(
     `/vehicles/odometer-reviews/pending${query}`,
+    { signal },
   );
 }
 
-export async function getPendingVrmsOdometerReviewCount(): Promise<number> {
+export async function getPendingVrmsOdometerReviewCount(signal?: AbortSignal): Promise<number> {
   let cursor: string | null = null;
   let count = 0;
   do {
-    const page = await getPendingVrmsOdometerReviews(cursor ?? undefined);
+    const page = await getPendingVrmsOdometerReviews(cursor ?? undefined, signal);
     count += page.items.length;
     cursor = page.nextCursor;
   } while (cursor);
@@ -1555,6 +1558,7 @@ export async function getPendingVrmsOdometerReviewCount(): Promise<number> {
 
 export async function getPendingVrmsRetirementRequests(
   cursor?: string,
+  signal?: AbortSignal,
 ): Promise<PendingVrmsRetirementRequestPage> {
   if (!useBackend) {
     throw new Error('VRMS retirement requests require the backend.');
@@ -1562,24 +1566,26 @@ export async function getPendingVrmsRetirementRequests(
   const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
   return fetchJSON<PendingVrmsRetirementRequestPage>(
     `/integrations/vrms/retirement-requests/pending${query}`,
+    { signal },
   );
 }
 
-export async function getPendingVrmsRetirementRequestCount(): Promise<number> {
+export async function getPendingVrmsRetirementRequestCount(signal?: AbortSignal): Promise<number> {
   let cursor: string | null = null;
   let count = 0;
   do {
-    const page = await getPendingVrmsRetirementRequests(cursor ?? undefined);
+    const page = await getPendingVrmsRetirementRequests(cursor ?? undefined, signal);
     count += page.items.length;
     cursor = page.nextCursor;
   } while (cursor);
   return count;
 }
 
-export async function getPendingVrmsVehicleRegisterRequests(): Promise<PendingVrmsVehicleRegisterRequest[]> {
+export async function getPendingVrmsVehicleRegisterRequests(signal?: AbortSignal): Promise<PendingVrmsVehicleRegisterRequest[]> {
   if (!useBackend) return [];
   return fetchJSON<PendingVrmsVehicleRegisterRequest[]>(
     '/integrations/vrms/vehicle-register-requests/pending',
+    { signal },
   );
 }
 
