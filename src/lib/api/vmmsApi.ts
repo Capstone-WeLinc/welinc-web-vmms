@@ -1,4 +1,4 @@
-import { ApiError, apiRequest, fetchJSON, useBackend } from "./httpClient";
+import { apiRequest, fetchJSON, useBackend } from "./httpClient";
 import {
   mockDashboardStats,
   mockRecentActivity,
@@ -848,24 +848,8 @@ export async function getMaintenanceSchedules(options?: {
   if (includeDeleted) queryParams.set("includeDeleted", "true");
   const query = queryParams.size ? `?${queryParams.toString()}` : "";
 
-  let schedules: MaintenanceTask[];
-  try {
-      schedules = (await fetchJSON<MaintenanceTask[]>(
-        `/maintenance-schedules${query}`,
-      )).map((schedule) => normalizeMaintenanceTask(schedule));
-  } catch (error) {
-    if (error instanceof ApiError && error.status >= 500) {
-      console.warn(
-        "Backend maintenance schedule list failed; using local fallback schedules.",
-        error,
-      );
-      schedules = mockWorkOrders.map((schedule) =>
-        normalizeMaintenanceTask(schedule, true),
-      );
-    } else {
-      throw error;
-    }
-  }
+  const schedules = (await fetchJSON<MaintenanceTask[]>("/maintenance-schedules" + query))
+    .map((schedule) => normalizeMaintenanceTask(schedule));
 
   return allowedStatuses?.length
     ? schedules.filter((schedule) => allowedStatuses.includes(schedule.status))

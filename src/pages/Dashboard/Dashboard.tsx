@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from "react";
+import { useCallback, useMemo, useState, type ComponentType } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowRight,
   CalendarClock,
-  CheckCircle2,
   ClipboardList,
   LayoutDashboard,
   Timer,
@@ -15,14 +14,9 @@ import PageHeader from "../../components/PageHeader/PageHeader";
 import MaintenanceStatusBadge from "../../components/ui/MaintenanceStatusBadge";
 import KpiCard from "../../components/ui/KpiCard";
 import DatePeriodFilter from "../../components/ui/DatePeriodFilter";
-import { getVmmsDashboardData, type VmmsDashboardData } from "../../lib/api/dashboardService";
-import { getFuelAnomalies, type FuelAnomalyRecord } from "../../lib/api/fuelService";
-import {
-  getMaintenancePredictions,
-  getPendingVrmsOdometerReviewCount,
-  getPendingVrmsRetirementRequestCount,
-  getPendingVrmsVehicleRegisterRequests,
-} from "../../lib/api/vmmsApi";
+import { type VmmsDashboardData } from "../../lib/api/dashboardService";
+import { useDashboardData } from "./useDashboardData";
+import { maintenanceStatusColors } from "../../lib/utils/maintenanceStatusPresentation";
 import { useAuthStore } from "../../store/authStore";
 import {
   MaintenanceStatus,
@@ -32,6 +26,8 @@ import { canEditWorkOrderPriority, canManageSchedules, canManageVehicles, isMech
 import { useDatePeriodDefault } from "../../lib/utils/datePeriodDefaults";
 import {
   buildModel,
+  formatDateTime,
+  getManilaDateString,
   normalizeFilters,
   scopeSchedulesForUser,
   type AttentionItem,
@@ -40,12 +36,6 @@ import {
 } from "./dashboardModel";
 
 const EMPTY_DATA: VmmsDashboardData = { schedules: [], vehicles: [], garages: [] };
-const REFRESH_MS = 30_000;
-type RequestReviewCounts = {
-  registration: number | null;
-  retirement: number | null;
-  odometer: number | null;
-};
 const DASHBOARD_PERIOD_OPTIONS = [
   { value: "all", label: "All records" },
   { value: "today", label: "Today" },
@@ -53,37 +43,35 @@ const DASHBOARD_PERIOD_OPTIONS = [
   { value: "custom", label: "Custom range" },
 ];
 
-const breakdownColors: Record<MaintenanceStatus, string> = {
-  [MaintenanceStatus.PENDING]: "#64748b",
-  [MaintenanceStatus.DUE]: "#7c3aed",
-  [MaintenanceStatus.IN_PROGRESS]: "#0284c7",
-  [MaintenanceStatus.DONE]: "#d97706",
-  [MaintenanceStatus.COMPLETED]: "#059669",
-  [MaintenanceStatus.OVERDUE]: "#dc2626",
-  [MaintenanceStatus.CANCELLED]: "#94a3b8",
-};
-
 function Panel({
   title,
   subtitle,
   children,
   action,
+  loading = false,
+  unavailable = false,
+  notice,
 }: {
   title: string;
   subtitle?: string;
   children: React.ReactNode;
   action?: React.ReactNode;
+  loading?: boolean;
+  unavailable?: boolean;
+  notice?: string | null;
 }) {
   return (
     <section className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
-      <div className="flex items-start justify-between gap-4 border-b border-[var(--color-divider)] px-5 py-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--color-divider)] px-5 py-4">
         <div>
           <h2 className="text-base font-bold text-[var(--color-text-primary)]">{title}</h2>
           {subtitle ? <p className="mt-1 text-sm text-[var(--color-text-secondary)]">{subtitle}</p> : null}
         </div>
-        {action}
+        {!loading && !unavailable ? action : null}
       </div>
-      {children}
+      {loading ? <p role="status" className="px-5 py-8 text-sm text-[var(--color-text-secondary)]">Loading {title.toLowerCase()}…</p>
+        : unavailable ? <p role="alert" className="px-5 py-8 text-sm text-[var(--color-text-secondary)]">{notice || "This section is unavailable. Use Refresh to retry."}</p>
+          : <>{notice ? <p role="alert" className="px-5 pt-4 text-sm text-[var(--color-status-error)]">{notice}</p> : null}{children}</>}
     </section>
   );
 }
@@ -164,16 +152,16 @@ export default function Dashboard() {
   const canViewSchedulePredictions = canManageSchedules(currentUser);
   const canManageVehicleRequests = canManageVehicles(currentUser);
 
-  const [data, setData] = useState<VmmsDashboardData>(EMPTY_DATA);
-  const [fuelAnomalies, setFuelAnomalies] = useState<FuelAnomalyRecord[]>([]);
-  const [schedulePredictions, setSchedulePredictions] = useState<Awaited<ReturnType<typeof getMaintenancePredictions>>>([]);
-  const [requestReviewCounts, setRequestReviewCounts] = useState<RequestReviewCounts | null>(null);
+  const scope = JSON.stringify([currentUser?.id, canSeeOpsPanels, canViewSchedulePredictions, canManageVehicleRequests]);
+  const { snapshot, loading, refreshing, refresh } = useDashboardData(scope, canSeeOpsPanels, canViewSchedulePredictions, canManageVehicleRequests);
+  const data = snapshot?.fleet.data ?? EMPTY_DATA;
+  const fuelAnomalies = snapshot?.fuel.data;
+  const schedulePredictions = snapshot?.predictions.data;
+  const requestReviewCounts = snapshot?.requests.data;
+  const error = snapshot?.fleet.error;
+  const lastUpdated = snapshot?.fleet.updatedAt;
+  const unavailable = !loading && !snapshot?.fleet.data;
   const [showAllGarageWorkload, setShowAllGarageWorkload] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [, setLastUpdated] = useState<Date | null>(null);
-  const hasLoadedOnce = useRef(false);
-
   const filters = useMemo(
     () => searchParams.has("range")
       ? normalizeFilters(searchParams.get("range"), searchParams.get("from"), searchParams.get("to"))
@@ -198,67 +186,6 @@ export default function Dashboard() {
     [setSearchParams],
   );
 
-  const loadDashboard = useCallback(
-    async (showLoading = true) => {
-      if (showLoading && !hasLoadedOnce.current) setLoading(true);
-      setError(null);
-      const supportingDataRequest = Promise.all([
-        canSeeOpsPanels
-          ? getFuelAnomalies().catch((error) => {
-              console.warn("Unable to load dashboard fuel anomalies", error);
-              return [];
-            })
-          : Promise.resolve([]),
-        canViewSchedulePredictions
-          ? getMaintenancePredictions().catch((predictionError) => {
-              console.warn("Unable to load projected maintenance dates for dashboard", predictionError);
-              return [];
-            })
-          : Promise.resolve([]),
-        canManageVehicleRequests
-          ? Promise.all([
-              getPendingVrmsVehicleRegisterRequests().then((requests) => requests.length).catch(() => null),
-              getPendingVrmsRetirementRequestCount().catch(() => null),
-              getPendingVrmsOdometerReviewCount().catch(() => null),
-            ]).then(([registration, retirement, odometer]) => ({ registration, retirement, odometer }))
-          : Promise.resolve(null),
-      ]);
-      try {
-        const dashboardData = await getVmmsDashboardData();
-        setData(dashboardData);
-        hasLoadedOnce.current = true;
-        setLastUpdated(new Date());
-        void supportingDataRequest.then(([anomalyRows, predictions, pendingRequestReviewCounts]) => {
-          setFuelAnomalies(anomalyRows);
-          setSchedulePredictions(predictions);
-          setRequestReviewCounts(pendingRequestReviewCounts);
-        });
-      } catch (loadError) {
-        console.error("Unable to load dashboard", loadError);
-        setError(
-          hasLoadedOnce.current
-            ? "Unable to refresh dashboard data. Showing the last loaded data."
-            : "Unable to load maintenance dashboard data.",
-        );
-      } finally {
-        setLoading(false);
-      }
-    },
-    [canManageVehicleRequests, canSeeOpsPanels, canViewSchedulePredictions],
-  );
-
-  useEffect(() => {
-    const initialLoad = window.setTimeout(() => void loadDashboard(), 0);
-    const refreshDashboard = () => void loadDashboard(false);
-    const refreshInterval = window.setInterval(refreshDashboard, REFRESH_MS);
-    window.addEventListener("focus", refreshDashboard);
-    return () => {
-      window.clearTimeout(initialLoad);
-      window.clearInterval(refreshInterval);
-      window.removeEventListener("focus", refreshDashboard);
-    };
-  }, [loadDashboard]);
-
   const schedules = useMemo(
     () => scopeSchedulesForUser(data.schedules, currentUser, isMechanic),
     [currentUser, data.schedules, isMechanic],
@@ -269,7 +196,7 @@ export default function Dashboard() {
       buildModel({
         data,
         schedules,
-        fuelAnomalies: canSeeOpsPanels ? fuelAnomalies : [],
+        fuelAnomalies: canSeeOpsPanels ? fuelAnomalies ?? [] : [],
         filters,
       }),
     [canSeeOpsPanels, data, filters, fuelAnomalies, schedules],
@@ -277,7 +204,7 @@ export default function Dashboard() {
 
   const dueSoonSummary = useMemo(() => {
     const includedScheduleIds = new Set(model.queueTotals.dueSoonScheduleIds);
-    const projectedItems: AttentionItem[] = schedulePredictions
+    const projectedItems: AttentionItem[] = (schedulePredictions ?? [])
       .filter((prediction) => prediction.daysUntilDue >= 0 && prediction.daysUntilDue <= 7)
       .filter((prediction) => {
         if (includedScheduleIds.has(prediction.scheduleId)) return false;
@@ -297,9 +224,8 @@ export default function Dashboard() {
       }));
 
     const schedulesById = new Map(schedules.map((task) => [task.id, task]));
-    const predictionsById = new Map(schedulePredictions.map((prediction) => [prediction.scheduleId, prediction]));
-    const startOfToday = new Date();
-    startOfToday.setHours(0, 0, 0, 0);
+    const predictionsById = new Map((schedulePredictions ?? []).map((prediction) => [prediction.scheduleId, prediction]));
+    const startOfToday = new Date(getManilaDateString() + "T00:00:00+08:00");
     const dueTime = (item: AttentionItem) => {
       const prediction = predictionsById.get(item.id);
       if (prediction) return startOfToday.getTime() + prediction.daysUntilDue * 86_400_000;
@@ -353,32 +279,24 @@ export default function Dashboard() {
     hint?: string;
   }> = [
     { label: "Total Vehicles", value: model.current.totalVehicles, icon: Truck, color: "#2563eb", path: "/vehicles", hint: "Current fleet scope" },
-    { label: "Vehicles Under Maintenance", value: model.current.vehiclesUnderMaintenance, icon: Wrench, color: "#d97706", path: "/work-orders", hint: "Current operational state" },
-    { label: "Active Work Orders", value: model.current.activeWorkOrders, icon: ClipboardList, color: "#0284c7", path: "/work-orders", hint: "Due, in progress, or overdue" },
-    { label: "Due Maintenance", value: model.current.due, icon: CalendarClock, color: "#7c3aed", path: "/maintenance-scheduling", hint: "Current operational state" },
-    { label: "Overdue Maintenance", value: model.current.overdue, icon: AlertTriangle, color: "#dc2626", path: "/maintenance-scheduling", hint: "Needs immediate attention" },
+    { label: "Vehicles Under Maintenance", value: model.current.vehiclesUnderMaintenance, icon: Wrench, color: "#d97706", path: "/vehicles", hint: "Fleet status: under maintenance" },
+    { label: "Active Work Orders", value: model.current.activeWorkOrders, icon: ClipboardList, color: maintenanceStatusColors.IN_PROGRESS, path: "/work-orders", hint: "Due, in progress, or overdue" },
+    { label: "Due Maintenance", value: model.current.due, icon: CalendarClock, color: maintenanceStatusColors.DUE, path: "/maintenance-scheduling", hint: "Current operational state" },
+    { label: "Overdue Maintenance", value: model.current.overdue, icon: AlertTriangle, color: maintenanceStatusColors.OVERDUE, path: "/maintenance-scheduling", hint: "Needs immediate attention" },
     ...(canSeeOpsPanels
       ? [{
           label: "Open Fuel Anomalies",
-          value: model.current.openFuelAnomalies,
+          value: snapshot?.fuel.data ? model.current.openFuelAnomalies : "Unavailable",
           icon: AlertTriangle,
           color: "#b91c1c",
           path: "/fuel-management?period=all&view=anomaly-detection",
-          hint: `${model.current.openFuelAnomalyVehicles} vehicle(s) affected`,
+          hint: snapshot?.fuel.error ? "Fuel data unavailable or stale" : `${model.current.openFuelAnomalyVehicles} vehicle(s) affected`,
         }]
       : []),
-    { label: "Awaiting Review", value: model.current.awaitingReview, icon: Timer, color: "#b45309", path: "/work-orders", hint: "Done, pending review" },
-    {
-      label: model.period.isBounded ? "Completed in Period" : "Completed",
-      value: model.period.isBounded ? model.periodActivity.completedInPeriodByDate : model.current.completedAll,
-      icon: CheckCircle2,
-      color: "#059669",
-      path: "/maintenance-logs",
-      hint: model.period.isBounded ? "By recorded work order date" : "Current visible scope",
-    },
+    { label: "Awaiting Review", value: model.current.awaitingReview, icon: Timer, color: maintenanceStatusColors.DONE, path: "/work-orders", hint: "Done, pending review" },
   ];
 
-  const loadingCards = canSeeOpsPanels ? 8 : 7;
+  const loadingCards = canSeeOpsPanels ? 7 : 6;
   const requestReviewQueues = requestReviewCounts
     ? [
         {
@@ -409,10 +327,53 @@ export default function Dashboard() {
         icon={LayoutDashboard}
         title="DASHBOARD"
         subtitle={isMechanic ? "Your assigned maintenance workload" : "Vehicle maintenance operations overview"}
-        action={
+        action={<button type="button" disabled={loading || refreshing} onClick={refresh} className="min-h-11 rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm font-semibold disabled:opacity-50">{refreshing ? "Refreshing..." : "Refresh"}</button>}
+      />
+
+      {error ? (
+        <div className="flex items-center justify-between gap-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          <span>{error}</span>
+          <button type="button" disabled={refreshing} className="min-h-11 font-bold underline-offset-2 hover:underline disabled:opacity-50" onClick={refresh}>
+            Retry
+          </button>
+        </div>
+      ) : null}
+
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-[var(--color-text-secondary)]">
+        <h2 className="font-semibold text-[var(--color-text-primary)]">Current operations</h2>
+        <p role="status">{lastUpdated ? "Fleet data updated " + formatDateTime(lastUpdated) + " (Manila)" : loading ? "Loading dashboard..." : "Fleet data unavailable"}</p>
+      </div>
+
+      <div className="dashboard-kpi-strip grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:flex xl:flex-nowrap xl:overflow-x-auto xl:pb-2">
+        {loading
+          ? Array.from({ length: loadingCards }).map((_, index) => (
+              <div key={index} className="min-h-[124px] animate-pulse rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-3 xl:min-w-[128px] xl:flex-1">
+                <div className="h-8 w-8 rounded-lg bg-[var(--color-input-bg)]" />
+                <div className="mt-3 h-5 w-16 rounded bg-[var(--color-input-bg)]" />
+                <div className="mt-2 h-3 w-24 rounded bg-[var(--color-input-bg)]" />
+              </div>
+            ))
+          : summaryCards.map((card) => {
+              const Icon = card.icon;
+              return (
+                <KpiCard
+                  key={card.label}
+                  label={card.label}
+                  value={unavailable ? "Unavailable" : card.value}
+                  icon={<Icon size={20} />}
+                  color={card.color}
+                  hint={card.hint}
+                  size="compact"
+                  onClick={() => navigate(card.path)}
+                />
+              );
+            })}
+      </div>
+
+      <Panel title="Period activity" subtitle="Based on recorded work-order dates, not completion dates. Current operations and queues above and below are independent of this period." action={
           <div className="flex flex-wrap items-center gap-2">
             <DatePeriodFilter
-              label="Dashboard period"
+              label="Activity period"
               value={filters.range}
               options={DASHBOARD_PERIOD_OPTIONS}
               onChange={(value) => {
@@ -450,51 +411,20 @@ export default function Dashboard() {
               }}
             />
           </div>
-        }
-      />
-
-      {error ? (
-        <div className="flex items-center justify-between gap-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          <span>{error}</span>
-          <button type="button" className="font-bold underline-offset-2 hover:underline" onClick={() => void loadDashboard()}>
-            Retry
-          </button>
+      }>
+        <div className="space-y-3 p-5">
+          <p className="text-sm text-[var(--color-text-secondary)]">{model.period.label}</p>
+          {!model.period.isValid ? <p role="alert" className="text-sm text-[var(--color-status-error)]">Choose a valid start and end date.</p> : loading || unavailable ? <p role="status">{loading ? "Loading period activity..." : "Period activity unavailable. Retry loading fleet data."}</p> : (
+            <dl className="grid gap-4 sm:grid-cols-2">
+              <div><dt className="text-sm text-[var(--color-text-secondary)]">Work orders recorded</dt><dd className="text-2xl font-bold tabular-nums">{model.periodActivity.workOrdersInPeriod}</dd></div>
+              <div><dt className="text-sm text-[var(--color-text-secondary)]">Completed work orders recorded in this period</dt><dd className="text-2xl font-bold tabular-nums">{model.periodActivity.completedInPeriodByDate}</dd></div>
+            </dl>
+          )}
         </div>
-      ) : null}
-
-      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-[var(--color-text-secondary)]">
-        <p>
-          <span className="font-semibold text-[var(--color-text-primary)]">Current view:</span> {model.period.label}
-          {!model.period.isValid && filters.range === "custom" ? " (invalid custom range)" : ""}
-        </p>
-      </div>
-
-      <div className="dashboard-kpi-strip grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:flex xl:flex-nowrap xl:overflow-x-auto xl:pb-2">
-        {loading
-          ? Array.from({ length: loadingCards }).map((_, index) => (
-              <div key={index} className="min-h-[124px] animate-pulse rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-3 xl:min-w-[128px] xl:flex-1">
-                <div className="h-8 w-8 rounded-lg bg-[var(--color-input-bg)]" />
-                <div className="mt-3 h-5 w-16 rounded bg-[var(--color-input-bg)]" />
-                <div className="mt-2 h-3 w-24 rounded bg-[var(--color-input-bg)]" />
-              </div>
-            ))
-          : summaryCards.map((card) => {
-              const Icon = card.icon;
-              return (
-                <KpiCard
-                  key={card.label}
-                  label={card.label}
-                  value={card.value}
-                  icon={<Icon size={20} />}
-                  color={card.color}
-                  hint={card.hint}
-                  size="compact"
-                  onClick={() => navigate(card.path)}
-                />
-              );
-            })}
-      </div>
-
+      </Panel>
+      {canManageVehicleRequests && snapshot?.requests.error ? <p role="alert" className="rounded-xl border border-[var(--color-border)] p-4 text-sm">{snapshot.requests.error}</p> : null}
+      {canManageVehicleRequests && loading ? <p role="status">Loading requests and reviews...</p> : null}
+      {canManageVehicleRequests && snapshot?.requests.data && !snapshot.requests.error && requestReviewTotal === 0 ? <p className="text-sm text-[var(--color-text-secondary)]">No pending vehicle requests or reviews.</p> : null}
       {canManageVehicleRequests && requestReviewQueues.length > 0 && (
         <section aria-labelledby="pending-vrms-queues-title" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4 sm:p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -526,28 +456,28 @@ export default function Dashboard() {
 
       <div className="grid gap-6 xl:grid-cols-2">
         <Panel
-          title="Overdue maintenance"
+          loading={loading} unavailable={unavailable} title="Overdue maintenance"
           subtitle="Tasks currently overdue and needing action"
           action={<QueuePanelAction shown={model.queues.overdue.length} total={model.current.overdue} to="/work-orders?status=OVERDUE" />}
         >
           <QueueList items={model.queues.overdue} emptyText="No overdue maintenance." onNavigate={navigate} />
         </Panel>
         <Panel
-          title="Due now"
+          loading={loading} unavailable={unavailable} title="Due now"
           subtitle="Work orders currently marked due"
           action={<QueuePanelAction shown={dueQueue.length} total={model.current.due} to="/maintenance-scheduling?status=DUE" />}
         >
           <QueueList items={dueQueue} emptyText="No work orders are currently due." onNavigate={navigate} />
         </Panel>
         <Panel
-          title="Due soon (next 7 days)"
+          loading={loading} unavailable={unavailable} title="Due soon (next 7 days)" notice={snapshot?.predictions.error}
           subtitle="Upcoming items with computable due/reference dates"
           action={<QueuePanelAction shown={dueSoonItems.length} total={dueSoonSummary.total} to="/maintenance-scheduling?queue=due-soon" />}
         >
           <QueueList items={dueSoonItems} emptyText="No upcoming work orders detected in the next 7 days." onNavigate={navigate} />
         </Panel>
         <Panel
-          title="Awaiting review"
+          loading={loading} unavailable={unavailable} title="Awaiting review"
           subtitle="Completed by mechanic and waiting for review (DONE)"
           action={<QueuePanelAction shown={model.queues.awaitingReview.length} total={model.current.awaitingReview} to="/work-orders?status=DONE" />}
         >
@@ -557,7 +487,7 @@ export default function Dashboard() {
 
       {canSeeOpsPanels ? (
         <Panel
-          title="Open fuel anomalies"
+          loading={loading} unavailable={!loading && !snapshot?.fuel.data} notice={snapshot?.fuel.error} title="Open fuel anomalies"
           subtitle="Vehicles/entries flagged for fuel review"
           action={<QueuePanelAction shown={model.queues.openAnomalies.length} total={model.current.openFuelAnomalies} to="/fuel-management?period=all&view=anomaly-detection&status=OPEN" />}
         >
@@ -566,7 +496,7 @@ export default function Dashboard() {
       ) : null}
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <Panel title="Maintenance status breakdown" subtitle="Current visible work orders by status">
+        <Panel loading={loading} unavailable={unavailable} title="Maintenance status breakdown" subtitle="Current visible work orders by status">
           <div className="space-y-4 p-5">
             {(() => {
               const total = model.statusBreakdown.reduce((acc, item) => acc + item.count, 0);
@@ -586,7 +516,7 @@ export default function Dashboard() {
                       {model.statusBreakdown.map(({ status, count }) => {
                         const pctOfTotal = Math.round((count / total) * 100);
                         const barPct = (count / maxCount) * 100;
-                        const color = breakdownColors[status];
+                        const color = maintenanceStatusColors[status];
                         return (
                           <div key={status} className="space-y-1.5">
                             <div className="flex items-center justify-between gap-3 text-sm">
@@ -620,7 +550,7 @@ export default function Dashboard() {
         </Panel>
 
         <Panel
-          title="Garage workload"
+          loading={loading} unavailable={unavailable} title="Garage workload"
           subtitle="Active work orders (due, in progress, overdue) by garage"
           action={(
             <div className="flex shrink-0 flex-col items-end gap-1 text-right">
@@ -658,7 +588,7 @@ export default function Dashboard() {
         </Panel>
       </div>
 
-      <Panel title="Recent work orders" subtitle="Latest visible work orders by recorded date">
+      <Panel loading={loading} unavailable={unavailable} title="Recent work orders" subtitle="Latest visible work orders by recorded date">
         <div className="divide-y divide-[var(--color-divider)] sm:hidden">
           {loading ? Array.from({ length: 4 }, (_, index) => (
             <div key={`recent-loading-${index}`} aria-hidden="true" className="space-y-2 px-4 py-4">
@@ -693,6 +623,7 @@ export default function Dashboard() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--color-divider)]">
+              {!loading && model.recentWorkOrders.length === 0 ? <tr><td colSpan={4} className="px-4 py-8 text-center text-[var(--color-text-secondary)]">No work orders found.</td></tr> : null}
               {loading ? Array.from({ length: 5 }, (_, index) => (
                 <tr key={`recent-loading-${index}`} aria-hidden="true">
                   {Array.from({ length: 4 }, (_, cellIndex) => (
