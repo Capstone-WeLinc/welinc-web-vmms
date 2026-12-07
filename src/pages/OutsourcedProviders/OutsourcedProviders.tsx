@@ -13,7 +13,7 @@ import {
 import type { DataTableColumn } from "../../components/ui";
 import PageHeader from "../../components/PageHeader/PageHeader";
 import { useAuthStore } from "../../store/authStore";
-import { useAutoRefresh } from "../../lib/hooks/useAutoRefresh";
+import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
 import { canManageSchedules } from "../../lib/utils/permissions";
 import {
   createOutsourcedProvider,
@@ -58,7 +58,10 @@ export default function OutsourcedProviders() {
     }
   }, []);
 
-  useAutoRefresh(() => refresh(false), { enabled: !showModal && !deleteTarget && !saving && !busyProviderId });
+  usePageRefresh(async () => {
+    const data = await getOutsourcedProviders();
+    return () => setProviders(data);
+  }, { ready: !loading && !error, paused: showModal || Boolean(deleteTarget || statusChangeTarget || busyProviderId) || saving });
 
   useEffect(() => { void refresh(); }, [refresh]);
 

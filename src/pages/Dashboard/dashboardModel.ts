@@ -5,6 +5,7 @@ import {
   type MaintenanceTask,
 } from "../../types/maintenance";
 import { getTaskTotalCost } from "../../lib/utils/maintenanceCosts";
+import { getManilaReportDateRange, isValidTimeFilter } from "../../lib/utils/reportDateRange";
 
 export type DashboardRange = "all" | "today" | "month" | "custom";
 
@@ -84,6 +85,17 @@ const ACTIVE_STATUSES = new Set<MaintenanceStatus>([
   MaintenanceStatus.IN_PROGRESS,
   MaintenanceStatus.OVERDUE,
 ]);
+const EXCLUDED_DUE_SOON_STATUSES = new Set<MaintenanceStatus>([
+  MaintenanceStatus.OVERDUE,
+  MaintenanceStatus.COMPLETED,
+  MaintenanceStatus.CANCELLED,
+  MaintenanceStatus.DONE,
+  MaintenanceStatus.DUE,
+]);
+
+export function isDueSoonEligibleStatus(status: MaintenanceStatus): boolean {
+  return !EXCLUDED_DUE_SOON_STATUSES.has(status);
+}
 
 export const DEFAULT_FILTERS: DashboardFilters = {
   range: "all",
@@ -104,21 +116,16 @@ export function getManilaDateString(value = new Date()): string {
 }
 
 function parseDateInput(value: string): Date | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
-  const date = new Date(`${value}T00:00:00`);
-  return Number.isNaN(date.getTime()) ? null : date;
+  if (!isValidTimeFilter("custom", value, value)) return null;
+  return new Date(`${value}T00:00:00+08:00`);
 }
 
 function startOfDay(value: Date): Date {
-  const copy = new Date(value);
-  copy.setHours(0, 0, 0, 0);
-  return copy;
+  return new Date(`${getManilaDateString(value)}T00:00:00+08:00`);
 }
 
 function endOfDay(value: Date): Date {
-  const copy = new Date(value);
-  copy.setHours(23, 59, 59, 999);
-  return copy;
+  return new Date(startOfDay(value).getTime() + MS_PER_DAY - 1);
 }
 
 export function normalizeFilters(
@@ -165,9 +172,9 @@ export function resolvePeriod(filters: DashboardFilters, now = new Date()): Dash
   }
 
   if (filters.range === "month") {
-    const [year, month] = todayManila.split("-").map(Number);
-    const from = new Date(year, month - 1, 1, 0, 0, 0, 0);
-    const to = new Date(year, month, 0, 23, 59, 59, 999);
+    const range = getManilaReportDateRange("this_month", undefined, undefined, now)!;
+    const from = parseDateInput(range.from)!;
+    const to = endOfDay(parseDateInput(range.to)!);
     return {
       range: "month",
       label: "This month (Manila)",
@@ -288,12 +295,12 @@ export function buildModel(args: {
   const data = args.data;
 
   const isPeriodMatch = (task: MaintenanceTask) =>
-    !period.isBounded || (period.isValid && isWithinPeriod(getRecordedDate(task), period));
+    period.isValid && (!period.isBounded || isWithinPeriod(getRecordedDate(task), period));
 
   const periodSchedules = schedules.filter(isPeriodMatch);
 
   const activeWorkOrders = schedules.filter((task) => ACTIVE_STATUSES.has(task.status));
-  const vehiclesUnderMaintenance = new Set(activeWorkOrders.map((task) => task.vehicleId)).size;
+  const vehiclesUnderMaintenance = data.vehicles.filter((vehicle) => vehicle.status === "UNDER_MAINTENANCE").length;
   const due = schedules.filter((task) => task.status === MaintenanceStatus.DUE).length;
   const overdueTasks = schedules.filter((task) => task.status === MaintenanceStatus.OVERDUE);
   const awaitingReviewTasks = schedules.filter((task) => task.status === MaintenanceStatus.DONE);
@@ -314,15 +321,7 @@ export function buildModel(args: {
 
   const dueSoonTasks = schedules
     .filter((task) => {
-      if (
-        task.status === MaintenanceStatus.OVERDUE ||
-        task.status === MaintenanceStatus.COMPLETED ||
-        task.status === MaintenanceStatus.CANCELLED ||
-        task.status === MaintenanceStatus.DONE ||
-        task.status === MaintenanceStatus.DUE
-      ) {
-        return false;
-      }
+      if (!isDueSoonEligibleStatus(task.status)) return false;
       const dueDate = getDueCandidateDate(task);
       if (!dueDate) return false;
       const diff = daysFromNow(dueDate, now);

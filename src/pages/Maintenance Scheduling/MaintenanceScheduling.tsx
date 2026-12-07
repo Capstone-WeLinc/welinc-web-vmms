@@ -34,7 +34,7 @@ import {
   ToastNotification,
 } from "../../components/ui";
 import KpiCard from "../../components/ui/KpiCard";
-import { useAutoRefresh } from "../../lib/hooks/useAutoRefresh";
+import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
 import CreateSchedule from "./CreateSchedule";
 import BmsOperationalHandoffsPanel from "./BmsOperationalHandoffsPanel";
 import { useAuthStore } from "../../store/authStore";
@@ -400,9 +400,13 @@ const MaintenanceSchedulingCombined = () => {
   };
 
   const loadMaintenanceSchedules = async () => {
-    const loadedTasks = await getMaintenanceSchedules();
-    setTasks(loadedTasks);
-    return loadedTasks;
+    try {
+      const loadedTasks = await getMaintenanceSchedules();
+      setTasks(loadedTasks);
+      return loadedTasks;
+    } finally {
+      setSchedulesLoading(false);
+    }
   };
 
   const loadExtensionHistory = useCallback(async (scheduleId: string) => {
@@ -471,31 +475,19 @@ const MaintenanceSchedulingCombined = () => {
     }
   }, [isAdmin, isExtensionQueueRoute, loadPendingExtensions]);
 
-  const refreshPage = async (showError = true) => {
-    const schedulesRequest = loadMaintenanceSchedules().finally(() =>
-      setSchedulesLoading(false),
-    );
-    const results = await Promise.allSettled([
-      schedulesRequest,
-      getVehicles(false).then(setVehicles),
-      getGarages().then(setGarages),
-      canSchedule ? refreshMaintenancePredictions() : Promise.resolve(),
-      isAdmin ? refreshPendingExtensionCount() : Promise.resolve(),
-      isAdmin && (extensionQueueOpen || isExtensionQueueRoute)
-        ? loadPendingExtensions()
-        : Promise.resolve(),
+  usePageRefresh(async () => {
+    const [rows, vehicleRows, garageRows, predictions] = await Promise.all([
+      getMaintenanceSchedules(), getVehicles(false), getGarages(),
+      canSchedule ? getMaintenancePredictions() : Promise.resolve(null),
     ]);
-    if (showError && results[0].status === "rejected") {
-      setToast({
-        type: "error",
-        message: results[0].reason instanceof Error
-          ? results[0].reason.message
-          : "Unable to refresh maintenance schedules.",
-      });
-    }
-  };
-
-  useAutoRefresh(() => refreshPage(false), { enabled: !isModalOpen && !pendingAction && !actionSaving });
+    return () => {
+      setTasks(rows); setVehicles(vehicleRows); setGarages(garageRows);
+      if (predictions) setPredictions(predictions);
+    };
+  }, {
+    ready: !schedulesLoading,
+    paused: Boolean(isModalOpen || pendingAction || actionSaving || savingPriorityId || pendingExtensionReview || extensionReviewingId),
+  });
 
   useEffect(() => {
     void refreshPendingExtensionCount();

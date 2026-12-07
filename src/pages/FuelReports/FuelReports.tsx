@@ -11,7 +11,7 @@ import {
   type FuelReportExportFilters,
   type FuelReportExportView,
 } from "../../lib/api/fuelService";
-import { useAutoRefresh } from "../../lib/hooks/useAutoRefresh";
+import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
 import { exportRowsAsXlsx } from "../../lib/utils/excelExport";
 import { exportRowsToCsv, printRowsAsPdf } from "../../lib/utils/frontendExport";
 import {
@@ -72,7 +72,14 @@ export default function FuelReports() {
     silentReportReloadRef.current = Boolean(fuelReport);
     setFuelReportReload((value) => value + 1);
   }, [fuelReport]);
-  useAutoRefresh(refreshReport, { enabled: !invalidCustomPeriod });
+  usePageRefresh(async () => {
+    const result = await getFuelReport(selectedDateRange?.from, selectedDateRange?.to);
+    return () => { setFuelReport(result); setFuelRefreshError(null); };
+  }, {
+    ready: !fuelLoading && Boolean(fuelReport) && !invalidCustomPeriod,
+    paused: fuelExporting,
+    pageKey: JSON.stringify([selectedDateRange, fuelReportReload]),
+  });
 
   useEffect(() => {
     let active = true;

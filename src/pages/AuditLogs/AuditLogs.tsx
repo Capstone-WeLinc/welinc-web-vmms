@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ScrollText } from "lucide-react";
 import PageHeader from "../../components/PageHeader/PageHeader";
 import { SearchInput } from "../../components/ui/StandardTable";
-import { useAutoRefresh } from "../../lib/hooks/useAutoRefresh";
+import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
 import { getAuditLogs, type AuditLogRecord } from "../../lib/api/vmmsApi";
 
 const dateTime = (value: string) => new Date(value).toLocaleString("en-PH", {
@@ -32,7 +32,10 @@ export default function AuditLogs() {
     }
   }, []);
 
-  useAutoRefresh(() => load(false));
+  usePageRefresh(async () => {
+    const data = await getAuditLogs();
+    return () => setRecords(data);
+  }, { ready: !loading && !error });
 
   useEffect(() => {
     const initialLoad = window.setTimeout(() => void load(), 0);

@@ -38,7 +38,7 @@ import {
   StatusBadge,
   ToastNotification,
 } from "../../components/ui";
-import { useAutoRefresh } from "../../lib/hooks/useAutoRefresh";
+import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
 
 type MaintenanceClass = "Preventive" | "Repair";
 type MaintenanceStatus = "Completed" | "Cancelled" | "Flagged";
@@ -551,9 +551,17 @@ export default function MaintenanceLogs() {
     await Promise.all([recordsRequest, supportingRequests]);
   }, []);
 
-  useAutoRefresh(() => loadLogs(false), {
-    enabled: !isSavingLogAction && !isSavingEdit && !editingLog && !pendingLogConfirmation,
-  });
+  usePageRefresh(async () => {
+    const [records, user, garages, vehicles] = await Promise.all([
+      getMaintenanceSchedules({ includeDeleted: true }), getCurrentUser(), getGarages(), getVehicles(),
+    ]);
+    return () => {
+      setScheduleRecords(records);
+      setCurrentUser(user);
+      setGarageNames(Object.fromEntries(garages.map((garage) => [garage.id, garage.name])));
+      setLogVehicles(vehicles);
+    };
+  }, { ready: !isLoading, paused: Boolean(isSavingLogAction || isSavingEdit || editingLog || pendingLogConfirmation) });
 
   useEffect(() => {
     void loadLogs();

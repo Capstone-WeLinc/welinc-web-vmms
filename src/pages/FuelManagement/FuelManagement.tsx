@@ -24,7 +24,7 @@ import {
 } from './fuelAnomalyTime';
 import { getManilaDateKey, getManilaReportDateRange } from '../../lib/utils/reportDateRange';
 import { useDatePeriodDefault } from '../../lib/utils/datePeriodDefaults';
-import { useAutoRefresh } from '../../lib/hooks/useAutoRefresh';
+import { usePageRefresh } from '../../lib/hooks/usePageRefresh';
 
 type Tab = 'fuel-log' | 'efficiency-trends' | 'anomaly-detection';
 type AnomalyStatusFilter = 'OPEN' | 'RESOLVED' | 'ALL';
@@ -201,7 +201,6 @@ export default function FuelManagement() {
     }
   }, [canView, isChiefMechanic, targetDate, targetFilterKey, targetSearch, targetRecordId]);
   const refresh = useCallback((showLoading = false) => load(appliedPeriod, showLoading, true), [appliedPeriod, load]);
-  const refreshPage = useCallback(() => load(appliedPeriod, false, true), [appliedPeriod, load]);
   useEffect(() => {
     if (!canView) {
       return;
@@ -220,7 +219,25 @@ export default function FuelManagement() {
   useEffect(() => {
     if (allRecordsRequested) setPeriodType('all');
   }, [allRecordsRequested]);
-  useAutoRefresh(refreshPage, { enabled: canView && !showLogForm && !showStationConfig && !anomalyFormTarget && !fuelExporting && !savingThreshold });
+  usePageRefresh(async () => {
+    const anomalyRows = await getFuelAnomalies(
+      isChiefMechanic || targetRecordId ? undefined : appliedFrom || undefined,
+      isChiefMechanic || targetRecordId ? undefined : appliedTo || undefined,
+    );
+    if (isChiefMechanic) return () => setAnomalies(anomalyRows);
+    const [entries, stationRows, vehicleRows, threshold] = await Promise.all([
+      getFuelEntries(appliedFrom || undefined, appliedTo || undefined), getFuelStations(), getVehicles(), getFuelAnomalyThreshold(),
+    ]);
+    return () => {
+      setFillUps(entries); setStations(stationRows); setVehicles(vehicleRows as FuelVehicle[]);
+      setAnomalies(anomalyRows); setAnomalyThreshold(threshold.thresholdPercent);
+      setThresholdDraft(String(threshold.thresholdPercent));
+    };
+  }, {
+    ready: canView && !loading && !pageError && Boolean(initialPeriod),
+    paused: Boolean(showLogForm || showStationConfig || anomalyFormTarget || fuelExporting || savingThreshold || referringAnomalyId || retryingReferralId || savingAnomalyForm) || thresholdDraft !== String(anomalyThreshold),
+    pageKey: JSON.stringify([initialPeriod, appliedPeriod, targetFilterKey]),
+  });
 
   // Layout className constants (interaction/layout only)
   const containerClasses = 'space-y-6 relative';

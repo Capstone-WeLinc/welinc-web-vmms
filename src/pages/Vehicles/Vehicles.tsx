@@ -56,7 +56,7 @@ import type { DataTableColumn } from "../../components/ui";
 import { Modal, FormInput } from "../../components/ui";
 import PageHeader from "../../components/PageHeader/PageHeader";
 import { useAuthStore } from "../../store/authStore";
-import { useAutoRefresh } from "../../lib/hooks/useAutoRefresh";
+import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
 import { canManageVehicles, canSeeVmmsWebNavigation } from "../../lib/utils/permissions";
 import { filterAndSortVehiclesByBranch, type VehicleSortMode } from "../../lib/utils/vehicleBranches";
 
@@ -447,16 +447,23 @@ export default function Vehicles() {
     }
   }, [isOperations]);
 
-  const refreshPage = useCallback(async () => {
-    await Promise.all([
-      load(false),
-      loadPendingOdometerReviews(),
-      loadPendingRetirementRequests(),
-      loadPendingVehicleRegisterRequests(),
+  usePageRefresh(async () => {
+    const [data, garageData, odometerReviews, retirements, registrations] = await Promise.all([
+      getVehicleRecords(), getGarageRecords(),
+      isOperations ? getPendingVrmsOdometerReviews() : Promise.resolve(null),
+      isOperations ? getPendingVrmsRetirementRequests() : Promise.resolve(null),
+      isOperations ? getPendingVrmsVehicleRegisterRequests() : Promise.resolve(null),
     ]);
-  }, [load, loadPendingOdometerReviews, loadPendingRetirementRequests, loadPendingVehicleRegisterRequests]);
-
-  useAutoRefresh(refreshPage, { enabled: !showModal && !deleteId && !saving && !vehicleDetails && !busyVehicleId });
+    return () => {
+      setVehicles(data); setGarages(garageData.filter((garage) => garage.isActive));
+      if (odometerReviews) { setPendingOdometerReviews(odometerReviews.items); setPendingOdometerReviewCursor(odometerReviews.nextCursor); }
+      if (retirements) { setPendingRetirementRequests(retirements.items); setPendingRetirementRequestCursor(retirements.nextCursor); }
+      if (registrations) setPendingVehicleRegisterRequests(registrations);
+    };
+  }, {
+    ready: !loading,
+    paused: Boolean(showModal || deleteId || saving || vehicleDetails || busyVehicleId || activeChangeTarget || odometerVehicle || maintenanceDefaultsVehicle || retirementDecision || odometerReviewDecision || manualBulkOdometerSaving || isManualBulkOdometerOpen || importing || importRows || odometerImportRows || registrationRequestsOpen || retirementRequestsOpen || odometerReviewsOpen || pendingOdometerReviewsLoading || pendingRetirementRequestsLoading || vehicleRegisterRequestsLoading),
+  });
 
   useEffect(() => {
     const initialLoad = window.setTimeout(() => void load(), 0);
