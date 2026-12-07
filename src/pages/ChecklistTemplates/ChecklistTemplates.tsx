@@ -26,7 +26,7 @@ import {
   getChecklistTemplates,
   saveChecklistTemplates,
 } from "../../lib/api/maintenanceService";
-import { useAutoRefresh } from "../../lib/hooks/useAutoRefresh";
+import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
 import { useAuthStore } from "../../store/authStore";
 import { canManageChecklistTemplates } from "../../lib/utils/permissions";
 
@@ -120,32 +120,20 @@ export default function ChecklistTemplates() {
 
   }, []);
 
-  const refreshTemplates = async (showLoading = true) => {
-    const [templatesResult, revisionsResult] = await Promise.allSettled([
-      getChecklistTemplates(),
-      getChecklistTemplateRevisions(),
-    ]);
-    if (templatesResult.status === "fulfilled") {
-      const loadedTemplates = templatesResult.value;
+  usePageRefresh(async () => {
+    const [loadedTemplates, revisions] = await Promise.all([getChecklistTemplates(), getChecklistTemplateRevisions()]);
+    return () => {
       setTemplates(loadedTemplates);
+      setActiveVersions(revisionSummary(revisions));
       const nextType = selectedType && loadedTemplates[selectedType]
-        ? selectedType
-        : (Object.keys(loadedTemplates)[0] as ChecklistTemplateName | undefined) ?? "";
+        ? selectedType : (Object.keys(loadedTemplates)[0] as ChecklistTemplateName | undefined) ?? "";
       setSelectedType(nextType);
       setEditingItems(nextType ? [...loadedTemplates[nextType]] : []);
-      setTemplatePage((current) => Math.min(current, Math.max(1, Math.ceil(Object.keys(loadedTemplates).length / itemsPerPage))));
-    } else {
-      if (showLoading) setToast({ type: "error", message: "Unable to load checklist templates." });
-    }
-    if (revisionsResult.status === "fulfilled") {
-      setActiveVersions(revisionSummary(revisionsResult.value));
-    } else {
-      if (showLoading) setToast({ type: "warning", message: "Templates loaded, but revision history could not be refreshed." });
-    }
-  };
-
-  useAutoRefresh(() => refreshTemplates(false), {
-    enabled: !isEditingChecklist && !isAddingType && !editingType && !isAddTypeConfirmOpen && !confirmDeleteType && !confirmDeleteItem && !duplicateType,
+    };
+  }, {
+    ready: !templatesLoading,
+    pageKey: selectedType,
+    paused: Boolean(isEditingChecklist || isAddingType || editingType || isAddTypeConfirmOpen || confirmDeleteType || confirmDeleteItem || duplicateType),
   });
 
   useEffect(() => {

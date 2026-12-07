@@ -25,7 +25,7 @@ import {
   ToastNotification,
   FormModal,
 } from "../../components/ui";
-import { useAutoRefresh } from "../../lib/hooks/useAutoRefresh";
+import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
 import {
   MaintenancePriority,
   MaintenanceStatus,
@@ -350,7 +350,15 @@ export default function WorkOrders() {
     void refreshWorkOrders();
   }, [refreshWorkOrders]);
 
-  useAutoRefresh(() => refreshWorkOrders(false), { enabled: !selectedTask });
+  usePageRefresh(async () => {
+    const [rows, templates, garages, vehicles, user] = await Promise.all([
+      getWorkOrders(), getChecklistTemplates(), getGarages(), getVehicles(), getCurrentUser(),
+    ]);
+    return () => {
+      applyLoadedWorkOrders(rows);
+      setTemplates(templates); setGarages(garages); setVehicles(vehicles); setCurrentUser(user);
+    };
+  }, { ready: workOrdersState === "ready", paused: Boolean(selectedTask) });
 
   const [searchQuery, setSearchQuery] = useState(() => {
     const params = new URLSearchParams(location.search);

@@ -13,7 +13,7 @@ import {
 import { getMaintenanceCostBreakdown } from '../../lib/utils/maintenanceCostingAnalysis';
 import { useAuthStore } from '../../store/authStore';
 import { useDatePeriodDefault } from '../../lib/utils/datePeriodDefaults';
-import { useAutoRefresh } from '../../lib/hooks/useAutoRefresh';
+import { usePageRefresh } from '../../lib/hooks/usePageRefresh';
 import {
   auditMaintenanceCostingPdfExport,
   exportMaintenanceCostingXlsx,
@@ -215,12 +215,21 @@ export default function MaintenanceCosting() {
     void load(period, periodType);
   }, [from, initialPeriod, load, periodHalf, periodMonth, periodType, periodYear, to, twoMonthBlock]);
 
-  const refreshInBackground = useCallback(
-    () => load(appliedPeriod, appliedPeriodType, false),
-    [appliedPeriod, appliedPeriodType, load],
-  );
-  useAutoRefresh(refreshInBackground, {
-    enabled: !savingThreshold && !exportingXlsx && !exportingPdf,
+  usePageRefresh(async () => {
+    const previous = appliedPeriodType === 'all-time' ? null : getPreviousMaintenanceCostPeriod(appliedPeriodType, appliedPeriod);
+    const [result, comparison] = await Promise.all([
+      appliedPeriodType === 'all-time' ? getAllMaintenanceCostingDashboard() : getMaintenanceCostingDashboard(appliedPeriod.from, appliedPeriod.to),
+      previous ? getMaintenanceCostingDashboard(previous.from, previous.to) : Promise.resolve(null),
+    ]);
+    return () => {
+      setData(result); setComparisonData(comparison);
+      setThresholdInput(result.threshold == null ? '' : String(result.threshold));
+      setLastSuccessfulRefresh(new Date()); setStale(false); setDashboardError(null);
+    };
+  }, {
+    ready: !loading && Boolean(data) && !error,
+    paused: savingThreshold || exportingXlsx || exportingPdf || refreshing || thresholdInput !== (data?.threshold == null ? '' : String(data.threshold)),
+    pageKey: JSON.stringify([periodType, periodYear, periodMonth, periodHalf, from, to, twoMonthBlock]),
   });
 
   useEffect(() => {

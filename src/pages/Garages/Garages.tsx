@@ -21,7 +21,7 @@ import {
 import type { DataTableColumn } from "../../components/ui";
 import { Modal, FormInput } from "../../components/ui";
 import PageHeader from "../../components/PageHeader/PageHeader";
-import { useAutoRefresh } from "../../lib/hooks/useAutoRefresh";
+import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
 
 const emptyForm = (): Omit<GarageFullRecord, "id"> => ({ name: "", isActive: true });
 
@@ -68,7 +68,10 @@ export default function Garages() {
     }
   }, []);
 
-  useAutoRefresh(() => load(false), { enabled: !showModal && !deleteId && !saving && !busyGarageId });
+  usePageRefresh(async () => {
+    const [data, vehicleData] = await Promise.all([getGarageRecords(), getVehicleRecords()]);
+    return () => { setGarages(data); setVehicles(vehicleData); };
+  }, { ready: !loading, paused: showModal || Boolean(deleteId || activeChangeTarget || busyGarageId) || saving });
 
   useEffect(() => {
     const initialLoad = window.setTimeout(() => void load(), 0);

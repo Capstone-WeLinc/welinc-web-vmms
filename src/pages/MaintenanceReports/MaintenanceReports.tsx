@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   BarChart3,
   CalendarClock,
@@ -27,7 +27,7 @@ import {
 import { getVmmsDashboardData, type VmmsDashboardData } from "../../lib/api/dashboardService";
 import { getScheduledFleetReports, type ScheduledFleetReport } from "../../lib/api/scheduledReportsService";
 import { exportRowsAsXlsx } from "../../lib/utils/excelExport";
-import { useAutoRefresh } from "../../lib/hooks/useAutoRefresh";
+import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
 import { exportRowsToCsv, printRowsAsPdf } from "../../lib/utils/frontendExport";
 import { isInProgressWorkOrder } from "../../lib/utils/workOrders";
 import {
@@ -126,10 +126,8 @@ export default function MaintenanceReports() {
   const [scheduledReports, setScheduledReports] = useState<ScheduledFleetReport[]>([]);
   const [scheduledReportsLoading, setScheduledReportsLoading] = useState(true);
   const [scheduledReportsError, setScheduledReportsError] = useState<string | null>(null);
-  const [scheduledReportsReload, setScheduledReportsReload] = useState(0);
   const [scheduledReportsVisibleCount, setScheduledReportsVisibleCount] = useState(10);
   const [scheduledReportsOpen, setScheduledReportsOpen] = useState(false);
-  const backgroundRefreshRef = useRef({ dashboard: false, scheduled: false });
   const dailyOperationalSnapshots = useMemo(
     () => scheduledReports.filter((report) => report.reportType === "daily-operations"),
     [scheduledReports],
@@ -143,13 +141,14 @@ export default function MaintenanceReports() {
   const maintenanceReportPeriodLabel = timeFilter === "custom"
     ? `${customDateFrom || "..."} - ${customDateTo || "..."}`
     : timeFilterOptions.find((option) => option.value === timeFilter)?.label ?? "All Time";
-  const refreshAllReports = useCallback(() => {
-    backgroundRefreshRef.current = { dashboard: true, scheduled: true };
-    setDashboardReload((value) => value + 1);
-    setScheduledReportsReload((value) => value + 1);
-  }, []);
 
-  useAutoRefresh(refreshAllReports, { enabled: !invalidCustomPeriod });
+  usePageRefresh(async () => {
+    const [dashboard, reports] = await Promise.all([getVmmsDashboardData(), getScheduledFleetReports()]);
+    return () => { setData(dashboard); setScheduledReports(reports); setScheduledReportsError(null); };
+  }, {
+    ready: !loading && !dashboardError && !scheduledReportsLoading && !invalidCustomPeriod,
+    pageKey: JSON.stringify([selectedDateRange, dashboardReload]),
+  });
 
   const loadDashboard = useCallback(async (background = false) => {
     if (!background) setLoading(true);
@@ -164,21 +163,16 @@ export default function MaintenanceReports() {
   }, []);
 
   useEffect(() => {
-    const background = backgroundRefreshRef.current.dashboard;
-    backgroundRefreshRef.current.dashboard = false;
-    void loadDashboard(background);
+    const initialLoad = window.setTimeout(() => void loadDashboard(), 0);
+    return () => window.clearTimeout(initialLoad);
   }, [dashboardReload, loadDashboard]);
 
   useEffect(() => {
     let active = true;
-    const background = backgroundRefreshRef.current.scheduled;
-    backgroundRefreshRef.current.scheduled = false;
     // Refresh the loading and error state for each explicit scheduled-report reload.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (!background) {
-      setScheduledReportsLoading(true);
-      setScheduledReportsError(null);
-    }
+    setScheduledReportsLoading(true);
+    setScheduledReportsError(null);
     getScheduledFleetReports()
       .then((reports) => {
         if (active) {
@@ -189,9 +183,9 @@ export default function MaintenanceReports() {
       .catch((error) => {
         if (active) setScheduledReportsError(error instanceof Error ? error.message : "Unable to load scheduled reports.");
       })
-      .finally(() => { if (active && !background) setScheduledReportsLoading(false); });
+      .finally(() => { if (active) setScheduledReportsLoading(false); });
     return () => { active = false; };
-  }, [scheduledReportsReload]);
+  }, []);
 
   const vehicleById = useMemo(
     () =>

@@ -20,7 +20,7 @@ import {
 import PageHeader from "../../components/PageHeader/PageHeader";
 import { Card, Button, Badge, KpiCard } from "../../components/ui";
 import { SearchInput } from "../../components/ui/StandardTable";
-import { useAutoRefresh } from "../../lib/hooks/useAutoRefresh";
+import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
 import {
   getAnalyticsDataHealth,
   getAnalyticsOverview,
@@ -482,14 +482,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
   const [alertSeverityFilter, setAlertSeverityFilter] = useState<"ALL" | "HIGH" | "MEDIUM" | "LOW">("ALL");
 
   const initialLoadStarted = useRef(false);
-  const loadData = useCallback(async (showLoading = true) => {
-    if (showLoading) setLoading(true);
-    setError(null);
-    if (showLoading && canViewSchedulePredictions) {
-      setSchedulePredictions(null);
-      setSchedulePredictionsError(null);
-    }
-    void getAnalyticsDataHealth().then(setDataHealth);
+  const fetchData = useCallback(async (visibleRepairCount = 1, background = false) => {
     const aiInsightsRequest = getAnalyticsInsights()
       .then((value) => ({ value, error: null }))
       .catch((err: unknown) => ({
@@ -508,8 +501,15 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
             ? err.message
             : "AI report status is unavailable.",
       }));
-    const repeatRepairRequest = getVrmsRepeatRepairAlerts()
-      .then((page) => ({ page, error: null }))
+    const repeatRepairRequest = (async () => {
+      const page = await getVrmsRepeatRepairAlerts();
+      while (page.nextCursor && page.items.length < visibleRepairCount) {
+        const next = await getVrmsRepeatRepairAlerts(page.nextCursor);
+        page.items.push(...next.items);
+        page.nextCursor = next.nextCursor;
+      }
+      return page;
+    })().then((page) => ({ page, error: null }))
       .catch((err: unknown) => ({
         page: null,
         error:
@@ -528,18 +528,20 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                   : "Could not load projected maintenance dates.",
             }))
       : Promise.resolve({ predictions: null, error: null });
-    try {
-      const [overviewData, vehicleData, alertsData, aiInsightsResult, aiInsightStatusResult, reportData, schedules, schedulePredictionsResult, repeatRepairResult] = await Promise.all([
+    const [overviewData, vehicleData, alertsData, aiInsightsResult, aiInsightStatusResult, reportData, schedules, schedulePredictionsResult, repeatRepairResult, health] = await Promise.all([
         getAnalyticsOverview(),
         getAnalyticsVehicles(),
         getAnalyticsAlerts(),
         aiInsightsRequest,
         aiInsightStatusRequest,
         getAnalyticsReport(),
-        getMaintenanceSchedules().catch(() => []),
+        getMaintenanceSchedules(),
         schedulePredictionsRequest,
         repeatRepairRequest,
+        getAnalyticsDataHealth(),
       ]);
+    return () => {
+      setDataHealth(health);
       setWorkOrderNumbers(Object.fromEntries(
         schedules.flatMap((schedule) => schedule.workOrderNumber
           ? [[schedule.id, schedule.workOrderNumber]]
@@ -548,33 +550,42 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
       setOverview(overviewData);
       setVehicles(vehicleData);
       setAlerts(alertsData);
-      setSchedulePredictions(schedulePredictionsResult.predictions);
-      setSchedulePredictionsError(schedulePredictionsResult.error);
-      setAiInsights(aiInsightsResult.value);
-      setAiInsightsError(aiInsightsResult.error);
-      setAiInsightStatus(aiInsightStatusResult.value);
-      setAiInsightStatusError(aiInsightStatusResult.error);
+      if (!schedulePredictionsResult.error) setSchedulePredictions(schedulePredictionsResult.predictions);
+      if (!background || !schedulePredictionsResult.error) setSchedulePredictionsError(schedulePredictionsResult.error);
+      if (!aiInsightsResult.error) setAiInsights(aiInsightsResult.value);
+      if (!background || !aiInsightsResult.error) setAiInsightsError(aiInsightsResult.error);
+      if (!aiInsightStatusResult.error) setAiInsightStatus(aiInsightStatusResult.value);
+      if (!background || !aiInsightStatusResult.error) setAiInsightStatusError(aiInsightStatusResult.error);
       setFullReport(reportData);
       if (repeatRepairResult.page) {
         setVrmsRepeatRepairAlerts(repeatRepairResult.page.items);
         setRepeatRepairCursor(repeatRepairResult.page.nextCursor);
         setRepeatRepairError(null);
-      } else {
-        setVrmsRepeatRepairAlerts([]);
-        setRepeatRepairCursor(null);
+      } else if (!background) {
         setRepeatRepairError(repeatRepairResult.error);
       }
       setHasLoaded(true);
+    };
+  }, [canViewSchedulePredictions]);
+
+  const loadData = useCallback(async (showLoading = true) => {
+    if (showLoading) setLoading(true);
+    setError(null);
+    try {
+      const commit = await fetchData();
+      commit();
     } catch (err: unknown) {
-      console.error("Failed to load analytics data:", err);
-      const message = err instanceof Error ? err.message : "Failed to connect to analytics service.";
-      if (showLoading) setError(message);
+      if (showLoading) setError(err instanceof Error ? err.message : "Failed to connect to analytics service.");
     } finally {
       if (showLoading) setLoading(false);
     }
-  }, [canViewSchedulePredictions]);
+  }, [fetchData]);
 
-  useAutoRefresh(() => loadData(false));
+  usePageRefresh(() => fetchData(vrmsRepeatRepairAlerts.length, true), {
+    ready: hasLoaded && !loading && !error,
+    paused: refreshingInsights || loadingMoreRepeatRepairs,
+    pageKey: String(canViewSchedulePredictions),
+  });
 
   useEffect(() => {
     if (
