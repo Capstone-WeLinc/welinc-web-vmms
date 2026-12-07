@@ -161,6 +161,9 @@ export default function Dashboard() {
   const error = snapshot?.fleet.error;
   const lastUpdated = snapshot?.fleet.updatedAt;
   const unavailable = !loading && !snapshot?.fleet.data;
+  const fuelLoading = snapshot?.fuel.loading ?? loading;
+  const fuelUnavailable = !fuelLoading && !snapshot?.fuel.data;
+  const requestsLoading = snapshot?.requests.loading ?? loading;
   const [showAllGarageWorkload, setShowAllGarageWorkload] = useState(false);
   const filters = useMemo(
     () => searchParams.has("range")
@@ -203,10 +206,20 @@ export default function Dashboard() {
   );
 
   const dueSoonSummary = useMemo(() => {
+    const schedulesById = new Map(schedules.map((task) => [task.id, task]));
     const includedScheduleIds = new Set(model.queueTotals.dueSoonScheduleIds);
     const projectedItems: AttentionItem[] = (schedulePredictions ?? [])
       .filter((prediction) => prediction.daysUntilDue >= 0 && prediction.daysUntilDue <= 7)
       .filter((prediction) => {
+        const schedule = schedulesById.get(prediction.scheduleId);
+        if (
+          !schedule ||
+          schedule.status === MaintenanceStatus.DONE ||
+          schedule.status === MaintenanceStatus.COMPLETED ||
+          schedule.status === MaintenanceStatus.CANCELLED
+        ) {
+          return false;
+        }
         if (includedScheduleIds.has(prediction.scheduleId)) return false;
         includedScheduleIds.add(prediction.scheduleId);
         return true;
@@ -223,7 +236,6 @@ export default function Dashboard() {
           : `Estimated due in ${prediction.daysUntilDue} days · ${prediction.remainingKm.toLocaleString("en-PH")} km remaining`,
       }));
 
-    const schedulesById = new Map(schedules.map((task) => [task.id, task]));
     const predictionsById = new Map((schedulePredictions ?? []).map((prediction) => [prediction.scheduleId, prediction]));
     const startOfToday = new Date(getManilaDateString() + "T00:00:00+08:00");
     const dueTime = (item: AttentionItem) => {
@@ -276,24 +288,34 @@ export default function Dashboard() {
     icon: ComponentType<{ size?: number }>;
     color: string;
     path: string;
+    dataSource: "fleet" | "fuel";
     hint?: string;
   }> = [
-    { label: "Total Vehicles", value: model.current.totalVehicles, icon: Truck, color: "#2563eb", path: "/vehicles", hint: "Current fleet scope" },
-    { label: "Vehicles Under Maintenance", value: model.current.vehiclesUnderMaintenance, icon: Wrench, color: "#d97706", path: "/vehicles", hint: "Fleet status: under maintenance" },
-    { label: "Active Work Orders", value: model.current.activeWorkOrders, icon: ClipboardList, color: maintenanceStatusColors.IN_PROGRESS, path: "/work-orders", hint: "Due, in progress, or overdue" },
-    { label: "Due Maintenance", value: model.current.due, icon: CalendarClock, color: maintenanceStatusColors.DUE, path: "/maintenance-scheduling", hint: "Current operational state" },
-    { label: "Overdue Maintenance", value: model.current.overdue, icon: AlertTriangle, color: maintenanceStatusColors.OVERDUE, path: "/maintenance-scheduling", hint: "Needs immediate attention" },
+    { label: "Total Vehicles", value: model.current.totalVehicles, icon: Truck, color: "#2563eb", path: "/vehicles", dataSource: "fleet", hint: "Current fleet scope" },
+    { label: "Vehicles Under Maintenance", value: model.current.vehiclesUnderMaintenance, icon: Wrench, color: "#d97706", path: "/vehicles", dataSource: "fleet", hint: "Fleet status: under maintenance" },
+    { label: "Active Work Orders", value: model.current.activeWorkOrders, icon: ClipboardList, color: maintenanceStatusColors.IN_PROGRESS, path: "/work-orders", dataSource: "fleet", hint: "Due, in progress, or overdue" },
+    { label: "Due Maintenance", value: model.current.due, icon: CalendarClock, color: maintenanceStatusColors.DUE, path: "/maintenance-scheduling", dataSource: "fleet", hint: "Current operational state" },
+    { label: "Overdue Maintenance", value: model.current.overdue, icon: AlertTriangle, color: maintenanceStatusColors.OVERDUE, path: "/maintenance-scheduling", dataSource: "fleet", hint: "Needs immediate attention" },
     ...(canSeeOpsPanels
       ? [{
           label: "Open Fuel Anomalies",
-          value: snapshot?.fuel.data ? model.current.openFuelAnomalies : "Unavailable",
+          value: snapshot?.fuel.loading
+            ? "Loading..."
+            : snapshot?.fuel.data
+              ? model.current.openFuelAnomalies
+              : "Unavailable",
           icon: AlertTriangle,
           color: "#b91c1c",
           path: "/fuel-management?period=all&view=anomaly-detection",
-          hint: snapshot?.fuel.error ? "Fuel data unavailable or stale" : `${model.current.openFuelAnomalyVehicles} vehicle(s) affected`,
+          dataSource: "fuel" as const,
+          hint: snapshot?.fuel.loading
+            ? "Loading fuel data"
+            : snapshot?.fuel.error
+              ? "Fuel data unavailable or stale"
+              : `${model.current.openFuelAnomalyVehicles} vehicle(s) affected`,
         }]
       : []),
-    { label: "Awaiting Review", value: model.current.awaitingReview, icon: Timer, color: maintenanceStatusColors.DONE, path: "/work-orders", hint: "Done, pending review" },
+    { label: "Awaiting Review", value: model.current.awaitingReview, icon: Timer, color: maintenanceStatusColors.DONE, path: "/work-orders", dataSource: "fleet", hint: "Done, pending review" },
   ];
 
   const loadingCards = canSeeOpsPanels ? 7 : 6;
@@ -359,7 +381,7 @@ export default function Dashboard() {
                 <KpiCard
                   key={card.label}
                   label={card.label}
-                  value={unavailable ? "Unavailable" : card.value}
+                  value={card.dataSource === "fleet" && unavailable ? "Unavailable" : card.value}
                   icon={<Icon size={20} />}
                   color={card.color}
                   hint={card.hint}
@@ -423,8 +445,8 @@ export default function Dashboard() {
         </div>
       </Panel>
       {canManageVehicleRequests && snapshot?.requests.error ? <p role="alert" className="rounded-xl border border-[var(--color-border)] p-4 text-sm">{snapshot.requests.error}</p> : null}
-      {canManageVehicleRequests && loading ? <p role="status">Loading requests and reviews...</p> : null}
-      {canManageVehicleRequests && snapshot?.requests.data && !snapshot.requests.error && requestReviewTotal === 0 ? <p className="text-sm text-[var(--color-text-secondary)]">No pending vehicle requests or reviews.</p> : null}
+      {canManageVehicleRequests && requestsLoading ? <p role="status">Loading requests and reviews...</p> : null}
+      {canManageVehicleRequests && snapshot?.requests.data && !snapshot.requests.loading && !snapshot.requests.error && requestReviewTotal === 0 ? <p className="text-sm text-[var(--color-text-secondary)]">No pending vehicle requests or reviews.</p> : null}
       {canManageVehicleRequests && requestReviewQueues.length > 0 && (
         <section aria-labelledby="pending-vrms-queues-title" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4 sm:p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -487,7 +509,7 @@ export default function Dashboard() {
 
       {canSeeOpsPanels ? (
         <Panel
-          loading={loading} unavailable={!loading && !snapshot?.fuel.data} notice={snapshot?.fuel.error} title="Open fuel anomalies"
+          loading={fuelLoading} unavailable={fuelUnavailable} notice={snapshot?.fuel.error} title="Open fuel anomalies"
           subtitle="Vehicles/entries flagged for fuel review"
           action={<QueuePanelAction shown={model.queues.openAnomalies.length} total={model.current.openFuelAnomalies} to="/fuel-management?period=all&view=anomaly-detection&status=OPEN" />}
         >

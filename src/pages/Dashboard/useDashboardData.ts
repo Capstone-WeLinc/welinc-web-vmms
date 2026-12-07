@@ -8,8 +8,8 @@ import {
   getPendingVrmsVehicleRegisterRequests,
 } from "../../lib/api/vmmsApi";
 
-type Resource<T> = { data: T | null; error: string | null; updatedAt: Date | null };
-type Counts = { registration: number; retirement: number; odometer: number };
+type Resource<T> = { data: T | null; error: string | null; updatedAt: Date | null; loading: boolean };
+type Counts = { registration: number | null; retirement: number | null; odometer: number | null };
 type Snapshot = {
   scope: string;
   fleet: Resource<VmmsDashboardData>;
@@ -18,18 +18,29 @@ type Snapshot = {
   requests: Resource<Counts | null>;
 };
 
+const EMPTY_COUNTS: Counts = { registration: null, retirement: null, odometer: null };
+
+function begin<T>(previous: Resource<T> | undefined): Resource<T> {
+  return {
+    data: previous?.data ?? null,
+    error: null,
+    updatedAt: previous?.updatedAt ?? null,
+    loading: true,
+  };
+}
+
 function settle<T>(result: PromiseSettledResult<T>, previous: Resource<T> | undefined, label: string): Resource<T> {
   return result.status === "fulfilled"
-    ? { data: result.value, error: null, updatedAt: new Date() }
+    ? { data: result.value, error: null, updatedAt: new Date(), loading: false }
     : { data: previous?.data ?? null, updatedAt: previous?.updatedAt ?? null,
-        error: `${label} could not be updated.${previous?.updatedAt ? " Showing the last loaded data." : " Retry to load this section."}` };
+        error: `${label} could not be updated.${previous?.updatedAt ? " Showing the last loaded data." : " Retry to load this section."}`,
+        loading: false };
 }
 
 /** One visible-tab request at a time; old account/retry responses never commit. */
 export function useDashboardData(scope: string, fuelEnabled: boolean, predictionsEnabled: boolean, requestsEnabled: boolean) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [busyScope, setBusyScope] = useState<string | null>(null);
 
   useEffect(() => {
     let stopped = false;
@@ -42,28 +53,88 @@ export function useDashboardData(scope: string, fuelEnabled: boolean, prediction
     async function run() {
       if (stopped || inFlight || document.hidden) return;
       inFlight = true;
-      setBusyScope(scope);
-      const [fleet, fuel, predictions, requests] = await Promise.allSettled([
-        getVmmsDashboardData(),
-        fuelEnabled ? getFuelAnomalies() : Promise.resolve([]),
-        predictionsEnabled ? getMaintenancePredictions() : Promise.resolve([]),
-        requestsEnabled ? Promise.all([
-          getPendingVrmsVehicleRegisterRequests(), getPendingVrmsRetirementRequestCount(), getPendingVrmsOdometerReviewCount(),
-        ]).then(([registration, retirement, odometer]) => ({ registration: registration.length, retirement, odometer })) : Promise.resolve(null),
-      ]);
-      if (stopped) return;
       setSnapshot((previous) => {
         const current = previous?.scope === scope ? previous : null;
         return {
           scope,
-          fleet: settle(fleet, current?.fleet, "Fleet data"),
-          fuel: settle(fuel, current?.fuel, "Fuel anomalies"),
-          predictions: settle(predictions, current?.predictions, "Maintenance predictions"),
-          requests: settle(requests, current?.requests, "Requests and reviews"),
+          fleet: begin(current?.fleet),
+          fuel: begin(current?.fuel),
+          predictions: begin(current?.predictions),
+          requests: { ...begin(current?.requests), data: current?.requests.data ?? EMPTY_COUNTS },
         };
       });
+
+      const load = <T>(
+        request: Promise<T>,
+        getPrevious: (current: Snapshot) => Resource<T>,
+        update: (current: Snapshot, resource: Resource<T>) => Snapshot,
+        label: string,
+      ) => {
+        const commit = (result: PromiseSettledResult<T>) => {
+          if (stopped) return;
+          setSnapshot((previous) => {
+            const current = previous?.scope === scope ? previous : null;
+            if (!current) return previous;
+            return update(current, settle(result, getPrevious(current), label));
+          });
+        };
+        return request.then(
+          (value) => commit({ status: "fulfilled", value }),
+          (reason: unknown) => commit({ status: "rejected", reason }),
+        );
+      };
+
+      const pending: Promise<unknown>[] = [
+        load(getVmmsDashboardData(), (current) => current.fleet, (current, fleet) => ({ ...current, fleet }), "Fleet data"),
+        load(fuelEnabled ? getFuelAnomalies() : Promise.resolve([]), (current) => current.fuel, (current, fuel) => ({ ...current, fuel }), "Fuel anomalies"),
+        load(predictionsEnabled ? getMaintenancePredictions() : Promise.resolve([]), (current) => current.predictions, (current, predictions) => ({ ...current, predictions }), "Maintenance predictions"),
+      ];
+
+      if (requestsEnabled) {
+        let pendingReviews = 3;
+        const requestErrors = new Set<string>();
+        const loadReviewCount = (key: keyof Counts, label: string, request: Promise<number>) =>
+          request.then(
+            (count) => updateReviewCount(key, label, count),
+            () => updateReviewCount(key, label, null),
+          );
+        const updateReviewCount = (key: keyof Counts, label: string, count: number | null) => {
+          if (stopped) return;
+          if (count === null) requestErrors.add(label);
+          else requestErrors.delete(label);
+          pendingReviews -= 1;
+          setSnapshot((previous) => {
+            const current = previous?.scope === scope ? previous : null;
+            if (!current) return previous;
+            const requests = current.requests;
+            return {
+              ...current,
+              requests: {
+                data: {
+                  ...(requests.data ?? EMPTY_COUNTS),
+                  ...(count === null ? {} : { [key]: count }),
+                },
+                error: requestErrors.size
+                  ? `These review counts could not be updated: ${Array.from(requestErrors).join(", ")}.`
+                  : null,
+                updatedAt: count === null ? requests.updatedAt : new Date(),
+                loading: pendingReviews > 0,
+              },
+            };
+          });
+        };
+        pending.push(
+          loadReviewCount("registration", "Truck registration", getPendingVrmsVehicleRegisterRequests().then((items) => items.length)),
+          loadReviewCount("retirement", "VRMS retirement", getPendingVrmsRetirementRequestCount()),
+          loadReviewCount("odometer", "Odometer review", getPendingVrmsOdometerReviewCount()),
+        );
+      } else {
+        pending.push(load(Promise.resolve(null), (current) => current.requests, (current, requests) => ({ ...current, requests }), "Requests and reviews"));
+      }
+
+      await Promise.all(pending);
+      if (stopped) return;
       inFlight = false;
-      setBusyScope(null);
       schedule();
     }
     const onVisibility = () => {
@@ -80,5 +151,10 @@ export function useDashboardData(scope: string, fuelEnabled: boolean, prediction
   }, [scope, fuelEnabled, predictionsEnabled, requestsEnabled, attempt]);
 
   const current = snapshot?.scope === scope ? snapshot : null;
-  return { snapshot: current, loading: !current, refreshing: busyScope === scope, refresh: () => setAttempt((value) => value + 1) };
+  return {
+    snapshot: current,
+    loading: !current || current.fleet.loading,
+    refreshing: current?.fleet.loading ?? false,
+    refresh: () => setAttempt((value) => value + 1),
+  };
 }
