@@ -473,6 +473,8 @@ export default function CreateScheduleModal({
       !vehicleId ||
       estimatedDueOdometer == null
     ) {
+      // Keep the estimate state aligned with the active vehicle and trigger fields.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setOdometerEstimate(null);
       setOdometerEstimateLoading(false);
       setOdometerEstimateError("");

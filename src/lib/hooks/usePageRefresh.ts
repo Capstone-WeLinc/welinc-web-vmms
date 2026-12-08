@@ -5,6 +5,7 @@ type PageRefreshOptions = {
   paused?: boolean;
   pageKey?: string;
   intervalMs?: number;
+  onError?: (error: unknown) => void;
 };
 
 /**
@@ -14,9 +15,10 @@ type PageRefreshOptions = {
  */
 export function usePageRefresh(
   fetchUpdate: () => Promise<() => void>,
-  { ready, paused = false, pageKey = "", intervalMs = 60_000 }: PageRefreshOptions,
+  { ready, paused = false, pageKey = "", intervalMs = 60_000, onError }: PageRefreshOptions,
 ) {
   const fetchLatest = useEffectEvent(fetchUpdate);
+  const reportError = useEffectEvent(onError ?? (() => {}));
   const inFlight = useRef(false);
 
   useLayoutEffect(() => {
@@ -42,9 +44,10 @@ export function usePageRefresh(
         const commit = await fetchLatest();
         if (!stopped) commit();
         failures = 0;
-      } catch {
+      } catch (error) {
         // A background failure must never replace loaded content with an error page.
         failures += 1;
+        if (!stopped) reportError(error);
       } finally {
         inFlight.current = false;
         schedule();

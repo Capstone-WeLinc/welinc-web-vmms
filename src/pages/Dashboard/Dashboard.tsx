@@ -290,7 +290,7 @@ export default function Dashboard() {
   }> = [
     { label: "Total Vehicles", value: model.current.totalVehicles, icon: Truck, color: "#2563eb", path: "/vehicles", dataSource: "fleet", hint: "Current fleet scope" },
     { label: "Vehicles Under Maintenance", value: model.current.vehiclesUnderMaintenance, icon: Wrench, color: "#d97706", path: "/vehicles", dataSource: "fleet", hint: "Fleet status: under maintenance" },
-    { label: "Active Work Orders", value: model.current.activeWorkOrders, icon: ClipboardList, color: maintenanceStatusColors.IN_PROGRESS, path: "/work-orders", dataSource: "fleet", hint: "Due, in progress, or overdue" },
+    { label: "Active Work Orders", value: model.current.activeWorkOrders, icon: ClipboardList, color: maintenanceStatusColors.IN_PROGRESS, path: "/work-orders", dataSource: "fleet", hint: `Across ${model.current.activeWorkOrderTrucks} trucks` },
     { label: "Due Maintenance", value: model.current.due, icon: CalendarClock, color: maintenanceStatusColors.DUE, path: "/maintenance-scheduling", dataSource: "fleet", hint: "Current operational state" },
     { label: "Overdue Maintenance", value: model.current.overdue, icon: AlertTriangle, color: maintenanceStatusColors.OVERDUE, path: "/maintenance-scheduling", dataSource: "fleet", hint: "Needs immediate attention" },
     ...(canSeeOpsPanels
@@ -336,9 +336,10 @@ export default function Dashboard() {
           count: requestReviewCounts.odometer,
           tone: "bg-amber-50 text-amber-800",
         },
-      ].filter((queue) => queue.count !== null && queue.count > 0)
+      ].filter((queue) => (queue.count?.count ?? 0) > 0)
     : [];
-  const requestReviewTotal = requestReviewQueues.reduce((total, queue) => total + (queue.count ?? 0), 0);
+  const requestReviewTotal = requestReviewQueues.reduce((total, queue) => total + (queue.count?.count ?? 0), 0);
+  const requestReviewHasMore = requestReviewQueues.some((queue) => queue.count?.hasMore);
 
   return (
     <div className="space-y-6">
@@ -346,7 +347,7 @@ export default function Dashboard() {
         icon={LayoutDashboard}
         title="DASHBOARD"
         subtitle={isMechanic ? "Your assigned maintenance workload" : "Vehicle maintenance operations overview"}
-        action={<button type="button" disabled={loading || refreshing} onClick={refresh} className="min-h-11 rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm font-semibold disabled:opacity-50">{refreshing ? "Refreshing..." : "Refresh"}</button>}
+        action={<button type="button" disabled={refreshing && !loading} onClick={refresh} className="min-h-11 rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm font-semibold disabled:opacity-50">{loading ? "Retry loading" : refreshing ? "Refreshing..." : "Refresh"}</button>}
       />
 
       {error ? (
@@ -449,7 +450,7 @@ export default function Dashboard() {
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h2 id="pending-vrms-queues-title" className="text-base font-bold text-[var(--color-text-primary)]">Requests &amp; reviews</h2>
             <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">
-              {requestReviewTotal} pending
+              {requestReviewTotal}{requestReviewHasMore ? "+" : ""} {snapshot?.requests.error ? "known pending" : "pending"}
             </span>
           </div>
           <div className="grid gap-2 md:grid-cols-3">
@@ -460,7 +461,7 @@ export default function Dashboard() {
                 className="flex min-h-14 items-center gap-3 rounded-lg border border-[var(--color-border)] px-3 py-2.5 transition-colors hover:border-[#b8c4d6] hover:bg-[var(--color-input-bg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]"
               >
                 <span className={`inline-flex h-9 min-w-9 items-center justify-center rounded-lg px-2 text-sm font-bold ${queue.tone}`}>
-                  {queue.count}
+                  {queue.count?.count ?? 0}{queue.count?.hasMore ? "+" : ""}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-semibold text-[var(--color-text-primary)]">{queue.label}</span>

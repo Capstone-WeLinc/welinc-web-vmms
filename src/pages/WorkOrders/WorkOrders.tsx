@@ -18,7 +18,6 @@ import {
   DataTable,
   FilterDropdown,
   MaintenanceStatusBadge,
-  MaintenanceStatusLegend,
   Pagination,
   SearchInput,
   SearchableSelect,
@@ -56,10 +55,16 @@ import { getCurrentUser, type UserRecord } from "../../lib/api/authService";
 import { getGarages } from "../../lib/api/locationService";
 import { getWorkOrderStatusLabel } from "../../lib/utils/maintenanceStatusPresentation";
 import {
+  getActiveWorkOrdersByVehicle,
+  isQueuedWorkOrder,
+  normalizeQueueVehicleId,
+} from "../../lib/utils/workOrderQueue";
+import {
   isChiefMechanicRole,
   isMechanicRole,
 } from "../../lib/utils/permissions";
 import { showUiNotice } from "../../lib/utils/uiNotice";
+import { WorkOrderQueueCue } from "./WorkOrderQueueCue";
 
 import {
   getCalculatedMaintenanceStatus,
@@ -347,6 +352,8 @@ export default function WorkOrders() {
   }, [applyLoadedWorkOrders]);
 
   useEffect(() => {
+    // Load work orders and supporting lists when the page opens.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void refreshWorkOrders();
   }, [refreshWorkOrders]);
 
@@ -417,6 +424,8 @@ export default function WorkOrders() {
     if (!notificationScheduleId) return;
     const task = tasks.find((candidate) => candidate.id === notificationScheduleId);
     if (!task) return;
+    // Open the work order selected by a notification URL.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSelectedTask(task);
     setWorkOrderStep(1);
     const params = new URLSearchParams(location.search);
@@ -442,6 +451,8 @@ export default function WorkOrders() {
   useEffect(() => {
     const scheduleId = selectedTask?.id;
     if (!scheduleId) {
+      // Clear extension history when no work order is selected.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setScheduleHistoryState(null);
       return;
     }
@@ -478,6 +489,31 @@ export default function WorkOrders() {
     return vehicle?.plateNumber ?? vehicle?.value ?? vehicleId;
   };
 
+  const getVehicleOdometer = (vehicleId?: string) => {
+    if (!vehicleId) return undefined;
+    return vehicles.find(
+      (item) =>
+        item.value === vehicleId ||
+        item.id === vehicleId ||
+        item.plateNumber === vehicleId,
+    )?.odometer;
+  };
+
+  const getDisplayStatus = (task: MaintenanceTask) => {
+    const odometer = getVehicleOdometer(task.vehicleId);
+    if (
+      task.triggerType === MaintenanceTriggerType.ODOMETER &&
+      odometer != null &&
+      !isInProgressWorkOrder(task)
+    ) {
+      return getCalculatedMaintenanceStatus({
+        ...task,
+        odometerReading: String(odometer),
+      });
+    }
+    return task.status;
+  };
+
   const isAssignedToCurrentMechanic = (task: MaintenanceTask) => {
     if (!isMechanic || !currentUser) return true;
 
@@ -509,11 +545,11 @@ export default function WorkOrders() {
 
   let activeTasks = tasks.filter(
     (task) =>
-      (isPendingStatus(task.status) ||
-        isDueStatus(task.status) ||
-        isInProgressStatus(task.status) ||
-        isDoneStatus(task.status) ||
-        isOverdueStatus(task.status)) &&
+      (isPendingStatus(getDisplayStatus(task)) ||
+        isDueStatus(getDisplayStatus(task)) ||
+        isInProgressStatus(getDisplayStatus(task)) ||
+        isDoneStatus(getDisplayStatus(task)) ||
+        isOverdueStatus(getDisplayStatus(task))) &&
       isAssignedToCurrentMechanic(task),
   );
 
@@ -521,13 +557,13 @@ export default function WorkOrders() {
     activeTasks = activeTasks.filter((t) =>
       selectedStatusFilters.some(
         (status) =>
-          status === t.status ||
-          (status === MaintenanceStatus.PENDING && isPendingStatus(t.status)) ||
-          (status === MaintenanceStatus.DUE && isDueStatus(t.status)) ||
+          status === getDisplayStatus(t) ||
+          (status === MaintenanceStatus.PENDING && isPendingStatus(getDisplayStatus(t))) ||
+          (status === MaintenanceStatus.DUE && isDueStatus(getDisplayStatus(t))) ||
           (status === MaintenanceStatus.IN_PROGRESS && isInProgressWorkOrder(t)) ||
           (status === "RETURNED" && isReturnedTask(t)) ||
-          (status === MaintenanceStatus.DONE && isDoneStatus(t.status)) ||
-          (status === MaintenanceStatus.OVERDUE && isOverdueStatus(t.status)),
+          (status === MaintenanceStatus.DONE && isDoneStatus(getDisplayStatus(t))) ||
+          (status === MaintenanceStatus.OVERDUE && isOverdueStatus(getDisplayStatus(t))),
       ),
     );
   }
@@ -569,6 +605,15 @@ export default function WorkOrders() {
       const updatedTimeA = Number.isNaN(updatedAtA) ? Number.NEGATIVE_INFINITY : updatedAtA;
       const updatedTimeB = Number.isNaN(updatedAtB) ? Number.NEGATIVE_INFINITY : updatedAtB;
       if (updatedTimeA !== updatedTimeB) return updatedTimeB - updatedTimeA;
+      const rank: Record<MaintenancePriority, number> = {
+        [MaintenancePriority.HIGH]: 3,
+        [MaintenancePriority.MEDIUM]: 2,
+        [MaintenancePriority.LOW]: 1,
+      };
+      const priorityComparison =
+        rank[b.priority ?? MaintenancePriority.MEDIUM] -
+        rank[a.priority ?? MaintenancePriority.MEDIUM];
+      if (priorityComparison !== 0) return priorityComparison;
       return dateB - dateA || numberComparison || idTieBreak;
     }
     if (sortField === "priority") {
@@ -595,6 +640,7 @@ export default function WorkOrders() {
     (activePage - 1) * workOrdersPerPage,
     activePage * workOrdersPerPage,
   );
+  const activeBlockersByVehicle = getActiveWorkOrdersByVehicle(tasks);
 
   const handleSelectTask = (task: MaintenanceTask) => {
     setSelectedTask(task);
@@ -811,11 +857,19 @@ export default function WorkOrders() {
     return () => window.clearTimeout(timeout);
   }, [selectedTask, checklists, executions, isMechanic]);
 
+  const selectedTaskForStartCheck = selectedTask
+    ? {
+        ...selectedTask,
+        odometerReading:
+          getVehicleOdometer(selectedTask.vehicleId)?.toString() ??
+          selectedTask.odometerReading,
+      }
+    : null;
   const canMechanicStartTask =
     !selectedTask ||
     !isMechanic ||
-    (isPendingOdometerScheduleReadyForMechanic(selectedTask) &&
-      isPendingTimeScheduleReadyForMechanic(selectedTask));
+    (isPendingOdometerScheduleReadyForMechanic(selectedTaskForStartCheck!) &&
+      isPendingTimeScheduleReadyForMechanic(selectedTaskForStartCheck!));
   const canModifySelectedTask =
     isMechanic &&
     Boolean(selectedTask) &&
@@ -854,7 +908,7 @@ export default function WorkOrders() {
     }
 
     const activationRange = getOdometerActivationRange(task);
-    const currentReading = task.odometerReading?.trim();
+    const currentReading = getVehicleOdometer(task.vehicleId)?.toString() ?? task.odometerReading?.trim();
 
     if (!activationRange) {
       return "This odometer-based work order is available to view, but it cannot be started until its active odometer stage is configured.";
@@ -879,7 +933,7 @@ export default function WorkOrders() {
       return MaintenanceStatus.IN_PROGRESS;
     }
     if (isInProgressStatus(task.status)) return MaintenanceStatus.IN_PROGRESS;
-    return getCalculatedMaintenanceStatus(task);
+    return getDisplayStatus(task);
   };
 
   const persistTaskStatus = (
@@ -1654,7 +1708,23 @@ export default function WorkOrders() {
         subtitle="Complete your assigned tasks and vehicle checklists"
       />
 
-      <MaintenanceStatusLegend />
+      <section
+        aria-label="Work order execution flow"
+        className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-3"
+      >
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+          <span className="shrink-0 text-xs font-bold uppercase tracking-wide text-[var(--color-text-secondary)]">
+            Execution flow
+          </span>
+          <ol className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium text-[var(--color-text-primary)]">
+            <li>Start eligible work</li>
+            <li aria-hidden="true" className="text-[var(--color-text-secondary)]">›</li>
+            <li>Record work and checklist</li>
+            <li aria-hidden="true" className="text-[var(--color-text-secondary)]">›</li>
+            <li>Submit for review</li>
+          </ol>
+        </div>
+      </section>
 
       {!selectedTask ? (
         <section className="overflow-visible">
@@ -1715,7 +1785,7 @@ export default function WorkOrders() {
                     }}
                     className="mt-2 h-10 w-full rounded-lg border border-[#cbd3df] bg-white px-3 text-sm font-semibold text-[#141827] outline-none transition focus:border-[#070b45] focus:ring-2 focus:ring-[#070b45]/10"
                   >
-                    <option value="updatedAt-desc">Recently Updated</option>
+                    <option value="updatedAt-desc">Updated: Newest, Priority: High to Low</option>
                     <option value="date-asc">
                       {"Date Created - Ascending"}
                     </option>
@@ -1776,11 +1846,18 @@ export default function WorkOrders() {
                 key: "workOrder",
                 header: "Work Order NO.",
                 width: "11%",
-                render: (task) => task.workOrderNumber ? (
-                  <span title={task.workOrderNumber} aria-label={`Work order number ${task.workOrderNumber}`}>
-                    {formatWorkOrderNumberForDisplay(task.workOrderNumber)}
-                  </span>
-                ) : "N/A",
+                render: (task) => {
+                  const number = task.workOrderNumber
+                    ? formatWorkOrderNumberForDisplay(task.workOrderNumber)
+                    : "N/A";
+                  return (
+                    <div className="min-w-0">
+                      <span title={task.workOrderNumber ?? undefined} aria-label={task.workOrderNumber ? `Work order number ${task.workOrderNumber}` : "Work order number unavailable"}>
+                        {number}
+                      </span>
+                    </div>
+                  );
+                },
               },
               {
                 key: "plate no",
@@ -1791,13 +1868,13 @@ export default function WorkOrders() {
               {
                 key: "type",
                 header: "Maintenance Type",
-                width: "18%",
+                width: "14%",
                 render: (task) => task.title,
               },
               {
                 key: "priority",
                 header: "Priority",
-                width: "9%",
+                width: "8%",
                 render: (task) => {
                   const priority = task.priority ?? MaintenancePriority.MEDIUM;
                   const color = priority === MaintenancePriority.HIGH
@@ -1811,30 +1888,48 @@ export default function WorkOrders() {
               {
                 key: "mechanic",
                 header: "Mechanic",
-                width: "13%",
+                width: "11%",
                 render: (task) => task.assignedDriver,
               },
               {
                 key: "created",
                 header: "Date Created",
-                width: "11%",
+                width: "8%",
                 render: (task) => task.date,
+              },
+              {
+                key: "queue",
+                header: "Queue",
+                width: "18%",
+                render: (task) => {
+                  const blockers = isQueuedWorkOrder(task)
+                    ? activeBlockersByVehicle.get(normalizeQueueVehicleId(task.vehicleId)) ?? []
+                    : [];
+                  return blockers.length > 0 ? (
+                    <WorkOrderQueueCue blockers={blockers} onOpen={handleSelectTask} />
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                      <CheckCircle2 size={13} aria-hidden="true" />
+                      Clear
+                    </span>
+                  );
+                },
               },
               {
                 key: "status",
                 header: "Status",
-                width: "17%",
+                width: "15%",
                 render: (task) => (
                   <MaintenanceStatusBadge
-                    status={task.status}
-                    label={getWorkOrderStatusLabel(task.status, task.workOrderProgress)}
+                    status={getDisplayStatus(task)}
+                    label={getWorkOrderStatusLabel(getDisplayStatus(task), task.workOrderProgress)}
                   />
                 ),
               },
               {
                 key: "actions",
                 header: "Actions",
-                width: "9%",
+                width: "8%",
                 align: "center",
                 render: (task) => (
                   <ActionMenu
@@ -1903,8 +1998,8 @@ export default function WorkOrders() {
                   </p>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <MaintenanceStatusBadge
-                      status={selectedTask.status}
-                      label={getWorkOrderStatusLabel(selectedTask.status, selectedTask.workOrderProgress)}
+                      status={getDisplayStatus(selectedTask)}
+                      label={getWorkOrderStatusLabel(getDisplayStatus(selectedTask), selectedTask.workOrderProgress)}
                     />
                     <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${selectedTask.priority === MaintenancePriority.HIGH ? "bg-rose-100 text-rose-800" : selectedTask.priority === MaintenancePriority.LOW ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
                       {maintenancePriorityLabels[selectedTask.priority ?? MaintenancePriority.MEDIUM]} priority

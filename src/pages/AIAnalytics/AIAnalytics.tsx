@@ -981,6 +981,17 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
           icon={BrainCircuit}
           title="AI / ANALYTICS"
           subtitle="Real-time operational analytics, predictive maintenance forecasts, and risk assessment"
+          action={hasLoaded ? (
+            <button
+              type="button"
+              onClick={handleRefreshAnalytics}
+              disabled={loading}
+              className="flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-2.5 text-sm font-semibold text-[var(--color-text-primary)] transition hover:bg-[var(--color-input-bg)] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
+              {loading ? "Refreshing…" : "Refresh analytics"}
+            </button>
+          ) : undefined}
         />
 
       </div>

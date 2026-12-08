@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback, type MouseEvent } from "react";
-import { Check, Pencil, Plus, Trash2, Warehouse, X } from "lucide-react";
+import { useState, useEffect, useCallback, useMemo, type MouseEvent } from "react";
+import { Plus, Truck, Warehouse } from "lucide-react";
 import {
   getVehicleRecords,
   getGarageRecords,
@@ -15,23 +15,35 @@ import {
   SearchInput,
   StatusBadge,
   ActionMenu,
+  ActionButton,
   ToastNotification,
   Pagination,
+  FilterDropdown,
 } from "../../components/ui";
 import type { DataTableColumn } from "../../components/ui";
 import { Modal, FormInput } from "../../components/ui";
 import PageHeader from "../../components/PageHeader/PageHeader";
 import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
+import { buildRecordLifecycleActions } from "../../lib/utils/recordLifecycleActions";
+import { useAuthStore } from "../../store/authStore";
+import { canManageVehicles } from "../../lib/utils/permissions";
 
-const emptyForm = (): Omit<GarageFullRecord, "id"> => ({ name: "", isActive: true });
+const emptyForm = () => ({ name: "" });
 
 export default function Garages() {
+  const currentUser = useAuthStore((state) => state.currentUser);
+  const canManage = canManageVehicles(currentUser);
   const [garages, setGarages] = useState<GarageFullRecord[]>([]);
   const [vehicles, setVehicles] = useState<VehicleRecord[] | null>(null);
+  const [garageLoadError, setGarageLoadError] = useState("");
+  const [vehicleLoadError, setVehicleLoadError] = useState("");
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
+  const [assignmentFilter, setAssignmentFilter] = useState<"ALL" | "ASSIGNED" | "UNASSIGNED">("ALL");
+  const [showFilters, setShowFilters] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [modalMode, setModalMode] = useState<"create" | "edit">("create");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -55,22 +67,50 @@ export default function Garages() {
   const load = useCallback(async (showLoading = true) => {
     if (showLoading) setLoading(true);
     try {
-      const [data, vehicleData] = await Promise.all([
+      const [garageResult, vehicleResult] = await Promise.allSettled([
         getGarageRecords(),
-        getVehicleRecords().catch(() => null),
+        getVehicleRecords(),
       ]);
-      setGarages(data);
-      setVehicles(vehicleData);
-    } catch {
-      if (showLoading) showToast("Failed to load garages.", "error");
+      if (garageResult.status === "fulfilled") {
+        setGarages(garageResult.value);
+        setGarageLoadError("");
+      } else {
+        setOpenMenuId(null);
+        setGarageLoadError("Failed to load garages. Retry to check the current list.");
+      }
+      if (vehicleResult.status === "fulfilled") {
+        setVehicles(vehicleResult.value);
+        setVehicleLoadError("");
+      } else {
+        setAssignmentFilter("ALL");
+        setVehicleLoadError("Vehicle assignments could not be checked. Garage deletion is disabled until they load.");
+      }
     } finally {
       if (showLoading) setLoading(false);
     }
   }, []);
 
   usePageRefresh(async () => {
-    const [data, vehicleData] = await Promise.all([getGarageRecords(), getVehicleRecords()]);
-    return () => { setGarages(data); setVehicles(vehicleData); };
+    const [garageResult, vehicleResult] = await Promise.allSettled([
+      getGarageRecords(),
+      getVehicleRecords(),
+    ]);
+    return () => {
+      if (garageResult.status === "fulfilled") {
+        setGarages(garageResult.value);
+        setGarageLoadError("");
+      } else {
+        setOpenMenuId(null);
+        setGarageLoadError("Failed to refresh garages. Showing the last loaded list.");
+      }
+      if (vehicleResult.status === "fulfilled") {
+        setVehicles(vehicleResult.value);
+        setVehicleLoadError("");
+      } else {
+        setAssignmentFilter("ALL");
+        setVehicleLoadError("Vehicle assignments could not be refreshed. Showing the last loaded assignments; garage deletion is disabled until refresh succeeds.");
+      }
+    };
   }, { ready: !loading, paused: showModal || Boolean(deleteId || activeChangeTarget || busyGarageId) || saving });
 
   useEffect(() => {
@@ -87,6 +127,7 @@ export default function Garages() {
   }, [openMenuId]);
 
   const openCreate = () => {
+    if (!canManage || loading || garageLoadError) return;
     setForm(emptyForm());
     setFormError("");
     setModalMode("create");
@@ -95,7 +136,8 @@ export default function Garages() {
   };
 
   const openEdit = (g: GarageFullRecord) => {
-    setForm({ name: g.name, isActive: g.isActive });
+    if (!canManage || loading || garageLoadError) return;
+    setForm({ name: g.name });
     setFormError("");
     setModalMode("edit");
     setSelectedId(g.id);
@@ -103,6 +145,7 @@ export default function Garages() {
   };
 
   const handleRequestSave = () => {
+    if (!canManage || loading || garageLoadError) return;
     setFormError("");
     if (!form.name.trim()) {
       setFormError("Garage name is required.");
@@ -112,6 +155,7 @@ export default function Garages() {
   };
 
   const handleConfirmSave = async () => {
+    if (!canManage || loading || garageLoadError) return;
     setFormError("");
     if (!form.name.trim()) {
       setIsSaveConfirmOpen(false);
@@ -121,10 +165,10 @@ export default function Garages() {
     setSaving(true);
     try {
       if (modalMode === "create") {
-        await createGarageRecord({ ...form, name: form.name.trim() });
+        await createGarageRecord({ ...form, name: form.name.trim(), isActive: true });
         showToast("Garage created successfully.");
       } else if (selectedId) {
-        await updateGarageRecord(selectedId, { ...form, name: form.name.trim() });
+        await updateGarageRecord(selectedId, { name: form.name.trim() });
         showToast("Garage updated successfully.");
       }
       setIsSaveConfirmOpen(false);
@@ -139,7 +183,12 @@ export default function Garages() {
   };
 
   const confirmDelete = (g: GarageFullRecord) => {
-    if (vehicles?.some((vehicle) => vehicle.garageId === g.id)) {
+    if (!canManage || loading || garageLoadError) return;
+    if (vehicles === null || vehicleLoadError) {
+      showToast("Vehicle assignments could not be checked. Retry before deleting a garage.", "error");
+      return;
+    }
+    if (vehicles.some((vehicle) => vehicle.garageId === g.id)) {
       showToast("Reassign this garage's vehicles before deleting it.", "error");
       return;
     }
@@ -150,7 +199,16 @@ export default function Garages() {
   };
 
   const handleDelete = async () => {
+    if (!canManage || loading || garageLoadError) return;
     if (!deleteId) return;
+    if (vehicles === null || vehicleLoadError) {
+      setDeleteError("Vehicle assignments could not be verified. Refresh the list before deleting this garage.");
+      return;
+    }
+    if (vehicles.some((vehicle) => vehicle.garageId === deleteId)) {
+      setDeleteError("This garage still has assigned vehicles. Reassign them before deleting the garage.");
+      return;
+    }
     setBusyGarageId(deleteId);
     setDeleteError("");
     try {
@@ -166,6 +224,7 @@ export default function Garages() {
   };
 
   const toggleGarageActive = async (garage: GarageFullRecord) => {
+    if (!canManage || loading || garageLoadError) return;
     if (busyGarageId) return;
     setBusyGarageId(garage.id);
     try {
@@ -179,9 +238,32 @@ export default function Garages() {
     }
   };
 
-  const filtered = garages.filter((g) =>
-    g.name.toLowerCase().includes(search.toLowerCase()),
-  ).sort((left, right) => {
+  const vehiclesByGarage = useMemo(() => {
+    if (vehicles === null) return null;
+    const grouped = new Map<string, VehicleRecord[]>();
+    for (const vehicle of vehicles) {
+      if (!vehicle.garageId) continue;
+      const assigned = grouped.get(vehicle.garageId) ?? [];
+      assigned.push(vehicle);
+      grouped.set(vehicle.garageId, assigned);
+    }
+    return grouped;
+  }, [vehicles]);
+  const vehicleAssignmentsAvailable = vehiclesByGarage !== null && !vehicleLoadError;
+
+  const query = search.trim().toLowerCase();
+  const filtered = garages.filter((garage) => {
+    if (selectedStatuses.length > 0 && !selectedStatuses.some((status) =>
+      status === "Active" ? garage.isActive : !garage.isActive,
+    )) return false;
+    const assignedCount = vehiclesByGarage?.get(garage.id)?.length ?? 0;
+    if (assignmentFilter === "ASSIGNED" && vehicleAssignmentsAvailable && assignedCount === 0) return false;
+    if (assignmentFilter === "UNASSIGNED" && vehicleAssignmentsAvailable && assignedCount > 0) return false;
+    const plates = vehicleAssignmentsAvailable
+      ? vehiclesByGarage?.get(garage.id)?.map((vehicle) => vehicle.plateNumber) ?? []
+      : [];
+    return [garage.name, ...plates].join(" ").toLowerCase().includes(query);
+  }).sort((left, right) => {
     if (left.isActive !== right.isActive) return left.isActive ? -1 : 1;
     const leftUpdatedAt = Date.parse(left.updatedAt ?? left.createdAt ?? "");
     const rightUpdatedAt = Date.parse(right.updatedAt ?? right.createdAt ?? "");
@@ -193,27 +275,54 @@ export default function Garages() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const pageRows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-
   const columns: DataTableColumn<GarageFullRecord>[] = [
     {
       key: "name",
-      header: "Garage Name",
-      width: "65%",
-      render: (g) => <span className="font-bold text-[#141827]">{g.name}</span>,
+      header: "Garage / Branch",
+      width: "34%",
+      render: (garage) => <p className="break-words font-semibold text-[var(--color-text-primary)]">{garage.name}</p>,
+    },
+    {
+      key: "vehicles",
+      header: "Vehicles",
+      width: "41%",
+      render: (garage) => {
+        const assigned = vehiclesByGarage?.get(garage.id) ?? [];
+        if (vehiclesByGarage === null) {
+          return <span className="text-sm text-[var(--color-text-secondary)]">Assignment details unavailable</span>;
+        }
+        if (!vehicleAssignmentsAvailable) {
+          return <span className="text-sm text-[var(--color-text-secondary)]">Last known: {assigned.length} assigned</span>;
+        }
+        return (
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="flex items-center gap-2 text-sm font-semibold text-[var(--color-text-primary)]">
+              <Truck className="h-4 w-4 shrink-0 text-[var(--color-text-secondary)]" aria-hidden="true" />
+              <span>{assigned.length} assigned</span>
+            </span>
+            {assigned.length === 0 && <span className="text-sm text-[var(--color-text-secondary)]">No vehicles assigned</span>}
+          </div>
+        );
+      },
     },
     {
       key: "isActive",
       header: "Status",
-      width: "20%",
+      width: "15%",
       align: "center",
       render: (g) => <StatusBadge status={g.isActive ? "Active" : "Inactive"} />,
     },
-    {
+  ];
+
+  if (canManage) {
+    columns.push({
       key: "actions",
       header: "Actions",
-      width: "15%",
+      width: "10%",
       align: "center",
-      render: (g) => busyGarageId === g.id ? (
+      render: (g) => garageLoadError ? (
+        <span className="text-xs text-[#64748b]">Actions unavailable</span>
+      ) : busyGarageId === g.id ? (
         <span className="text-xs text-[#64748b]">Updating…</span>
       ) : (
         <ActionMenu
@@ -223,25 +332,22 @@ export default function Garages() {
             e.stopPropagation();
             setOpenMenuId((prev) => (prev === g.id ? null : g.id));
           }}
-          items={[
-            { label: "Edit", icon: Pencil, onClick: () => { setOpenMenuId(null); openEdit(g); } },
-            ...(!vehicles?.some((vehicle) => vehicle.garageId === g.id)
-              ? [{ label: "Delete", icon: Trash2, onClick: () => confirmDelete(g), danger: true }]
-              : []),
-            {
-              label: g.isActive ? "Deactivate" : "Activate",
-              icon: g.isActive ? X : Check,
-              onClick: () => {
-                setOpenMenuId(null);
-                if (g.isActive) setActiveChangeTarget(g);
-                else void toggleGarageActive(g);
-              },
+          items={buildRecordLifecycleActions({
+            onEdit: () => { setOpenMenuId(null); openEdit(g); },
+            remove: vehicles !== null && !vehicleLoadError && !vehicles.some((vehicle) => vehicle.garageId === g.id)
+              ? { label: "Delete", onClick: () => confirmDelete(g) }
+              : undefined,
+            isActive: g.isActive,
+            onActiveChange: () => {
+              setOpenMenuId(null);
+              if (g.isActive) setActiveChangeTarget(g);
+              else void toggleGarageActive(g);
             },
-          ]}
+          })}
         />
       ),
-    },
-  ];
+    });
+  }
 
   return (
     <div>
@@ -252,47 +358,109 @@ export default function Garages() {
       <PageHeader
         icon={Warehouse}
         title="SERVICE GARAGES"
-        subtitle="Manage maintenance garages and service shop hubs."
+        subtitle="Manage branches assigned to vehicles and maintenance schedules."
         action={
           <div className="flex flex-wrap gap-2">
-            <button
-              id="create-garage-btn"
-              onClick={openCreate}
-              className="flex items-center gap-2 rounded-xl bg-[#070b45] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#11175f]"
-            >
-              <Plus className="h-4 w-4" />
-              Create Garage
-            </button>
+            {canManage && (
+              <ActionButton id="create-garage-btn" onClick={openCreate} disabled={loading || Boolean(garageLoadError)}>
+                <Plus className="h-4 w-4" />
+                Create Garage
+              </ActionButton>
+            )}
           </div>
         }
       />
 
-      {/* Table Card */}
-      <div className="overflow-hidden rounded-2xl border border-[#dde4ef] bg-white">
-        <div className="border-b border-[#dde4ef] p-5">
-          <SearchInput
-            placeholder="Search garages by name…"
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            className="max-w-sm"
-          />
+      {(garageLoadError || vehicleLoadError) && (
+        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          <span>{[garageLoadError, vehicleLoadError].filter(Boolean).join(" ")}</span>
+          <button
+            type="button"
+            onClick={() => void load()}
+            disabled={loading}
+            className="rounded-lg border border-red-300 px-3 py-1.5 font-semibold text-red-800 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {loading ? "Retrying…" : "Retry"}
+          </button>
         </div>
+      )}
 
+      <div className="min-w-0">
+        <div className="border-b border-[#dde4ef] p-5">
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <SearchInput
+              placeholder="Search garages or vehicle plates..."
+              aria-label="Search garages by name or assigned vehicle plate"
+              value={search}
+              onChange={(event) => { setSearch(event.target.value); setPage(1); }}
+              className="w-full max-w-[30rem]"
+            />
+            <FilterDropdown
+              open={showFilters}
+              onToggle={() => { setOpenMenuId(null); setShowFilters((current) => !current); }}
+              statuses={["Active", "Inactive"]}
+              selectedStatuses={selectedStatuses}
+              onStatusChange={(statuses) => { setSelectedStatuses(statuses); setPage(1); }}
+              dateFrom=""
+              dateTo=""
+              onDateFromChange={() => {}}
+              onDateToChange={() => {}}
+              onClear={() => {
+                setSelectedStatuses([]);
+                setAssignmentFilter("ALL");
+                setPage(1);
+                setShowFilters(false);
+              }}
+              activeCount={selectedStatuses.length + Number(assignmentFilter !== "ALL")}
+              showDateRange={false}
+              notifyOnChange={false}
+            >
+              <label className="grid gap-1 text-xs font-semibold text-[#344158]">
+                Vehicle assignments
+                <select
+                  aria-label="Filter garages by vehicle assignments"
+                  value={assignmentFilter}
+                  disabled={!vehicleAssignmentsAvailable}
+                  onChange={(event) => {
+                    setAssignmentFilter(event.target.value as typeof assignmentFilter);
+                    setPage(1);
+                  }}
+                  className="h-10 min-w-0 w-full rounded-lg border border-[#c8ced8] bg-white px-3 text-sm disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500"
+                >
+                  <option value="ALL">All garages</option>
+                  <option value="ASSIGNED">Has assigned vehicles</option>
+                  <option value="UNASSIGNED">No assigned vehicles</option>
+                </select>
+              </label>
+            </FilterDropdown>
+          </div>
+        </div>
         <DataTable<GarageFullRecord>
-            columns={columns}
-            data={pageRows}
-            getRowKey={(g) => g.id}
-            loading={loading}
-            emptyMessage="No garages found."
-          />
+          columns={columns}
+          data={pageRows}
+          getRowKey={(garage) => garage.id}
+          loading={loading}
+          minWidth="820px"
+          emptyMessage={garageLoadError && garages.length === 0
+            ? "Garage list could not be loaded. Retry to see current records."
+            : query || selectedStatuses.length > 0 || assignmentFilter !== "ALL"
+              ? "No garages match the current search and filters."
+              : "No garages registered yet."}
+        />
         {!loading && filtered.length > pageSize && <div className="border-t border-[#dde4ef] px-5">
-          <Pagination page={currentPage} totalPages={totalPages} totalItems={filtered.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
+          <Pagination
+            page={currentPage}
+            totalPages={totalPages}
+            totalItems={filtered.length}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+          />
         </div>}
       </div>
-
       {/* Create / Edit Modal */}
       <Modal
-        isOpen={showModal}
+        isOpen={canManage && showModal}
         title={modalMode === "create" ? "Create New Garage" : "Edit Garage"}
         onClose={() => {
           if (saving) return;
@@ -322,23 +490,11 @@ export default function Garages() {
             placeholder="e.g. Sta. Rosa Terminal"
           />
 
-          {modalMode === "edit" && (
-            <label className="flex cursor-pointer select-none items-center gap-2">
-              <input
-                id="garage-isActive"
-                type="checkbox"
-                checked={form.isActive}
-                onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
-                className="h-4 w-4 rounded border-2 border-[#9aabc1]"
-              />
-              <span className="text-sm font-semibold text-[#141827]">Active Garage</span>
-            </label>
-          )}
         </div>
       </Modal>
 
       <ConfirmationModal
-        isOpen={isSaveConfirmOpen}
+        isOpen={canManage && isSaveConfirmOpen}
         title={modalMode === "create" ? "Confirm Create Garage" : "Confirm Save Changes"}
         message={
           modalMode === "create"
@@ -356,7 +512,7 @@ export default function Garages() {
 
       {/* Delete Confirmation */}
       <ConfirmationModal
-        isOpen={!!deleteId}
+        isOpen={canManage && !!deleteId}
         title="Delete Garage"
         message={(
           <>
@@ -376,7 +532,7 @@ export default function Garages() {
         }}
       />
       <ConfirmationModal
-        isOpen={activeChangeTarget !== null}
+        isOpen={canManage && activeChangeTarget !== null}
         title="Deactivate garage?"
         message={activeChangeTarget ? (
           <p>Deactivate {activeChangeTarget.name}? It will no longer be available for new scheduling and assignments. Existing records remain linked to it.</p>

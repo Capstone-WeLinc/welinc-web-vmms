@@ -1,0 +1,122 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-08T12:55:29Z",
+  "title": "Design System: WeLinc VMMS Web",
+  "extensions": {
+    "colorMeta": {
+      "primary-indigo": { "role": "primary", "displayName": "Primary Indigo", "canonical": "#1a1f6e", "tonalRamp": ["oklch(18% 0.134 272)", "oklch(29% 0.134 272)", "oklch(40% 0.134 272)", "oklch(51% 0.134 272)", "oklch(62% 0.134 272)", "oklch(73% 0.134 272)", "oklch(84% 0.119 272)", "oklch(95% 0.037 272)"] },
+      "primary-indigo-dark": { "role": "primary", "displayName": "Deep Indigo", "canonical": "#151b4f", "tonalRamp": ["oklch(18% 0.095 273)", "oklch(29% 0.095 273)", "oklch(40% 0.095 273)", "oklch(51% 0.095 273)", "oklch(62% 0.095 273)", "oklch(73% 0.095 273)", "oklch(84% 0.084 273)", "oklch(95% 0.026 273)"] },
+      "action-navy": { "role": "primary", "displayName": "Action Navy", "canonical": "#070b45", "tonalRamp": ["oklch(18% 0.105 269)", "oklch(29% 0.105 269)", "oklch(40% 0.105 269)", "oklch(51% 0.105 269)", "oklch(62% 0.105 269)", "oklch(73% 0.105 269)", "oklch(84% 0.093 269)", "oklch(95% 0.029 269)"] },
+      "sidebar-navy": { "role": "primary", "displayName": "Sidebar Navy", "canonical": "#0f1445", "tonalRamp": ["oklch(18% 0.091 272)", "oklch(29% 0.091 272)", "oklch(40% 0.091 272)", "oklch(51% 0.091 272)", "oklch(62% 0.091 272)", "oklch(73% 0.091 272)", "oklch(84% 0.081 272)", "oklch(95% 0.025 272)"] },
+      "accent-gold": { "role": "tertiary", "displayName": "WeLinc Gold", "canonical": "#f4c400", "tonalRamp": ["oklch(18% 0.171 91)", "oklch(29% 0.171 91)", "oklch(40% 0.171 91)", "oklch(51% 0.171 91)", "oklch(62% 0.171 91)", "oklch(73% 0.171 91)", "oklch(84% 0.152 91)", "oklch(95% 0.048 91)"] },
+      "page-background": { "role": "neutral", "displayName": "Cool Slate Canvas", "canonical": "#f1f5f9", "tonalRamp": ["oklch(18% 0.007 248)", "oklch(29% 0.007 248)", "oklch(40% 0.007 248)", "oklch(51% 0.007 248)", "oklch(62% 0.007 248)", "oklch(73% 0.007 248)", "oklch(84% 0.006 248)", "oklch(95% 0.002 248)"] },
+      "card-surface": { "role": "neutral", "displayName": "White Surface", "canonical": "#ffffff", "tonalRamp": ["oklch(18% 0.000 90)", "oklch(29% 0.000 90)", "oklch(40% 0.000 90)", "oklch(51% 0.000 90)", "oklch(62% 0.000 90)", "oklch(73% 0.000 90)", "oklch(84% 0.000 90)", "oklch(95% 0.000 90)"] },
+      "text-primary": { "role": "neutral", "displayName": "Near Black Text", "canonical": "#0d0d0d", "tonalRamp": ["oklch(18% 0.000 90)", "oklch(29% 0.000 90)", "oklch(40% 0.000 90)", "oklch(51% 0.000 90)", "oklch(62% 0.000 90)", "oklch(73% 0.000 90)", "oklch(84% 0.000 90)", "oklch(95% 0.000 90)"] },
+      "text-secondary": { "role": "neutral", "displayName": "Slate Supporting Text", "canonical": "#64748b", "tonalRamp": ["oklch(18% 0.041 257)", "oklch(29% 0.041 257)", "oklch(40% 0.041 257)", "oklch(51% 0.041 257)", "oklch(62% 0.041 257)", "oklch(73% 0.041 257)", "oklch(84% 0.036 257)", "oklch(95% 0.011 257)"] },
+      "border": { "role": "neutral", "displayName": "Soft Divider", "canonical": "#e2e8f0", "tonalRamp": ["oklch(18% 0.013 256)", "oklch(29% 0.013 256)", "oklch(40% 0.013 256)", "oklch(51% 0.013 256)", "oklch(62% 0.013 256)", "oklch(73% 0.013 256)", "oklch(84% 0.011 256)", "oklch(95% 0.004 256)"] },
+      "input-border": { "role": "neutral", "displayName": "Field Border", "canonical": "#cbd5e1", "tonalRamp": ["oklch(18% 0.020 253)", "oklch(29% 0.020 253)", "oklch(40% 0.020 253)", "oklch(51% 0.020 253)", "oklch(62% 0.020 253)", "oklch(73% 0.020 253)", "oklch(84% 0.018 253)", "oklch(95% 0.006 253)"] },
+      "status-success": { "role": "secondary", "displayName": "Success Green", "canonical": "#10b981", "tonalRamp": ["oklch(18% 0.149 162)", "oklch(29% 0.149 162)", "oklch(40% 0.149 162)", "oklch(51% 0.149 162)", "oklch(62% 0.149 162)", "oklch(73% 0.149 162)", "oklch(84% 0.133 162)", "oklch(95% 0.041 162)"] },
+      "status-warning": { "role": "secondary", "displayName": "Warning Amber", "canonical": "#f59e0b", "tonalRamp": ["oklch(18% 0.165 70)", "oklch(29% 0.165 70)", "oklch(40% 0.165 70)", "oklch(51% 0.165 70)", "oklch(62% 0.165 70)", "oklch(73% 0.165 70)", "oklch(84% 0.146 70)", "oklch(95% 0.046 70)"] },
+      "status-danger": { "role": "secondary", "displayName": "Error Red", "canonical": "#ef4444", "tonalRamp": ["oklch(18% 0.208 25)", "oklch(29% 0.208 25)", "oklch(40% 0.208 25)", "oklch(51% 0.208 25)", "oklch(62% 0.208 25)", "oklch(73% 0.208 25)", "oklch(84% 0.185 25)", "oklch(95% 0.058 25)"] },
+      "status-info": { "role": "secondary", "displayName": "Information Blue", "canonical": "#3b82f6", "tonalRamp": ["oklch(18% 0.188 260)", "oklch(29% 0.188 260)", "oklch(40% 0.188 260)", "oklch(51% 0.188 260)", "oklch(62% 0.188 260)", "oklch(73% 0.188 260)", "oklch(84% 0.167 260)", "oklch(95% 0.052 260)"] }
+    },
+    "typographyMeta": {
+      "body": { "displayName": "Inter Variable", "purpose": "Default interface text and controls." },
+      "title": { "displayName": "Page Title", "purpose": "Page and section headings." },
+      "label": { "displayName": "Control Label", "purpose": "Buttons, filters, and compact table labels." },
+      "data": { "displayName": "IBM Plex Mono", "purpose": "Coded or measurement-style data where alignment helps." }
+    },
+    "shadows": [
+      { "name": "table-shell", "value": "0 1px 2px 0 rgb(0 0 0 / 0.05)", "purpose": "Subtle edge separation under bordered result tables." },
+      { "name": "floating-overlay", "value": "0 20px 25px -5px rgb(0 0 0 / 0.10), 0 8px 10px -6px rgb(0 0 0 / 0.10)", "purpose": "Menus and overlays that sit above working content." }
+    ],
+    "motion": [
+      { "name": "control-transition", "value": "160ms ease", "purpose": "Color, border, and focus state changes on controls." },
+      { "name": "layout-transition", "value": "300ms ease-in-out", "purpose": "Sidebar width and shell changes." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "High-contrast main action for a page or form.",
+      "html": "<button class=\"ds-btn-primary\">Create record</button>",
+      "css": ".ds-btn-primary { height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: #070b45; color: #fff; font: 600 14px/20px 'Inter Variable', Inter, sans-serif; transition: background-color 160ms ease, box-shadow 160ms ease; } .ds-btn-primary:hover { background: #11175f; } .ds-btn-primary:focus-visible { outline: 2px solid #1a1f6e; outline-offset: 2px; } .ds-btn-primary:active { background: #151b4f; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Outlined action for a secondary choice.",
+      "html": "<button class=\"ds-btn-secondary\">Cancel</button>",
+      "css": ".ds-btn-secondary { height: 44px; padding: 0 16px; border: 1px solid #c8ced8; border-radius: 12px; background: #fff; color: #141827; font: 600 14px/20px 'Inter Variable', Inter, sans-serif; transition: background-color 160ms ease, border-color 160ms ease; } .ds-btn-secondary:hover { background: #f8fafc; border-color: #070b45; } .ds-btn-secondary:focus-visible { outline: 2px solid #1a1f6e; outline-offset: 2px; }"
+    },
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "refersTo": "search-field",
+      "description": "Searches records while keeping a clear accessible name.",
+      "html": "<input class=\"ds-search-field\" aria-label=\"Search records\" placeholder=\"Search records...\">",
+      "css": ".ds-search-field { box-sizing: border-box; width: 100%; height: 44px; padding: 0 16px; border: 1px solid #c8ced8; border-radius: 12px; background: #fff; color: #141827; font: 400 14px/20px 'Inter Variable', Inter, sans-serif; transition: border-color 160ms ease, box-shadow 160ms ease; } .ds-search-field::placeholder { color: #64748b; } .ds-search-field:focus-visible { border-color: #070b45; outline: 0; box-shadow: 0 0 0 2px rgb(7 11 69 / 10%); }"
+    },
+    {
+      "name": "Result Table Shell",
+      "kind": "card",
+      "refersTo": "table-shell",
+      "description": "Bordered, rounded frame for a scrollable data table.",
+      "html": "<div class=\"ds-table-shell\"><table><thead><tr><th>VEHICLE</th><th>STATUS</th></tr></thead><tbody><tr><td>ABC-1234</td><td><span class=\"ds-status\">ACTIVE</span></td></tr></tbody></table></div>",
+      "css": ".ds-table-shell { overflow-x: auto; border: 1px solid #dde4ef; border-radius: 12px; background: #fff; box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05); } .ds-table-shell table { width: 100%; border-collapse: collapse; text-align: left; font: 400 14px/20px 'Inter Variable', Inter, sans-serif; } .ds-table-shell th { padding: 8px 12px; background: #070b45; color: #fff; font-size: 12px; font-weight: 700; } .ds-table-shell td { padding: 12px; border-bottom: 1px solid #dde4ef; color: #141827; } .ds-status { display: inline-flex; padding: 4px 8px; border: 1px solid #10b981; border-radius: 9999px; background: rgb(16 185 129 / 0.10); color: #047857; font-size: 12px; font-weight: 700; }"
+    },
+    {
+      "name": "Desktop Navigation",
+      "kind": "nav",
+      "refersTo": "navigation-sidebar",
+      "description": "Compact fleet navigation with a gold identity mark and clear active item.",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Main navigation\"><strong class=\"ds-nav-brand\">W</strong><span class=\"ds-nav-title\">VMMS</span><a class=\"ds-nav-link ds-nav-link-active\" href=\"#records\">Vehicles</a></nav>",
+      "css": ".ds-nav { display: flex; width: 240px; min-height: 240px; flex-direction: column; gap: 8px; padding: 12px; background: #0f1445; color: #fff; font: 500 14px/20px 'Inter Variable', Inter, sans-serif; } .ds-nav-brand { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 8px; background: #f4c400; color: #0f1445; font-weight: 700; } .ds-nav-title { margin: 4px 0 12px; font-weight: 700; } .ds-nav-link { padding: 10px; border-radius: 6px; color: rgb(255 255 255 / 0.72); text-decoration: none; } .ds-nav-link:hover, .ds-nav-link-active { background: rgb(255 255 255 / 0.13); color: #fff; } .ds-nav-link:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }"
+    },
+    {
+      "name": "Status Badge",
+      "kind": "chip",
+      "refersTo": "status-badge",
+      "description": "Compact lifecycle state that pairs semantic color with text.",
+      "html": "<span class=\"ds-status-badge\">ACTIVE</span>",
+      "css": ".ds-status-badge { display: inline-flex; align-items: center; border: 1px solid #10b981; border-radius: 9999px; padding: 4px 8px; background: rgb(16 185 129 / 0.10); color: #047857; font: 700 12px/16px 'Inter Variable', Inter, sans-serif; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Fleet Operations Console",
+    "overview": "The interface is a working console for people coordinating a live vehicle fleet. It favors clear labels, compact information, dependable contrast, and visible next actions. Inter and the deep navy palette keep the application familiar across management pages, while the WeLinc gold mark anchors the navigation.\n\nStructure comes from alignment, spacing, and full borders. Screens stay calm enough to scan while retaining the detail needed for fleet records, schedules, and operational review. The interface adapts its navigation and tables to narrower screens instead of shrinking desktop columns into unreadable content.",
+    "keyCharacteristics": [
+      "Operational and information-dense",
+      "High-contrast navy actions on cool, light surfaces",
+      "Clear status text and role-aware controls",
+      "Responsive navigation and horizontally scrollable data tables"
+    ],
+    "rules": [
+      { "name": "The Named-State Rule", "body": "Status colors support a written status label; color alone does not carry the state.", "section": "colors" },
+      { "name": "The Scan-First Rule", "body": "Use size and weight to separate labels, values, and actions; keep long record names in sentence case and allow them to wrap.", "section": "typography" },
+      { "name": "The Useful-Width Rule", "body": "Keep data columns readable and horizontally scroll the table on small screens; do not compress every column into the viewport.", "section": "layout" },
+      { "name": "The Border-First Rule", "body": "Define page structure with spacing and a complete border; reserve noticeable elevation for content that floats above the page.", "section": "elevation" },
+      { "name": "The Shared-Results Rule", "body": "Use the common table and toolbar patterns for record lists so search, status filters, spacing, and pagination behave consistently.", "section": "components" }
+    ],
+    "dos": [
+      "Do use the semantic palette and preserve the existing navy, gold, and cool-slate identity.",
+      "Do keep table actions accessible when their header is visually hidden.",
+      "Do make dense record tables scroll horizontally at small widths and tell users how to reach the remaining columns.",
+      "Do pair status colors with text labels."
+    ],
+    "donts": [
+      "Don't remove visible action controls or their accessible labels to make a table appear simpler.",
+      "Don't use color alone to communicate a status.",
+      "Don't add noticeable shadows to ordinary working surfaces; depth belongs to overlays."
+    ]
+  }
+}

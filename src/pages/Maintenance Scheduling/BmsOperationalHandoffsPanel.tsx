@@ -35,7 +35,11 @@ export default function BmsOperationalHandoffsPanel() {
   }, []);
 
   useEffect(() => {
-    if (open) void load();
+    if (open) {
+      // Opening the panel triggers its initial data request.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      void load();
+    }
   }, [load, open]);
 
   const submitDecision = async () => {

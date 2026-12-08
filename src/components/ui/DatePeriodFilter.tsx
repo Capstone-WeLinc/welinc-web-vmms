@@ -56,7 +56,6 @@ export default function DatePeriodFilter({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const selectedOptionIndexRef = useRef(0);
   const { position, preparePosition } = useFilterPanelPosition(
     isOpen,
     triggerRef,
@@ -70,7 +69,7 @@ export default function DatePeriodFilter({
       a.index - b.index,
     )
     .map(({ option }) => option);
-  selectedOptionIndexRef.current = sortedOptions.findIndex((option) => option.value === value);
+  const selectedOptionIndex = sortedOptions.findIndex((option) => option.value === value);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -101,9 +100,8 @@ export default function DatePeriodFilter({
 
   useEffect(() => {
     if (!isOpen) return;
-    const selectedIndex = selectedOptionIndexRef.current;
-    optionRefs.current[selectedIndex >= 0 ? selectedIndex : 0]?.focus();
-  }, [isOpen]);
+    optionRefs.current[selectedOptionIndex >= 0 ? selectedOptionIndex : 0]?.focus();
+  }, [isOpen, selectedOptionIndex]);
 
   useEffect(() => {
     if (!isOpen) return;

@@ -271,7 +271,7 @@ export const SearchInput = ({ className = "", onClear, value, onChange, onFocus,
           if (event.key === "Escape") setHistoryOpen(false);
           onKeyDown?.(event);
         }}
-        className={`h-11 w-full rounded-xl border border-[#c8ced8] bg-white pl-10 ${clearable ? "pr-10" : "pr-4"} text-sm text-[#141827] placeholder:text-[#9aa3b2] outline-none transition focus:border-[#070b45] focus:ring-2 focus:ring-[#070b45]/10`}
+        className={`h-11 w-full rounded-xl border border-[#c8ced8] bg-white pl-10 ${clearable ? "pr-10" : "pr-4"} text-sm text-[#141827] placeholder:text-[var(--color-text-secondary)] outline-none transition focus:border-[#070b45] focus:ring-2 focus:ring-[#070b45]/10`}
         {...props}
       />
       {clearable ? (

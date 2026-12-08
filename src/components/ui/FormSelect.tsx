@@ -55,7 +55,7 @@ export default function FormSelect({
   useEffect(() => {
     if (!open || options.length === 0) return;
     if (initialFocusIndex >= 0) optionRefs.current[initialFocusIndex]?.focus();
-  }, [initialFocusIndex, open]);
+  }, [initialFocusIndex, open, options.length]);
 
   useLayoutEffect(() => {
     if (!open) return;

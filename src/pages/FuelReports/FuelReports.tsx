@@ -86,13 +86,14 @@ export default function FuelReports() {
     const background = silentReportReloadRef.current;
     silentReportReloadRef.current = false;
     if (invalidCustomPeriod) {
+      // Invalid URL periods must clear stale report data and surface validation.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setFuelReport(null);
       setFuelError("Choose a valid date range to load fuel reports.");
       setFuelExportError(null);
       setFuelLoading(false);
       return () => { active = false; };
     }
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (!background) {
       setFuelLoading(true);
       setFuelReport(null);
@@ -119,7 +120,7 @@ export default function FuelReports() {
     return () => { active = false; };
   }, [fuelReportReload, invalidCustomPeriod, selectedDateRange]);
 
-  const fuelAnomalies = fuelReport?.anomalies ?? [];
+  const fuelAnomalies = useMemo(() => fuelReport?.anomalies ?? [], [fuelReport]);
   const filteredFuelFillUps = useMemo(
     () => excludeVoidedFuelFillUps(fuelReport?.entries ?? []),
     [fuelReport],

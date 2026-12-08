@@ -66,7 +66,8 @@ export default function BmsTripOdometerReview({
   }, []);
 
   useEffect(() => {
-    void load();
+    const initialLoad = window.setTimeout(() => void load(), 0);
+    return () => window.clearTimeout(initialLoad);
   }, [load]);
 
   const pendingCount = useMemo(() => items.length, [items]);

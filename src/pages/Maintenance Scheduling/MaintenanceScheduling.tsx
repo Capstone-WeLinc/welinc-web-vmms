@@ -69,6 +69,7 @@ import { getGarages } from "../../lib/api/locationService";
 import { useBodyScrollLock } from "../../lib/hooks/useBodyScrollLock";
 import { philippineToday } from "../../lib/utils/scheduleStartDate";
 import {
+  getCalculatedMaintenanceStatus,
   isInProgressWorkOrder,
   isInProgressStatus,
   isDueStatus,
@@ -260,12 +261,22 @@ const getTaskStyle = (status: MaintenanceStatus) => {
 };
 
 const calendarLegendStatuses = (Object.values(MaintenanceStatus) as MaintenanceStatus[])
-  .filter((status) => status !== MaintenanceStatus.CANCELLED);
+  .filter(
+    (status) =>
+      status !== MaintenanceStatus.CANCELLED &&
+      status !== MaintenanceStatus.COMPLETED,
+  );
 
 const getPendingCancellationRequest = (task: MaintenanceTask) =>
   task.logNumber
     ? undefined
     : task.cancellations?.find((entry) => entry.reviewStatus === "PENDING");
+
+const getRepairReferralLabel = (task: MaintenanceTask) => {
+  const referral = task.repairReferral;
+  if (!referral) return null;
+  return referral.status.charAt(0) + referral.status.slice(1).toLowerCase();
+};
 
 const MaintenanceSchedulingCombined = () => {
   const currentUser = useAuthStore((state) => state.currentUser);
@@ -490,6 +501,8 @@ const MaintenanceSchedulingCombined = () => {
   });
 
   useEffect(() => {
+    // Refresh the count on mount and keep the admin badge current.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void refreshPendingExtensionCount();
     if (!isAdmin) return;
     const interval = window.setInterval(() => void refreshPendingExtensionCount(), 30_000);
@@ -497,7 +510,11 @@ const MaintenanceSchedulingCombined = () => {
   }, [isAdmin, refreshPendingExtensionCount]);
 
   useEffect(() => {
-    if (isAdmin && isExtensionQueueRoute) void loadPendingExtensions();
+    if (isAdmin && isExtensionQueueRoute) {
+      // Opening the admin queue triggers its initial data request.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      void loadPendingExtensions();
+    }
   }, [isAdmin, isExtensionQueueRoute, loadPendingExtensions]);
 
   const reviewExtension = async (
@@ -672,6 +689,20 @@ const MaintenanceSchedulingCombined = () => {
   }, [vehicles]);
   const getVehicleOption = (vehicleId?: string) =>
     vehicleId ? vehiclesByIdentifier.get(vehicleId) : undefined;
+  const getScheduleStatus = (task: MaintenanceTask) => {
+    const currentOdometer = getVehicleOption(task.vehicleId)?.odometer;
+    if (
+      task.triggerType === MaintenanceTriggerType.ODOMETER &&
+      currentOdometer != null &&
+      !isInProgressWorkOrder(task)
+    ) {
+      return getCalculatedMaintenanceStatus({
+        ...task,
+        odometerReading: String(currentOdometer),
+      });
+    }
+    return task.status;
+  };
   const garageNameById = useMemo(
     () => new Map(garages.map((garage) => [garage.id, garage.name])),
     [garages],
@@ -728,21 +759,22 @@ const MaintenanceSchedulingCombined = () => {
 
   const filteredTasks = tasks
     .filter((task) => {
+      const scheduleStatus = getScheduleStatus(task);
       const isVisibleSchedule =
-        isPendingStatus(task.status) ||
-        isDueStatus(task.status) ||
-        isInProgressStatus(task.status) ||
-        isOverdueStatus(task.status);
+        isPendingStatus(scheduleStatus) ||
+        isDueStatus(scheduleStatus) ||
+        isInProgressStatus(scheduleStatus) ||
+        isOverdueStatus(scheduleStatus);
       const dueSoonMatches = !isDashboardDueSoonQueue || isDueWithinDashboardWindow(task);
       const statusMatches =
         selectedStatusFilters.length === 0 ||
         selectedStatusFilters.some(
           (status) =>
-            (status === MaintenanceStatus.PENDING && isPendingStatus(task.status)) ||
-            (status === MaintenanceStatus.DUE && isDueStatus(task.status)) ||
+            (status === MaintenanceStatus.PENDING && isPendingStatus(scheduleStatus)) ||
+            (status === MaintenanceStatus.DUE && isDueStatus(scheduleStatus)) ||
             (status === MaintenanceStatus.IN_PROGRESS && isInProgressWorkOrder(task)) ||
-            (status === MaintenanceStatus.OVERDUE && isOverdueStatus(task.status)) ||
-            status === task.status,
+            (status === MaintenanceStatus.OVERDUE && isOverdueStatus(scheduleStatus)) ||
+            status === scheduleStatus,
         );
       const priorityMatches = priorityFilter === "All" ||
         (task.priority ?? MaintenancePriority.MEDIUM) === priorityFilter;
@@ -805,6 +837,15 @@ const MaintenanceSchedulingCombined = () => {
         const leftTime = Number.isNaN(leftUpdatedAt) ? Number.NEGATIVE_INFINITY : leftUpdatedAt;
         const rightTime = Number.isNaN(rightUpdatedAt) ? Number.NEGATIVE_INFINITY : rightUpdatedAt;
         if (leftTime !== rightTime) return rightTime - leftTime;
+        const priorityRank: Record<MaintenancePriority, number> = {
+          [MaintenancePriority.HIGH]: 3,
+          [MaintenancePriority.MEDIUM]: 2,
+          [MaintenancePriority.LOW]: 1,
+        };
+        const priorityComparison =
+          priorityRank[right.priority ?? MaintenancePriority.MEDIUM] -
+          priorityRank[left.priority ?? MaintenancePriority.MEDIUM];
+        if (priorityComparison !== 0) return priorityComparison;
         return createdDateComparison || workOrderComparison || right.id.localeCompare(left.id);
       }
       if (sortOrder === "WORK_ORDER_ASC" || sortOrder === "WORK_ORDER_DESC") {
@@ -865,12 +906,12 @@ const MaintenanceSchedulingCombined = () => {
     tasks.length > 0 &&
     tasks.every((task) => task.status === MaintenanceStatus.CANCELLED);
 
-  const pendingCount = tasks.filter((task) => isPendingStatus(task.status)).length;
-  const dueCount = tasks.filter((task) => isDueStatus(task.status)).length;
+  const pendingCount = tasks.filter((task) => isPendingStatus(getScheduleStatus(task))).length;
+  const dueCount = tasks.filter((task) => isDueStatus(getScheduleStatus(task))).length;
   const inProgressCount = tasks.filter(
     (task) => isInProgressStatus(task.status),
   ).length;
-  const overdueCount = tasks.filter((task) => task.status === MaintenanceStatus.OVERDUE).length;
+  const overdueCount = tasks.filter((task) => getScheduleStatus(task) === MaintenanceStatus.OVERDUE).length;
   const completedCount = tasks.filter(
     (task) => task.status === MaintenanceStatus.COMPLETED,
   ).length;
@@ -971,12 +1012,16 @@ const MaintenanceSchedulingCombined = () => {
     if (task.triggerType !== MaintenanceTriggerType.ODOMETER) {
       return formatExtensionDate(task.dueDate ?? null);
     }
-    if (isInProgressWorkOrder(task)) return "In progress";
-    if (isOverdueStatus(task.status)) return "Threshold passed";
     const estimatedDate = getEstimatedScheduleDate(task.id);
-    return estimatedDate
-      ? `${formatExtensionDate(estimatedDate)} (estimate)`
-      : "Estimate unavailable";
+    if (estimatedDate) return `${formatExtensionDate(estimatedDate)} (estimate)`;
+    if (task.dueOdometer != null) {
+      const currentOdometer = getVehicleOption(task.vehicleId)?.odometer;
+      if (currentOdometer != null && currentOdometer > task.dueOdometer) {
+        return `Overdue by ${(currentOdometer - task.dueOdometer).toLocaleString("en-PH")} km`;
+      }
+      return `Due at ${task.dueOdometer.toLocaleString("en-PH")} km`;
+    }
+    return "Estimate unavailable";
   };
   const selectedScheduleId = selectedSchedule?.id;
   const currentExtensionHistory =
@@ -1530,40 +1575,40 @@ const MaintenanceSchedulingCombined = () => {
             value={pendingCount}
             label="Pending"
             hint="Awaiting start"
-            color="#047857"
-            iconBackgroundColor="rgba(4, 120, 87, 0.12)"
+            color={maintenanceStatusColors[MaintenanceStatus.PENDING]}
+            iconBackgroundColor={`${maintenanceStatusColors[MaintenanceStatus.PENDING]}1F`}
           />
           <KpiCard
             icon={<AlertCircle size={20} strokeWidth={1.8} />}
             value={dueCount}
             label="Due"
             hint="Ready to start"
-            color="#c2410c"
-            iconBackgroundColor="rgba(194, 65, 12, 0.12)"
+            color={maintenanceStatusColors[MaintenanceStatus.DUE]}
+            iconBackgroundColor={`${maintenanceStatusColors[MaintenanceStatus.DUE]}1F`}
           />
           <KpiCard
             icon={<Play size={20} strokeWidth={1.8} />}
             value={inProgressCount}
             label="In-Progress"
             hint="Ongoing tasks"
-            color="#14b8a6"
-            iconBackgroundColor="rgba(20, 184, 166, 0.12)"
+            color={maintenanceStatusColors[MaintenanceStatus.IN_PROGRESS]}
+            iconBackgroundColor={`${maintenanceStatusColors[MaintenanceStatus.IN_PROGRESS]}1F`}
           />
           <KpiCard
             icon={<AlertCircle size={20} strokeWidth={1.8} />}
             value={overdueCount}
             label="Overdue"
             hint="Tasks overdue"
-            color="#ef4444"
-            iconBackgroundColor="rgba(239, 68, 68, 0.12)"
+            color={maintenanceStatusColors[MaintenanceStatus.OVERDUE]}
+            iconBackgroundColor={`${maintenanceStatusColors[MaintenanceStatus.OVERDUE]}1F`}
           />
           <KpiCard
             icon={<CheckCircle2 size={20} strokeWidth={1.8} />}
             value={completedCount}
             label="Completed"
             hint="Finished tasks"
-            color="#94a3b8"
-            iconBackgroundColor="rgba(148, 163, 184, 0.12)"
+            color={maintenanceStatusColors[MaintenanceStatus.COMPLETED]}
+            iconBackgroundColor={`${maintenanceStatusColors[MaintenanceStatus.COMPLETED]}1F`}
           />
         </div>
         {isAdmin && (
@@ -1707,7 +1752,7 @@ const MaintenanceSchedulingCombined = () => {
                     label="Sort by"
                     id="sortOrderF"
                     options={[
-                      { value: "UPDATED_DATE_DESC", label: "Recently Updated" },
+                      { value: "UPDATED_DATE_DESC", label: "Updated: Newest, Priority: High to Low" },
                       { value: "CREATED_DATE_DESC", label: "Date Created: Descending" },
                       { value: "CREATED_DATE_ASC", label: "Date Created: Ascending" },
                       { value: "WORK_ORDER_DESC", label: "Work Order No.: Descending" },
@@ -1758,7 +1803,7 @@ const MaintenanceSchedulingCombined = () => {
                 onRowClick={(task) => openScheduleDetails([task])}
                 emptyMessage={
                   onlyCancelledSchedules
-                    ? "Cancelled schedules are available in Service Logs."
+                    ? "Cancelled schedules are available in Maintenance Logs."
                     : noTasks
                     ? "No maintenance schedules exist."
                     : "No maintenance schedules match the current filters."
@@ -1814,7 +1859,7 @@ const MaintenanceSchedulingCombined = () => {
                   },
                   {
                     key: "dueDate",
-                    header: "Due Date / Estimate",
+                    header: "Due Date / Odometer",
                     width: "12%",
                     render: (task) => getScheduleDueDateLabel(task),
                   },
@@ -1830,7 +1875,12 @@ const MaintenanceSchedulingCombined = () => {
                     width: "15%",
                     render: (task) => (
                       <div className="flex flex-col items-start gap-1">
-                        <MaintenanceStatusBadge status={task.status} />
+                        <MaintenanceStatusBadge status={getScheduleStatus(task)} />
+                        {isInProgressWorkOrder(task) && isOverdueStatus(task.status) && (
+                          <span className="text-xs font-medium text-[#475569]">
+                            Work order in progress
+                          </span>
+                        )}
                         {getPendingCancellationRequest(task) && (
                           <span className="text-xs font-medium text-amber-700">Cancellation awaiting Admin review</span>
                         )}
@@ -2303,6 +2353,34 @@ const MaintenanceSchedulingCombined = () => {
                     </DetailGrid>
                   </DetailSection>
                 ))}
+
+                {selectedSchedule.repairReferral && (
+                  <DetailSection
+                    title="Repair Referral"
+                    description="VRMS repair progress is tracked separately from this schedule status and the vehicle status."
+                    headingLevel={3}
+                    className="!p-4"
+                  >
+                    <DetailGrid className="mt-3">
+                      <DetailField
+                        label="Referral Status"
+                        value={getRepairReferralLabel(selectedSchedule)}
+                      />
+                      <DetailField
+                        label="Repair Ticket"
+                        value={selectedSchedule.repairReferral.repairTicketNumber ?? "Not assigned"}
+                      />
+                      <DetailField
+                        label="Repair Status"
+                        value={selectedSchedule.repairReferral.repairStatus ?? "Not reported"}
+                      />
+                      <DetailField
+                        label="Outside Shop"
+                        value={selectedSchedule.repairReferral.outsideShopName ?? "Not reported"}
+                      />
+                    </DetailGrid>
+                  </DetailSection>
+                )}
 
                 {canEditPriority && selectedSchedule.status !== MaintenanceStatus.COMPLETED && selectedSchedule.status !== MaintenanceStatus.CANCELLED && (
                   <section aria-labelledby="schedule-detail-priority-title" className="flex flex-col gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg-hover)] p-4 sm:flex-row sm:items-center sm:justify-between">
