@@ -596,6 +596,9 @@ export default function Vehicles() {
     setShowAllVehicleAuditEntries(false);
     setVehicleDetailsSection("overview");
     setVehicleDetailsDefaults(null);
+    setMaintenanceWorkOrders([]);
+    setMaintenanceWorkOrdersLoading(true);
+    setMaintenanceWorkOrdersError(false);
     setVehicleDetails(vehicle);
   };
 
@@ -604,9 +607,16 @@ export default function Vehicles() {
     setRepairHistoryState(null);
     setVehicleDetails(null);
     setVehicleDetailsDefaults(null);
+    setMaintenanceWorkOrders([]);
+    setMaintenanceWorkOrdersLoading(false);
+    setMaintenanceWorkOrdersError(false);
   };
 
   const activeMaintenanceWorkOrders = maintenanceWorkOrders.filter(keepsVehicleUnderMaintenance);
+  const vehicleDetailsStatus =
+    vehicleDetails?.status === "AVAILABLE" && activeMaintenanceWorkOrders.length > 0
+      ? "UNDER_MAINTENANCE"
+      : vehicleDetails?.status;
   const queuedMaintenanceWorkOrders = maintenanceWorkOrders
     .filter((schedule) =>
       ["PENDING", "DUE", "OVERDUE"].includes(schedule.status) &&
@@ -3050,7 +3060,14 @@ export default function Vehicles() {
                 { label: "Truck Size/Category", value: vehicleDetails.truckSizeCategory || "Not recorded" },
                 { label: "Garage Branch", value: vehicleDetails.garageName || "Unassigned" },
                 { label: "Odometer Reading", value: `${Number(vehicleDetails.odometer).toLocaleString()} km` },
-                { label: "Vehicle Status", value: <StatusBadge status={vehicleDetails.status.replace(/_/g, " ")} /> },
+                {
+                  label: "Vehicle Status",
+                  value: maintenanceWorkOrdersLoading && vehicleDetails.status === "AVAILABLE"
+                    ? <span role="status" className="text-sm font-medium text-[#64748b]">Checking active work orders…</span>
+                    : maintenanceWorkOrdersError && vehicleDetails.status === "AVAILABLE"
+                      ? <span className="text-sm font-medium text-amber-800">Could not verify active work orders</span>
+                      : <StatusBadge status={(vehicleDetailsStatus ?? vehicleDetails.status).replace(/_/g, " ")} />,
+                },
                 { label: "Fleet Status", value: <StatusBadge status={vehicleDetails.isActive ? "Active" : "Inactive"} /> },
               ].map(({ label, value }) => (
                 <div key={label} className="border-b border-[#edf1f6] py-3">
