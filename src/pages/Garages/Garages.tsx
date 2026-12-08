@@ -385,7 +385,7 @@ export default function Garages() {
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-[#dde4ef] bg-white">
+      <div className="min-w-0">
         <div className="border-b border-[#dde4ef] p-5">
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <SearchInput

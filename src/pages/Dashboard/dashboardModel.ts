@@ -5,6 +5,7 @@ import {
   type MaintenanceTask,
 } from "../../types/maintenance";
 import { getTaskTotalCost } from "../../lib/utils/maintenanceCosts";
+import { isInProgressWorkOrder } from "../../lib/utils/workOrders";
 import { getManilaReportDateRange, isValidTimeFilter } from "../../lib/utils/reportDateRange";
 
 export type DashboardRange = "all" | "today" | "month" | "custom";
@@ -42,6 +43,7 @@ export type DashboardViewModel = {
     totalVehicles: number;
     vehiclesUnderMaintenance: number;
     activeWorkOrders: number;
+    activeWorkOrderTrucks: number;
     due: number;
     overdue: number;
     openFuelAnomalies: number;
@@ -80,11 +82,8 @@ type RoleAwareUser = {
 const MANILA_TZ = "Asia/Manila";
 const MS_PER_DAY = 86_400_000;
 
-const ACTIVE_STATUSES = new Set<MaintenanceStatus>([
-  MaintenanceStatus.DUE,
-  MaintenanceStatus.IN_PROGRESS,
-  MaintenanceStatus.OVERDUE,
-]);
+const isActiveWorkOrder = (task: MaintenanceTask) =>
+  task.status === MaintenanceStatus.DONE || isInProgressWorkOrder(task);
 const EXCLUDED_DUE_SOON_STATUSES = new Set<MaintenanceStatus>([
   MaintenanceStatus.OVERDUE,
   MaintenanceStatus.COMPLETED,
@@ -299,7 +298,10 @@ export function buildModel(args: {
 
   const periodSchedules = schedules.filter(isPeriodMatch);
 
-  const activeWorkOrders = schedules.filter((task) => ACTIVE_STATUSES.has(task.status));
+  const activeWorkOrders = schedules.filter(isActiveWorkOrder);
+  const activeWorkOrderTrucks = new Set(
+    activeWorkOrders.map((task) => task.vehicleId.trim().toUpperCase()).filter(Boolean),
+  ).size;
   const vehiclesUnderMaintenance = data.vehicles.filter((vehicle) => vehicle.status === "UNDER_MAINTENANCE").length;
   const due = schedules.filter((task) => task.status === MaintenanceStatus.DUE).length;
   const overdueTasks = schedules.filter((task) => task.status === MaintenanceStatus.OVERDUE);
@@ -434,6 +436,7 @@ export function buildModel(args: {
       totalVehicles: data.vehicles.length,
       vehiclesUnderMaintenance,
       activeWorkOrders: activeWorkOrders.length,
+      activeWorkOrderTrucks,
       due,
       overdue: overdueTasks.length,
       openFuelAnomalies: openAnomalies.length,

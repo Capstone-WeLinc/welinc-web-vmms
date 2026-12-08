@@ -601,6 +601,16 @@ export default function WorkOrders() {
     (activePage - 1) * workOrdersPerPage,
     activePage * workOrdersPerPage,
   );
+  const activeBlockersByVehicle = new Map<string, MaintenanceTask[]>();
+  tasks.forEach((task) => {
+    if (task.status !== MaintenanceStatus.DONE && !isInProgressWorkOrder(task)) return;
+    const vehicleKey = task.vehicleId.trim().toUpperCase();
+    if (!vehicleKey) return;
+    activeBlockersByVehicle.set(vehicleKey, [
+      ...(activeBlockersByVehicle.get(vehicleKey) ?? []),
+      task,
+    ]);
+  });
 
   const handleSelectTask = (task: MaintenanceTask) => {
     setSelectedTask(task);
@@ -1782,11 +1792,40 @@ export default function WorkOrders() {
                 key: "workOrder",
                 header: "Work Order NO.",
                 width: "11%",
-                render: (task) => task.workOrderNumber ? (
-                  <span title={task.workOrderNumber} aria-label={`Work order number ${task.workOrderNumber}`}>
-                    {formatWorkOrderNumberForDisplay(task.workOrderNumber)}
-                  </span>
-                ) : "N/A",
+                render: (task) => {
+                  const number = task.workOrderNumber
+                    ? formatWorkOrderNumberForDisplay(task.workOrderNumber)
+                    : "N/A";
+                  const queued = (
+                    task.status === MaintenanceStatus.PENDING ||
+                    task.status === MaintenanceStatus.DUE ||
+                    task.status === MaintenanceStatus.OVERDUE
+                  ) && !isInProgressWorkOrder(task);
+                  const blockers = queued
+                    ? activeBlockersByVehicle.get(task.vehicleId.trim().toUpperCase()) ?? []
+                    : [];
+                  const blocker = blockers[0];
+                  return (
+                    <div className="min-w-0">
+                      <span title={task.workOrderNumber ?? undefined} aria-label={task.workOrderNumber ? `Work order number ${task.workOrderNumber}` : "Work order number unavailable"}>
+                        {number}
+                      </span>
+                      {blocker && <button
+                        type="button"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          handleSelectTask(blocker);
+                        }}
+                        className="mt-1 block max-w-full text-left text-xs font-medium text-[#475569] underline underline-offset-2 hover:text-[#1a1f6e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a1f6e]"
+                        aria-label={`Open blocking work order ${blocker.workOrderNumber ?? blocker.id}`}
+                      >
+                        {blockers.length > 1
+                          ? `Waiting for ${blockers.length} active work orders to close, including ${formatWorkOrderNumberForDisplay(blocker.workOrderNumber) ?? "this order"}`
+                          : `Waiting for ${formatWorkOrderNumberForDisplay(blocker.workOrderNumber) ?? "active work"} to close${blocker.status === MaintenanceStatus.DONE ? " (awaiting review)" : ""}`}
+                      </button>}
+                    </div>
+                  );
+                },
               },
               {
                 key: "plate no",

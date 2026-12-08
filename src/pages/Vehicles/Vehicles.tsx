@@ -1,5 +1,5 @@
 ﻿import { useState, useEffect, useCallback, useRef, type ChangeEvent, type MouseEvent } from "react";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { ArrowLeft, ArrowRight, ChevronDown, Eye, FileSpreadsheet, Gauge, Plus, Settings2, Truck } from "lucide-react";
 import {
   getVehicleRecords,
@@ -612,7 +612,7 @@ export default function Vehicles() {
   };
 
   const activeMaintenanceWorkOrders = maintenanceWorkOrders.filter(keepsVehicleUnderMaintenance);
-  const nextMaintenanceSchedule = maintenanceWorkOrders
+  const queuedMaintenanceWorkOrders = maintenanceWorkOrders
     .filter((schedule) =>
       ["PENDING", "DUE", "OVERDUE"].includes(schedule.status) &&
       !keepsVehicleUnderMaintenance(schedule),
@@ -629,7 +629,8 @@ export default function Vehicles() {
       if (bDate) return 1;
       return (a.dueOdometer ?? Number.MAX_SAFE_INTEGER) -
         (b.dueOdometer ?? Number.MAX_SAFE_INTEGER);
-    })[0] ?? null;
+    });
+  const nextMaintenanceSchedule = queuedMaintenanceWorkOrders[0] ?? null;
 
   useEffect(() => {
     const viewport = vehicleDetailsNavRef.current;
@@ -2277,8 +2278,7 @@ export default function Vehicles() {
         </div>
       )}
 
-      {/* Table Card */}
-      <div className="overflow-hidden rounded-2xl border border-[#dde4ef] bg-white">
+      <div className="min-w-0">
         {odometerImportRows && (
           <section className="border-b border-[#dde4ef] bg-slate-50 p-5" aria-label="Odometer import preview">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -3005,7 +3005,7 @@ export default function Vehicles() {
               {[
                 { id: "overview" as const, label: "Overview" },
                 { id: "maintenance" as const, label: "Maintenance" },
-                { id: "workOrders" as const, label: `Work orders${activeMaintenanceWorkOrders.length ? ` (${activeMaintenanceWorkOrders.length})` : ""}` },
+                { id: "workOrders" as const, label: `Work orders${activeMaintenanceWorkOrders.length + queuedMaintenanceWorkOrders.length ? ` (${activeMaintenanceWorkOrders.length + queuedMaintenanceWorkOrders.length})` : ""}` },
                 { id: "repairs" as const, label: `Repair history${repairHistory?.items.length ? ` (${repairHistory.items.length})` : ""}` },
                 ...(canViewAudit ? [{ id: "audit" as const, label: `Audit history${auditEntries.length ? ` (${auditEntries.length})` : ""}` }] : []),
               ].map((section) => (
@@ -3176,7 +3176,7 @@ export default function Vehicles() {
                 Maintenance Work Orders
               </h3>
               <p className="mt-1 text-xs text-[#64748b]">
-                In-progress or awaiting-review work orders explain this vehicle’s maintenance status.
+                Active work stays separate from scheduled work waiting to start.
               </p>
               {maintenanceWorkOrdersLoading ? (
                 <p className="py-4 text-sm text-[#64748b]" role="status">
@@ -3186,12 +3186,15 @@ export default function Vehicles() {
                 <p className="py-4 text-sm text-red-700" role="alert">
                   Could not load maintenance work orders. Try closing and reopening this vehicle.
                 </p>
-              ) : activeMaintenanceWorkOrders.length === 0 ? (
+              ) : activeMaintenanceWorkOrders.length === 0 && queuedMaintenanceWorkOrders.length === 0 ? (
                 <p className="py-4 text-sm text-[#64748b]">
-                  No active maintenance work orders were found for this vehicle.
+                  No open maintenance work orders were found for this vehicle.
                 </p>
               ) : (
-                <ul className="mt-2 divide-y divide-[#dde4ef]">
+                <>
+                  {activeMaintenanceWorkOrders.length > 0 && <>
+                    <h4 className="mt-4 text-sm font-semibold text-[#141827]">Active work</h4>
+                    <ul className="mt-1 divide-y divide-[#dde4ef]">
                   {activeMaintenanceWorkOrders.map((workOrder) => (
                     <li
                       key={workOrder.id}
@@ -3220,7 +3223,50 @@ export default function Vehicles() {
                       />
                     </li>
                   ))}
-                </ul>
+                    </ul>
+                  </>}
+                  {queuedMaintenanceWorkOrders.length > 0 && <>
+                    <h4 className="mt-5 text-sm font-semibold text-[#141827]">Scheduled work</h4>
+                    <ul className="mt-1 divide-y divide-[#dde4ef]">
+                      {queuedMaintenanceWorkOrders.map((workOrder) => {
+                        const blockers = activeMaintenanceWorkOrders;
+                        const blocker = blockers[0];
+                        const dueDetail = workOrder.triggerType === "ODOMETER"
+                          ? workOrder.dueOdometer != null ? `Due at ${workOrder.dueOdometer.toLocaleString()} km` : null
+                          : workOrder.dueDate || workOrder.targetDueDate
+                            ? `Due by ${formatRepairDate(workOrder.dueDate ?? workOrder.targetDueDate ?? "")}`
+                            : null;
+                        return (
+                          <li key={workOrder.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
+                            <div className="min-w-0">
+                              <p className="break-words text-sm font-semibold text-[#141827]">
+                                {workOrder.workOrderNumber ?? workOrder.id}
+                              </p>
+                              <p className="mt-1 break-words text-sm text-[#344158]">{workOrder.title}</p>
+                              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#64748b]">
+                                {dueDetail && <span>{dueDetail}</span>}
+                                {workOrder.triggerType && <span>{workOrder.triggerType === "ODOMETER" ? "Odometer-based" : workOrder.triggerType === "TIME" ? "Time-based" : "Manual"}</span>}
+                                {blocker && <span>
+                                  {blockers.length > 1
+                                    ? `Waiting for ${blockers.length} active work orders to close, including ${blocker.workOrderNumber ?? "the first order"}`
+                                    : `Waiting for ${blocker.workOrderNumber ?? "an active work order"} to close${blocker.status === "DONE" ? " (awaiting review)" : ""}`}
+                                </span>}
+                              </div>
+                            </div>
+                            <StatusBadge status={workOrder.status.replace(/_/g, " ")} />
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </>}
+                  {activeMaintenanceWorkOrders[0] && <p className="mt-3 text-xs text-[#64748b]">
+                    Work orders remain queued in their current status. Starting one does not change its due date or trigger.
+                  </p>}
+                  <Link
+                    to={`/work-orders?search=${encodeURIComponent(vehicleDetails?.plateNumber ?? "")}`}
+                    className="mt-4 inline-flex rounded-lg font-semibold text-[#1a1f6e] underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a1f6e]"
+                  >View all work orders</Link>
+                </>
               )}
             </section>}
 
