@@ -36,6 +36,10 @@ import {
 } from "../../lib/api/vmmsApi";
 import type { MaintenanceTask } from "../../types/maintenance";
 import {
+  activeWorkOrderStatusLabel,
+  isActiveWorkOrder,
+} from "../../lib/utils/workOrderQueue";
+import {
   appendRepairHistoryPage,
   getCurrentRepairHistory,
   type VehicleRepairHistoryState,
@@ -132,16 +136,7 @@ const formatRepairDate = (value: string | null): string => {
 };
 
 const keepsVehicleUnderMaintenance = (task: MaintenanceTask) => {
-  if (task.status === "IN_PROGRESS" || task.status === "DONE") return true;
-  const progress = task.workOrderProgress;
-  return (
-    task.status === "OVERDUE" &&
-    typeof progress === "object" &&
-    progress !== null &&
-    !Array.isArray(progress) &&
-    "overdueFromStatus" in progress &&
-    progress.overdueFromStatus === "IN_PROGRESS"
-  );
+  return isActiveWorkOrder(task);
 };
 
 export default function Vehicles() {
@@ -3248,8 +3243,8 @@ export default function Vehicles() {
                                 {workOrder.triggerType && <span>{workOrder.triggerType === "ODOMETER" ? "Odometer-based" : workOrder.triggerType === "TIME" ? "Time-based" : "Manual"}</span>}
                                 {blocker && <span>
                                   {blockers.length > 1
-                                    ? `Waiting for ${blockers.length} active work orders to close, including ${blocker.workOrderNumber ?? "the first order"}`
-                                    : `Waiting for ${blocker.workOrderNumber ?? "an active work order"} to close${blocker.status === "DONE" ? " (awaiting review)" : ""}`}
+                                    ? `Waiting for ${blockers.length} active work orders to close, including ${blocker.workOrderNumber ?? "the first order"} (${activeWorkOrderStatusLabel(blocker)})`
+                                    : `Waiting for ${blocker.workOrderNumber ?? "an active work order"} to close (${activeWorkOrderStatusLabel(blocker)})`}
                                 </span>}
                               </div>
                             </div>
