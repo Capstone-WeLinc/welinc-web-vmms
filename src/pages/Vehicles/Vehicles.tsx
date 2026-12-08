@@ -157,6 +157,9 @@ export default function Vehicles() {
   const [loadError, setLoadError] = useState("");
   const [vehicleRecordsStale, setVehicleRecordsStale] = useState(false);
   const [garageFiltersStale, setGarageFiltersStale] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const loadSequenceRef = useRef(0);
+  const retryInFlightRef = useRef(false);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -355,12 +358,14 @@ export default function Vehicles() {
   };
 
   const load = useCallback(async (showLoading = true) => {
+    const requestId = ++loadSequenceRef.current;
     if (showLoading) setLoading(true);
     try {
       const [vehicleResult, garageResult] = await Promise.allSettled([
         getVehicleRecords(),
         getGarageRecords(),
       ]);
+      if (requestId !== loadSequenceRef.current) return;
       const errors: string[] = [];
       if (vehicleResult.status === "fulfilled") {
         setVehicles(vehicleResult.value);
@@ -374,13 +379,25 @@ export default function Vehicles() {
         setGarageFiltersStale(false);
       } else {
         setGarageFiltersStale(true);
+        setGarageFilter("all");
+        setPage(1);
         errors.push("Garage filters could not be loaded.");
       }
       setLoadError(errors.join(" "));
     } finally {
-      if (showLoading) setLoading(false);
+      if (showLoading && requestId === loadSequenceRef.current) setLoading(false);
     }
   }, []);
+
+  const retryLoad = useCallback(() => {
+    if (retryInFlightRef.current) return;
+    retryInFlightRef.current = true;
+    setRetrying(true);
+    void load(false).finally(() => {
+      retryInFlightRef.current = false;
+      setRetrying(false);
+    });
+  }, [load]);
 
   const loadPendingOdometerReviews = useCallback(
     async (cursor?: string) => {
@@ -474,6 +491,7 @@ export default function Vehicles() {
   }, [isOperations]);
 
   usePageRefresh(async () => {
+    const requestId = ++loadSequenceRef.current;
     const [vehicleResult, garageResult, odometerResult, retirementResult, registrationResult] = await Promise.allSettled([
       getVehicleRecords(),
       getGarageRecords(),
@@ -482,6 +500,7 @@ export default function Vehicles() {
       isOperations ? getPendingVrmsVehicleRegisterRequests() : Promise.resolve(null),
     ]);
     return () => {
+      if (requestId !== loadSequenceRef.current) return;
       const errors: string[] = [];
       if (vehicleResult.status === "fulfilled") {
         setVehicles(vehicleResult.value);
@@ -496,6 +515,8 @@ export default function Vehicles() {
         setGarageFiltersStale(false);
       } else {
         setGarageFiltersStale(true);
+        setGarageFilter("all");
+        setPage(1);
         errors.push("Garage filters could not be refreshed.");
       }
       setLoadError(errors.join(" "));
@@ -531,7 +552,7 @@ export default function Vehicles() {
     };
   }, {
     ready: !loading,
-    paused: Boolean(showModal || deleteId || saving || vehicleDetails || busyVehicleId || activeChangeTarget || odometerVehicle || maintenanceDefaultsVehicle || retirementDecision || odometerReviewDecision || manualBulkOdometerSaving || isManualBulkOdometerOpen || importing || importRows || odometerImportRows || registrationRequestsOpen || retirementRequestsOpen || odometerReviewsOpen || pendingOdometerReviewsLoading || pendingRetirementRequestsLoading || vehicleRegisterRequestsLoading),
+    paused: Boolean(retrying || showModal || deleteId || saving || vehicleDetails || busyVehicleId || activeChangeTarget || odometerVehicle || maintenanceDefaultsVehicle || retirementDecision || odometerReviewDecision || manualBulkOdometerSaving || isManualBulkOdometerOpen || importing || importRows || odometerImportRows || registrationRequestsOpen || retirementRequestsOpen || odometerReviewsOpen || pendingOdometerReviewsLoading || pendingRetirementRequestsLoading || vehicleRegisterRequestsLoading),
   });
 
   useEffect(() => {
@@ -1810,11 +1831,11 @@ export default function Vehicles() {
           <span>{loadError}</span>
           <button
             type="button"
-            onClick={() => void load(false)}
-            disabled={loading}
+            onClick={retryLoad}
+            disabled={loading || retrying}
             className="rounded-lg border border-red-300 px-3 py-1.5 font-semibold text-red-800 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Retry
+            {retrying ? "Retrying…" : "Retry"}
           </button>
         </div>
       )}

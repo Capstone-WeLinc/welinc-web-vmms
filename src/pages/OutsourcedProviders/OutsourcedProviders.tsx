@@ -271,10 +271,7 @@ export default function OutsourcedProviders() {
       header: "Schedules",
       width: canManage ? "12%" : "13%",
       render: (provider) => (
-        <div className="space-y-0.5">
-          <p className="font-semibold tabular-nums text-[var(--color-text-primary)]">{provider.usageCount}</p>
-          <p className="text-xs text-[var(--color-text-secondary)]">All schedule history</p>
-        </div>
+        <p className="font-semibold tabular-nums text-[var(--color-text-primary)]">{provider.usageCount}</p>
       ),
     },
     {
@@ -380,7 +377,7 @@ export default function OutsourcedProviders() {
         <div className="border-b border-[#dde4ef] p-5">
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <SearchInput
-              placeholder="Search providers..."
+              placeholder="Search by provider, contact, phone, or address..."
               aria-label="Search providers by name, contact, phone, or address"
               value={search}
               onChange={(event) => { setSearch(event.target.value); setPage(1); }}
