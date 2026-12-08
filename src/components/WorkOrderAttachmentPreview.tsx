@@ -58,11 +58,10 @@ export default function WorkOrderAttachmentPreview({
         href={previewUrl}
         target="_blank"
         rel="noreferrer"
-        className="inline-flex items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] p-1.5 text-xs text-[var(--color-brand-primary)] underline"
+        className="inline-block rounded-md align-middle leading-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]"
         aria-label={`Open image ${attachment.name}`}
       >
-        <img src={previewUrl} alt={attachment.name} loading="lazy" className="size-16 rounded-md object-cover" />
-        <span className="max-w-48 break-all">{attachment.name}</span>
+        <img src={previewUrl} alt={attachment.name} loading="lazy" className="size-20 rounded-md object-cover" />
       </a>
     ) : (
       <span className="inline-flex size-16 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] text-xs text-[var(--color-text-secondary)]" role="status">
