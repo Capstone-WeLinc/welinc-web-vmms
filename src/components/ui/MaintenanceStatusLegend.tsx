@@ -24,19 +24,9 @@ const statusItems = [
     label: maintenanceStatusLabels[MaintenanceStatus.IN_PROGRESS],
   },
   {
-    key: "FOR_REPAIR",
-    status: MaintenanceStatus.IN_PROGRESS,
-    label: "For Repair",
-  },
-  {
     key: MaintenanceStatus.DONE,
     status: MaintenanceStatus.DONE,
     label: "Done",
-  },
-  {
-    key: MaintenanceStatus.COMPLETED,
-    status: MaintenanceStatus.COMPLETED,
-    label: maintenanceStatusLabels[MaintenanceStatus.COMPLETED],
   },
   {
     key: MaintenanceStatus.OVERDUE,
