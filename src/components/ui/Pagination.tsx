@@ -29,14 +29,13 @@ export const Pagination = ({
   const pageSizeTriggerRef = useRef<HTMLButtonElement>(null);
   const pageSizePanelRef = useRef<HTMLDivElement>(null);
   const pageSizeOptionRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const selectedPageSizeIndexRef = useRef(0);
   const { position, preparePosition } = useFilterPanelPosition(
     pageSizeMenuOpen,
     pageSizeTriggerRef,
     pageSizePanelRef,
     { width: "trigger", minWidth: 136, maxWidth: 200, align: "right" },
   );
-  selectedPageSizeIndexRef.current = pageSizeOptions.indexOf(pageSize);
+  const selectedPageSizeIndex = pageSizeOptions.indexOf(pageSize);
 
   useEffect(() => {
     if (!pageSizeMenuOpen) return;
@@ -62,9 +61,8 @@ export const Pagination = ({
 
   useEffect(() => {
     if (!pageSizeMenuOpen) return;
-    const selectedIndex = selectedPageSizeIndexRef.current;
-    pageSizeOptionRefs.current[selectedIndex >= 0 ? selectedIndex : 0]?.focus();
-  }, [pageSizeMenuOpen]);
+    pageSizeOptionRefs.current[selectedPageSizeIndex >= 0 ? selectedPageSizeIndex : 0]?.focus();
+  }, [pageSizeMenuOpen, selectedPageSizeIndex]);
 
   if (totalPages <= 1 || totalItems <= pageSize) return null;
 

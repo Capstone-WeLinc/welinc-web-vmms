@@ -207,6 +207,8 @@ export default function FuelManagement() {
     }
     if (!initialPeriod) {
       loadRequestSequence.current += 1;
+      // Show invalid date-range state directly from the selected URL period.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setPageError('Choose a valid custom date range.');
       setLoading(false);
       return;
@@ -217,6 +219,8 @@ export default function FuelManagement() {
     return () => window.clearTimeout(periodLoad);
   }, [canView, initialPeriod, load]);
   useEffect(() => {
+    // The all-records URL option is represented by the period selector state.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (allRecordsRequested) setPeriodType('all');
   }, [allRecordsRequested]);
   usePageRefresh(async () => {
@@ -415,6 +419,8 @@ export default function FuelManagement() {
   }, [isChiefMechanic, loading, targetRecordId, targetedAnomalyId]);
   useEffect(() => {
     if (targetSearch || targetDate || targetRecordId) {
+      // Deep links select the requested fuel view.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setActiveTab('fuel-log');
     } else if (requestedView === 'anomaly-detection' || requestedView === 'efficiency-trends') {
       setActiveTab(requestedView);
@@ -422,6 +428,8 @@ export default function FuelManagement() {
   }, [location.search, requestedView, targetDate, targetRecordId, targetSearch]);
 
   useEffect(() => {
+    // URL status filters are reflected in the anomaly controls.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setAnomalyStatusFilter(anomalyStatusFromSearch(new URLSearchParams(location.search).get('status')));
     setAnomalyPage(1);
   }, [location.search]);

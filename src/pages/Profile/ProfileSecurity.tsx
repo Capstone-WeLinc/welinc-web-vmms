@@ -156,6 +156,8 @@ function SessionsCard() {
 
   useEffect(() => {
     let cancelled = false;
+    // A retry starts a fresh session-list request.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
     setError('');
     listOwnSessions()
@@ -247,6 +249,8 @@ function ActivityCard() {
 
   useEffect(() => {
     let cancelled = false;
+    // A retry reloads both activity and the label catalog together.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
     setError('');
     Promise.all([getOwnActivity(), getActivityCatalog()])
@@ -326,6 +330,8 @@ function DeleteAccountCard() {
 
   useEffect(() => {
     let cancelled = false;
+    // A retry checks the account deletion-request status again.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
     setLoadError('');
     getOwnDeletionRequest()

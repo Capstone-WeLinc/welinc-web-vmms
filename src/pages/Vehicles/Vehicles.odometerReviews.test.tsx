@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import Vehicles from "./Vehicles";
 
 const authMock = vi.hoisted(() => ({ role: "OPERATIONS" }));
@@ -80,6 +81,13 @@ const vehicle = {
 describe("Vehicles page VRMS odometer review", () => {
   afterEach(cleanup);
 
+  const renderVehicles = (queue: "odometer-review" | "retirement-requests") =>
+    render(
+      <MemoryRouter initialEntries={[`/vehicles?queue=${queue}`]}>
+        <Vehicles />
+      </MemoryRouter>,
+    );
+
   beforeEach(() => {
     vi.clearAllMocks();
     authMock.role = "OPERATIONS";
@@ -117,7 +125,7 @@ describe("Vehicles page VRMS odometer review", () => {
 
   it("confirms the ticket-linked reading through the confirmation step", async () => {
     const user = userEvent.setup();
-    render(<Vehicles />);
+    renderVehicles("odometer-review");
 
     await waitFor(() =>
       expect(screen.getByText("VRMS ticket VR-100")).toBeTruthy(),
@@ -149,7 +157,7 @@ describe("Vehicles page VRMS odometer review", () => {
 
   it("dismisses without calling the master odometer update", async () => {
     const user = userEvent.setup();
-    render(<Vehicles />);
+    renderVehicles("odometer-review");
 
     await waitFor(() =>
       expect(screen.getByText("VRMS ticket VR-100")).toBeTruthy(),
@@ -187,7 +195,7 @@ describe("Vehicles page VRMS odometer review", () => {
       ],
       nextCursor: null,
     });
-    render(<Vehicles />);
+    renderVehicles("odometer-review");
 
     const confirmButton = await screen.findByRole("button", {
       name: "Confirm reading",
@@ -211,7 +219,7 @@ describe("Vehicles page VRMS odometer review", () => {
       items: [pendingRetirementRequest],
       nextCursor: null,
     });
-    render(<Vehicles />);
+    renderVehicles("retirement-requests");
 
     await user.click(
       await screen.findByRole("button", { name: "Decline" }),
@@ -242,7 +250,7 @@ describe("Vehicles page VRMS odometer review", () => {
       items: [pendingRetirementRequest],
       nextCursor: null,
     });
-    render(<Vehicles />);
+    renderVehicles("retirement-requests");
 
     await user.click(
       await screen.findByRole("button", { name: "Approve retirement" }),

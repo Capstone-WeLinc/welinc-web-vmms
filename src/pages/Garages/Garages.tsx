@@ -28,6 +28,8 @@ const emptyForm = (): Omit<GarageFullRecord, "id"> => ({ name: "", isActive: tru
 export default function Garages() {
   const [garages, setGarages] = useState<GarageFullRecord[]>([]);
   const [vehicles, setVehicles] = useState<VehicleRecord[] | null>(null);
+  const [garageLoadError, setGarageLoadError] = useState("");
+  const [vehicleLoadError, setVehicleLoadError] = useState("");
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -55,22 +57,48 @@ export default function Garages() {
   const load = useCallback(async (showLoading = true) => {
     if (showLoading) setLoading(true);
     try {
-      const [data, vehicleData] = await Promise.all([
+      const [garageResult, vehicleResult] = await Promise.allSettled([
         getGarageRecords(),
-        getVehicleRecords().catch(() => null),
+        getVehicleRecords(),
       ]);
-      setGarages(data);
-      setVehicles(vehicleData);
-    } catch {
-      if (showLoading) showToast("Failed to load garages.", "error");
+      if (garageResult.status === "fulfilled") {
+        setGarages(garageResult.value);
+        setGarageLoadError("");
+      } else {
+        setGarageLoadError("Failed to load garages. Retry to check the current list.");
+      }
+      if (vehicleResult.status === "fulfilled") {
+        setVehicles(vehicleResult.value);
+        setVehicleLoadError("");
+      } else {
+        setVehicles(null);
+        setVehicleLoadError("Vehicle assignments could not be checked. Garage deletion is disabled until they load.");
+      }
     } finally {
       if (showLoading) setLoading(false);
     }
   }, []);
 
   usePageRefresh(async () => {
-    const [data, vehicleData] = await Promise.all([getGarageRecords(), getVehicleRecords()]);
-    return () => { setGarages(data); setVehicles(vehicleData); };
+    const [garageResult, vehicleResult] = await Promise.allSettled([
+      getGarageRecords(),
+      getVehicleRecords(),
+    ]);
+    return () => {
+      if (garageResult.status === "fulfilled") {
+        setGarages(garageResult.value);
+        setGarageLoadError("");
+      } else {
+        setGarageLoadError("Failed to refresh garages. Showing the last loaded list.");
+      }
+      if (vehicleResult.status === "fulfilled") {
+        setVehicles(vehicleResult.value);
+        setVehicleLoadError("");
+      } else {
+        setVehicles(null);
+        setVehicleLoadError("Vehicle assignments could not be checked. Garage deletion is disabled until they load.");
+      }
+    };
   }, { ready: !loading, paused: showModal || Boolean(deleteId || activeChangeTarget || busyGarageId) || saving });
 
   useEffect(() => {
@@ -139,7 +167,11 @@ export default function Garages() {
   };
 
   const confirmDelete = (g: GarageFullRecord) => {
-    if (vehicles?.some((vehicle) => vehicle.garageId === g.id)) {
+    if (vehicles === null) {
+      showToast("Vehicle assignments could not be checked. Retry before deleting a garage.", "error");
+      return;
+    }
+    if (vehicles.some((vehicle) => vehicle.garageId === g.id)) {
       showToast("Reassign this garage's vehicles before deleting it.", "error");
       return;
     }
@@ -225,7 +257,7 @@ export default function Garages() {
           }}
           items={[
             { label: "Edit", icon: Pencil, onClick: () => { setOpenMenuId(null); openEdit(g); } },
-            ...(!vehicles?.some((vehicle) => vehicle.garageId === g.id)
+            ...(vehicles !== null && !vehicles.some((vehicle) => vehicle.garageId === g.id)
               ? [{ label: "Delete", icon: Trash2, onClick: () => confirmDelete(g), danger: true }]
               : []),
             {
@@ -267,6 +299,20 @@ export default function Garages() {
         }
       />
 
+      {(garageLoadError || vehicleLoadError) && (
+        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          <span>{[garageLoadError, vehicleLoadError].filter(Boolean).join(" ")}</span>
+          <button
+            type="button"
+            onClick={() => void load()}
+            disabled={loading}
+            className="rounded-lg border border-red-300 px-3 py-1.5 font-semibold text-red-800 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {loading ? "Retrying…" : "Retry"}
+          </button>
+        </div>
+      )}
+
       {/* Table Card */}
       <div className="overflow-hidden rounded-2xl border border-[#dde4ef] bg-white">
         <div className="border-b border-[#dde4ef] p-5">
@@ -283,7 +329,7 @@ export default function Garages() {
             data={pageRows}
             getRowKey={(g) => g.id}
             loading={loading}
-            emptyMessage="No garages found."
+            emptyMessage={garageLoadError ? "Garage list could not be loaded." : "No garages found."}
           />
         {!loading && filtered.length > pageSize && <div className="border-t border-[#dde4ef] px-5">
           <Pagination page={currentPage} totalPages={totalPages} totalItems={filtered.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />

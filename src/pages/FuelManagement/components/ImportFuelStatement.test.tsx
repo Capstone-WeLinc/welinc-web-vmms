@@ -193,6 +193,7 @@ describe('Fuel import row removal confirmation', () => {
     renderImport();
     await user.click(await screen.findByRole('button', { name: 'Resume' }));
     await user.click(await screen.findByRole('button', { name: 'Save ready rows (2)' }));
+    await user.click(await screen.findByRole('button', { name: 'Save 2 fill-ups' }));
 
     const summary = await screen.findByRole('region', {
       name: 'Import reconciliation summary',
@@ -238,6 +239,7 @@ describe('Fuel import row removal confirmation', () => {
     renderImport();
     await user.click(await screen.findByRole('button', { name: 'Resume' }));
     await user.click(await screen.findByRole('button', { name: 'Save ready rows (3)' }));
+    await user.click(await screen.findByRole('button', { name: 'Save 3 fill-ups' }));
 
     const summary = await screen.findByRole('region', {
       name: 'Import reconciliation summary',

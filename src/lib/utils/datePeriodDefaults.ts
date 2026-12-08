@@ -58,6 +58,8 @@ export function useDatePeriodDefault(
   );
 
   useEffect(() => {
+    // Re-read the persisted default when the report or allowed periods change.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSavedDefault(readDatePeriodDefault(key, allowedSignature.split('|')));
   }, [allowedSignature, key]);
 

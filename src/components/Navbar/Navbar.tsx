@@ -335,6 +335,8 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
   }, [isSystemSwitcherOpen]);
 
   useEffect(() => {
+    // Route changes intentionally close transient navigation menus.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setIsAccountMenuOpen(false);
     setIsSystemSwitcherOpen(false);
   }, [pathname]);

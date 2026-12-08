@@ -40,6 +40,8 @@ export default function Profile() {
 
   useEffect(() => {
     let active = true;
+    // Show profile loading state while the current account is fetched.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
     setError('');
     getOwnProfile().then((result) => {

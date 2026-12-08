@@ -63,14 +63,16 @@ export default function SearchableSelect({
     align: "left",
   });
 
-  useEffect(() => {
-    if (filteredOptions.length === 0) return;
-    if (activeIndex >= filteredOptions.length || filteredOptions[activeIndex]?.disabled) {
-      const selectedIndex = filteredOptions.findIndex((option) => option.value === value && !option.disabled);
-      const firstEnabledIndex = filteredOptions.findIndex((option) => !option.disabled);
-      setActiveIndex(selectedIndex >= 0 ? selectedIndex : Math.max(0, firstEnabledIndex));
-    }
-  }, [activeIndex, filteredOptions, value]);
+  const selectedFilteredIndex = filteredOptions.findIndex(
+    (option) => option.value === value && !option.disabled,
+  );
+  const firstEnabledFilteredIndex = filteredOptions.findIndex((option) => !option.disabled);
+  const activeOptionIndex =
+    activeIndex >= 0 && activeIndex < filteredOptions.length && !filteredOptions[activeIndex]?.disabled
+      ? activeIndex
+      : selectedFilteredIndex >= 0
+        ? selectedFilteredIndex
+        : Math.max(0, firstEnabledFilteredIndex);
 
   useLayoutEffect(() => {
     if (!open) return;
@@ -100,7 +102,7 @@ export default function SearchableSelect({
     setQuery(null);
     setOpen(false);
     previousValueRef.current = option.value;
-    setActiveIndex(Math.max(0, options.indexOf(option)));
+    setActiveIndex(Math.max(0, filteredOptions.indexOf(option)));
     onChange(option.value);
   };
 
@@ -160,9 +162,9 @@ export default function SearchableSelect({
           return index;
         });
       }
-    } else if (event.key === "Enter" && open && filteredOptions[activeIndex]) {
+    } else if (event.key === "Enter" && open && filteredOptions[activeOptionIndex]) {
       event.preventDefault();
-      chooseOption(filteredOptions[activeIndex]);
+      chooseOption(filteredOptions[activeOptionIndex]);
     } else if (event.key === "Escape" && open) {
       event.preventDefault();
       setQuery(null);
@@ -184,7 +186,7 @@ export default function SearchableSelect({
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={listboxId}
-        aria-activedescendant={open && filteredOptions[activeIndex] ? `${listboxId}-option-${activeIndex}` : undefined}
+        aria-activedescendant={open && filteredOptions[activeOptionIndex] ? `${listboxId}-option-${activeOptionIndex}` : undefined}
         autoComplete="off"
         disabled={disabled}
         value={displayValue}
@@ -260,7 +262,7 @@ export default function SearchableSelect({
                 onPointerDown={(event) => event.preventDefault()}
                 onMouseEnter={() => setActiveIndex(index)}
                 onClick={() => chooseOption(option)}
-                className={`flex min-h-10 w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${index === activeIndex ? "bg-[var(--color-card-bg-hover)]" : ""} ${selected ? "font-semibold text-[var(--color-brand-primary)]" : "text-[var(--color-text-primary)]"}`}
+                className={`flex min-h-10 w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${index === activeOptionIndex ? "bg-[var(--color-card-bg-hover)]" : ""} ${selected ? "font-semibold text-[var(--color-brand-primary)]" : "text-[var(--color-text-primary)]"}`}
               >
                 <span className="truncate">{option.label}</span>
                 {selected && <Check aria-hidden="true" className="h-4 w-4 shrink-0" />}

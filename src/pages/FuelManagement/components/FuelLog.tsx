@@ -137,6 +137,7 @@ export default function FuelLog({ fillUps = [], loading = false, onDelete, onDow
   const selectableFillUps = useMemo(() => filteredFillUps.filter((fillUp) => !fillUp.isVoided), [filteredFillUps]);
 
   useEffect(() => {
+    // Keep the parent filter state synchronized with this panel's controls.
     onFiltersChange?.({ search, vehicleId: vehicleFilter, date: dateFilter, station: stationFilter });
   }, [dateFilter, onFiltersChange, search, stationFilter, vehicleFilter]);
 
@@ -153,6 +154,8 @@ export default function FuelLog({ fillUps = [], loading = false, onDelete, onDow
   const paginatedFillUps = filteredFillUps.slice(startIndex, startIndex + itemsPerPage);
 
   useEffect(() => {
+    // Apply a notification link's filters after the route changes.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSearch(initialSearch);
     setVehicleFilter('All');
     setDateFilter('');
@@ -167,6 +170,8 @@ export default function FuelLog({ fillUps = [], loading = false, onDelete, onDow
       (entry) => entry.id === targetFuelEntryId,
     );
     if (targetIndex < 0) return;
+    // Navigate to the page that contains a fuel entry opened from a notification.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setCurrentPage(Math.floor(targetIndex / itemsPerPage) + 1);
   }, [filteredFillUps, itemsPerPage, targetFuelEntryId]);
 

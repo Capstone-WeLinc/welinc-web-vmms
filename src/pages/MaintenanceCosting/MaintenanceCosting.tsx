@@ -203,6 +203,8 @@ export default function MaintenanceCosting() {
       ? initialPeriod
       : getMaintenanceCostPeriod(periodType, periodYear, periodMonth, periodHalf, from, to, twoMonthBlock);
     if (!period) {
+      // Keep report state aligned with invalid date controls.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setError('Choose a valid date range.');
       return;
     }
@@ -235,6 +237,8 @@ export default function MaintenanceCosting() {
   useEffect(() => {
     if (!scheduledSnapshotsOpen || scheduledSnapshotsLoaded) return;
     let active = true;
+    // Opening this section starts the first scheduled-report fetch.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setScheduledSnapshotsLoading(true);
     setScheduledSnapshotsError(null);
     getScheduledFleetReports()

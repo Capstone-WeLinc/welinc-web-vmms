@@ -155,6 +155,7 @@ export default function Vehicles() {
   const [vehicles, setVehicles] = useState<VehicleRecord[]>([]);
   const [garages, setGarages] = useState<GarageFullRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -269,6 +270,8 @@ export default function Vehicles() {
     const queue = new URLSearchParams(location.search).get("queue");
     if (!["registration-requests", "retirement-requests", "odometer-review"].includes(queue ?? "")) return;
 
+    // Open the matching queue when a notification deep link selects it.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setRequestsAndReviewsExpanded(true);
     setRegistrationRequestsOpen(queue === "registration-requests");
     setRetirementRequestsOpen(queue === "retirement-requests");
@@ -349,14 +352,22 @@ export default function Vehicles() {
   const load = useCallback(async (showLoading = true) => {
     if (showLoading) setLoading(true);
     try {
-      const [data, garageData] = await Promise.all([
+      const [vehicleResult, garageResult] = await Promise.allSettled([
         getVehicleRecords(),
         getGarageRecords(),
       ]);
-      setVehicles(data);
-      setGarages(garageData.filter((garage) => garage.isActive));
-    } catch {
-      if (showLoading) showToast("Failed to load vehicles.", "error");
+      const errors: string[] = [];
+      if (vehicleResult.status === "fulfilled") {
+        setVehicles(vehicleResult.value);
+      } else {
+        errors.push("Vehicles could not be loaded.");
+      }
+      if (garageResult.status === "fulfilled") {
+        setGarages(garageResult.value.filter((garage) => garage.isActive));
+      } else {
+        errors.push("Garage filters could not be loaded.");
+      }
+      setLoadError(errors.join(" "));
     } finally {
       if (showLoading) setLoading(false);
     }
@@ -448,17 +459,45 @@ export default function Vehicles() {
   }, [isOperations]);
 
   usePageRefresh(async () => {
-    const [data, garageData, odometerReviews, retirements, registrations] = await Promise.all([
-      getVehicleRecords(), getGarageRecords(),
+    const [vehicleResult, garageResult, odometerResult, retirementResult, registrationResult] = await Promise.allSettled([
+      getVehicleRecords(),
+      getGarageRecords(),
       isOperations ? getPendingVrmsOdometerReviews() : Promise.resolve(null),
       isOperations ? getPendingVrmsRetirementRequests() : Promise.resolve(null),
       isOperations ? getPendingVrmsVehicleRegisterRequests() : Promise.resolve(null),
     ]);
     return () => {
-      setVehicles(data); setGarages(garageData.filter((garage) => garage.isActive));
-      if (odometerReviews) { setPendingOdometerReviews(odometerReviews.items); setPendingOdometerReviewCursor(odometerReviews.nextCursor); }
-      if (retirements) { setPendingRetirementRequests(retirements.items); setPendingRetirementRequestCursor(retirements.nextCursor); }
-      if (registrations) setPendingVehicleRegisterRequests(registrations);
+      const errors: string[] = [];
+      if (vehicleResult.status === "fulfilled") setVehicles(vehicleResult.value);
+      else errors.push("Vehicles could not be refreshed. Showing the last loaded list.");
+      if (garageResult.status === "fulfilled") setGarages(garageResult.value.filter((garage) => garage.isActive));
+      else errors.push("Garage filters could not be refreshed.");
+      setLoadError(errors.join(" "));
+
+      if (odometerResult.status === "fulfilled") {
+        if (odometerResult.value) {
+          setPendingOdometerReviews(odometerResult.value.items);
+          setPendingOdometerReviewCursor(odometerResult.value.nextCursor);
+        }
+        setPendingOdometerReviewsError(false);
+      } else {
+        setPendingOdometerReviewsError(true);
+      }
+      if (retirementResult.status === "fulfilled") {
+        if (retirementResult.value) {
+          setPendingRetirementRequests(retirementResult.value.items);
+          setPendingRetirementRequestCursor(retirementResult.value.nextCursor);
+        }
+        setPendingRetirementRequestsError("");
+      } else {
+        setPendingRetirementRequestsError("Pending VRMS retirement requests could not be refreshed.");
+      }
+      if (registrationResult.status === "fulfilled") {
+        if (registrationResult.value) setPendingVehicleRegisterRequests(registrationResult.value);
+        setVehicleRegisterRequestsError("");
+      } else {
+        setVehicleRegisterRequestsError("Vehicle registration requests could not be refreshed.");
+      }
     };
   }, {
     ready: !loading,
@@ -627,15 +666,12 @@ export default function Vehicles() {
     if (!vehicleDetailsId) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setVehicleDetailsDefaults(null);
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setVehicleDetailsDefaultsError(false);
       return;
     }
 
     let active = true;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setVehicleDetailsDefaultsLoading(true);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setVehicleDetailsDefaultsError(false);
     getVehicleMaintenanceDefaults(vehicleDetailsId)
       .then((defaults) => { if (active) setVehicleDetailsDefaults(defaults); })
@@ -1731,6 +1767,20 @@ export default function Vehicles() {
         }
       />
 
+      {loadError && (
+        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          <span>{loadError}</span>
+          <button
+            type="button"
+            onClick={() => void load(false)}
+            disabled={loading}
+            className="rounded-lg border border-red-300 px-3 py-1.5 font-semibold text-red-800 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       {isOperations && (
         <div className="mb-3 mt-5">
           <button
@@ -2333,7 +2383,7 @@ export default function Vehicles() {
             data={pageVehicles}
             getRowKey={(v) => v.id}
             loading={loading}
-            emptyMessage="No vehicles found."
+            emptyMessage={loadError.includes("Vehicles could not be") ? "Vehicle list could not be loaded." : "No vehicles found."}
           />
         </div>
         {!loading && filtered.length > pageSize && <div className="border-t border-[#dde4ef] px-5">

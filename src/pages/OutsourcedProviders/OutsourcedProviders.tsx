@@ -44,15 +44,16 @@ export default function OutsourcedProviders() {
   const [saving, setSaving] = useState(false);
   const [busyProviderId, setBusyProviderId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
   const refresh = useCallback(async (showLoading = true) => {
     if (showLoading) setLoading(true);
     try {
       setProviders(await getOutsourcedProviders());
-      setError("");
+      setLoadError("");
     } catch (e) {
-      if (showLoading) setError(e instanceof Error ? e.message : "Unable to load providers.");
+      if (showLoading) setLoadError(e instanceof Error ? e.message : "Unable to load providers.");
     } finally {
       if (showLoading) setLoading(false);
     }
@@ -60,10 +61,16 @@ export default function OutsourcedProviders() {
 
   usePageRefresh(async () => {
     const data = await getOutsourcedProviders();
-    return () => setProviders(data);
-  }, { ready: !loading && !error, paused: showModal || Boolean(deleteTarget || statusChangeTarget || busyProviderId) || saving });
+    return () => {
+      setProviders(data);
+      setLoadError("");
+    };
+  }, { ready: !loading, paused: showModal || Boolean(deleteTarget || statusChangeTarget || busyProviderId) || saving });
 
-  useEffect(() => { void refresh(); }, [refresh]);
+  useEffect(() => {
+    const initialLoad = window.setTimeout(() => void refresh(), 0);
+    return () => window.clearTimeout(initialLoad);
+  }, [refresh]);
 
   function openCreate() {
     setName("");
@@ -286,6 +293,20 @@ export default function OutsourcedProviders() {
         }
       />
 
+      {loadError && (
+        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+          <span>{loadError}</span>
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            disabled={loading}
+            className="rounded-lg border border-red-300 px-3 py-1.5 font-semibold text-red-800 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {loading ? "Retrying…" : "Retry"}
+          </button>
+        </div>
+      )}
+
       {error && (
         <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
           {error}
@@ -306,7 +327,7 @@ export default function OutsourcedProviders() {
             data={pageProviders}
             getRowKey={(provider) => provider.id}
             loading={loading}
-            emptyMessage={providers.length ? "No providers match your search." : "No providers registered."}
+            emptyMessage={loadError && providers.length === 0 ? "Provider list could not be loaded." : providers.length ? "No providers match your search." : "No providers registered."}
           />
         {!loading && filteredProviders.length > pageSize && <div className="border-t border-[#dde4ef] px-5">
           <Pagination page={currentPage} totalPages={totalPages} totalItems={filteredProviders.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />

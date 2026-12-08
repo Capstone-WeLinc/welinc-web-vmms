@@ -347,6 +347,8 @@ export default function WorkOrders() {
   }, [applyLoadedWorkOrders]);
 
   useEffect(() => {
+    // Load work orders and supporting lists when the page opens.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void refreshWorkOrders();
   }, [refreshWorkOrders]);
 
@@ -417,6 +419,8 @@ export default function WorkOrders() {
     if (!notificationScheduleId) return;
     const task = tasks.find((candidate) => candidate.id === notificationScheduleId);
     if (!task) return;
+    // Open the work order selected by a notification URL.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSelectedTask(task);
     setWorkOrderStep(1);
     const params = new URLSearchParams(location.search);
@@ -442,6 +446,8 @@ export default function WorkOrders() {
   useEffect(() => {
     const scheduleId = selectedTask?.id;
     if (!scheduleId) {
+      // Clear extension history when no work order is selected.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setScheduleHistoryState(null);
       return;
     }

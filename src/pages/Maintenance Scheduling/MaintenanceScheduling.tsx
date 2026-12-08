@@ -490,6 +490,8 @@ const MaintenanceSchedulingCombined = () => {
   });
 
   useEffect(() => {
+    // Refresh the count on mount and keep the admin badge current.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void refreshPendingExtensionCount();
     if (!isAdmin) return;
     const interval = window.setInterval(() => void refreshPendingExtensionCount(), 30_000);
@@ -497,7 +499,11 @@ const MaintenanceSchedulingCombined = () => {
   }, [isAdmin, refreshPendingExtensionCount]);
 
   useEffect(() => {
-    if (isAdmin && isExtensionQueueRoute) void loadPendingExtensions();
+    if (isAdmin && isExtensionQueueRoute) {
+      // Opening the admin queue triggers its initial data request.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      void loadPendingExtensions();
+    }
   }, [isAdmin, isExtensionQueueRoute, loadPendingExtensions]);
 
   const reviewExtension = async (

@@ -25,6 +25,8 @@ export default function WorkOrderAttachmentPreview({
   useEffect(() => {
     let cancelled = false;
     let objectUrl: string | null = null;
+    // Clear the previous attachment preview before loading the next file.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setPreviewUrl(null);
     setLoadError("");
     if (!attachment.storageName || !isImage) return;

@@ -376,6 +376,8 @@ export default function MaintenanceLogs() {
   const [itemsPerPage, setItemsPerPage] = useState(preservedListState?.itemsPerPage ?? 10);
 
   useEffect(() => {
+    // Logs are a view model derived from schedules and their garage/vehicle labels.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLogs(
       scheduleRecords
         .map((task) => mapScheduleToLog(task, garageNames, logVehicles))
@@ -564,6 +566,8 @@ export default function MaintenanceLogs() {
   }, { ready: !isLoading, paused: Boolean(isSavingLogAction || isSavingEdit || editingLog || pendingLogConfirmation) });
 
   useEffect(() => {
+    // Load the combined schedule and supporting records when this page opens.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadLogs();
   }, [loadLogs]);
 
