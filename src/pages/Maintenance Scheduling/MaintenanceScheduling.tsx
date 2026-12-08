@@ -837,6 +837,15 @@ const MaintenanceSchedulingCombined = () => {
         const leftTime = Number.isNaN(leftUpdatedAt) ? Number.NEGATIVE_INFINITY : leftUpdatedAt;
         const rightTime = Number.isNaN(rightUpdatedAt) ? Number.NEGATIVE_INFINITY : rightUpdatedAt;
         if (leftTime !== rightTime) return rightTime - leftTime;
+        const priorityRank: Record<MaintenancePriority, number> = {
+          [MaintenancePriority.HIGH]: 3,
+          [MaintenancePriority.MEDIUM]: 2,
+          [MaintenancePriority.LOW]: 1,
+        };
+        const priorityComparison =
+          priorityRank[right.priority ?? MaintenancePriority.MEDIUM] -
+          priorityRank[left.priority ?? MaintenancePriority.MEDIUM];
+        if (priorityComparison !== 0) return priorityComparison;
         return createdDateComparison || workOrderComparison || right.id.localeCompare(left.id);
       }
       if (sortOrder === "WORK_ORDER_ASC" || sortOrder === "WORK_ORDER_DESC") {
@@ -1566,40 +1575,40 @@ const MaintenanceSchedulingCombined = () => {
             value={pendingCount}
             label="Pending"
             hint="Awaiting start"
-            color="#047857"
-            iconBackgroundColor="rgba(4, 120, 87, 0.12)"
+            color={maintenanceStatusColors[MaintenanceStatus.PENDING]}
+            iconBackgroundColor={`${maintenanceStatusColors[MaintenanceStatus.PENDING]}1F`}
           />
           <KpiCard
             icon={<AlertCircle size={20} strokeWidth={1.8} />}
             value={dueCount}
             label="Due"
             hint="Ready to start"
-            color="#c2410c"
-            iconBackgroundColor="rgba(194, 65, 12, 0.12)"
+            color={maintenanceStatusColors[MaintenanceStatus.DUE]}
+            iconBackgroundColor={`${maintenanceStatusColors[MaintenanceStatus.DUE]}1F`}
           />
           <KpiCard
             icon={<Play size={20} strokeWidth={1.8} />}
             value={inProgressCount}
             label="In-Progress"
             hint="Ongoing tasks"
-            color="#14b8a6"
-            iconBackgroundColor="rgba(20, 184, 166, 0.12)"
+            color={maintenanceStatusColors[MaintenanceStatus.IN_PROGRESS]}
+            iconBackgroundColor={`${maintenanceStatusColors[MaintenanceStatus.IN_PROGRESS]}1F`}
           />
           <KpiCard
             icon={<AlertCircle size={20} strokeWidth={1.8} />}
             value={overdueCount}
             label="Overdue"
             hint="Tasks overdue"
-            color="#ef4444"
-            iconBackgroundColor="rgba(239, 68, 68, 0.12)"
+            color={maintenanceStatusColors[MaintenanceStatus.OVERDUE]}
+            iconBackgroundColor={`${maintenanceStatusColors[MaintenanceStatus.OVERDUE]}1F`}
           />
           <KpiCard
             icon={<CheckCircle2 size={20} strokeWidth={1.8} />}
             value={completedCount}
             label="Completed"
             hint="Finished tasks"
-            color="#94a3b8"
-            iconBackgroundColor="rgba(148, 163, 184, 0.12)"
+            color={maintenanceStatusColors[MaintenanceStatus.COMPLETED]}
+            iconBackgroundColor={`${maintenanceStatusColors[MaintenanceStatus.COMPLETED]}1F`}
           />
         </div>
         {isAdmin && (
@@ -1743,7 +1752,7 @@ const MaintenanceSchedulingCombined = () => {
                     label="Sort by"
                     id="sortOrderF"
                     options={[
-                      { value: "UPDATED_DATE_DESC", label: "Recently Updated" },
+                      { value: "UPDATED_DATE_DESC", label: "Updated: Newest, Priority: High to Low" },
                       { value: "CREATED_DATE_DESC", label: "Date Created: Descending" },
                       { value: "CREATED_DATE_ASC", label: "Date Created: Ascending" },
                       { value: "WORK_ORDER_DESC", label: "Work Order No.: Descending" },

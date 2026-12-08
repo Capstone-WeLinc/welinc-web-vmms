@@ -605,6 +605,15 @@ export default function WorkOrders() {
       const updatedTimeA = Number.isNaN(updatedAtA) ? Number.NEGATIVE_INFINITY : updatedAtA;
       const updatedTimeB = Number.isNaN(updatedAtB) ? Number.NEGATIVE_INFINITY : updatedAtB;
       if (updatedTimeA !== updatedTimeB) return updatedTimeB - updatedTimeA;
+      const rank: Record<MaintenancePriority, number> = {
+        [MaintenancePriority.HIGH]: 3,
+        [MaintenancePriority.MEDIUM]: 2,
+        [MaintenancePriority.LOW]: 1,
+      };
+      const priorityComparison =
+        rank[b.priority ?? MaintenancePriority.MEDIUM] -
+        rank[a.priority ?? MaintenancePriority.MEDIUM];
+      if (priorityComparison !== 0) return priorityComparison;
       return dateB - dateA || numberComparison || idTieBreak;
     }
     if (sortField === "priority") {
@@ -1776,7 +1785,7 @@ export default function WorkOrders() {
                     }}
                     className="mt-2 h-10 w-full rounded-lg border border-[#cbd3df] bg-white px-3 text-sm font-semibold text-[#141827] outline-none transition focus:border-[#070b45] focus:ring-2 focus:ring-[#070b45]/10"
                   >
-                    <option value="updatedAt-desc">Recently Updated</option>
+                    <option value="updatedAt-desc">Updated: Newest, Priority: High to Low</option>
                     <option value="date-asc">
                       {"Date Created - Ascending"}
                     </option>
