@@ -1,7 +1,7 @@
 ﻿import { useEffect, useState } from "react";
 import { getVmmsDashboardData, type VmmsDashboardData } from "../../lib/api/dashboardService";
 import { getFuelAnomalies, type FuelAnomalyRecord } from "../../lib/api/fuelService";
-import { getMaintenancePredictions, getPendingVrmsOdometerReviewCount, getPendingVrmsRetirementRequestCount, getPendingVrmsVehicleRegisterRequests } from "../../lib/api/vmmsApi";
+import { getMaintenancePredictions, getPendingVrmsOdometerReviewCountSummary, getPendingVrmsRetirementRequestCountSummary, getPendingVrmsVehicleRegisterRequests, type PendingQueueCountSummary } from "../../lib/api/vmmsApi";
 
 type Resource<T> = { data: T | null; error: string | null; updatedAt: Date | null; loading: boolean };
 function useDashboardResource<T>(scope: string, load: (signal: AbortSignal) => Promise<T>, enabled: boolean, attempt: number, label: string) {
@@ -62,20 +62,23 @@ function useDashboardResource<T>(scope: string, load: (signal: AbortSignal) => P
 const loadFleet = (signal: AbortSignal) => getVmmsDashboardData(signal);
 const loadFuel = (signal: AbortSignal) => getFuelAnomalies(undefined, undefined, signal);
 const loadPredictions = (signal: AbortSignal) => getMaintenancePredictions(signal);
-const loadRegistration = async (signal: AbortSignal) => (await getPendingVrmsVehicleRegisterRequests(signal)).length;
-const loadRetirement = (signal: AbortSignal) => getPendingVrmsRetirementRequestCount(signal);
-const loadOdometer = (signal: AbortSignal) => getPendingVrmsOdometerReviewCount(signal);
+const loadRegistration = async (signal: AbortSignal): Promise<PendingQueueCountSummary> => ({
+  count: (await getPendingVrmsVehicleRegisterRequests(signal)).length,
+  hasMore: false,
+});
+const loadRetirement = (signal: AbortSignal) => getPendingVrmsRetirementRequestCountSummary(signal);
+const loadOdometer = (signal: AbortSignal) => getPendingVrmsOdometerReviewCountSummary(signal);
 
 export function useDashboardData(scope: string, fuelEnabled: boolean, predictionsEnabled: boolean, requestsEnabled: boolean) {
   const [attempt, setAttempt] = useState(0);
   const fleet = useDashboardResource<VmmsDashboardData>(scope, loadFleet, true, attempt, "Fleet data");
   const fuel = useDashboardResource<FuelAnomalyRecord[]>(scope, loadFuel, fuelEnabled, attempt, "Fuel anomalies");
   const predictions = useDashboardResource<Awaited<ReturnType<typeof getMaintenancePredictions>>>(scope, loadPredictions, predictionsEnabled, attempt, "Maintenance predictions");
-  const registration = useDashboardResource<number>(scope, loadRegistration, requestsEnabled, attempt, "Truck registration");
-  const retirement = useDashboardResource<number>(scope, loadRetirement, requestsEnabled, attempt, "VRMS retirement");
-  const odometer = useDashboardResource<number>(scope, loadOdometer, requestsEnabled, attempt, "Odometer review");
+  const registration = useDashboardResource<PendingQueueCountSummary>(scope, loadRegistration, requestsEnabled, attempt, "Truck registration");
+  const retirement = useDashboardResource<PendingQueueCountSummary>(scope, loadRetirement, requestsEnabled, attempt, "VRMS retirement");
+  const odometer = useDashboardResource<PendingQueueCountSummary>(scope, loadOdometer, requestsEnabled, attempt, "Odometer review");
   const requestErrors = [[registration.error, "Truck registration"], [retirement.error, "VRMS retirement"], [odometer.error, "Odometer review"]].flatMap(([message, label]) => message ? [label] : []);
-  const requests: Resource<{ registration: number | null; retirement: number | null; odometer: number | null }> = {
+  const requests: Resource<{ registration: PendingQueueCountSummary | null; retirement: PendingQueueCountSummary | null; odometer: PendingQueueCountSummary | null }> = {
     data: requestsEnabled ? { registration: registration.data, retirement: retirement.data, odometer: odometer.data } : null,
     error: requestErrors.length ? `These review counts could not be updated: ${requestErrors.join(", ")}.` : null,
     updatedAt: [registration.updatedAt, retirement.updatedAt, odometer.updatedAt].filter((value): value is Date => Boolean(value)).sort((a,b) => b.getTime()-a.getTime())[0] ?? null,

@@ -1545,15 +1545,16 @@ export async function getPendingVrmsOdometerReviews(
   );
 }
 
-export async function getPendingVrmsOdometerReviewCount(signal?: AbortSignal): Promise<number> {
-  let cursor: string | null = null;
-  let count = 0;
-  do {
-    const page = await getPendingVrmsOdometerReviews(cursor ?? undefined, signal);
-    count += page.items.length;
-    cursor = page.nextCursor;
-  } while (cursor);
-  return count;
+export type PendingQueueCountSummary = {
+  count: number;
+  hasMore: boolean;
+};
+
+export async function getPendingVrmsOdometerReviewCountSummary(
+  signal?: AbortSignal,
+): Promise<PendingQueueCountSummary> {
+  const page = await getPendingVrmsOdometerReviews(undefined, signal);
+  return { count: page.items.length, hasMore: Boolean(page.nextCursor) };
 }
 
 export async function getPendingVrmsRetirementRequests(
@@ -1570,15 +1571,11 @@ export async function getPendingVrmsRetirementRequests(
   );
 }
 
-export async function getPendingVrmsRetirementRequestCount(signal?: AbortSignal): Promise<number> {
-  let cursor: string | null = null;
-  let count = 0;
-  do {
-    const page = await getPendingVrmsRetirementRequests(cursor ?? undefined, signal);
-    count += page.items.length;
-    cursor = page.nextCursor;
-  } while (cursor);
-  return count;
+export async function getPendingVrmsRetirementRequestCountSummary(
+  signal?: AbortSignal,
+): Promise<PendingQueueCountSummary> {
+  const page = await getPendingVrmsRetirementRequests(undefined, signal);
+  return { count: page.items.length, hasMore: Boolean(page.nextCursor) };
 }
 
 export async function getPendingVrmsVehicleRegisterRequests(signal?: AbortSignal): Promise<PendingVrmsVehicleRegisterRequest[]> {

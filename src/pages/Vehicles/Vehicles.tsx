@@ -155,6 +155,8 @@ export default function Vehicles() {
   const [garages, setGarages] = useState<GarageFullRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
+  const [vehicleRecordsStale, setVehicleRecordsStale] = useState(false);
+  const [garageFiltersStale, setGarageFiltersStale] = useState(false);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -233,6 +235,8 @@ export default function Vehicles() {
   ] = useState(false);
   const [pendingOdometerReviewsError, setPendingOdometerReviewsError] =
     useState(false);
+  const [pendingOdometerReviewsFailedCursor, setPendingOdometerReviewsFailedCursor] =
+    useState<string | null>(null);
   const [pendingRetirementRequests, setPendingRetirementRequests] = useState<
     PendingVrmsRetirementRequest[]
   >([]);
@@ -246,6 +250,8 @@ export default function Vehicles() {
   ] = useState(false);
   const [pendingRetirementRequestsError, setPendingRetirementRequestsError] =
     useState("");
+  const [pendingRetirementRequestsFailedCursor, setPendingRetirementRequestsFailedCursor] =
+    useState<string | null>(null);
   const [retirementDecision, setRetirementDecision] = useState<{
     request: PendingVrmsRetirementRequest;
     decision: "APPROVED" | "DECLINED";
@@ -358,12 +364,16 @@ export default function Vehicles() {
       const errors: string[] = [];
       if (vehicleResult.status === "fulfilled") {
         setVehicles(vehicleResult.value);
+        setVehicleRecordsStale(false);
       } else {
+        setVehicleRecordsStale(true);
         errors.push("Vehicles could not be loaded.");
       }
       if (garageResult.status === "fulfilled") {
         setGarages(garageResult.value.filter((garage) => garage.isActive));
+        setGarageFiltersStale(false);
       } else {
+        setGarageFiltersStale(true);
         errors.push("Garage filters could not be loaded.");
       }
       setLoadError(errors.join(" "));
@@ -380,8 +390,9 @@ export default function Vehicles() {
         setPendingOdometerReviewsLoadingMore(true);
       } else {
         setPendingOdometerReviewsLoading(true);
-        setPendingOdometerReviewsError(false);
       }
+      setPendingOdometerReviewsError(false);
+      setPendingOdometerReviewsFailedCursor(null);
 
       try {
         const page = await getPendingVrmsOdometerReviews(cursor);
@@ -395,8 +406,10 @@ export default function Vehicles() {
         });
         setPendingOdometerReviewCursor(page.nextCursor);
         setPendingOdometerReviewsError(false);
+        setPendingOdometerReviewsFailedCursor(null);
       } catch {
         setPendingOdometerReviewsError(true);
+        setPendingOdometerReviewsFailedCursor(cursor ?? null);
       } finally {
         setPendingOdometerReviewsLoading(false);
         setPendingOdometerReviewsLoadingMore(false);
@@ -413,8 +426,9 @@ export default function Vehicles() {
         setPendingRetirementRequestsLoadingMore(true);
       } else {
         setPendingRetirementRequestsLoading(true);
-        setPendingRetirementRequestsError("");
       }
+      setPendingRetirementRequestsError("");
+      setPendingRetirementRequestsFailedCursor(null);
 
       try {
         const page = await getPendingVrmsRetirementRequests(cursor);
@@ -428,12 +442,14 @@ export default function Vehicles() {
         });
         setPendingRetirementRequestCursor(page.nextCursor);
         setPendingRetirementRequestsError("");
+        setPendingRetirementRequestsFailedCursor(null);
       } catch (error) {
         setPendingRetirementRequestsError(
           error instanceof Error
             ? error.message
             : "Pending VRMS retirement requests could not be loaded.",
         );
+        setPendingRetirementRequestsFailedCursor(cursor ?? null);
       } finally {
         setPendingRetirementRequestsLoading(false);
         setPendingRetirementRequestsLoadingMore(false);
@@ -467,10 +483,21 @@ export default function Vehicles() {
     ]);
     return () => {
       const errors: string[] = [];
-      if (vehicleResult.status === "fulfilled") setVehicles(vehicleResult.value);
-      else errors.push("Vehicles could not be refreshed. Showing the last loaded list.");
-      if (garageResult.status === "fulfilled") setGarages(garageResult.value.filter((garage) => garage.isActive));
-      else errors.push("Garage filters could not be refreshed.");
+      if (vehicleResult.status === "fulfilled") {
+        setVehicles(vehicleResult.value);
+        setVehicleRecordsStale(false);
+      } else {
+        setVehicleRecordsStale(true);
+        setOpenMenuId(null);
+        errors.push("Vehicles could not be refreshed. Showing the last loaded list.");
+      }
+      if (garageResult.status === "fulfilled") {
+        setGarages(garageResult.value.filter((garage) => garage.isActive));
+        setGarageFiltersStale(false);
+      } else {
+        setGarageFiltersStale(true);
+        errors.push("Garage filters could not be refreshed.");
+      }
       setLoadError(errors.join(" "));
 
       if (odometerResult.status === "fulfilled") {
@@ -479,8 +506,10 @@ export default function Vehicles() {
           setPendingOdometerReviewCursor(odometerResult.value.nextCursor);
         }
         setPendingOdometerReviewsError(false);
+        setPendingOdometerReviewsFailedCursor(null);
       } else {
         setPendingOdometerReviewsError(true);
+        setPendingOdometerReviewsFailedCursor(null);
       }
       if (retirementResult.status === "fulfilled") {
         if (retirementResult.value) {
@@ -488,8 +517,10 @@ export default function Vehicles() {
           setPendingRetirementRequestCursor(retirementResult.value.nextCursor);
         }
         setPendingRetirementRequestsError("");
+        setPendingRetirementRequestsFailedCursor(null);
       } else {
         setPendingRetirementRequestsError("Pending VRMS retirement requests could not be refreshed.");
+        setPendingRetirementRequestsFailedCursor(null);
       }
       if (registrationResult.status === "fulfilled") {
         if (registrationResult.value) setPendingVehicleRegisterRequests(registrationResult.value);
@@ -791,7 +822,7 @@ export default function Vehicles() {
   }, [fleetToolsOpen]);
 
   const openCreate = () => {
-    if (!canManage) return;
+    if (!canManage || loading || vehicleRecordsStale || garageFiltersStale) return;
     setForm(emptyForm());
     setFormError("");
     setModalMode("create");
@@ -801,7 +832,7 @@ export default function Vehicles() {
   };
 
   const openEdit = (v: VehicleRecord) => {
-    if (!canManage) return;
+    if (!canManage || loading || vehicleRecordsStale || garageFiltersStale) return;
     const nextForm = {
       plateNumber: v.plateNumber,
       make: v.make ?? "",
@@ -835,6 +866,7 @@ export default function Vehicles() {
   };
 
   const handleRequestVehicleSave = () => {
+    if (!canManage || loading || vehicleRecordsStale || garageFiltersStale) return;
     if (modalMode === "create") {
       setVehicleSaveConfirmMode("create");
       return;
@@ -854,7 +886,7 @@ export default function Vehicles() {
   };
 
   const handleSave = async () => {
-    if (!canManage) return;
+    if (!canManage || loading || vehicleRecordsStale || garageFiltersStale) return;
     setFormError("");
     if (!form.plateNumber.trim()) { setFormError("Plate number is required."); return; }
     if (!form.make.trim()) { setFormError("Make is required."); return; }
@@ -895,7 +927,7 @@ export default function Vehicles() {
   };
 
   const openOdometerUpdate = (vehicle: VehicleRecord) => {
-    if (!canManage || !vehicle.isActive) return;
+    if (!canManage || loading || vehicleRecordsStale || !vehicle.isActive) return;
     setOpenMenuId(null);
     setOdometerVehicle(vehicle);
     setOdometerInput(String(vehicle.odometer));
@@ -904,7 +936,7 @@ export default function Vehicles() {
   };
 
   const openManualBulkOdometer = () => {
-    if (!canManage) return;
+    if (!canManage || loading || vehicleRecordsStale) return;
     setManualBulkSaveConfirmOpen(false);
     setManualBulkPreparedRows([]);
     setManualBulkOdometerRows(
@@ -938,7 +970,7 @@ export default function Vehicles() {
   };
 
   const handleRequestSaveManualBulkOdometer = () => {
-    if (!canManage || manualBulkOdometerSaving || manualBulkOdometerRows.length === 0) return;
+    if (!canManage || loading || vehicleRecordsStale || manualBulkOdometerSaving || manualBulkOdometerRows.length === 0) return;
 
     const preparedRows = manualBulkOdometerRows.map((row) => {
       const trimmed = row.newReading.trim();
@@ -990,7 +1022,7 @@ export default function Vehicles() {
   };
 
   const handleSaveManualBulkOdometer = async (preparedRows: typeof manualBulkOdometerRows) => {
-    if (!canManage || manualBulkOdometerSaving) return;
+    if (!canManage || loading || vehicleRecordsStale || manualBulkOdometerSaving) return;
 
     const rowsToUpdate = preparedRows.filter((row) => row.status === "ready");
     if (rowsToUpdate.length === 0) {
@@ -1071,6 +1103,7 @@ export default function Vehicles() {
   };
 
   const openMaintenanceDefaults = async (vehicle: VehicleRecord) => {
+    if (vehicleRecordsStale) return;
     setOpenMenuId(null);
     setMaintenanceDefaultsVehicle(vehicle);
     setMaintenanceDefaults(null);
@@ -1124,6 +1157,7 @@ export default function Vehicles() {
 
   const handleSaveMaintenanceDefaults = async () => {
     if (
+      vehicleRecordsStale ||
       !maintenanceDefaultsVehicle ||
       !maintenanceDefaults ||
       maintenanceDefaultsLoading ||
@@ -1243,7 +1277,7 @@ export default function Vehicles() {
   };
 
   const handleOdometerUpdate = async () => {
-    if (!canManage || !odometerVehicle || odometerSaving) return;
+    if (!canManage || loading || vehicleRecordsStale || !odometerVehicle || odometerSaving) return;
     const odometer = validateOdometerInput();
     if (odometer === null) return;
     if (odometer !== odometerVehicle.odometer) {
@@ -1254,7 +1288,7 @@ export default function Vehicles() {
   };
 
   const confirmOdometerUpdate = async () => {
-    if (!canManage || !odometerVehicle || odometerSaving) return;
+    if (!canManage || loading || vehicleRecordsStale || !odometerVehicle || odometerSaving) return;
     const odometer = validateOdometerInput();
     if (odometer === null) {
       setOdometerConfirmOpen(false);
@@ -1265,7 +1299,7 @@ export default function Vehicles() {
   };
 
   const handleOdometerReviewDecision = async () => {
-    if (!isOperations || !odometerReviewDecision || odometerReviewSavingId) {
+    if (!isOperations || pendingOdometerReviewsError || !odometerReviewDecision || odometerReviewSavingId) {
       return;
     }
 
@@ -1299,7 +1333,7 @@ export default function Vehicles() {
   };
 
   const handleRetirementDecision = async () => {
-    if (!isOperations || !retirementDecision || retirementSavingRequestId) {
+    if (!isOperations || Boolean(pendingRetirementRequestsError) || !retirementDecision || retirementSavingRequestId) {
       return;
     }
     const reason = retirementDecisionReason.trim();
@@ -1335,13 +1369,14 @@ export default function Vehicles() {
     request: PendingVrmsRetirementRequest,
     decision: "APPROVED" | "DECLINED",
   ) => {
+    if (pendingRetirementRequestsError) return;
     setRetirementDecision({ request, decision });
     setRetirementDecisionReason("");
     setRetirementDecisionError("");
   };
 
   const confirmDelete = (v: VehicleRecord) => {
-    if (!canManage) return;
+    if (!canManage || loading || vehicleRecordsStale) return;
     setDeleteId(v.id);
     setDeletePlate(v.plateNumber);
     setDeleteError("");
@@ -1349,7 +1384,7 @@ export default function Vehicles() {
   };
 
   const toggleVehicleActive = async (vehicle: VehicleRecord) => {
-    if (!canManage || busyVehicleId) return;
+    if (!canManage || loading || vehicleRecordsStale || busyVehicleId) return;
     setBusyVehicleId(vehicle.id);
     setOpenMenuId(null);
     try {
@@ -1364,7 +1399,7 @@ export default function Vehicles() {
   };
 
   const handleDelete = async () => {
-    if (!canManage || !deleteId) return;
+    if (!canManage || loading || vehicleRecordsStale || !deleteId) return;
     setBusyVehicleId(deleteId);
     setDeleteError("");
     try {
@@ -1439,7 +1474,7 @@ export default function Vehicles() {
   };
 
   const handleSaveOdometerImport = async () => {
-    if (!canManage || !odometerImportRows?.length || importing) return;
+    if (!canManage || loading || vehicleRecordsStale || !odometerImportRows?.length || importing) return;
     setImporting(true);
     try {
       const result = await saveOdometerImport(odometerImportRows);
@@ -1464,7 +1499,7 @@ export default function Vehicles() {
   };
 
   const handleSaveImport = async () => {
-    if (!canManage || !importRows?.length || importing) return;
+    if (!canManage || loading || vehicleRecordsStale || garageFiltersStale || !importRows?.length || importing) return;
     setImporting(true);
     try {
       const result = await saveVehicleImport(importRows);
@@ -1493,14 +1528,15 @@ export default function Vehicles() {
     setOdometerImportConfirmOpen(false);
   };
 
+  const query = search.trim().toLowerCase();
   const filtered = filterAndSortVehiclesByBranch(
     vehicles.filter(
       (v) =>
         vehicleStatusFilters.find((filter) => filter.value === statusFilter)?.matches(v) &&
-        (v.plateNumber.toLowerCase().includes(search.toLowerCase()) ||
-          (v.make ?? "").toLowerCase().includes(search.toLowerCase()) ||
-          v.model.toLowerCase().includes(search.toLowerCase()) ||
-          (v.garageName ?? "").toLowerCase().includes(search.toLowerCase())),
+        (v.plateNumber.toLowerCase().includes(query) ||
+          (v.make ?? "").toLowerCase().includes(query) ||
+          v.model.toLowerCase().includes(query) ||
+          (v.garageName ?? "").toLowerCase().includes(query)),
     ),
     garageFilter,
     vehicleSort,
@@ -1508,11 +1544,16 @@ export default function Vehicles() {
   const pendingReviewCount = pendingVehicleRegisterRequests.length +
     pendingRetirementRequests.length +
     pendingOdometerReviews.length;
+  const pendingReviewCountPartial = Boolean(pendingRetirementRequestCursor || pendingOdometerReviewCursor);
+  const pendingReviewCountUnavailable =
+    Boolean(pendingRetirementRequestsError) ||
+    pendingOdometerReviewsError ||
+    Boolean(vehicleRegisterRequestsError);
   const pendingReviewQueuesLoading = vehicleRegisterRequestsLoading ||
     pendingRetirementRequestsLoading ||
     pendingOdometerReviewsLoading;
   const activeVehicleFilterCount =
-    Number(statusFilter !== "ALL") + Number(garageFilter !== "all");
+    Number(statusFilter !== "ALL") + Number(garageFilter !== "all") + Number(vehicleSort !== "RECENT");
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const pageVehicles = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -1584,32 +1625,32 @@ export default function Vehicles() {
       header: "Plate Number",
       width: "12%",
       render: (v) => (
-        <span className="font-bold text-[#141827]">{v.plateNumber}</span>
+        <span className="font-bold text-[var(--color-text-primary)]">{v.plateNumber}</span>
       ),
     },
     {
       key: "make",
       header: "Make",
       width: "10%",
-      render: (v) => <span className="text-[#344158]">{v.make ?? "—"}</span>,
+      render: (v) => <span className="text-[var(--color-text-secondary)]">{v.make ?? "—"}</span>,
     },
     {
       key: "model",
       header: "Model",
       width: "12%",
-      render: (v) => <span className="text-[#344158]">{v.model}</span>,
+      render: (v) => <span className="text-[var(--color-text-secondary)]">{v.model}</span>,
     },
     {
       key: "garageName",
       header: "Garage Branch",
       width: "14%",
-      render: (v) => <span className="text-[#344158]">{v.garageName ?? "Unassigned"}</span>,
+      render: (v) => <span className="text-[var(--color-text-secondary)]">{v.garageName ?? "Unassigned"}</span>,
     },
     {
       key: "odometer",
       header: "Odometer",
       width: "10%",
-      render: (v) => <span className="text-[#344158]">{Number(v.odometer).toLocaleString()} km</span>,
+      render: (v) => <span className="text-[var(--color-text-secondary)]">{Number(v.odometer).toLocaleString()} km</span>,
     },
     {
       key: "status",
@@ -1642,7 +1683,7 @@ export default function Vehicles() {
           }}
           items={[
             { label: "View details", icon: Eye, onClick: () => { setOpenMenuId(null); openVehicleDetails(v); } },
-            ...(canManage ? buildRecordLifecycleActions({
+            ...(canManage && !vehicleRecordsStale ? buildRecordLifecycleActions({
               leadingItems: [
                 ...(v.isActive ? [{
                   label: "Update odometer",
@@ -1717,7 +1758,7 @@ export default function Vehicles() {
                       setFleetToolsOpen(false);
                       importInputRef.current?.click();
                     }}
-                    disabled={importing}
+                    disabled={importing || loading || vehicleRecordsStale || garageFiltersStale}
                     className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-[#141827] transition hover:bg-slate-50 disabled:opacity-60"
                   >
                     <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
@@ -1729,7 +1770,7 @@ export default function Vehicles() {
                       setFleetToolsOpen(false);
                       odometerImportInputRef.current?.click();
                     }}
-                    disabled={importing}
+                    disabled={importing || loading || vehicleRecordsStale}
                     className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-[#141827] transition hover:bg-slate-50 disabled:opacity-60"
                   >
                     <Gauge className="h-4 w-4" aria-hidden="true" />
@@ -1741,7 +1782,7 @@ export default function Vehicles() {
                       setFleetToolsOpen(false);
                       openManualBulkOdometer();
                     }}
-                    disabled={importing || manualBulkOdometerSaving || vehicles.length === 0}
+                    disabled={importing || loading || vehicleRecordsStale || manualBulkOdometerSaving || vehicles.length === 0}
                     className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-[#141827] transition hover:bg-slate-50 disabled:opacity-60"
                   >
                     <Gauge className="h-4 w-4" aria-hidden="true" />
@@ -1752,6 +1793,7 @@ export default function Vehicles() {
               <button
                 id="create-vehicle-btn"
                 onClick={openCreate}
+                disabled={loading || vehicleRecordsStale || garageFiltersStale}
                 className="flex items-center gap-2 rounded-xl bg-[#070b45] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#11175f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]"
               >
                 <Plus className="h-4 w-4" />
@@ -1791,9 +1833,13 @@ export default function Vehicles() {
               <span className="mt-0.5 block text-sm text-[#64748b]">Registration, retirement, and odometer review queues</span>
             </span>
             <span className="flex shrink-0 items-center gap-3">
-              {(pendingReviewQueuesLoading || pendingReviewCount > 0) && (
-                <span className={`rounded-full px-3 py-1 text-xs font-semibold ${pendingReviewCount > 0 ? "bg-amber-50 text-amber-900" : "bg-slate-100 text-slate-600"}`}>
-                  {pendingReviewQueuesLoading ? "Checking queues..." : `${pendingReviewCount} pending`}
+              {(pendingReviewQueuesLoading || pendingReviewCountUnavailable || pendingReviewCount > 0) && (
+                <span className={`rounded-full px-3 py-1 text-xs font-semibold ${pendingReviewCountUnavailable ? "bg-red-50 text-red-800" : pendingReviewCount > 0 ? "bg-amber-50 text-amber-900" : "bg-slate-100 text-slate-600"}`}>
+                  {pendingReviewQueuesLoading
+                    ? "Checking queues..."
+                    : pendingReviewCountUnavailable
+                      ? "Pending count unavailable"
+                      : `${pendingReviewCount}${pendingReviewCountPartial ? "+" : ""} pending`}
                 </span>
               )}
               <span className="text-sm font-semibold text-[#344158]">
@@ -1873,8 +1919,12 @@ export default function Vehicles() {
                 </p>
               </div>
             </div>
-            <span className="justify-self-center whitespace-nowrap rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-900">
-              {pendingRetirementRequests.length} pending
+            <span className={`justify-self-center whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${pendingRetirementRequestsLoading ? "bg-slate-100 text-slate-600" : pendingRetirementRequestsError ? "bg-red-50 text-red-800" : "bg-rose-50 text-rose-900"}`}>
+              {pendingRetirementRequestsLoading
+                ? "Loading..."
+                : pendingRetirementRequestsError
+                  ? "Count unavailable"
+                  : `${pendingRetirementRequests.length}${pendingRetirementRequestCursor ? "+" : ""} pending`}
             </span>
             <button type="button" aria-expanded={retirementRequestsOpen} onClick={() => setRetirementRequestsOpen((open) => !open)} className="justify-self-end rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] hover:bg-slate-50">{retirementRequestsOpen ? "Hide" : "View"}</button>
           </div>
@@ -1892,7 +1942,7 @@ export default function Vehicles() {
               </p>
               <button
                 type="button"
-                onClick={() => void loadPendingRetirementRequests()}
+                onClick={() => void loadPendingRetirementRequests(pendingRetirementRequestsFailedCursor ?? undefined)}
                 className="rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] transition hover:bg-slate-50"
               >
                 Retry
@@ -1905,9 +1955,20 @@ export default function Vehicles() {
           ) : (
             <>
               {pendingRetirementRequestsError && (
-                <p role="alert" className="px-5 pt-4 text-sm text-red-700">
-                  {pendingRetirementRequestsError}
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4">
+                  <p role="alert" className="text-sm text-red-700">
+                    {pendingRetirementRequestsFailedCursor
+                      ? "Older retirement requests could not be loaded."
+                      : "Retirement requests could not be refreshed. Showing the last loaded results."}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void loadPendingRetirementRequests(pendingRetirementRequestsFailedCursor ?? undefined)}
+                    className="rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] transition hover:bg-slate-50"
+                  >
+                    Retry
+                  </button>
+                </div>
               )}
               <ol className="divide-y divide-[#edf1f6]">
                 {pendingRetirementRequests.map((request) => (
@@ -1940,7 +2001,7 @@ export default function Vehicles() {
                       <div className="flex flex-wrap gap-2 md:justify-end">
                         <button
                           type="button"
-                          disabled={retirementSavingRequestId !== null}
+                          disabled={Boolean(pendingRetirementRequestsError) || retirementSavingRequestId !== null}
                           onClick={() =>
                             openRetirementDecision(request, "APPROVED")
                           }
@@ -1950,7 +2011,7 @@ export default function Vehicles() {
                         </button>
                         <button
                           type="button"
-                          disabled={retirementSavingRequestId !== null}
+                          disabled={Boolean(pendingRetirementRequestsError) || retirementSavingRequestId !== null}
                           onClick={() =>
                             openRetirementDecision(request, "DECLINED")
                           }
@@ -1963,7 +2024,7 @@ export default function Vehicles() {
                   </li>
                 ))}
               </ol>
-              {pendingRetirementRequestCursor && (
+              {pendingRetirementRequestCursor && !pendingRetirementRequestsError && (
                 <div className="border-t border-[#edf1f6] px-5 py-3 text-right">
                   <button
                     type="button"
@@ -2007,8 +2068,12 @@ export default function Vehicles() {
                 </p>
               </div>
             </div>
-            <span className="justify-self-center whitespace-nowrap rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">
-              {pendingOdometerReviews.length} pending
+            <span className={`justify-self-center whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${pendingOdometerReviewsLoading ? "bg-slate-100 text-slate-600" : pendingOdometerReviewsError ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-900"}`}>
+              {pendingOdometerReviewsLoading
+                ? "Loading..."
+                : pendingOdometerReviewsError
+                  ? "Count unavailable"
+                  : `${pendingOdometerReviews.length}${pendingOdometerReviewCursor ? "+" : ""} pending`}
             </span>
             <button type="button" aria-expanded={odometerReviewsOpen} aria-controls="vrms-odometer-review-content" onClick={() => setOdometerReviewsOpen((open) => !open)} className="justify-self-end rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] hover:bg-slate-50">{odometerReviewsOpen ? "Hide" : "View"}</button>
           </div>
@@ -2034,7 +2099,7 @@ export default function Vehicles() {
               </p>
               <button
                 type="button"
-                onClick={() => void loadPendingOdometerReviews()}
+                onClick={() => void loadPendingOdometerReviews(pendingOdometerReviewsFailedCursor ?? undefined)}
                 className="rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]"
               >
                 Retry
@@ -2047,10 +2112,20 @@ export default function Vehicles() {
           ) : (
             <>
               {pendingOdometerReviewsError && (
-                <p role="alert" className="px-5 pt-4 text-sm text-red-700">
-                  Older readings could not be loaded. Use “Load older readings”
-                  to retry.
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4">
+                  <p role="alert" className="text-sm text-red-700">
+                    {pendingOdometerReviewsFailedCursor
+                      ? "Older readings could not be loaded."
+                      : "Service readings could not be refreshed. Showing the last loaded results."}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void loadPendingOdometerReviews(pendingOdometerReviewsFailedCursor ?? undefined)}
+                    className="rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]"
+                  >
+                    Retry
+                  </button>
+                </div>
               )}
               <ol className="divide-y divide-[#edf1f6]">
                 {pendingOdometerReviews.map((review) => {
@@ -2118,7 +2193,7 @@ export default function Vehicles() {
                           <button
                             type="button"
                             disabled={
-                              !canConfirm || odometerReviewSavingId !== null
+                              !canConfirm || pendingOdometerReviewsError || odometerReviewSavingId !== null
                             }
                             onClick={() =>
                               setOdometerReviewDecision({
@@ -2132,7 +2207,7 @@ export default function Vehicles() {
                           </button>
                           <button
                             type="button"
-                            disabled={odometerReviewSavingId !== null}
+                            disabled={pendingOdometerReviewsError || odometerReviewSavingId !== null}
                             onClick={() =>
                               setOdometerReviewDecision({
                                 review,
@@ -2152,7 +2227,7 @@ export default function Vehicles() {
             </>
           )}
 
-          {pendingOdometerReviewCursor && !pendingOdometerReviewsLoading && (
+          {pendingOdometerReviewCursor && !pendingOdometerReviewsLoading && !pendingOdometerReviewsError && (
             <div className="border-t border-[#edf1f6] px-5 py-3 text-right">
               <button
                 type="button"
@@ -2251,7 +2326,7 @@ export default function Vehicles() {
               </div>
               <div className="flex gap-2">
                 <button type="button" onClick={() => setImportRows(null)} disabled={importing} className="rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#344158] disabled:opacity-60">Cancel</button>
-                <button type="button" onClick={() => setVehicleImportConfirmOpen(true)} disabled={importing || importRows.length === 0} className="rounded-lg bg-[#070b45] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">{importing ? "Saving…" : "Save vehicles"}</button>
+                <button type="button" onClick={() => setVehicleImportConfirmOpen(true)} disabled={loading || vehicleRecordsStale || garageFiltersStale || importing || importRows.length === 0} className="rounded-lg bg-[#070b45] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">{importing ? "Saving…" : "Save vehicles"}</button>
               </div>
             </div>
             <div className="overflow-x-auto rounded-lg border border-[#dde4ef] bg-white">
@@ -2284,15 +2359,14 @@ export default function Vehicles() {
           </section>
         )}
         <div className="border-b border-[#dde4ef] p-5">
-          <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-            <div className="flex-1">
-              <SearchInput
-                placeholder="Search by plate, make, model, or branch..."
-                value={search}
-                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-                className="max-w-sm"
-              />
-            </div>
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <SearchInput
+              placeholder="Search by plate, make, model, or branch..."
+              aria-label="Search vehicles by plate, make, model, or branch"
+              value={search}
+              onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+              className="w-full max-w-[30rem]"
+            />
             <div className="flex gap-3">
               <FilterDropdown
                 open={showFilters}
@@ -2340,11 +2414,12 @@ export default function Vehicles() {
                         Branch
                         <select
                           aria-label="Filter vehicles by garage branch"
+                          disabled={garageFiltersStale}
                           value={garageFilter}
                           onChange={(event) => { setGarageFilter(event.target.value); setPage(1); showToast("Vehicle filter updated."); }}
                           className="h-10 min-w-0 w-full rounded-lg border border-[#c8ced8] bg-white px-3 text-sm"
                         >
-                          <option value="all">All branches</option>
+                          <option value="all">{garageFiltersStale ? "All branches (unavailable)" : "All branches"}</option>
                           {garages.map((garage) => <option key={garage.id} value={garage.id}>{garage.name}</option>)}
                         </select>
                       </label>
@@ -2373,15 +2448,17 @@ export default function Vehicles() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <DataTable<VehicleRecord>
-            columns={columns}
-            data={pageVehicles}
-            getRowKey={(v) => v.id}
-            loading={loading}
-            emptyMessage={loadError.includes("Vehicles could not be") ? "Vehicle list could not be loaded." : "No vehicles found."}
-          />
-        </div>
+        <DataTable<VehicleRecord>
+          columns={columns}
+          data={pageVehicles}
+          getRowKey={(v) => v.id}
+          loading={loading}
+          emptyMessage={loadError.includes("Vehicles could not be")
+            ? "Vehicle list could not be loaded."
+            : query || statusFilter !== "ALL" || garageFilter !== "all"
+              ? "No vehicles match the current search and filters."
+              : "No vehicles found."}
+        />
         {!loading && filtered.length > pageSize && <div className="border-t border-[#dde4ef] px-5">
           <Pagination page={currentPage} totalPages={totalPages} totalItems={filtered.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
         </div>}
@@ -2924,7 +3001,7 @@ export default function Vehicles() {
                 >
                   {section.label}
                   {section.id === "audit" && unreadAuditEntryCount > 0 && (
-                    <span className="ml-2 inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                    <span className="ml-2 inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-bold text-amber-900">
                       {unreadAuditEntryCount} new
                     </span>
                   )}
@@ -3295,7 +3372,7 @@ export default function Vehicles() {
             <button
               type="button"
               onClick={handleRequestSaveManualBulkOdometer}
-              disabled={manualBulkOdometerSaving || manualBulkOdometerRows.length === 0}
+              disabled={loading || vehicleRecordsStale || manualBulkOdometerSaving || manualBulkOdometerRows.length === 0}
               className="rounded-xl bg-[#070b45] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#11175f] disabled:opacity-60"
             >
               {manualBulkOdometerSaving ? "Saving..." : "Save odometer updates"}
@@ -3457,7 +3534,7 @@ export default function Vehicles() {
           <p>Save {importRows.filter((row) => row.errors.length === 0).length} valid vehicle row(s)? Rows with validation errors will remain for correction, and successful rows will be added to the fleet.</p>
         ) : ""}
         confirmLabel={importing ? "Saving…" : "Save valid vehicles"}
-        confirmDisabled={importing || !importRows?.some((row) => row.errors.length === 0)}
+        confirmDisabled={loading || vehicleRecordsStale || garageFiltersStale || importing || !importRows?.some((row) => row.errors.length === 0)}
         busy={importing}
         onConfirm={() => void confirmVehicleImport()}
         onCancel={() => {
@@ -3471,7 +3548,7 @@ export default function Vehicles() {
           <p>Update {odometerImportRows.filter((row) => row.status === "READY").length} vehicle odometer reading(s)? Failed or unchanged rows will be reported; saved readings update the fleet’s master odometer history.</p>
         ) : ""}
         confirmLabel={importing ? "Saving…" : "Update odometers"}
-        confirmDisabled={importing || !odometerImportRows?.some((row) => row.status === "READY")}
+        confirmDisabled={loading || vehicleRecordsStale || importing || !odometerImportRows?.some((row) => row.status === "READY")}
         busy={importing}
         onConfirm={() => void confirmOdometerImport()}
         onCancel={() => {

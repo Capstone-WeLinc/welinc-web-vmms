@@ -26,8 +26,8 @@ import { getFuelAnomalies } from "../../lib/api/fuelService";
 import {
   getMaintenanceSchedules,
   getPendingMaintenanceScheduleExtensionCount,
-  getPendingVrmsOdometerReviewCount,
-  getPendingVrmsRetirementRequestCount,
+  getPendingVrmsOdometerReviewCountSummary,
+  getPendingVrmsRetirementRequestCountSummary,
   getPendingVrmsVehicleRegisterRequests,
 } from "../../lib/api/vmmsApi";
 import { canManageVehicles, canSeeVmmsNavigationPath } from "../../lib/utils/permissions";
@@ -53,6 +53,11 @@ interface NavGroup {
   icon: LucideIcon;
   items: NavItem[];
 }
+
+type AttentionCount = { count: number; hasMore?: boolean };
+
+const formatAttentionCount = ({ count, hasMore = false }: AttentionCount) =>
+  count > 99 ? "99+" : `${count}${hasMore ? "+" : ""}`;
 
 const navGroups: NavGroup[] = [
   {
@@ -166,7 +171,7 @@ function SidebarNavigation({
   groups: NavGroup[];
   collapsed: boolean;
   onNavigate?: () => void;
-  attentionCounts: Record<string, number>;
+  attentionCounts: Record<string, AttentionCount>;
   onExpandForGroup?: () => void;
 }) {
   const { pathname } = useLocation();
@@ -185,14 +190,18 @@ function SidebarNavigation({
     <nav aria-label="Main" className="flex flex-col gap-0.5">
       {groups.map((group, groupIndex) => {
         const GroupIcon = group.icon;
-        const groupAttentionCount = group.items.reduce((sum, item) => sum + (attentionCounts[item.path] ?? 0), 0);
+        const groupAttention = group.items.reduce<AttentionCount>((total, item) => {
+          const current = attentionCounts[item.path] ?? { count: 0 };
+          return { count: total.count + current.count, hasMore: total.hasMore || current.hasMore };
+        }, { count: 0 });
+        const groupAttentionText = formatAttentionCount(groupAttention);
         return (
         <section key={group.category}>
           {collapsed ? (
             <button
               type="button"
               title={group.category}
-              aria-label={groupAttentionCount > 0 ? `${group.category}, ${groupAttentionCount} items need action` : group.category}
+              aria-label={groupAttention.count > 0 ? `${group.category}, ${groupAttentionText} items need action` : group.category}
               onClick={() => {
                 setManualOpen([...new Set([...openCategories, group.category])]);
                 onExpandForGroup?.();
@@ -200,9 +209,9 @@ function SidebarNavigation({
               className={`relative flex size-10 w-full items-center justify-center rounded-lg outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/70 ${activeCategory === group.category ? "bg-white/[0.13] text-white" : "text-white/[0.72] hover:bg-white/[0.08] hover:text-white"} ${groupIndex > 0 ? "mt-1" : ""}`}
             >
               <GroupIcon aria-hidden="true" className="size-5" strokeWidth={1.9} />
-              {groupAttentionCount > 0 && (
+              {groupAttention.count > 0 && (
                 <span aria-hidden="true" className="absolute -right-1 -top-1 inline-flex min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 py-0.5 text-[9px] font-bold leading-none text-white">
-                  {groupAttentionCount > 99 ? "99+" : groupAttentionCount}
+                  {groupAttentionText}
                 </span>
               )}
             </button>
@@ -234,7 +243,8 @@ function SidebarNavigation({
           >
             {group.items.map((item) => {
               const Icon = item.icon;
-              const attentionCount = attentionCounts[item.path] ?? 0;
+              const attentionCount = attentionCounts[item.path] ?? { count: 0 };
+              const attentionCountText = formatAttentionCount(attentionCount);
               const className = ({ isActive }: { isActive: boolean }) =>
                 `${linkClasses(collapsed)} ${isActive ? "bg-white/[0.13] font-semibold text-white" : "text-white/[0.72] hover:bg-white/[0.08] hover:text-white"}`;
               const content = (
@@ -243,12 +253,12 @@ function SidebarNavigation({
                   {!collapsed && (
                     <span className="min-w-0 flex-1 truncate">{item.label}</span>
                   )}
-                  {!collapsed && attentionCount > 0 && (
+                  {!collapsed && attentionCount.count > 0 && (
                     <>
                       <span aria-hidden="true" className="ml-auto inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
-                        {attentionCount > 99 ? "99+" : attentionCount}
+                        {attentionCountText}
                       </span>
-                      <span className="sr-only">{attentionCount} items need action</span>
+                      <span className="sr-only">{attentionCountText} items need action</span>
                     </>
                   )}
                   {collapsed && <span className="sr-only">{item.label}</span>}
@@ -343,7 +353,7 @@ export default function Sidebar({
   const canViewVehicleQueue = canManageVehicles(currentUser);
   const [attentionSnapshot, setAttentionSnapshot] = useState<{
     userId: string | null;
-    counts: Record<string, number>;
+    counts: Record<string, AttentionCount>;
   }>({ userId: null, counts: {} });
   const attentionCounts = attentionSnapshot.userId === userId ? attentionSnapshot.counts : {};
 
@@ -355,8 +365,8 @@ export default function Sidebar({
         canViewOperationsQueues ? getMaintenanceSchedules() : Promise.resolve(null),
         canViewFuelQueue ? getFuelAnomalies() : Promise.resolve(null),
         canViewVehicleQueue ? getPendingVrmsVehicleRegisterRequests() : Promise.resolve(null),
-        canViewVehicleQueue ? getPendingVrmsRetirementRequestCount() : Promise.resolve(null),
-        canViewVehicleQueue ? getPendingVrmsOdometerReviewCount() : Promise.resolve(null),
+        canViewVehicleQueue ? getPendingVrmsRetirementRequestCountSummary() : Promise.resolve(null),
+        canViewVehicleQueue ? getPendingVrmsOdometerReviewCountSummary() : Promise.resolve(null),
         isAdmin ? getPendingMaintenanceScheduleExtensionCount() : Promise.resolve(0),
       ]);
       if (!active) return;
@@ -379,13 +389,13 @@ export default function Sidebar({
                 : 0) +
               (task.maintenanceLogUnlockRequests ?? []).filter((request) => request.reviewStatus === "PENDING").length, 0)
             : 0;
-          counts["/maintenance-scheduling"] = pendingCancellationCount +
-            (isAdmin && extensionsResult.status === "fulfilled" ? extensionsResult.value : 0);
+          counts["/maintenance-scheduling"] = { count: pendingCancellationCount +
+            (isAdmin && extensionsResult.status === "fulfilled" ? extensionsResult.value : 0) };
           delete counts["/work-orders"];
-          if (isAdmin) counts["/maintenance-logs"] = pendingLogReviewCount;
+          if (isAdmin) counts["/maintenance-logs"] = { count: pendingLogReviewCount };
         }
         if (anomaliesResult.status === "fulfilled" && anomaliesResult.value) {
-          counts["/fuel-management"] = anomaliesResult.value.filter((anomaly) => String(anomaly.status).toUpperCase() === "OPEN").length;
+          counts["/fuel-management"] = { count: anomaliesResult.value.filter((anomaly) => String(anomaly.status).toUpperCase() === "OPEN").length };
         }
         if (
           canViewVehicleQueue &&
@@ -396,7 +406,10 @@ export default function Sidebar({
           odometerResult.status === "fulfilled" &&
           odometerResult.value !== null
         ) {
-          counts["/vehicles"] = registrationsResult.value.length + retirementsResult.value + odometerResult.value;
+          counts["/vehicles"] = {
+            count: registrationsResult.value.length + retirementsResult.value.count + odometerResult.value.count,
+            hasMore: retirementsResult.value.hasMore || odometerResult.value.hasMore,
+          };
         }
         return { userId, counts };
       });
