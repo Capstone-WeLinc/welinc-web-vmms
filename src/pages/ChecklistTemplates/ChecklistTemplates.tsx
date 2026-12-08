@@ -5,10 +5,10 @@ import {
   Plus,
   Trash2,
   GripVertical,
-  Edit,
   Save,
   X,
 } from "lucide-react";
+import { buildRecordLifecycleActions } from "../../lib/utils/recordLifecycleActions";
 import PageHeader from "../../components/PageHeader/PageHeader";
 import {
   ActionButton,
@@ -710,7 +710,7 @@ export default function ChecklistTemplates() {
               align: "center",
               render: (type) =>
                 editingType === type ? (
-                  <div className="flex justify-center gap-2">
+                  <div className="flex flex-wrap justify-center gap-2">
                     <button
                       type="button"
                       onClick={(event) => {
@@ -744,25 +744,19 @@ export default function ChecklistTemplates() {
                         current === type ? null : type,
                       );
                     }}
-                    items={[
-                      {
-                        label: "Edit",
-                        icon: Edit,
-                        onClick: () => {
-                          setOpenTemplateActionMenuId(null);
-                          handleStartEditType(type);
-                        },
+                    items={buildRecordLifecycleActions({
+                      onEdit: () => {
+                        setOpenTemplateActionMenuId(null);
+                        handleStartEditType(type);
                       },
-                      {
+                      remove: {
                         label: "Delete",
-                        icon: Trash2,
-                        danger: true,
                         onClick: () => {
                           setOpenTemplateActionMenuId(null);
                           setConfirmDeleteType(type);
                         },
                       },
-                    ]}
+                    })}
                   />
                 ) : null,
             },
@@ -819,7 +813,7 @@ export default function ChecklistTemplates() {
               </p>
             ) : null}
           </div>
-          <div className="flex min-w-0 flex-wrap items-center gap-2 lg:flex-nowrap">
+          <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 lg:w-auto lg:justify-end">
             {canManage && isEditingChecklist ? (
               <ActionButton variant="secondary" className="shrink-0 px-3" onClick={handleCancelEditChecklist} disabled={isPublishingChecklist}>
                 Cancel

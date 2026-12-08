@@ -1,6 +1,6 @@
 ﻿import { useState, useEffect, useCallback, useRef, type ChangeEvent, type MouseEvent } from "react";
 import { useLocation } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Eye, FileSpreadsheet, Gauge, Pencil, Plus, Settings2, Trash2, Truck, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronDown, Eye, FileSpreadsheet, Gauge, Plus, Settings2, Truck } from "lucide-react";
 import {
   getVehicleRecords,
   createVehicleRecord,
@@ -41,6 +41,7 @@ import {
   type VehicleRepairHistoryState,
 } from "./repairHistoryState";
 import BmsTripOdometerReview from "./BmsTripOdometerReview";
+import { buildRecordLifecycleActions } from "../../lib/utils/recordLifecycleActions";
 import {
   DataTable,
   ConfirmationModal,
@@ -69,7 +70,6 @@ type VehicleForm = {
   truckSizeCategory: string;
   odometer: string;
   garageId: string;
-  isActive: boolean;
 };
 
 type VehicleStatusFilter =
@@ -113,7 +113,6 @@ const emptyForm = (): VehicleForm => ({
   truckSizeCategory: "",
   odometer: "",
   garageId: "",
-  isActive: true,
 });
 
 const vehicleYearOptions = Array.from(
@@ -812,7 +811,6 @@ export default function Vehicles() {
       truckSizeCategory: v.truckSizeCategory ?? "",
       odometer: String(v.odometer),
       garageId: v.garageId ?? "",
-      isActive: v.isActive,
     };
     setForm(nextForm);
     setInitialEditForm(nextForm);
@@ -832,7 +830,6 @@ export default function Vehicles() {
       "engineType",
       "truckSizeCategory",
       "garageId",
-      "isActive",
     ];
     return keys.some((key) => form[key] !== initialEditForm[key]);
   };
@@ -885,7 +882,7 @@ export default function Vehicles() {
         await loadPendingVehicleRegisterRequests();
         showToast("Vehicle created successfully.");
       } else if (selectedId) {
-        await updateVehicleRecord(selectedId, { ...vehicleInput, isActive: form.isActive });
+        await updateVehicleRecord(selectedId, vehicleInput);
         showToast("Vehicle updated successfully.");
       }
       setShowModal(false);
@@ -1374,7 +1371,7 @@ export default function Vehicles() {
       await deleteVehicleRecord(deleteId);
       await load(false);
       setDeleteId(null);
-      showToast("Vehicle deleted.");
+      showToast("Vehicle archived.");
     } catch (error) {
       setDeleteError(error instanceof Error ? error.message : "Failed to delete vehicle.");
     } finally {
@@ -1645,29 +1642,28 @@ export default function Vehicles() {
           }}
           items={[
             { label: "View details", icon: Eye, onClick: () => { setOpenMenuId(null); openVehicleDetails(v); } },
-            ...(canManage ? [
-              ...(v.isActive ? [{
-                label: "Update odometer",
-                icon: Gauge,
-                onClick: () => openOdometerUpdate(v),
-              }] : []),
-              ...(v.isActive ? [{
-                label: "Maintenance defaults",
-                icon: Settings2,
-                onClick: () => void openMaintenanceDefaults(v),
-              }] : []),
-              { label: "Edit", icon: Pencil, onClick: () => { setOpenMenuId(null); openEdit(v); } },
-              { label: "Delete", icon: Trash2, onClick: () => confirmDelete(v), danger: true },
-              {
-                label: v.isActive ? "Deactivate" : "Activate",
-                icon: v.isActive ? X : Check,
-                onClick: () => {
-                  setOpenMenuId(null);
-                  if (v.isActive) setActiveChangeTarget(v);
-                  else void toggleVehicleActive(v);
-                },
+            ...(canManage ? buildRecordLifecycleActions({
+              leadingItems: [
+                ...(v.isActive ? [{
+                  label: "Update odometer",
+                  icon: Gauge,
+                  onClick: () => openOdometerUpdate(v),
+                }] : []),
+                ...(v.isActive ? [{
+                  label: "Maintenance defaults",
+                  icon: Settings2,
+                  onClick: () => void openMaintenanceDefaults(v),
+                }] : []),
+              ],
+              onEdit: () => { setOpenMenuId(null); openEdit(v); },
+              remove: { label: "Archive", onClick: () => confirmDelete(v) },
+              isActive: v.isActive,
+              onActiveChange: () => {
+                setOpenMenuId(null);
+                if (v.isActive) setActiveChangeTarget(v);
+                else void toggleVehicleActive(v);
               },
-            ] : []),
+            }) : []),
           ]}
         />
       ),
@@ -2506,18 +2502,6 @@ export default function Vehicles() {
             />
           )}
 
-          {modalMode === "edit" && (
-            <label className="flex cursor-pointer select-none items-center gap-2">
-              <input
-                id="vehicle-isActive"
-                type="checkbox"
-                checked={form.isActive}
-                onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
-                className="h-4 w-4 rounded border-2 border-[#9aabc1]"
-              />
-              <span className="text-sm font-semibold text-[#141827]">Active in Fleet</span>
-            </label>
-          )}
         </div>
       </Modal>
 

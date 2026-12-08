@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback, type MouseEvent } from "react";
-import { Check, Pencil, Plus, Trash2, Warehouse, X } from "lucide-react";
+import { useState, useEffect, useCallback, useMemo, type MouseEvent } from "react";
+import { Plus, Truck, Warehouse } from "lucide-react";
 import {
   getVehicleRecords,
   getGarageRecords,
@@ -15,15 +15,19 @@ import {
   SearchInput,
   StatusBadge,
   ActionMenu,
+  ActionButton,
   ToastNotification,
   Pagination,
+  SortSelect,
+  TableToolbar,
 } from "../../components/ui";
 import type { DataTableColumn } from "../../components/ui";
 import { Modal, FormInput } from "../../components/ui";
 import PageHeader from "../../components/PageHeader/PageHeader";
 import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
+import { buildRecordLifecycleActions } from "../../lib/utils/recordLifecycleActions";
 
-const emptyForm = (): Omit<GarageFullRecord, "id"> => ({ name: "", isActive: true });
+const emptyForm = () => ({ name: "" });
 
 export default function Garages() {
   const [garages, setGarages] = useState<GarageFullRecord[]>([]);
@@ -34,6 +38,7 @@ export default function Garages() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "INACTIVE">("ALL");
   const [showModal, setShowModal] = useState(false);
   const [modalMode, setModalMode] = useState<"create" | "edit">("create");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -123,7 +128,7 @@ export default function Garages() {
   };
 
   const openEdit = (g: GarageFullRecord) => {
-    setForm({ name: g.name, isActive: g.isActive });
+    setForm({ name: g.name });
     setFormError("");
     setModalMode("edit");
     setSelectedId(g.id);
@@ -149,10 +154,10 @@ export default function Garages() {
     setSaving(true);
     try {
       if (modalMode === "create") {
-        await createGarageRecord({ ...form, name: form.name.trim() });
+        await createGarageRecord({ ...form, name: form.name.trim(), isActive: true });
         showToast("Garage created successfully.");
       } else if (selectedId) {
-        await updateGarageRecord(selectedId, { ...form, name: form.name.trim() });
+        await updateGarageRecord(selectedId, { name: form.name.trim() });
         showToast("Garage updated successfully.");
       }
       setIsSaveConfirmOpen(false);
@@ -211,9 +216,25 @@ export default function Garages() {
     }
   };
 
-  const filtered = garages.filter((g) =>
-    g.name.toLowerCase().includes(search.toLowerCase()),
-  ).sort((left, right) => {
+  const vehiclesByGarage = useMemo(() => {
+    if (vehicles === null) return null;
+    const grouped = new Map<string, VehicleRecord[]>();
+    for (const vehicle of vehicles) {
+      if (!vehicle.garageId) continue;
+      const assigned = grouped.get(vehicle.garageId) ?? [];
+      assigned.push(vehicle);
+      grouped.set(vehicle.garageId, assigned);
+    }
+    return grouped;
+  }, [vehicles]);
+
+  const query = search.trim().toLowerCase();
+  const filtered = garages.filter((garage) => {
+    if (statusFilter === "ACTIVE" && !garage.isActive) return false;
+    if (statusFilter === "INACTIVE" && garage.isActive) return false;
+    const plates = vehiclesByGarage?.get(garage.id)?.map((vehicle) => vehicle.plateNumber) ?? [];
+    return [garage.name, ...plates].join(" ").toLowerCase().includes(query);
+  }).sort((left, right) => {
     if (left.isActive !== right.isActive) return left.isActive ? -1 : 1;
     const leftUpdatedAt = Date.parse(left.updatedAt ?? left.createdAt ?? "");
     const rightUpdatedAt = Date.parse(right.updatedAt ?? right.createdAt ?? "");
@@ -225,25 +246,68 @@ export default function Garages() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const pageRows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const activeGarageCount = garages.filter((garage) => garage.isActive).length;
 
   const columns: DataTableColumn<GarageFullRecord>[] = [
     {
       key: "name",
-      header: "Garage Name",
-      width: "65%",
-      render: (g) => <span className="font-bold text-[#141827]">{g.name}</span>,
+      header: "Garage / Branch",
+      width: "34%",
+      render: (garage) => {
+        const updatedAt = garage.updatedAt ?? garage.createdAt;
+        const updatedTime = updatedAt ? Date.parse(updatedAt) : Number.NaN;
+        return (
+          <div className="min-w-0 space-y-1">
+            <p className="break-words font-semibold text-[var(--color-text-primary)]">{garage.name}</p>
+            {!Number.isNaN(updatedTime) && (
+              <p className="text-xs text-[var(--color-text-secondary)]">
+                Updated {new Date(updatedTime).toLocaleDateString()}
+              </p>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      key: "vehicles",
+      header: "Vehicles",
+      width: "41%",
+      render: (garage) => {
+        const assigned = vehiclesByGarage?.get(garage.id) ?? [];
+        if (vehiclesByGarage === null) {
+          return <span className="text-sm text-[var(--color-text-secondary)]">Assignment details unavailable</span>;
+        }
+        const activeCount = assigned.filter((vehicle) => vehicle.isActive).length;
+        const visiblePlates = assigned.slice(0, 3).map((vehicle) => vehicle.plateNumber);
+        return (
+          <div className="min-w-0 space-y-1">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[var(--color-text-primary)]">
+              <Truck className="h-4 w-4 shrink-0 text-[var(--color-text-secondary)]" aria-hidden="true" />
+              <span>{assigned.length} assigned</span>
+              <span className="text-xs font-normal text-[var(--color-text-secondary)]">{activeCount} active</span>
+            </div>
+            {visiblePlates.length > 0 ? (
+              <p className="break-words text-xs text-[var(--color-text-secondary)]">
+                {visiblePlates.join(", ")}{assigned.length > visiblePlates.length ? `, +${assigned.length - visiblePlates.length} more` : ""}
+              </p>
+            ) : (
+              <p className="text-xs text-[var(--color-text-secondary)]">No vehicles assigned</p>
+            )}
+          </div>
+        );
+      },
     },
     {
       key: "isActive",
       header: "Status",
-      width: "20%",
+      width: "15%",
       align: "center",
       render: (g) => <StatusBadge status={g.isActive ? "Active" : "Inactive"} />,
     },
     {
       key: "actions",
       header: "Actions",
-      width: "15%",
+      width: "10%",
       align: "center",
       render: (g) => busyGarageId === g.id ? (
         <span className="text-xs text-[#64748b]">Updating…</span>
@@ -255,21 +319,18 @@ export default function Garages() {
             e.stopPropagation();
             setOpenMenuId((prev) => (prev === g.id ? null : g.id));
           }}
-          items={[
-            { label: "Edit", icon: Pencil, onClick: () => { setOpenMenuId(null); openEdit(g); } },
-            ...(vehicles !== null && !vehicles.some((vehicle) => vehicle.garageId === g.id)
-              ? [{ label: "Delete", icon: Trash2, onClick: () => confirmDelete(g), danger: true }]
-              : []),
-            {
-              label: g.isActive ? "Deactivate" : "Activate",
-              icon: g.isActive ? X : Check,
-              onClick: () => {
-                setOpenMenuId(null);
-                if (g.isActive) setActiveChangeTarget(g);
-                else void toggleGarageActive(g);
-              },
+          items={buildRecordLifecycleActions({
+            onEdit: () => { setOpenMenuId(null); openEdit(g); },
+            remove: vehicles !== null && !vehicles.some((vehicle) => vehicle.garageId === g.id)
+              ? { label: "Delete", onClick: () => confirmDelete(g) }
+              : undefined,
+            isActive: g.isActive,
+            onActiveChange: () => {
+              setOpenMenuId(null);
+              if (g.isActive) setActiveChangeTarget(g);
+              else void toggleGarageActive(g);
             },
-          ]}
+          })}
         />
       ),
     },
@@ -284,17 +345,13 @@ export default function Garages() {
       <PageHeader
         icon={Warehouse}
         title="SERVICE GARAGES"
-        subtitle="Manage maintenance garages and service shop hubs."
+        subtitle="Manage branches assigned to vehicles and maintenance schedules."
         action={
           <div className="flex flex-wrap gap-2">
-            <button
-              id="create-garage-btn"
-              onClick={openCreate}
-              className="flex items-center gap-2 rounded-xl bg-[#070b45] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#11175f]"
-            >
+            <ActionButton id="create-garage-btn" onClick={openCreate}>
               <Plus className="h-4 w-4" />
               Create Garage
-            </button>
+            </ActionButton>
           </div>
         }
       />
@@ -313,29 +370,55 @@ export default function Garages() {
         </div>
       )}
 
-      {/* Table Card */}
-      <div className="overflow-hidden rounded-2xl border border-[#dde4ef] bg-white">
-        <div className="border-b border-[#dde4ef] p-5">
-          <SearchInput
-            placeholder="Search garages by name…"
-            value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            className="max-w-sm"
-          />
-        </div>
+      <div className="space-y-4">
+        <TableToolbar
+          search={
+            <SearchInput
+              placeholder="Search garages or vehicle plates..."
+              value={search}
+              onChange={(event) => { setSearch(event.target.value); setPage(1); }}
+              className="min-w-0 w-full sm:flex-1 sm:max-w-md"
+            />
+          }
+          sort={
+            <SortSelect
+              label="Filter garages by status"
+              value={statusFilter}
+              onChange={(value) => { setStatusFilter(value as typeof statusFilter); setPage(1); }}
+              options={[
+                { value: "ALL", label: "All statuses" },
+                { value: "ACTIVE", label: "Active garages" },
+                { value: "INACTIVE", label: "Inactive garages" },
+              ]}
+              className="w-full sm:w-48"
+            />
+          }
+          actions={<span className="text-sm text-[var(--color-text-secondary)]">{filtered.length} of {garages.length} garages | {activeGarageCount} active</span>}
+        />
 
         <DataTable<GarageFullRecord>
-            columns={columns}
-            data={pageRows}
-            getRowKey={(g) => g.id}
-            loading={loading}
-            emptyMessage={garageLoadError ? "Garage list could not be loaded." : "No garages found."}
+          columns={columns}
+          data={pageRows}
+          getRowKey={(garage) => garage.id}
+          loading={loading}
+          minWidth="820px"
+          emptyMessage={garageLoadError && garages.length === 0
+            ? "Garage list could not be loaded. Retry to see current records."
+            : query || statusFilter !== "ALL"
+              ? "No garages match the current search and status filter."
+              : "No garages registered yet."}
+        />
+        {!loading && filtered.length > pageSize && (
+          <Pagination
+            page={currentPage}
+            totalPages={totalPages}
+            totalItems={filtered.length}
+            pageSize={pageSize}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
           />
-        {!loading && filtered.length > pageSize && <div className="border-t border-[#dde4ef] px-5">
-          <Pagination page={currentPage} totalPages={totalPages} totalItems={filtered.length} pageSize={pageSize} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
-        </div>}
+        )}
       </div>
-
       {/* Create / Edit Modal */}
       <Modal
         isOpen={showModal}
@@ -368,18 +451,6 @@ export default function Garages() {
             placeholder="e.g. Sta. Rosa Terminal"
           />
 
-          {modalMode === "edit" && (
-            <label className="flex cursor-pointer select-none items-center gap-2">
-              <input
-                id="garage-isActive"
-                type="checkbox"
-                checked={form.isActive}
-                onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
-                className="h-4 w-4 rounded border-2 border-[#9aabc1]"
-              />
-              <span className="text-sm font-semibold text-[#141827]">Active Garage</span>
-            </label>
-          )}
         </div>
       </Modal>
 
