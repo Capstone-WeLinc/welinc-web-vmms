@@ -86,6 +86,7 @@ const navGroups: NavGroup[] = [
       { label: "Checklists", icon: ClipboardCheck, path: "/checklist-templates" },
       { label: "Service Logs", icon: ClipboardList, path: "/maintenance-logs" },
       { label: "Reports", icon: FileBarChart2, path: "/reports" },
+      { label: "BMS handoff reviews", icon: ClipboardCheck, path: "/bms-handoffs" },
     ],
   },
   {

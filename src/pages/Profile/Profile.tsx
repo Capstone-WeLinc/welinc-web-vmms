@@ -14,6 +14,7 @@ import {
   type SharedProfile,
 } from './profileApi';
 import { ActivityCard, DeleteAccountCard, PasswordCard, SessionsCard } from './ProfileSecurity';
+import NotificationPreferencesCard from './NotificationPreferencesCard';
 
 const API_BASE_URL = String(import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
 
@@ -186,6 +187,7 @@ export default function Profile() {
       </Card>
 
       <PasswordCard />
+      <NotificationPreferencesCard userId={user?.id ?? ''} />
       <SessionsCard />
       <ActivityCard />
       {user?.role === 'ADMIN' && (
