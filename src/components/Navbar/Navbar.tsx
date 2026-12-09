@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
+  ArrowLeftRight,
   Bell,
   ChevronRight,
   FileText,
@@ -24,7 +25,8 @@ import { PORTAL_URL, signOut } from "../../lib/session/session";
 interface NotificationRecord {
   id: string;
   source: "general" | "maintenance";
-  category: "MAINTENANCE" | "FUEL" | "REPORT" | "GENERAL";
+  category: "MAINTENANCE" | "FUEL" | "REPORT" | "INTEGRATION" | "GENERAL";
+  eventCode?: string | null;
   title: string;
   message: string;
   severity: string;
@@ -46,12 +48,13 @@ const categoryMeta: Record<
   MAINTENANCE: { label: "Maintenance", className: "bg-indigo-50 text-indigo-800", icon: Wrench },
   FUEL: { label: "Fuel", className: "bg-amber-50 text-amber-900", icon: Fuel },
   REPORT: { label: "Report", className: "bg-blue-50 text-blue-800", icon: FileText },
+  INTEGRATION: { label: "Event", className: "bg-violet-50 text-violet-800", icon: ArrowLeftRight },
   GENERAL: { label: "General", className: "bg-slate-100 text-slate-700", icon: Bell },
 };
 
 function hasKnownAction(target: NotificationRecord["actionTarget"]): boolean {
   if (!target) return false;
-  return target.type === "MAINTENANCE_SCHEDULE" || target.type === "FUEL_MANAGEMENT" || target.type === "REPORTS";
+  return target.type === "MAINTENANCE_SCHEDULE" || target.type === "FUEL_MANAGEMENT" || target.type === "REPORTS" || target.type === "BMS_HANDOFF";
 }
 
 function getNotificationSearchTerm(notification: NotificationRecord): string {
@@ -398,6 +401,10 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
       setIsNotificationsOpen(false);
       setActionToast("Opening Maintenance Reports.");
       navigate("/reports");
+    } else if (target.type === "BMS_HANDOFF" && target.id) {
+      setIsNotificationsOpen(false);
+      setActionToast("Opening the BMS review item.");
+      navigate(`/bms-handoffs?handoff=${encodeURIComponent(target.id)}`);
     }
   };
 
@@ -631,6 +638,7 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
                   <option value="MAINTENANCE">Maintenance</option>
                   <option value="FUEL">Fuel</option>
                   <option value="REPORT">Reports</option>
+                  <option value="INTEGRATION">Event notifications</option>
                   <option value="GENERAL">General</option>
                 </select>
               </label>
