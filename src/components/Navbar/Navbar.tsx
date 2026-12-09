@@ -3,6 +3,8 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   Bell,
+  CalendarCheck,
+  CheckCheck,
   ChevronRight,
   FileText,
   Fuel,
@@ -10,17 +12,28 @@ import {
   LayoutGrid,
   LogOut,
   Menu,
+  Settings,
   ShieldCheck,
   Truck,
   UserRound,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button, ConfirmationModal, Modal, ToastNotification } from "../ui";
 import { fetchJSON } from "../../lib/api/httpClient";
 import { useAuthStore } from "../../store/authStore";
 import { PORTAL_URL, signOut } from "../../lib/session/session";
+import {
+  canOpenSuiteManagement,
+  canSwitchSystem,
+  openSystemUrl,
+  otherSystemDestinations,
+  switchSystemUrl,
+  systemRoleTag,
+  type SystemCatalog,
+} from "../../lib/session/switchSystem";
+import { getProfilePictureUrl } from "../../lib/utils/profilePicture";
 
 interface NotificationRecord {
   id: string;
@@ -39,6 +52,13 @@ interface NotificationInboxResponse {
   items: NotificationRecord[];
   nextCursor: string | null;
   counts: { total: number; unread: number };
+}
+
+interface NotificationGroup {
+  key: string;
+  items: NotificationRecord[];
+  latest: NotificationRecord;
+  unreadCount: number;
 }
 
 const categoryMeta: Record<
@@ -90,6 +110,37 @@ function mergeNotifications(...groups: NotificationRecord[][]): NotificationReco
   );
 }
 
+function groupNotifications(items: NotificationRecord[]): NotificationGroup[] {
+  const groups = new Map<string, NotificationRecord[]>();
+  for (const item of items) {
+    const target = item.actionTarget;
+    const key = target?.type === "MAINTENANCE_SCHEDULE" && target.id
+      ? `schedule:${target.id}`
+      : `${item.source}:${item.id}`;
+    groups.set(key, [...(groups.get(key) ?? []), item]);
+  }
+  return [...groups.entries()].map(([key, groupItems]) => ({
+    key,
+    items: groupItems,
+    latest: groupItems[0],
+    unreadCount: groupItems.filter((item) => !item.isRead).length,
+  }));
+}
+
+function relativeNotificationDate(value: string): string {
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) return "Date unavailable";
+  const deltaSeconds = Math.round((timestamp - Date.now()) / 1000);
+  const minutes = Math.round(deltaSeconds / 60);
+  if (Math.abs(minutes) < 1) return "Just now";
+  if (Math.abs(minutes) < 60) return new Intl.RelativeTimeFormat(undefined, { numeric: "auto" }).format(minutes, "minute");
+  const hours = Math.round(minutes / 60);
+  if (Math.abs(hours) < 24) return new Intl.RelativeTimeFormat(undefined, { numeric: "auto" }).format(hours, "hour");
+  const days = Math.round(hours / 24);
+  if (Math.abs(days) < 30) return new Intl.RelativeTimeFormat(undefined, { numeric: "auto" }).format(days, "day");
+  return formatNotificationDate(value);
+}
+
 function matchesNotificationFilters(notification: NotificationRecord, category: string, readState: string) {
   if (category !== "ALL" && notification.category !== category) return false;
   if (readState === "UNREAD" && notification.isRead) return false;
@@ -136,6 +187,7 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const currentUser = useAuthStore((state) => state.currentUser);
+  const otherSystems = otherSystemDestinations(currentUser);
   const userId = currentUser?.id ?? null;
   const { group: currentGroup, label: currentLabel } = breadcrumbForPath(pathname);
 
@@ -151,20 +203,35 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
   const [actionToast, setActionToast] = useState("");
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
   const [isSystemSwitcherOpen, setIsSystemSwitcherOpen] = useState(false);
+  const [systemCatalog, setSystemCatalog] = useState<SystemCatalog[]>([]);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
   const [isSignOutErrorOpen, setIsSignOutErrorOpen] = useState(false);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
   const systemSwitcherRef = useRef<HTMLDivElement | null>(null);
+  const systemCatalogRequestedRef = useRef(false);
   const accountMenuButtonRef = useRef<HTMLButtonElement | null>(null);
   const systemSwitcherButtonRef = useRef<HTMLButtonElement | null>(null);
   const [categoryFilter, setCategoryFilter] = useState("ALL");
-  const [readFilter, setReadFilter] = useState("ALL");
+  const [readFilter, setReadFilter] = useState("UNREAD");
+  const [expandedNotificationGroups, setExpandedNotificationGroups] = useState<Set<string>>(() => new Set());
   const requestUserId = useRef(userId);
   const queryKey = JSON.stringify([userId, categoryFilter, readFilter]);
   const notificationQueryRef = useRef(queryKey);
   const notificationRevisionRef = useRef(0);
   const loadMoreInFlightRef = useRef(false);
+
+  useEffect(() => {
+    if (!isSystemSwitcherOpen || systemCatalogRequestedRef.current) return;
+    systemCatalogRequestedRef.current = true;
+    void fetchJSON<{ systems?: SystemCatalog[] }>("/auth/systems")
+      .then((answer) => {
+        setSystemCatalog(Array.isArray(answer.systems) ? answer.systems : []);
+      })
+      .catch(() => {
+        systemCatalogRequestedRef.current = false;
+      });
+  }, [isSystemSwitcherOpen]);
 
   const loadNotifications = useCallback(async (cursor?: string, append = false, preserveLoadedPages = false) => {
     if (!userId) {
@@ -295,12 +362,42 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
     }
   };
 
+  const markNotificationGroupAsRead = async (group: NotificationGroup) => {
+    const unreadItems = group.items.filter((item) => !item.isRead);
+    if (!unreadItems.length) return;
+    notificationRevisionRef.current += 1;
+    try {
+      const results = await Promise.all(unreadItems.map((item) =>
+        fetchJSON<{ updated: number }>(
+          `/notifications/inbox/${item.source}/${item.id}/read`,
+          { method: "PATCH" },
+        ),
+      ));
+      if (requestUserId.current !== userId) return;
+      setNotifications((current) => current.map((item) =>
+        unreadItems.some((unread) => unread.id === item.id && unread.source === item.source)
+          ? { ...item, isRead: true }
+          : item,
+      ));
+      const updated = results.reduce((total, result) => total + result.updated, 0);
+      setCounts((current) => ({ ...current, unread: Math.max(0, current.unread - updated) }));
+      setNotificationError(null);
+      void loadNotifications(undefined, false, true);
+    } catch (error) {
+      if (requestUserId.current === userId) {
+        setNotificationError(error instanceof Error ? error.message : "Unable to mark the work-order updates as read.");
+        void loadNotifications(undefined, false, true);
+      }
+    }
+  };
+
   const hasCurrentUserData = notificationUserId === userId;
   const visibleNotifications = hasCurrentUserData ? notifications : [];
   const visibleCounts = hasCurrentUserData ? counts : { total: 0, unread: 0 };
   const visibleNextCursor = hasCurrentUserData ? nextCursor : null;
   const visibleError = hasCurrentUserData ? notificationError : null;
-  const hasActiveFilters = categoryFilter !== "ALL" || readFilter !== "ALL";
+  const groupedNotifications = groupNotifications(visibleNotifications);
+  const hasActiveFilters = categoryFilter !== "ALL" || readFilter !== "UNREAD";
 
   useEffect(() => {
     if (!isAccountMenuOpen && !isSystemSwitcherOpen) return;
@@ -449,7 +546,7 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
             </span>
           )}
         </button>
-        {currentUser?.role === "ADMIN" && (
+        {canSwitchSystem(currentUser) && (
           <div className="relative" ref={systemSwitcherRef}>
             <button
               ref={systemSwitcherButtonRef}
@@ -468,29 +565,16 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
                 <div className="flex items-center px-2 pb-2.5 pt-1">
                   <span className="flex-1 text-sm font-semibold text-[var(--color-text-secondary)]">Switch to</span>
                   <a
-                    href={`${PORTAL_URL || ""}/?from=VMMS`}
+                    href={switchSystemUrl()}
                     className="flex h-8 items-center gap-1.5 rounded-full border border-[var(--color-border)] px-3 text-sm font-semibold text-[#1a1f6e] outline-none hover:bg-[var(--color-card-bg-hover)] focus-visible:ring-2 focus-visible:ring-[#1a1f6e]/30"
                   >
                     <LayoutGrid aria-hidden="true" className="size-3.5" />
-                    Home
+                    Launcher
                   </a>
                 </div>
                 <div className="flex flex-col gap-2">
-                  <a
-                    href={`${PORTAL_URL || ""}/admin`}
-                    className="flex items-center gap-3 rounded-2xl border border-[var(--color-border)] px-3.5 py-3 text-left text-[var(--color-text-primary)] outline-none hover:bg-[var(--color-card-bg-hover)] focus-visible:ring-2 focus-visible:ring-[#1a1f6e]/30"
-                  >
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#eef0fa] text-[#1a1f6e]">
-                      <ShieldCheck aria-hidden="true" className="size-5" />
-                    </span>
-                    <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate text-sm font-semibold">Suite management</span>
-                      <span className="truncate text-xs text-[var(--color-text-secondary)]">Users and permissions</span>
-                    </span>
-                    <span className="rounded-md bg-[#eef0fa] px-2 py-0.5 text-xs font-semibold text-[#1a1f6e]">Admin</span>
-                  </a>
-                  <a
-                    href={`${PORTAL_URL || ""}/?from=VMMS`}
+                  <Link
+                    to="/dashboard"
                     aria-current="page"
                     className="flex items-center gap-3 rounded-2xl border-2 border-[#1a1f6e] bg-[#f1f3f8] px-3 py-2.5 text-left text-[var(--color-text-primary)] outline-none focus-visible:ring-2 focus-visible:ring-[#1a1f6e]/30"
                   >
@@ -501,8 +585,49 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
                       <span className="truncate text-sm font-semibold">VMMS</span>
                       <span className="truncate text-xs text-[var(--color-text-secondary)]">Maintenance schedules and fleet operations</span>
                     </span>
-                    <span className="rounded-md bg-[#1a1f6e] px-2 py-0.5 text-xs font-semibold text-white">You are here</span>
-                  </a>
+                    <span className="rounded-md bg-[#1a1f6e] px-2 py-0.5 text-xs font-semibold text-white">
+                      You are here
+                    </span>
+                  </Link>
+                  {otherSystems.map((system) => {
+                    const SystemIcon = system.code === "BMS" ? CalendarCheck : Wrench;
+                    const roleTag = systemRoleTag(currentUser, system.code, systemCatalog);
+                    return (
+                      <a
+                        key={system.code}
+                        href={openSystemUrl(system.code)}
+                        className="flex items-center gap-3 rounded-2xl border border-[var(--color-border)] px-3.5 py-3 text-left text-[var(--color-text-primary)] outline-none hover:bg-[var(--color-card-bg-hover)] focus-visible:ring-2 focus-visible:ring-[#1a1f6e]/30"
+                      >
+                        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#eef0fa] text-[#1a1f6e]">
+                          <SystemIcon aria-hidden="true" className="size-5" />
+                        </span>
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="truncate text-sm font-semibold">{system.code}</span>
+                          <span className="truncate text-xs text-[var(--color-text-secondary)]">{system.description}</span>
+                        </span>
+                        {roleTag && (
+                          <span className="rounded-md bg-[#eef0fa] px-2 py-0.5 text-xs font-semibold text-[#1a1f6e]">
+                            {roleTag}
+                          </span>
+                        )}
+                      </a>
+                    );
+                  })}
+                  {canOpenSuiteManagement(currentUser) && (
+                    <a
+                      href={`${PORTAL_URL || ""}/admin`}
+                      className="flex items-center gap-3 rounded-2xl border border-[var(--color-border)] px-3.5 py-3 text-left text-[var(--color-text-primary)] outline-none hover:bg-[var(--color-card-bg-hover)] focus-visible:ring-2 focus-visible:ring-[#1a1f6e]/30"
+                    >
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#eef0fa] text-[#1a1f6e]">
+                        <ShieldCheck aria-hidden="true" className="size-5" />
+                      </span>
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate text-sm font-semibold">Suite management</span>
+                        <span className="truncate text-xs text-[var(--color-text-secondary)]">Users and permissions</span>
+                      </span>
+                      <span className="rounded-md bg-[#eef0fa] px-2 py-0.5 text-xs font-semibold text-[#1a1f6e]">Admin</span>
+                    </a>
+                  )}
                 </div>
               </div>
             )}
@@ -520,9 +645,18 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
               aria-label={`Account menu for ${currentUser.name || currentUser.email}`}
               className="flex size-10 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[#1a1f6e]/30"
             >
-              <span aria-hidden="true" className="flex size-10 items-center justify-center rounded-full bg-[#1a1f6e] text-xs font-semibold text-white transition-opacity hover:opacity-90">
-                {(currentUser.name || currentUser.email || "AD").split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase()}
-              </span>
+              {getProfilePictureUrl(currentUser.profilePicture) ? (
+                <img
+                  src={getProfilePictureUrl(currentUser.profilePicture)!}
+                  alt=""
+                  aria-hidden="true"
+                  className="size-10 rounded-full object-cover transition-opacity hover:opacity-90"
+                />
+              ) : (
+                <span aria-hidden="true" className="flex size-10 items-center justify-center rounded-full bg-[#1a1f6e] text-xs font-semibold text-white transition-opacity hover:opacity-90">
+                  {(currentUser.name || currentUser.email || "AD").split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase()}
+                </span>
+              )}
             </button>
             {isAccountMenuOpen && (
               <div
@@ -591,7 +725,8 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
         }
         onClose={() => setIsNotificationsOpen(false)}
         size="lg"
-        className="!max-w-3xl !h-[min(84dvh,48rem)] !max-h-[calc(100dvh-1rem)] !p-0 flex flex-col overflow-hidden"
+        presentation="slide-over"
+        className="!max-w-xl !p-0 flex flex-col overflow-hidden"
         footer={
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <button

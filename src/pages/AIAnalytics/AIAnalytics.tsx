@@ -18,9 +18,10 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import PageHeader from "../../components/PageHeader/PageHeader";
-import { Card, Button, Badge, KpiCard } from "../../components/ui";
+import { Card, Button, Badge, ExportButton, KpiCard } from "../../components/ui";
 import { SearchInput } from "../../components/ui/StandardTable";
 import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
+import { standaloneTypographyStyles } from "../../lib/utils/standaloneTypography";
 import {
   getAnalyticsDataHealth,
   getAnalyticsOverview,
@@ -44,12 +45,23 @@ import {
   getMaintenanceSchedules,
   getMaintenancePredictions,
   getVrmsRepeatRepairAlerts,
+  getVehicles,
   type VrmsRepeatRepairAlert,
 } from "../../lib/api/vmmsApi";
+import {
+  getEffectiveMaintenanceStatus,
+  getMaintenanceStatusCounts,
+  maintenanceStatusCountOrder,
+  type MaintenanceStatusCounts,
+} from "../../lib/utils/maintenanceStatusCounts";
 import { useAuthStore } from "../../store/authStore";
 import { showUiNotice } from "../../lib/utils/uiNotice";
 import { canManageSchedules } from "../../lib/utils/permissions";
-import type { MaintenancePrediction } from "../../types/maintenance";
+import {
+  MaintenanceStatus,
+  maintenanceStatusLabels,
+  type MaintenancePrediction,
+} from "../../types/maintenance";
 
 const formatValue = (value: unknown) => {
   if (typeof value === "number") {
@@ -267,9 +279,10 @@ function MetricTile({ label, value, hint, icon: Icon }: { label: string; value: 
   );
 }
 
-function StatusBars({ items }: { items: Array<{ status: string; percentage?: number; scheduleCount?: number }> }) {
+function StatusBars({ items }: { items: Array<{ status: string; label?: string; percentage?: number; scheduleCount?: number }> }) {
   const normalizedItems = items.map((item) => ({
     status: String(item.status ?? "Unknown"),
+    label: item.label ?? String(item.status ?? "Unknown"),
     percentage: Number(item.percentage ?? 0),
     scheduleCount: Number(item.scheduleCount ?? 0),
   }));
@@ -286,6 +299,22 @@ function StatusBars({ items }: { items: Array<{ status: string; percentage?: num
 
   const getStatusConfig = (status: string) => {
     const key = status.toUpperCase();
+    if (key === "PENDING") {
+      return {
+        bg: "bg-slate-500",
+        text: "text-slate-600",
+        lightBg: "bg-slate-500/10 border-slate-500/20",
+        icon: Layers,
+      };
+    }
+    if (key === "DUE") {
+      return {
+        bg: "bg-amber-500",
+        text: "text-amber-600",
+        lightBg: "bg-amber-500/10 border-amber-500/20",
+        icon: Clock,
+      };
+    }
     if (key === "COMPLETED") {
       return {
         bg: "bg-emerald-500",
@@ -294,20 +323,20 @@ function StatusBars({ items }: { items: Array<{ status: string; percentage?: num
         icon: CheckCircle2,
       };
     }
-    if (key === "IN_PROGRESS" || key === "IN PROGRESS") {
-      return {
-        bg: "bg-amber-500",
-        text: "text-amber-500",
-        lightBg: "bg-amber-500/10 border-amber-500/20",
-        icon: Clock,
-      };
-    }
     if (key === "OVERDUE") {
       return {
         bg: "bg-rose-500",
         text: "text-rose-500",
         lightBg: "bg-rose-500/10 border-rose-500/20",
         icon: AlertTriangle,
+      };
+    }
+    if (key === "IN_PROGRESS" || key === "IN PROGRESS" || key === "DONE") {
+      return {
+        bg: "bg-blue-600",
+        text: "text-blue-600",
+        lightBg: "bg-blue-600/10 border-blue-600/20",
+        icon: Clock,
       };
     }
     return {
@@ -322,7 +351,7 @@ function StatusBars({ items }: { items: Array<{ status: string; percentage?: num
     <div className="space-y-4">
       {/* Total schedules summary header */}
       <div className="flex items-center justify-between text-xs font-semibold text-[var(--color-text-secondary)]">
-        <span>Fleet Maintenance Distribution</span>
+        <span>Non-cancelled schedules</span>
         <span className="font-bold text-[var(--color-text-primary)]">{totalCount} total schedules</span>
       </div>
 
@@ -337,7 +366,7 @@ function StatusBars({ items }: { items: Array<{ status: string; percentage?: num
                 key={item.status}
                 className={`h-full transition-all duration-300 ${config.bg} first:rounded-l-full last:rounded-r-full`}
                 style={{ width: `${item.displayPercentage}%` }}
-                title={`${item.status}: ${item.scheduleCount} (${item.displayPercentage}%)`}
+                title={`${item.label}: ${item.scheduleCount} (${item.displayPercentage}%)`}
               />
             );
           })
@@ -362,12 +391,12 @@ function StatusBars({ items }: { items: Array<{ status: string; percentage?: num
                   <Icon className="h-4 w-4" />
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-[var(--color-text-primary)]">{item.status}</p>
+                  <p className="text-xs font-bold text-[var(--color-text-primary)]">{item.label}</p>
                   <p className="text-[11px] text-[var(--color-text-secondary)]">{item.scheduleCount} schedules</p>
                 </div>
               </div>
               <div className="text-right">
-                <span className={`inline-block rounded-md px-2 py-0.5 text-xs font-extrabold ${config.text} bg-white/80 dark:bg-black/30 shadow-xs`}>
+                <span className={`inline-block rounded-md px-2 py-0.5 text-xs font-bold ${config.text} bg-white/80 dark:bg-black/30 shadow-xs`}>
                   {item.displayPercentage}%
                 </span>
                 <p className="mt-0.5 text-[10px] font-medium text-[var(--color-text-secondary)]">fleet share</p>
@@ -459,6 +488,8 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
     useState<string | null>(null);
   const [dataHealth, setDataHealth] = useState<AnalyticsDataHealthResponse | null>(null);
   const [fullReport, setFullReport] = useState<AnalyticsReportResponse | null>(null);
+  const [liveScheduleStatusCounts, setLiveScheduleStatusCounts] = useState<MaintenanceStatusCounts | null>(null);
+  const [liveVehicleStatusCounts, setLiveVehicleStatusCounts] = useState<Map<string, MaintenanceStatusCounts> | null>(null);
   const [workOrderNumbers, setWorkOrderNumbers] = useState<Record<string, string>>({});
   const [vrmsRepeatRepairAlerts, setVrmsRepeatRepairAlerts] = useState<
     VrmsRepeatRepairAlert[]
@@ -473,6 +504,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
     useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<ScheduleSearchResult[]>([]);
+  const [isReportExportMenuOpen, setIsReportExportMenuOpen] = useState(false);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -528,7 +560,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                   : "Could not load projected maintenance dates.",
             }))
       : Promise.resolve({ predictions: null, error: null });
-    const [overviewData, vehicleData, alertsData, aiInsightsResult, aiInsightStatusResult, reportData, schedules, schedulePredictionsResult, repeatRepairResult, health] = await Promise.all([
+    const [overviewData, vehicleData, alertsData, aiInsightsResult, aiInsightStatusResult, reportData, schedules, scheduleStatusVehicles, schedulePredictionsResult, repeatRepairResult, health] = await Promise.all([
         getAnalyticsOverview(),
         getAnalyticsVehicles(),
         getAnalyticsAlerts(),
@@ -536,12 +568,53 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
         aiInsightStatusRequest,
         getAnalyticsReport(),
         getMaintenanceSchedules(),
+        getVehicles(false),
         schedulePredictionsRequest,
         repeatRepairRequest,
         getAnalyticsDataHealth(),
       ]);
     return () => {
       setDataHealth(health);
+      const scheduleOdometers = new Map<string, number | undefined>();
+      for (const vehicle of scheduleStatusVehicles) {
+        scheduleOdometers.set(vehicle.value, vehicle.odometer);
+        if (vehicle.id) scheduleOdometers.set(vehicle.id, vehicle.odometer);
+        if (vehicle.plateNumber) scheduleOdometers.set(vehicle.plateNumber, vehicle.odometer);
+      }
+      const vehicleByIdentifier = new Map<string, (typeof scheduleStatusVehicles)[number]>();
+      const normalizeVehicleIdentifier = (value: string | number | null | undefined) =>
+        String(value ?? "").trim().toUpperCase();
+      for (const vehicle of scheduleStatusVehicles) {
+        for (const identifier of [vehicle.value, vehicle.id, vehicle.plateNumber]) {
+          if (identifier) vehicleByIdentifier.set(normalizeVehicleIdentifier(identifier), vehicle);
+        }
+      }
+      setLiveScheduleStatusCounts(getMaintenanceStatusCounts(
+        schedules,
+        (schedule) => scheduleOdometers.get(schedule.vehicleId),
+      ));
+      const statusCountsByVehicle = new Map<string, MaintenanceStatusCounts>();
+      for (const schedule of schedules) {
+        const status = getEffectiveMaintenanceStatus(schedule, scheduleOdometers.get(schedule.vehicleId));
+        const vehicle = vehicleByIdentifier.get(normalizeVehicleIdentifier(schedule.vehicleId));
+        const identifiers = new Set([
+          schedule.vehicleId,
+          vehicle?.id,
+          vehicle?.value,
+          vehicle?.plateNumber,
+        ].map(normalizeVehicleIdentifier).filter(Boolean));
+        for (const identifier of identifiers) {
+          const normalizedIdentifier = normalizeVehicleIdentifier(identifier);
+          const counts = statusCountsByVehicle.get(normalizedIdentifier) ?? (
+            Object.fromEntries(
+              Object.values(MaintenanceStatus).map((value) => [value, 0]),
+            ) as MaintenanceStatusCounts
+          );
+          counts[status] += 1;
+          statusCountsByVehicle.set(normalizedIdentifier, counts);
+        }
+      }
+      setLiveVehicleStatusCounts(statusCountsByVehicle);
       setWorkOrderNumbers(Object.fromEntries(
         schedules.flatMap((schedule) => schedule.workOrderNumber
           ? [[schedule.id, schedule.workOrderNumber]]
@@ -575,7 +648,8 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
       const commit = await fetchData();
       commit();
     } catch (err: unknown) {
-      if (showLoading) setError(err instanceof Error ? err.message : "Failed to connect to analytics service.");
+      console.error("[AIAnalytics] Failed to load analytics data", err);
+      if (showLoading) setError("Analytics is temporarily unavailable. Please try again shortly.");
     } finally {
       if (showLoading) setLoading(false);
     }
@@ -763,8 +837,10 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
       },
       {
         label: "Overdue Schedules",
-        value: formatValue(snapshot.overdueSchedules),
-        hint: `Overdue Rate: ${summaryMetrics?.overdueRate ?? 0}%`,
+        value: liveScheduleStatusCounts
+          ? formatValue(liveScheduleStatusCounts[MaintenanceStatus.OVERDUE])
+          : "—",
+        hint: liveScheduleStatusCounts ? "Current VMMS schedule status" : "Current status unavailable",
         icon: AlertTriangle,
       },
       {
@@ -781,6 +857,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
   }, [
     snapshot,
     summaryMetrics,
+    liveScheduleStatusCounts,
     forecast,
     canViewSchedulePredictions,
     schedulePredictions,
@@ -831,7 +908,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
       .map(
         (s) => `
       <tr>
-        <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; font-family: monospace; font-weight: bold;">${persistedWorkOrderNumber(s.scheduleId)}</td>
+        <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; font-weight: bold; font-variant-numeric: lining-nums tabular-nums;">${persistedWorkOrderNumber(s.scheduleId)}</td>
         <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; font-weight: 600;">${s.vehiclePlate || "—"}</td>
         <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0;">${s.maintenanceTitle || "—"}</td>
         <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0;">${s.assignedMechanic || "Unassigned"}</td>
@@ -876,7 +953,8 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
   <meta charset="utf-8" />
   <title>Aggregated Fleet Analytics Report ${isPdfOnly ? "(PDF Export)" : "(Print Summary)"}</title>
   <style>
-    body { font-family: Arial, Helvetica, sans-serif; margin: 24px; color: #0f172a; background: #ffffff; line-height: 1.5; }
+    ${standaloneTypographyStyles}
+    body { margin: 24px; color: #0f172a; background: #ffffff; line-height: 1.5; }
     h1 { font-size: 20px; text-transform: uppercase; color: #1a1f6e; margin-bottom: 4px; border-bottom: 2px solid #1a1f6e; padding-bottom: 8px; }
     .subtitle { font-size: 12px; color: #64748b; margin-bottom: 20px; }
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
@@ -962,7 +1040,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
   <script>
     window.onload = function() {
       window.focus();
-      window.print();
+      document.fonts.ready.then(() => window.print());
     };
   </script>
 </body>
@@ -986,10 +1064,9 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
               type="button"
               onClick={handleRefreshAnalytics}
               disabled={loading}
-              className="flex items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-2.5 text-sm font-semibold text-[var(--color-text-primary)] transition hover:bg-[var(--color-input-bg)] disabled:cursor-not-allowed disabled:opacity-50"
+              className="min-h-11 rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm font-semibold disabled:opacity-50"
             >
-              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
-              {loading ? "Refreshing…" : "Refresh analytics"}
+              {loading ? "Retry loading" : "Refresh"}
             </button>
           ) : undefined}
         />
@@ -1067,7 +1144,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
           role="alert"
           className="rounded-lg border border-rose-500/30 bg-rose-500/5 p-3 text-xs text-rose-600"
         >
-          Analytics refresh failed: {error}. Showing the previously loaded data.
+          Analytics couldn't be refreshed. Showing the previously loaded data.
         </p>
       )}
 
@@ -1082,7 +1159,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
               {error}
             </p>
             <p className="text-xs text-[var(--color-text-secondary)]">
-              Check the analytics service connection, then retry the refresh.
+              Your previously loaded data will remain available after a refresh succeeds.
             </p>
           </div>
           <Button
@@ -1161,6 +1238,70 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
       {/* OVERVIEW & INTELLIGENCE TAB */}
       {hasLoaded && activeTab === "overview" && (
         <div className="space-y-6">
+          {/* DuckDB Schedule Search — standalone card */}
+          <Card className="border border-[var(--color-border)] p-6">
+            <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+              <div>
+                <h3 className="flex items-center gap-2 text-sm font-semibold text-[var(--color-text-primary)]">
+                  <Search className="h-4 w-4 text-[var(--color-brand-primary)]" />
+                  Schedule Search
+                </h3>
+                <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">Search maintenance schedules by title, vehicle plate, mechanic, or status.</p>
+              </div>
+              <SearchInput
+                className="w-full max-w-sm flex-shrink-0"
+                aria-label="Search maintenance schedules"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Try 'brake', 'oil', or plate number…"
+              />
+            </div>
+
+            {searchResults.length > 0 && (
+              <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {searchResults.map((res) => (
+                  <div
+                    key={res.id}
+                    className="rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)]/50 p-3 text-xs transition-colors hover:border-[var(--color-brand-primary)]/40 hover:bg-[var(--color-input-bg)]"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="font-semibold leading-snug text-[var(--color-text-primary)]">{res.title}</span>
+                      <span className="shrink-0 rounded-md bg-[var(--color-brand-primary)]/12 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-brand-primary)]">
+                        {res.status}
+                      </span>
+                    </div>
+                    <div className="mt-2 space-y-1 text-[var(--color-text-secondary)]">
+                      <div className="flex items-center gap-1">
+                        <Car className="h-3 w-3 shrink-0" />
+                        {res.vehicleId}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <Wrench className="h-3 w-3 shrink-0" />
+                        {res.assignedMechanic ?? "Unassigned"}
+                      </div>
+                      {res.date && (
+                        <div className="flex items-center gap-1">
+                          <Clock className="h-3 w-3 shrink-0" />
+                          Due: {formatDate(res.date)}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+            {searchQuery.trim() && searchResults.length === 0 && (
+              <p className="mt-4 text-xs text-[var(--color-text-secondary)]">No schedules found matching that query.</p>
+            )}
+          </Card>
+
+          {/* Metric Tiles */}
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            {stats.map((stat) => (
+              <MetricTile key={stat.label} label={stat.label} value={stat.value} hint={stat.hint} icon={stat.icon} />
+            ))}
+          </div>
+
           {/* AI Operational Report — full-width premium card */}
           <Card className="overflow-hidden border border-[var(--color-border)] p-0">
             {/* Card header bar */}
@@ -1309,71 +1450,6 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
               )}
             </div>
           </Card>
-
-          {/* DuckDB Schedule Search — standalone card */}
-          <Card className="border border-[var(--color-border)] p-6">
-            <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-              <div>
-                <h3 className="flex items-center gap-2 text-sm font-semibold text-[var(--color-text-primary)]">
-                  <Search className="h-4 w-4 text-[var(--color-brand-primary)]" />
-                  Schedule Search
-                </h3>
-                <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">Search maintenance schedules by title, vehicle plate, mechanic, or status.</p>
-              </div>
-              <SearchInput
-                className="w-full max-w-sm flex-shrink-0"
-                aria-label="Search maintenance schedules"
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Try 'brake', 'oil', or plate number…"
-              />
-            </div>
-
-            {/* Search Results */}
-            {searchResults.length > 0 && (
-              <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {searchResults.map((res) => (
-                  <div
-                    key={res.id}
-                    className="rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)]/50 p-3 text-xs transition-colors hover:border-[var(--color-brand-primary)]/40 hover:bg-[var(--color-input-bg)]"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="font-semibold leading-snug text-[var(--color-text-primary)]">{res.title}</span>
-                      <span className="shrink-0 rounded-md bg-[var(--color-brand-primary)]/12 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-brand-primary)]">
-                        {res.status}
-                      </span>
-                    </div>
-                    <div className="mt-2 space-y-1 text-[var(--color-text-secondary)]">
-                      <div className="flex items-center gap-1">
-                        <Car className="h-3 w-3 shrink-0" />
-                        {res.vehicleId}
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <Wrench className="h-3 w-3 shrink-0" />
-                        {res.assignedMechanic ?? "Unassigned"}
-                      </div>
-                      {res.date && (
-                        <div className="flex items-center gap-1">
-                          <Clock className="h-3 w-3 shrink-0" />
-                          Due: {formatDate(res.date)}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-            {searchQuery.trim() && searchResults.length === 0 && (
-              <p className="mt-4 text-xs text-[var(--color-text-secondary)]">No schedules found matching that query.</p>
-            )}
-          </Card>
-
-          {/* Metric Tiles */}
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            {stats.map((stat) => (
-              <MetricTile key={stat.label} label={stat.label} value={stat.value} hint={stat.hint} icon={stat.icon} />
-            ))}
-          </div>
 
           <div className="grid gap-4 xl:grid-cols-2 xl:items-start">
             <div className="space-y-4">
@@ -1626,15 +1702,17 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
               </Card>
 
               <Card className="p-6">
-                <h3 className="text-base font-semibold text-[var(--color-text-primary)]">Maintenance Status Distribution</h3>
-                <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Breakdown of current schedule statuses in DuckDB analytics mart.</p>
+                <h3 className="text-base font-semibold text-[var(--color-text-primary)]">Current Maintenance Status</h3>
+                <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Live VMMS counts across non-cancelled schedules; trend and forecast charts remain period-based analytics.</p>
                 <div className="mt-5">
                   <StatusBars
-                    items={(overview?.statusBreakdown ?? []).map((item) => ({
-                      status: String(item.status ?? "Unknown"),
-                      percentage: Number(item.percentage ?? item.scheduleCount ?? 0),
-                      scheduleCount: Number(item.scheduleCount ?? 0),
-                    }))}
+                    items={liveScheduleStatusCounts
+                      ? maintenanceStatusCountOrder.map((status) => ({
+                          status,
+                          label: maintenanceStatusLabels[status],
+                          scheduleCount: liveScheduleStatusCounts[status],
+                        }))
+                      : []}
                   />
                 </div>
               </Card>
@@ -1650,7 +1728,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
             <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
               <div>
                 <h3 className="text-base font-semibold text-[var(--color-text-primary)]">Vehicle Maintenance KPI & Risk Assessment Matrix</h3>
-                <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Dynamic risk scoring (0-100) based on overdue workloads, schedule gaps, and completion history.</p>
+                <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Risk scores and completion rates use analytics history; open and overdue schedule counts use live VMMS status.</p>
               </div>
 
               {/* Filters */}
@@ -1695,6 +1773,17 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
             {/* Vehicle Grid */}
             <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {filteredVehicles.map((v) => {
+                const liveCounts = liveVehicleStatusCounts?.get(String(v.plateNumber).trim().toUpperCase())
+                  ?? liveVehicleStatusCounts?.get(String(v.vehicleId).trim().toUpperCase());
+                const liveOpenScheduleCount = liveCounts
+                  ? liveCounts[MaintenanceStatus.UPCOMING] +
+                    liveCounts[MaintenanceStatus.DUE] +
+                    liveCounts[MaintenanceStatus.IN_PROGRESS] +
+                    liveCounts[MaintenanceStatus.DONE] +
+                    liveCounts[MaintenanceStatus.OVERDUE]
+                  : liveVehicleStatusCounts ? 0 : null;
+                const liveOverdueCount = liveCounts?.[MaintenanceStatus.OVERDUE]
+                  ?? (liveVehicleStatusCounts ? 0 : null);
                 const riskLevel = String(v.riskLevel).toUpperCase();
                 let borderClass = "border-[var(--color-border)]";
                 let badgeVariant: "danger" | "warning" | "success" = "success";
@@ -1726,12 +1815,12 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
 
                     <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
                       <div className="rounded-lg bg-[var(--color-input-bg)] p-2">
-                        <span className="text-[var(--color-text-secondary)]">Active Work:</span>
-                        <p className="font-semibold text-[var(--color-text-primary)]">{formatValue(v.activeSchedules)}</p>
+                        <span className="text-[var(--color-text-secondary)]">Open Schedules:</span>
+                        <p className="font-semibold text-[var(--color-text-primary)]">{formatValue(liveOpenScheduleCount)}</p>
                       </div>
                       <div className="rounded-lg bg-[var(--color-input-bg)] p-2">
                         <span className="text-[var(--color-text-secondary)]">Overdue:</span>
-                        <p className="font-semibold text-rose-500">{formatValue(v.overdueSchedules)}</p>
+                        <p className="font-semibold text-rose-500">{formatValue(liveOverdueCount)}</p>
                       </div>
                       <div className="rounded-lg bg-[var(--color-input-bg)] p-2">
                         <span className="text-[var(--color-text-secondary)]">Completion Rate:</span>
@@ -1849,10 +1938,15 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
               </div>
 
               <div className="flex items-center gap-3">
-                <Button variant="secondary" size="sm" onClick={() => printCleanAnalyticsReport(true)}>
-                  <FileText className="mr-2 h-4 w-4" />
-                  Export PDF
-                </Button>
+                <ExportButton
+                  open={isReportExportMenuOpen}
+                  onDismiss={() => setIsReportExportMenuOpen(false)}
+                  onToggle={(event) => {
+                    event.stopPropagation();
+                    setIsReportExportMenuOpen((current) => !current);
+                  }}
+                  onPdf={() => printCleanAnalyticsReport(true)}
+                />
                 <Button variant="primary" size="sm" onClick={() => printCleanAnalyticsReport(false)}>
                   <FileText className="mr-2 h-4 w-4" />
                   Print Summary
@@ -1897,7 +1991,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                   <tbody className="divide-y divide-[var(--color-border)]">
                     {(fullReport?.schedules ?? []).slice(0, 10).map((s) => (
                       <tr key={String(s.scheduleId)} className="hover:bg-[var(--color-input-bg)]/40">
-                        <td className="p-3 font-mono font-semibold">{persistedWorkOrderNumber(s.scheduleId)}</td>
+                        <td className="p-3 font-sans tabular-nums font-semibold">{persistedWorkOrderNumber(s.scheduleId)}</td>
                         <td className="p-3 font-semibold">{s.vehiclePlate}</td>
                         <td className="p-3">{s.maintenanceTitle}</td>
                         <td className="p-3">{s.assignedMechanic ?? "Unassigned"}</td>

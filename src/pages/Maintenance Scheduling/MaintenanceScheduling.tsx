@@ -69,13 +69,16 @@ import { getGarages } from "../../lib/api/locationService";
 import { useBodyScrollLock } from "../../lib/hooks/useBodyScrollLock";
 import { philippineToday } from "../../lib/utils/scheduleStartDate";
 import {
-  getCalculatedMaintenanceStatus,
   isInProgressWorkOrder,
   isInProgressStatus,
   isDueStatus,
   isOverdueStatus,
-  isPendingStatus,
+  isUpcomingStatus,
 } from "../../lib/utils/workOrders";
+import {
+  getEffectiveMaintenanceStatus,
+  getMaintenanceStatusCounts,
+} from "../../lib/utils/maintenanceStatusCounts";
 import {
   getMaintenanceStatusClasses,
   maintenanceStatusColors,
@@ -691,17 +694,7 @@ const MaintenanceSchedulingCombined = () => {
     vehicleId ? vehiclesByIdentifier.get(vehicleId) : undefined;
   const getScheduleStatus = (task: MaintenanceTask) => {
     const currentOdometer = getVehicleOption(task.vehicleId)?.odometer;
-    if (
-      task.triggerType === MaintenanceTriggerType.ODOMETER &&
-      currentOdometer != null &&
-      !isInProgressWorkOrder(task)
-    ) {
-      return getCalculatedMaintenanceStatus({
-        ...task,
-        odometerReading: String(currentOdometer),
-      });
-    }
-    return task.status;
+    return getEffectiveMaintenanceStatus(task, currentOdometer);
   };
   const garageNameById = useMemo(
     () => new Map(garages.map((garage) => [garage.id, garage.name])),
@@ -751,7 +744,7 @@ const MaintenanceSchedulingCombined = () => {
       trimmedSearchQuery
     : searchQuery;
   const scheduleStatusOptions = [
-    MaintenanceStatus.PENDING,
+    MaintenanceStatus.UPCOMING,
     MaintenanceStatus.DUE,
     MaintenanceStatus.IN_PROGRESS,
     MaintenanceStatus.OVERDUE,
@@ -761,7 +754,7 @@ const MaintenanceSchedulingCombined = () => {
     .filter((task) => {
       const scheduleStatus = getScheduleStatus(task);
       const isVisibleSchedule =
-        isPendingStatus(scheduleStatus) ||
+        isUpcomingStatus(scheduleStatus) ||
         isDueStatus(scheduleStatus) ||
         isInProgressStatus(scheduleStatus) ||
         isOverdueStatus(scheduleStatus);
@@ -770,7 +763,7 @@ const MaintenanceSchedulingCombined = () => {
         selectedStatusFilters.length === 0 ||
         selectedStatusFilters.some(
           (status) =>
-            (status === MaintenanceStatus.PENDING && isPendingStatus(scheduleStatus)) ||
+            (status === MaintenanceStatus.UPCOMING && isUpcomingStatus(scheduleStatus)) ||
             (status === MaintenanceStatus.DUE && isDueStatus(scheduleStatus)) ||
             (status === MaintenanceStatus.IN_PROGRESS && isInProgressWorkOrder(task)) ||
             (status === MaintenanceStatus.OVERDUE && isOverdueStatus(scheduleStatus)) ||
@@ -906,15 +899,15 @@ const MaintenanceSchedulingCombined = () => {
     tasks.length > 0 &&
     tasks.every((task) => task.status === MaintenanceStatus.CANCELLED);
 
-  const pendingCount = tasks.filter((task) => isPendingStatus(getScheduleStatus(task))).length;
-  const dueCount = tasks.filter((task) => isDueStatus(getScheduleStatus(task))).length;
-  const inProgressCount = tasks.filter(
-    (task) => isInProgressStatus(task.status),
-  ).length;
-  const overdueCount = tasks.filter((task) => getScheduleStatus(task) === MaintenanceStatus.OVERDUE).length;
-  const completedCount = tasks.filter(
-    (task) => task.status === MaintenanceStatus.COMPLETED,
-  ).length;
+  const scheduleStatusCounts = getMaintenanceStatusCounts(
+    tasks,
+    (task) => getVehicleOption(task.vehicleId)?.odometer,
+  );
+  const upcomingCount = scheduleStatusCounts[MaintenanceStatus.UPCOMING];
+  const dueCount = scheduleStatusCounts[MaintenanceStatus.DUE];
+  const inProgressCount = scheduleStatusCounts[MaintenanceStatus.IN_PROGRESS];
+  const overdueCount = scheduleStatusCounts[MaintenanceStatus.OVERDUE];
+  const completedCount = scheduleStatusCounts[MaintenanceStatus.COMPLETED];
   const pendingCancellationReviewCount = isAdmin
     ? tasks.reduce(
         (count, task) =>
@@ -922,7 +915,7 @@ const MaintenanceSchedulingCombined = () => {
         0,
       )
     : 0;
-  const complianceCount = pendingCount + completedCount;
+  const complianceCount = upcomingCount + completedCount;
   const compliance = complianceCount
     ? Math.round((completedCount / complianceCount) * 100)
     : 0;
@@ -1012,16 +1005,15 @@ const MaintenanceSchedulingCombined = () => {
     if (task.triggerType !== MaintenanceTriggerType.ODOMETER) {
       return formatExtensionDate(task.dueDate ?? null);
     }
-    const estimatedDate = getEstimatedScheduleDate(task.id);
-    if (estimatedDate) return `${formatExtensionDate(estimatedDate)} (estimate)`;
-    if (task.dueOdometer != null) {
-      const currentOdometer = getVehicleOption(task.vehicleId)?.odometer;
-      if (currentOdometer != null && currentOdometer > task.dueOdometer) {
-        return `Overdue by ${(currentOdometer - task.dueOdometer).toLocaleString("en-PH")} km`;
+    const estimatedDate =
+      task.expectedReturnDate ?? getEstimatedScheduleDate(task.id);
+    if (estimatedDate && /^\d{4}-\d{2}-\d{2}/.test(estimatedDate)) {
+      const parsedDate = new Date(`${estimatedDate.slice(0, 10)}T00:00:00+08:00`);
+      if (!Number.isNaN(parsedDate.getTime())) {
+        return `${formatExtensionDate(estimatedDate)} (estimate)`;
       }
-      return `Due at ${task.dueOdometer.toLocaleString("en-PH")} km`;
     }
-    return "Estimate unavailable";
+    return "";
   };
   const selectedScheduleId = selectedSchedule?.id;
   const currentExtensionHistory =
@@ -1139,7 +1131,10 @@ const MaintenanceSchedulingCombined = () => {
                 selectedSchedule.triggerType === MaintenanceTriggerType.ODOMETER
                   ? "Estimated Due Date"
                   : "Due Date",
-              value: getScheduleDueDateLabel(selectedSchedule),
+              value: getScheduleDueDateLabel(selectedSchedule) ||
+                (selectedSchedule.triggerType === MaintenanceTriggerType.ODOMETER
+                  ? "Not estimated"
+                  : "Not recorded"),
             },
             {
               label: "Due Odometer",
@@ -1296,7 +1291,7 @@ const MaintenanceSchedulingCombined = () => {
           });
         }
       } else {
-        const updatedTask = await updateMaintenanceSchedule({ ...task, status: MaintenanceStatus.PENDING });
+        const updatedTask = await updateMaintenanceSchedule({ ...task, status: MaintenanceStatus.UPCOMING });
         setTasks((current) =>
           current.map((currentTask) => currentTask.id === task.id ? updatedTask : currentTask),
         );
@@ -1572,11 +1567,11 @@ const MaintenanceSchedulingCombined = () => {
           />
           <KpiCard
             icon={<Clock size={20} strokeWidth={1.8} />}
-            value={pendingCount}
-            label="Pending"
+            value={upcomingCount}
+            label="Upcoming"
             hint="Awaiting start"
-            color={maintenanceStatusColors[MaintenanceStatus.PENDING]}
-            iconBackgroundColor={`${maintenanceStatusColors[MaintenanceStatus.PENDING]}1F`}
+            color={maintenanceStatusColors[MaintenanceStatus.UPCOMING]}
+            iconBackgroundColor={`${maintenanceStatusColors[MaintenanceStatus.UPCOMING]}1F`}
           />
           <KpiCard
             icon={<AlertCircle size={20} strokeWidth={1.8} />}
@@ -1914,7 +1909,7 @@ const MaintenanceSchedulingCombined = () => {
                               }]
                             : []),
                           ...(canSchedule && !isInProgressScheduleLocked(task) &&
-                          ([MaintenanceStatus.PENDING, MaintenanceStatus.DUE, MaintenanceStatus.OVERDUE] as MaintenanceStatus[]).includes(task.status) &&
+                          ([MaintenanceStatus.UPCOMING, MaintenanceStatus.DUE, MaintenanceStatus.OVERDUE] as MaintenanceStatus[]).includes(task.status) &&
                           !getPendingCancellationRequest(task)
                             ? [{
                                 label: "Request Cancellation",

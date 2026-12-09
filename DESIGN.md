@@ -19,32 +19,32 @@ colors:
   status-info: "#3b82f6"
 typography:
   body:
-    fontFamily: "Inter Variable, Inter, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "IBM Plex Sans, system-ui, sans-serif"
     fontSize: "16px"
     fontWeight: 400
     lineHeight: 1.5
   title:
-    fontFamily: "Inter Variable, Inter, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "IBM Plex Sans, system-ui, sans-serif"
     fontSize: "20px"
     fontWeight: 600
     lineHeight: 1.4
   label:
-    fontFamily: "Inter Variable, Inter, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "IBM Plex Sans, system-ui, sans-serif"
     fontSize: "12px"
     fontWeight: 700
     lineHeight: 1.33
   control:
-    fontFamily: "Inter Variable, Inter, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "IBM Plex Sans, system-ui, sans-serif"
     fontSize: "14px"
     fontWeight: 600
     lineHeight: 1.43
   field:
-    fontFamily: "Inter Variable, Inter, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "IBM Plex Sans, system-ui, sans-serif"
     fontSize: "14px"
     fontWeight: 400
     lineHeight: 1.43
   data:
-    fontFamily: "IBM Plex Mono, ui-monospace, SFMono-Regular, monospace"
+    fontFamily: "IBM Plex Sans, system-ui, sans-serif"
     fontSize: "13px"
     fontWeight: 500
     lineHeight: 1.5
@@ -100,7 +100,7 @@ components:
 
 **Creative North Star: "Fleet Operations Console"**
 
-The interface is a working console for people coordinating a live vehicle fleet. It favors clear labels, compact information, dependable contrast, and visible next actions. Inter and the deep navy palette keep the application familiar across management pages, while the WeLinc gold mark anchors the navigation.
+The interface is a working console for people coordinating a live vehicle fleet. It favors clear labels, compact information, dependable contrast, and visible next actions. IBM Plex Sans and the deep navy palette keep the application familiar across management pages, while the WeLinc gold mark anchors the navigation.
 
 Structure comes from alignment, spacing, and full borders. Screens stay calm enough to scan while retaining the detail needed for fleet records, schedules, and operational review. The interface adapts its navigation and tables to narrower screens instead of shrinking desktop columns into unreadable content.
 
@@ -139,9 +139,9 @@ The palette pairs deep indigo and navy actions with cool slate surfaces; green, 
 
 ## Typography
 
-**Display Font:** Inter Variable (with Inter and system sans-serif fallbacks)
-**Body Font:** Inter Variable (with Inter and system sans-serif fallbacks)
-**Label/Mono Font:** IBM Plex Mono for coded or measurement-style data where the interface already uses it.
+**Display Font:** IBM Plex Sans (with system sans-serif fallbacks)
+**Body Font:** IBM Plex Sans (with system sans-serif fallbacks)
+**Label and Data Font:** IBM Plex Sans for labels, codes, and numeric values. Use tabular numerals where aligned digits improve scanning.
 
 **Character:** Neutral, compact sans-serif text makes records easy to scan. Weight and size create hierarchy; uppercase is reserved for short table headers and section labels.
 
@@ -151,7 +151,7 @@ The palette pairs deep indigo and navy actions with cool slate surfaces; green, 
 - **Body** (400, 16px, 24px line-height): Default reading and form text.
 - **Control** (400 or 600, 14px, 20px line-height): Table content, buttons, filters, and secondary navigation.
 - **Label** (700, 12px, 16px line-height): Compact table headers and status badges.
-- **Data** (500, 13px, 20px line-height): Monospaced values only where numeric or coded alignment is useful.
+- **Data** (500, 13px, 20px line-height): IBM Plex Sans values with tabular numerals where numeric or coded alignment is useful.
 
 **The Scan-First Rule.** Use size and weight to separate labels, values, and actions; keep long record names in sentence case and allow them to wrap.
 

@@ -1,7 +1,7 @@
 ﻿import { useEffect, useState } from "react";
 import { getVmmsDashboardData, type VmmsDashboardData } from "../../lib/api/dashboardService";
 import { getFuelAnomalies, type FuelAnomalyRecord } from "../../lib/api/fuelService";
-import { getMaintenancePredictions, getPendingVrmsOdometerReviewCountSummary, getPendingVrmsRetirementRequestCountSummary, getPendingVrmsVehicleRegisterRequests, type PendingQueueCountSummary } from "../../lib/api/vmmsApi";
+import { getMaintenancePredictions, getPendingVrmsOdometerReviewCountSummary, getPendingVrmsRetirementRequestCountSummary, getPendingVrmsVehicleRegisterRequests, getVehicles, type PendingQueueCountSummary } from "../../lib/api/vmmsApi";
 
 type Resource<T> = { data: T | null; error: string | null; updatedAt: Date | null; loading: boolean };
 function useDashboardResource<T>(scope: string, load: (signal: AbortSignal) => Promise<T>, enabled: boolean, attempt: number, label: string) {
@@ -59,7 +59,13 @@ function useDashboardResource<T>(scope: string, load: (signal: AbortSignal) => P
   return { ...(current ?? { data: null, error: null, updatedAt: null, loading: enabled }), refreshing };
 }
 
-const loadFleet = (signal: AbortSignal) => getVmmsDashboardData(signal);
+const loadFleet = async (signal: AbortSignal): Promise<VmmsDashboardData> => {
+  const [dashboardData, scheduleStatusVehicles] = await Promise.all([
+    getVmmsDashboardData(signal),
+    getVehicles(false, signal),
+  ]);
+  return { ...dashboardData, scheduleStatusVehicles };
+};
 const loadFuel = (signal: AbortSignal) => getFuelAnomalies(undefined, undefined, signal);
 const loadPredictions = (signal: AbortSignal) => getMaintenancePredictions(signal);
 const loadRegistration = async (signal: AbortSignal): Promise<PendingQueueCountSummary> => ({

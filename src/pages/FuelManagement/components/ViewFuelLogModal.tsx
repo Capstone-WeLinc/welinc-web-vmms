@@ -14,8 +14,8 @@ export default function ViewFuelLogModal({ isOpen, onClose, fillUp }: ViewFuelLo
     const infoBannerClasses = 'flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]';
     const cardClasses = 'p-4 rounded-xl space-y-3 border border-[var(--color-border)] bg-[var(--color-card-bg)]';
     const statusBadgeClasses = fillUp.trend === 'above'
-      ? 'mt-2 inline-flex items-center px-3 py-1.5 rounded-md font-mono text-lg font-bold bg-[var(--color-brand-success)]/15 text-[var(--color-brand-success)] border border-[var(--color-brand-success)]/20'
-      : 'mt-2 inline-flex items-center px-3 py-1.5 rounded-md font-mono text-lg font-bold bg-[var(--color-brand-danger)]/15 text-[var(--color-brand-danger)] border border-[var(--color-brand-danger)]/20';
+      ? 'mt-2 inline-flex items-center px-3 py-1.5 rounded-md font-sans tabular-nums text-lg font-bold bg-[var(--color-brand-success)]/15 text-[var(--color-brand-success)] border border-[var(--color-brand-success)]/20'
+      : 'mt-2 inline-flex items-center px-3 py-1.5 rounded-md font-sans tabular-nums text-lg font-bold bg-[var(--color-brand-danger)]/15 text-[var(--color-brand-danger)] border border-[var(--color-brand-danger)]/20';
 
   return (
     <Modal
@@ -56,16 +56,16 @@ export default function ViewFuelLogModal({ isOpen, onClose, fillUp }: ViewFuelLo
               <div className="grid grid-cols-2 gap-2">
                 <div>
                   <span className="text-xs text-[var(--color-text-secondary)]">Volume Filled</span>
-                  <div className="text-sm font-bold text-[var(--color-text-primary)] font-mono mt-0.5">{fillUp.liters}L</div>
+                  <div className="text-sm font-bold text-[var(--color-text-primary)] font-sans tabular-nums mt-0.5">{fillUp.liters}L</div>
                 </div>
                 <div>
                   <span className="text-xs text-[var(--color-text-secondary)]">Price Per Liter</span>
-                  <div className="text-sm font-bold text-[var(--color-text-primary)] font-mono mt-0.5">₱{fillUp.pricePerLiter?.toFixed(2)}</div>
+                  <div className="text-sm font-bold text-[var(--color-text-primary)] font-sans tabular-nums mt-0.5">₱{fillUp.pricePerLiter?.toFixed(2)}</div>
                 </div>
               </div>
               <div className="pt-2 border-t border-[var(--color-border)]">
                 <span className="text-xs text-[var(--color-text-secondary)]">Total Transaction Cost</span>
-                  <div className="text-xl font-bold text-[var(--color-brand-primary)] font-mono mt-0.5">
+                  <div className="text-xl font-bold text-[var(--color-brand-primary)] font-sans tabular-nums mt-0.5">
                   ₱{fillUp.totalCost?.toLocaleString()}
                 </div>
               </div>
@@ -78,7 +78,7 @@ export default function ViewFuelLogModal({ isOpen, onClose, fillUp }: ViewFuelLo
               </div>
                 <div>
                 <span className="text-xs text-[var(--color-text-secondary)]">Odometer Reading</span>
-                <div className="text-sm font-bold text-[var(--color-text-primary)] font-mono mt-0.5">
+                <div className="text-sm font-bold text-[var(--color-text-primary)] font-sans tabular-nums mt-0.5">
                   {fillUp.odometer?.toLocaleString()} km
                 </div>
               </div>

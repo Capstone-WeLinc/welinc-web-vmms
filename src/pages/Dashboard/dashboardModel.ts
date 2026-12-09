@@ -9,6 +9,10 @@ import {
   getActiveWorkOrderTruckCount,
   isActiveWorkOrder,
 } from "../../lib/utils/workOrderQueue";
+import {
+  getEffectiveMaintenanceStatus,
+  getMaintenanceStatusCounts,
+} from "../../lib/utils/maintenanceStatusCounts";
 import { getManilaReportDateRange, isValidTimeFilter } from "../../lib/utils/reportDateRange";
 
 export type DashboardRange = "all" | "today" | "month" | "custom";
@@ -291,8 +295,22 @@ export function buildModel(args: {
 }): DashboardViewModel {
   const now = args.now ?? new Date();
   const period = resolvePeriod(args.filters, now);
-  const schedules = args.schedules;
   const data = args.data;
+  const statusVehicles = data.scheduleStatusVehicles ?? data.vehicles;
+  const vehicleOdometerByIdentifier = new Map<string, number | undefined>();
+  for (const vehicle of statusVehicles) {
+    vehicleOdometerByIdentifier.set(vehicle.value, vehicle.odometer);
+    if (vehicle.id) vehicleOdometerByIdentifier.set(vehicle.id, vehicle.odometer);
+    if (vehicle.plateNumber) vehicleOdometerByIdentifier.set(vehicle.plateNumber, vehicle.odometer);
+  }
+  const schedules = args.schedules.map((task) => ({
+    ...task,
+    status: getEffectiveMaintenanceStatus(
+      task,
+      vehicleOdometerByIdentifier.get(task.vehicleId),
+    ),
+  }));
+  const statusCounts = getMaintenanceStatusCounts(schedules);
 
   const isPeriodMatch = (task: MaintenanceTask) =>
     period.isValid && (!period.isBounded || isWithinPeriod(getRecordedDate(task), period));
@@ -302,10 +320,10 @@ export function buildModel(args: {
   const activeWorkOrders = schedules.filter(isActiveWorkOrder);
   const activeWorkOrderTrucks = getActiveWorkOrderTruckCount(schedules);
   const vehiclesUnderMaintenance = data.vehicles.filter((vehicle) => vehicle.status === "UNDER_MAINTENANCE").length;
-  const due = schedules.filter((task) => task.status === MaintenanceStatus.DUE).length;
+  const due = statusCounts[MaintenanceStatus.DUE];
   const overdueTasks = schedules.filter((task) => task.status === MaintenanceStatus.OVERDUE);
   const awaitingReviewTasks = schedules.filter((task) => task.status === MaintenanceStatus.DONE);
-  const completedAll = schedules.filter((task) => task.status === MaintenanceStatus.COMPLETED).length;
+  const completedAll = statusCounts[MaintenanceStatus.COMPLETED];
 
   const openAnomalies = args.fuelAnomalies.filter((anomaly) => String(anomaly.status).toUpperCase() === "OPEN");
   const openFuelAnomalyVehicles = new Set(
@@ -403,7 +421,7 @@ export function buildModel(args: {
   const garageWorkload = [...workloadMap.values()].sort((a, b) => b.active - a.active);
 
   const statusBreakdown: DashboardViewModel["statusBreakdown"] = [
-    MaintenanceStatus.PENDING,
+    MaintenanceStatus.UPCOMING,
     MaintenanceStatus.DUE,
     MaintenanceStatus.IN_PROGRESS,
     MaintenanceStatus.DONE,
@@ -412,7 +430,7 @@ export function buildModel(args: {
   ].map((status) => ({
     status,
     label: status,
-    count: schedules.filter((task) => task.status === status).length,
+    count: statusCounts[status],
   }));
 
   const recentWorkOrders = [...schedules]
@@ -437,7 +455,7 @@ export function buildModel(args: {
       activeWorkOrders: activeWorkOrders.length,
       activeWorkOrderTrucks,
       due,
-      overdue: overdueTasks.length,
+      overdue: statusCounts[MaintenanceStatus.OVERDUE],
       openFuelAnomalies: openAnomalies.length,
       openFuelAnomalyVehicles,
       awaitingReview: awaitingReviewTasks.length,

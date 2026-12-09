@@ -71,7 +71,7 @@ function StatusDonut({ rows }: { rows: { label: string; count: number; color: st
     <div className="grid gap-5 p-5 md:grid-cols-[12rem_1fr] md:items-center">
       <div className="relative mx-auto h-44 w-44 rounded-full" style={{ background: `conic-gradient(${gradient})` }}>
         <div className="absolute inset-6 flex flex-col items-center justify-center rounded-full bg-white text-center">
-          <span className="text-3xl font-extrabold text-slate-950">{total}</span>
+          <span className="text-3xl font-bold text-slate-950">{total}</span>
           <span className="text-xs font-bold uppercase text-slate-500">Orders</span>
         </div>
       </div>
@@ -253,7 +253,7 @@ export default function MaintenanceReports() {
     nextSevenDays?.setUTCDate(nextSevenDays.getUTCDate() + 7);
     const nextSevenDaysKey = nextSevenDays?.toISOString().slice(0, 10);
     const upcomingStatuses: MaintenanceStatus[] = [
-      MaintenanceStatus.PENDING,
+      MaintenanceStatus.UPCOMING,
       MaintenanceStatus.DUE,
       MaintenanceStatus.OVERDUE,
     ];

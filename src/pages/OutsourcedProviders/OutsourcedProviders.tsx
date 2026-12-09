@@ -482,6 +482,7 @@ export default function OutsourcedProviders() {
         <FormInput
           id="provider-name"
           label="Provider Name"
+          validationType="alphanumeric"
           required
           value={name}
           onChange={(event) => setName(event.target.value)}
@@ -494,6 +495,7 @@ export default function OutsourcedProviders() {
           <FormInput
             id="provider-contact-person"
             label="Contact person"
+            validationType="letters"
             value={contactPerson}
             onChange={(event) => setContactPerson(event.target.value)}
             placeholder="e.g. Maria Santos"
@@ -501,6 +503,7 @@ export default function OutsourcedProviders() {
           <FormInput
             id="provider-phone"
             label="Phone"
+            validationType="phone"
             value={phone}
             onChange={(event) => setPhone(event.target.value)}
             placeholder="e.g. +63 912 345 6789"
@@ -509,6 +512,7 @@ export default function OutsourcedProviders() {
             <FormInput
               id="provider-address"
               label="Address"
+              validationType="alphanumeric"
               value={address}
               onChange={(event) => setAddress(event.target.value)}
               placeholder="Shop street address"

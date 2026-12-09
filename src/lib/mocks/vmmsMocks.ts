@@ -51,6 +51,8 @@ export type UserRecord = {
   isLocked?: boolean;
   lockedAt?: string | null;
   systems?: string[];
+  systemRoles?: { system: string; roles: string[] }[];
+  suiteAdmin?: boolean;
 };
 
 export type UserRole = UserRecord["role"];
@@ -164,7 +166,7 @@ export const mockWorkOrders: MaintenanceTask[] = [
     id: "task-1",
     vehicleId: "TRK-0011",
     title: "Oil Change",
-    status: MaintenanceStatus.PENDING,
+    status: MaintenanceStatus.UPCOMING,
     date: "2026-05-22",
     assignedDriver: "J. Dela Cruz",
     chiefMechanic: "Chief Mech One",
@@ -204,7 +206,7 @@ export const mockWorkOrders: MaintenanceTask[] = [
     id: "task-3",
     vehicleId: "TRK-11",
     title: "Oil Change",
-    status: MaintenanceStatus.PENDING,
+    status: MaintenanceStatus.UPCOMING,
     date: "2026-05-22",
     assignedDriver: "David Miller",
     chiefMechanic: "Chief Mech One",

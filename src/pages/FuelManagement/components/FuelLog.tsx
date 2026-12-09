@@ -448,16 +448,16 @@ export default function FuelLog({ fillUps = [], loading = false, onDelete, onDow
               },
             },
             { key: 'date', header: 'Date / Status', width: '15%', render: (fillUp) => <span>{fillUp.date}{fillUp.isVoided && <strong className="ml-2 text-red-600">VOID</strong>}<small className="block text-xs">{fillUp.isFullTank ? 'Full tank' : 'Partial'} · {fillUp.isVoided ? 'Excluded' : fillUp.fuelClassification}</small></span> },
-            { key: 'liters', header: 'Liters', width: '8%', render: (fillUp) => <span className="font-mono">{fillUp.liters}L</span> },
-            { key: 'price', header: 'Price/L', width: '8%', render: (fillUp) => <span className="font-mono">₱{fillUp.pricePerLiter?.toFixed(2)}</span> },
-            { key: 'total', header: 'Total Cost', width: '10%', render: (fillUp) => <span className="font-bold font-mono">₱{fillUp.totalCost?.toLocaleString()}</span> },
-            { key: 'odometer', header: 'Odometer', width: '10%', render: (fillUp) => <span className="font-mono">{fillUp.odometer?.toLocaleString()} km</span> },
+            { key: 'liters', header: 'Liters', width: '8%', render: (fillUp) => <span className="font-sans tabular-nums">{fillUp.liters}L</span> },
+            { key: 'price', header: 'Price/L', width: '8%', render: (fillUp) => <span className="font-sans tabular-nums">₱{fillUp.pricePerLiter?.toFixed(2)}</span> },
+            { key: 'total', header: 'Total Cost', width: '10%', render: (fillUp) => <span className="font-bold font-sans tabular-nums">₱{fillUp.totalCost?.toLocaleString()}</span> },
+            { key: 'odometer', header: 'Odometer', width: '10%', render: (fillUp) => <span className="font-sans tabular-nums">{fillUp.odometer?.toLocaleString()} km</span> },
             {
               key: 'efficiency',
               header: 'Efficiency',
               width: '10%',
               render: (fillUp) => (
-                <span className={`font-bold font-mono ${fillUp.isVoided ? 'text-[var(--color-text-secondary)]' : fillUp.anomaly ? 'text-[var(--color-brand-danger)]' : 'text-[var(--color-brand-success)]'}`}>
+                <span className={`font-bold font-sans tabular-nums ${fillUp.isVoided ? 'text-[var(--color-text-secondary)]' : fillUp.anomaly ? 'text-[var(--color-brand-danger)]' : 'text-[var(--color-brand-success)]'}`}>
                   {fillUp.isVoided ? '—' : fillUp.efficiency == null ? 'N/A' : `${fillUp.efficiency.toFixed(1)} km/L`}
                 </span>
               ),

@@ -5,7 +5,7 @@ import {
 } from "../../types/maintenance";
 
 export const maintenanceStatusColors: Record<MaintenanceStatus, string> = {
-  [MaintenanceStatus.PENDING]: "#64748b",
+  [MaintenanceStatus.UPCOMING]: "#64748b",
   [MaintenanceStatus.DUE]: "#a16207",
   [MaintenanceStatus.IN_PROGRESS]: "#1d4ed8",
   [MaintenanceStatus.DONE]: "#60a5fa",
@@ -15,7 +15,7 @@ export const maintenanceStatusColors: Record<MaintenanceStatus, string> = {
 };
 
 const maintenanceStatusClasses: Record<MaintenanceStatus, string> = {
-  [MaintenanceStatus.PENDING]: "border-slate-200 bg-slate-50 text-slate-700",
+  [MaintenanceStatus.UPCOMING]: "border-slate-200 bg-slate-50 text-slate-700",
   [MaintenanceStatus.DUE]: "border-amber-200 bg-amber-50 text-amber-900",
   [MaintenanceStatus.IN_PROGRESS]: "border-blue-200 bg-blue-50 text-blue-800",
   [MaintenanceStatus.DONE]: "border-blue-200 bg-blue-50/60 text-blue-700",

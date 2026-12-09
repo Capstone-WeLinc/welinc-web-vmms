@@ -65,6 +65,10 @@ export async function uploadOwnProfilePicture(file: File) {
   return apiRequest<SharedProfile>('/auth/profile/picture', { method: 'POST', body });
 }
 
+export async function removeOwnProfilePicture() {
+  return fetchJSON<SharedProfile>("/auth/profile/picture", { method: "DELETE" });
+}
+
 export async function startOwnEmailChange(payload: { newEmail: string; currentPassword: string }) {
   return fetchJSON<{ pendingEmail: string; expiresAt: string; resendAfter: number }>('/auth/profile/email', {
     method: 'POST',

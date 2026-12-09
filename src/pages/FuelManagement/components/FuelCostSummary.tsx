@@ -1,11 +1,11 @@
 import type { FuelFillUp } from '../types';
-import { Download, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { printRowsAsPdf, exportRowsToCsv } from '../../../lib/utils/frontendExport';
 import { exportRowsAsXlsx } from '../../../lib/utils/excelExport';
 import { excludeVoidedFuelFillUps, formatFuelExportDate, summarizeFuelFillUps } from '../fuelReportData';
 import type { FuelReportExportFilters } from '../../../lib/api/fuelService';
-import { DataTable, SearchInput } from '../../../components/ui/StandardTable';
+import { DataTable, ExportButton, SearchInput } from '../../../components/ui/StandardTable';
 import FormSelect from '../../../components/ui/FormSelect';
 
 interface FuelCostSummaryProps {
@@ -18,6 +18,7 @@ interface FuelCostSummaryProps {
 export default function FuelCostSummary({ fillUps = [], loading = false, onExport, exportDisabled = false }: FuelCostSummaryProps) {
   const [selectedVehicle, setSelectedVehicle] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
 
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 5;
@@ -139,17 +140,18 @@ export default function FuelCostSummary({ fillUps = [], loading = false, onExpor
           />
 
         </div>
-        <div className="flex items-center gap-2.5">
-          <button type="button" disabled={exportDisabled || !summaryData.length} onClick={() => void handleExportCsv()} className="rounded-xl border px-4 h-11 text-sm font-medium disabled:opacity-50">Export CSV</button>
-          <button type="button" disabled={exportDisabled || !summaryData.length} onClick={() => void handleExportExcel()} className="rounded-xl bg-[var(--color-brand-success)]/15 border border-[var(--color-brand-success)]/20 px-4 h-11 text-sm font-medium text-[var(--color-brand-success)] hover:bg-[var(--color-brand-success)]/25 transition active:scale-95 cursor-pointer flex items-center gap-2 disabled:opacity-50">
-            <Download size={16} />
-            Export .xlsx
-          </button>
-          <button type="button" disabled={exportDisabled || !summaryData.length} onClick={handleExportPDF} className="rounded-xl bg-[var(--color-brand-primary)]/15 border border-[var(--color-brand-primary)]/20 px-4 h-11 text-sm font-medium text-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)]/25 transition active:scale-95 cursor-pointer flex items-center gap-2 disabled:opacity-50">
-            <Download size={16} />
-            Export PDF
-          </button>
-        </div>
+        <ExportButton
+          disabled={exportDisabled || !summaryData.length}
+          open={isExportMenuOpen}
+          onDismiss={() => setIsExportMenuOpen(false)}
+          onToggle={(event) => {
+            event.stopPropagation();
+            setIsExportMenuOpen((current) => !current);
+          }}
+          onPdf={handleExportPDF}
+          onExcel={() => void handleExportExcel()}
+          onCsv={() => void handleExportCsv()}
+        />
 
       </div>
 
@@ -163,12 +165,12 @@ export default function FuelCostSummary({ fillUps = [], loading = false, onExpor
           columns={[
             { key: 'vehicle', header: 'Vehicle', width: '16%', render: (item) => <span className="font-semibold">{item.vehicleName || 'Vehicle unavailable'}</span> },
             { key: 'model', header: 'Model', width: '17%', render: (item) => item.model },
-            { key: 'fill-ups', header: 'Fill-ups', align: 'right', width: '9%', render: (item) => <span className="font-mono tabular-nums">{item.fillUpsCount}</span> },
-            { key: 'liters', header: 'Liters', align: 'right', width: '10%', render: (item) => <span className="font-mono tabular-nums">{item.totalLiters.toLocaleString()} L</span> },
-            { key: 'avg-price', header: 'Avg price/L', align: 'right', width: '11%', render: (item) => <span className="font-mono tabular-nums">₱{(item.totalLiters > 0 ? item.totalCost / item.totalLiters : 0).toFixed(2)}</span> },
-            { key: 'fuel-cost', header: 'Fuel cost', align: 'right', width: '13%', render: (item) => <span className="font-semibold font-mono tabular-nums">₱{item.totalCost.toLocaleString()}</span> },
-            { key: 'cycles', header: 'Cycles', align: 'right', width: '9%', render: (item) => <span className="font-mono tabular-nums">{item.efficiencyCount}</span> },
-            { key: 'efficiency', header: 'Avg efficiency', align: 'right', width: '15%', render: (item) => <span className={`font-semibold font-mono tabular-nums ${item.averageEfficiency != null && item.averageEfficiency >= 8.0 ? 'text-[var(--color-brand-success)]' : 'text-[var(--color-brand-danger)]'}`}>{item.averageEfficiency == null ? 'Insufficient Data' : `${item.averageEfficiency.toFixed(1)} km/L`}</span> },
+            { key: 'fill-ups', header: 'Fill-ups', align: 'right', width: '9%', render: (item) => <span className="font-sans tabular-nums">{item.fillUpsCount}</span> },
+            { key: 'liters', header: 'Liters', align: 'right', width: '10%', render: (item) => <span className="font-sans tabular-nums">{item.totalLiters.toLocaleString()} L</span> },
+            { key: 'avg-price', header: 'Avg price/L', align: 'right', width: '11%', render: (item) => <span className="font-sans tabular-nums">₱{(item.totalLiters > 0 ? item.totalCost / item.totalLiters : 0).toFixed(2)}</span> },
+            { key: 'fuel-cost', header: 'Fuel cost', align: 'right', width: '13%', render: (item) => <span className="font-semibold font-sans tabular-nums">₱{item.totalCost.toLocaleString()}</span> },
+            { key: 'cycles', header: 'Cycles', align: 'right', width: '9%', render: (item) => <span className="font-sans tabular-nums">{item.efficiencyCount}</span> },
+            { key: 'efficiency', header: 'Avg efficiency', align: 'right', width: '15%', render: (item) => <span className={`font-semibold font-sans tabular-nums ${item.averageEfficiency != null && item.averageEfficiency >= 8.0 ? 'text-[var(--color-brand-success)]' : 'text-[var(--color-brand-danger)]'}`}>{item.averageEfficiency == null ? 'Insufficient Data' : `${item.averageEfficiency.toFixed(1)} km/L`}</span> },
           ]}
         />
         {!loading && summaryData.length > 0 && (

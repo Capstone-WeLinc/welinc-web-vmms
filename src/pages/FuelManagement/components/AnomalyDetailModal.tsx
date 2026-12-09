@@ -69,9 +69,9 @@ export default function AnomalyDetailModal({ isOpen, onClose, anomaly, onAction 
               <AlertTriangle className="w-5 h-5" />
               <div className="text-sm leading-relaxed">
                 <strong>Telemetry Alert:</strong> This vehicle is operating at{' '}
-                <span className="font-mono font-bold">{anomaly.efficiency.toFixed(1)} km/L</span>, which is{' '}
-                <span className="font-mono font-bold">{diffPercent}% {isAbove ? 'above' : 'below'}</span> the fleet average of{' '}
-                <span className="font-mono font-bold">{anomaly.fleetAvg.toFixed(1)} km/L</span>.
+                <span className="font-sans tabular-nums font-bold">{anomaly.efficiency.toFixed(1)} km/L</span>, which is{' '}
+                <span className="font-sans tabular-nums font-bold">{diffPercent}% {isAbove ? 'above' : 'below'}</span> the fleet average of{' '}
+                <span className="font-sans tabular-nums font-bold">{anomaly.fleetAvg.toFixed(1)} km/L</span>.
               </div>
             </div>
           </div>

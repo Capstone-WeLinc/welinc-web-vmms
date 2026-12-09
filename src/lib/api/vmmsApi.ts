@@ -200,7 +200,7 @@ function normalizeMaintenanceStatusValue(status?: string | null): MaintenanceSta
   if (normalized === "due") return MaintenanceStatus.DUE;
   if (normalized === "overdue") return MaintenanceStatus.OVERDUE;
   if (normalized === "cancelled") return MaintenanceStatus.CANCELLED;
-  return MaintenanceStatus.PENDING;
+  return MaintenanceStatus.UPCOMING;
 }
 
 function normalizeAccountTypeValue(value?: string | null) {
@@ -246,11 +246,14 @@ function normalizeMaintenanceTask(
     createdAt?: string | null;
     log_number?: string | null;
     target_due_date?: string | null;
+    expected_return_date?: string | null;
   };
   const date =
     task.date ||
     (typeof rawTask.createdAt === "string" ? rawTask.createdAt.slice(0, 10) : "") ||
     formatLocalDateText();
+  const targetDueDate = task.targetDueDate ?? rawTask.target_due_date ?? null;
+  const dueDate = task.dueDate ?? targetDueDate;
   const computedStatusRaw = (task as MaintenanceTask & { computedStatus?: string | null }).computedStatus;
   const normalizedTask = {
     ...task,
@@ -258,8 +261,10 @@ function normalizeMaintenanceTask(
       task.workOrderNumber ??
       (task as MaintenanceTask & { work_order_number?: string }).work_order_number,
     logNumber: task.logNumber ?? rawTask.log_number ?? null,
-    targetDueDate: task.targetDueDate ?? rawTask.target_due_date ?? null,
-    dueDate: task.dueDate ?? task.targetDueDate ?? rawTask.target_due_date ?? null,
+    targetDueDate,
+    expectedReturnDate:
+      task.expectedReturnDate ?? rawTask.expected_return_date ?? dueDate,
+    dueDate,
     dueOdometer: task.dueOdometer ?? (task as MaintenanceTask & { due_odometer?: number | null }).due_odometer ?? null,
     date,
     status: normalizeMaintenanceStatusValue(task.status),
@@ -729,7 +734,13 @@ export async function saveChecklistTemplates(
   );
 }
 
-export type CreateMaintenanceScheduleInput = Omit<MaintenanceTask, "id">;
+export interface BmsMaintenanceScheduleOptions {
+  bmsScheduleId?: string;
+  bmsHoldRequestId?: string;
+  bmsConflictAcknowledgement?: string;
+}
+
+export type CreateMaintenanceScheduleInput = Omit<MaintenanceTask, "id"> & BmsMaintenanceScheduleOptions;
 
 export interface BmsOperationalHandoff {
   id: string;
@@ -747,6 +758,59 @@ export interface BmsOperationalHandoff {
 export async function getBmsOperationalHandoffs(): Promise<BmsOperationalHandoff[]> {
   if (!useMaintenanceScheduleBackend) return [];
   return fetchJSON<BmsOperationalHandoff[]>("/bms-operational-handoffs/pending");
+}
+
+export interface BmsMaintenanceConflict {
+  bookingNumber: string | null;
+  jobOrderNumber: string | null;
+  serviceDate: string;
+  dispatchTime: string | null;
+  status: string;
+}
+
+export interface BmsMaintenancePreview {
+  startDate: string;
+  endDate: string;
+  schedule: { items: Record<string, unknown>[] };
+  dateCheck: { conflict: boolean; conflicts: BmsMaintenanceConflict[] };
+}
+
+export interface BmsMaintenanceIssue {
+  id: string;
+  eventId: string;
+  eventType: "CONFIRM_HOLD" | "RELEASE_HOLD" | "CANCELLED";
+  status: "FAILED" | "NEEDS_REVIEW";
+  lastErrorCode: string | null;
+  createdAt: string;
+  payload: Record<string, unknown>;
+  hold?: { conflicts: unknown } | null;
+  schedule: { id: string; workOrderNumber: string; title: string; vehicleId: string } | null;
+}
+
+export async function releaseBmsMaintenanceHold(requestId: string): Promise<{ released: boolean; queued?: boolean }> {
+  if (!useMaintenanceScheduleBackend) throw new Error("BMS maintenance holds require the connected backend.");
+  return fetchJSON<{ released: boolean; queued?: boolean }>(`/bms-maintenance/holds/${encodeURIComponent(requestId)}/release`, { method: "POST" });
+}
+
+export async function getBmsMaintenanceIssues(): Promise<BmsMaintenanceIssue[]> {
+  if (!useMaintenanceScheduleBackend) return [];
+  return fetchJSON<BmsMaintenanceIssue[]>("/bms-maintenance/issues");
+}
+
+export async function getBmsMaintenancePreview(vehicleId: string, startDate: string, endDate: string): Promise<BmsMaintenancePreview> {
+  if (!useMaintenanceScheduleBackend) throw new Error("BMS maintenance preview requires the connected backend.");
+  const query = new URLSearchParams({ vehicleId, startDate, endDate });
+  return fetchJSON<BmsMaintenancePreview>(`/bms-maintenance/preview?${query.toString()}`);
+}
+
+export async function retryBmsMaintenanceEvent(eventId: string): Promise<void> {
+  if (!useMaintenanceScheduleBackend) throw new Error("BMS maintenance event retry requires the connected backend.");
+  await fetchJSON<{ eventId: string; status: string }>(`/bms-maintenance/events/${encodeURIComponent(eventId)}/retry`, { method: "POST" });
+}
+
+export async function confirmBmsMaintenanceConflicts(eventId: string): Promise<void> {
+  if (!useMaintenanceScheduleBackend) throw new Error("BMS maintenance conflict review requires the connected backend.");
+  await fetchJSON<{ eventId: string; status: string }>(`/bms-maintenance/events/${encodeURIComponent(eventId)}/confirm-conflicts`, { method: "POST" });
 }
 
 export async function decideBmsOperationalHandoff(
@@ -904,6 +968,7 @@ export async function createMaintenanceSchedule(
     timeIntervalUnit: schedule.timeIntervalUnit,
     startDate: schedule.startDate,
     targetDueDate: schedule.targetDueDate,
+    expectedReturnDate: schedule.expectedReturnDate || null,
     checklistTemplateId: schedule.checklistTemplateId,
     vehicleId: schedule.vehicleId,
     title: schedule.title,
@@ -923,6 +988,9 @@ export async function createMaintenanceSchedule(
     startingReferenceReadingKm: schedule.startingReferenceReadingKm,
     intervalType: schedule.intervalType,
     startReferenceDate: schedule.startReferenceDate,
+    bmsScheduleId: schedule.bmsScheduleId,
+    bmsHoldRequestId: schedule.bmsHoldRequestId,
+    bmsConflictAcknowledgement: schedule.bmsConflictAcknowledgement,
   };
 
   return fetchJSON<MaintenanceTask>("/maintenance-schedules", {
@@ -951,6 +1019,7 @@ export async function updateMaintenanceSchedule(schedule: MaintenanceTask) {
     timeIntervalUnit: schedule.timeIntervalUnit,
     startDate: schedule.startDate,
     targetDueDate: schedule.targetDueDate,
+    expectedReturnDate: schedule.expectedReturnDate || null,
     checklistTemplateId: schedule.checklistTemplateId,
     vehicleId: schedule.vehicleId,
     title: schedule.title,
@@ -970,6 +1039,9 @@ export async function updateMaintenanceSchedule(schedule: MaintenanceTask) {
     startingReferenceReadingKm: schedule.startingReferenceReadingKm,
     intervalType: schedule.intervalType,
     startReferenceDate: schedule.startReferenceDate,
+    bmsScheduleId: (schedule as MaintenanceTask & BmsMaintenanceScheduleOptions).bmsScheduleId,
+    bmsHoldRequestId: (schedule as MaintenanceTask & BmsMaintenanceScheduleOptions).bmsHoldRequestId,
+    bmsConflictAcknowledgement: (schedule as MaintenanceTask & BmsMaintenanceScheduleOptions).bmsConflictAcknowledgement,
   };
 
   return fetchJSON<MaintenanceTask>(

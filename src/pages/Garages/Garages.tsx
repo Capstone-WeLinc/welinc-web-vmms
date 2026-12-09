@@ -484,6 +484,7 @@ export default function Garages() {
           <FormInput
             id="garage-name"
             label="Garage Name"
+            validationType="alphanumeric"
             required
             value={form.name}
             onChange={(e) => setForm({ ...form, name: e.target.value })}

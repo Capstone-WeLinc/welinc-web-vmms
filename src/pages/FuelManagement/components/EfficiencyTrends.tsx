@@ -20,7 +20,7 @@ export default function EfficiencyTrends({ vehicles, fleetAvg }: EfficiencyTrend
           <span className="text-xs font-medium uppercase tracking-wider text-[var(--color-text-secondary)]">Below average</span>
         </div>
         <div className="ml-auto text-sm text-[var(--color-text-secondary)]">
-          Fleet avg: <span className="font-bold text-[var(--color-text-primary)] font-mono">{fleetAvg.toFixed(1)} km/L</span>
+          Fleet avg: <span className="font-bold text-[var(--color-text-primary)] font-sans tabular-nums">{fleetAvg.toFixed(1)} km/L</span>
         </div>
       </div>
 
@@ -37,8 +37,8 @@ export default function EfficiencyTrends({ vehicles, fleetAvg }: EfficiencyTrend
                   <div className="text-xs text-[var(--color-text-secondary)]">{vehicle.model}</div>
                 </div>
                 <div className="flex items-baseline gap-2 text-right">
-                  <div className="text-sm font-bold text-[var(--color-text-primary)] font-mono">{vehicle.avgEfficiency === null ? 'Insufficient Data' : `${vehicle.avgEfficiency.toFixed(1)} km/L`}</div>
-                  <div className="text-xs text-[var(--color-text-secondary)] font-mono">({vehicle.fillUps} fill-up{vehicle.fillUps !== 1 ? 's' : ''})</div>
+                  <div className="text-sm font-bold text-[var(--color-text-primary)] font-sans tabular-nums">{vehicle.avgEfficiency === null ? 'Insufficient Data' : `${vehicle.avgEfficiency.toFixed(1)} km/L`}</div>
+                  <div className="text-xs text-[var(--color-text-secondary)] font-sans tabular-nums">({vehicle.fillUps} fill-up{vehicle.fillUps !== 1 ? 's' : ''})</div>
                 </div>
               </div>
 

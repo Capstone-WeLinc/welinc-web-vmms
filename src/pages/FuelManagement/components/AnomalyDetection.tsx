@@ -45,11 +45,11 @@ export default function AnomalyDetection({ anomalies }: AnomalyDetectionProps) {
       <div className={metricsGridClasses}>
         <div className={`${countCardClasses} border-[var(--color-brand-danger)]/20 bg-[var(--color-brand-danger)]/10`}>
           <div className="text-sm font-bold text-[var(--color-brand-danger)]">Anomaly Detections</div>
-          <div className="mt-2 text-3xl font-black text-[var(--color-text-primary)] font-mono">{anomalyCount}</div>
+          <div className="mt-2 text-3xl font-bold text-[var(--color-text-primary)] font-sans tabular-nums">{anomalyCount}</div>
         </div>
         <div className={`${countCardClasses} border-[var(--color-brand-warning)]/20 bg-[var(--color-brand-warning)]/10`}>
           <div className="text-sm font-bold text-[var(--color-brand-warning)]">Below Average</div>
-          <div className="mt-2 text-3xl font-black text-[var(--color-text-primary)] font-mono">{belowAvgCount}</div>
+          <div className="mt-2 text-3xl font-bold text-[var(--color-text-primary)] font-sans tabular-nums">{belowAvgCount}</div>
         </div>
       </div>
 
@@ -133,7 +133,7 @@ export default function AnomalyDetection({ anomalies }: AnomalyDetectionProps) {
 
                 <div className="mt-4 space-y-4">
                   <div className="flex items-baseline gap-3">
-                    <div className="text-2xl font-bold text-[var(--color-text-primary)] font-mono">{anomaly.efficiency.toFixed(1)}</div>
+                    <div className="text-2xl font-bold text-[var(--color-text-primary)] font-sans tabular-nums">{anomaly.efficiency.toFixed(1)}</div>
                     <div className="text-xs text-[var(--color-text-secondary)]">km/L</div>
                     <div className={`ml-auto text-xs font-bold ${diffColor}`}>{diff >= 0 ? '+' : ''}{diffPercent}%</div>
                   </div>
@@ -142,7 +142,7 @@ export default function AnomalyDetection({ anomalies }: AnomalyDetectionProps) {
                     <Zap size={16} className="text-[var(--color-text-secondary)]" strokeWidth={1.8} />
                     <div>
                       <div className="text-[10px] uppercase tracking-[0.18em] text-[var(--color-text-secondary)]">Fleet avg</div>
-                      <div className="font-bold text-[var(--color-text-primary)] font-mono">{anomaly.fleetAvg.toFixed(1)} km/L</div>
+                      <div className="font-bold text-[var(--color-text-primary)] font-sans tabular-nums">{anomaly.fleetAvg.toFixed(1)} km/L</div>
                     </div>
                   </div>
 

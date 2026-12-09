@@ -613,6 +613,18 @@ export default function Vehicles() {
   };
 
   const activeMaintenanceWorkOrders = maintenanceWorkOrders.filter(keepsVehicleUnderMaintenance);
+  const hasUnknownMaintenanceReturn = activeMaintenanceWorkOrders.some(
+    (schedule) => !schedule.expectedReturnDate,
+  );
+  const knownMaintenanceReturns = activeMaintenanceWorkOrders
+    .map((schedule) => schedule.expectedReturnDate)
+    .filter((date): date is string => Boolean(date));
+  const latestMaintenanceReturn = hasUnknownMaintenanceReturn || knownMaintenanceReturns.length !== activeMaintenanceWorkOrders.length
+    ? null
+    : knownMaintenanceReturns.sort((a, b) => b.localeCompare(a))[0] ?? null;
+  const returnWorkOrders = latestMaintenanceReturn
+    ? activeMaintenanceWorkOrders.filter((schedule) => schedule.expectedReturnDate === latestMaintenanceReturn)
+    : activeMaintenanceWorkOrders;
   const vehicleDetailsStatus =
     vehicleDetails?.status === "AVAILABLE" && activeMaintenanceWorkOrders.length > 0
       ? "UNDER_MAINTENANCE"
@@ -2362,7 +2374,15 @@ export default function Vehicles() {
                 </tr></thead>
                 <tbody className="divide-y divide-[#dde4ef]">{importRows.map((row, index) => {
                   const cellClass = "w-full min-w-24 rounded border border-[#c8ced8] px-2 py-1.5 text-xs";
-                  const textCell = (field: keyof Omit<VehicleImportRow, "row" | "errors">, type = "text") => <input aria-label={`Row ${row.row} ${field}`} className={cellClass} type={type} value={row[field]} onChange={(event) => updateImportRow(index, field, event.target.value)} />;
+                  const textCell = (field: keyof Omit<VehicleImportRow, "row" | "errors">, type = "text") => {
+                    const lettersOnly = field === "make";
+                    const pattern = type === "number" ? undefined : field === "plateNumber"
+                      ? "[\\p{L}\\p{M}\\p{N} #,/._-]+"
+                      : lettersOnly
+                      ? "[\\p{L}\\p{M} .\\u2019'\\-]+"
+                      : "[\\p{L}\\p{M}\\p{N} #,/.:_()&+\\u2019'\\-]+";
+                    return <input aria-label={`Row ${row.row} ${field}`} className={cellClass} type={type} inputMode={type === "number" ? "numeric" : "text"} pattern={pattern} title={pattern ? "Use letters and numbers with common separators." : undefined} value={row[field]} onChange={(event) => updateImportRow(index, field, event.target.value)} />;
+                  };
                   const garageIsRegistered = garages.some((garage) => garage.name.toLowerCase() === row.garageBranch.toLowerCase());
                   return <tr key={`${row.row}-${index}`}>
                     <td className="p-2 font-semibold">{row.row}</td>
@@ -2514,6 +2534,7 @@ export default function Vehicles() {
           <FormInput
             id="vehicle-plate"
             label="Plate Number"
+            validationType="plate"
             required
             value={form.plateNumber}
             onChange={(e) => setForm({ ...form, plateNumber: e.target.value })}
@@ -2523,6 +2544,7 @@ export default function Vehicles() {
           <FormInput
             id="vehicle-make"
             label="Make"
+            validationType="letters"
             required
             value={form.make}
             onChange={(e) => setForm({ ...form, make: e.target.value })}
@@ -2532,6 +2554,7 @@ export default function Vehicles() {
           <FormInput
             id="vehicle-model"
             label="Model"
+            validationType="alphanumeric"
             required
             value={form.model}
             onChange={(e) => setForm({ ...form, model: e.target.value })}
@@ -2562,6 +2585,7 @@ export default function Vehicles() {
           <FormInput
             id="vehicle-engine-type"
             label="Engine Type"
+            validationType="alphanumeric"
             required
             value={form.engineType}
             onChange={(e) => setForm({ ...form, engineType: e.target.value })}
@@ -2571,6 +2595,7 @@ export default function Vehicles() {
           <FormInput
             id="vehicle-size-category"
             label="Truck Size/Category"
+            validationType="alphanumeric"
             required
             value={form.truckSizeCategory}
             onChange={(e) => setForm({ ...form, truckSizeCategory: e.target.value })}
@@ -3068,6 +3093,24 @@ export default function Vehicles() {
                       ? <span className="text-sm font-medium text-amber-800">Could not verify active work orders</span>
                       : <StatusBadge status={(vehicleDetailsStatus ?? vehicleDetails.status).replace(/_/g, " ")} />,
                 },
+                ...(activeMaintenanceWorkOrders.length > 0
+                  ? [{
+                      label: vehicleDetailsStatus === "UNDER_REPAIR" ? "Maintenance estimate" : "Expected return",
+                      value: <span>
+                        <span className="block">{latestMaintenanceReturn ? formatRepairDate(latestMaintenanceReturn) : "Not estimated"}</span>
+                        <span className="mt-0.5 block text-xs font-normal text-[#64748b]">
+                          {vehicleDetailsStatus === "UNDER_REPAIR"
+                            ? "Vehicle availability remains governed by the active VRMS repair."
+                            : latestMaintenanceReturn
+                              ? "Vehicle expected to remain unavailable through this date."
+                              : "Active work order estimate is missing."}
+                        </span>
+                        {returnWorkOrders.map((schedule) => schedule.workOrderNumber && (
+                          <span key={schedule.id} className="mt-0.5 block text-xs font-normal text-[#64748b]">{schedule.workOrderNumber}</span>
+                        ))}
+                      </span>,
+                    }]
+                  : []),
                 { label: "Fleet Status", value: <StatusBadge status={vehicleDetails.isActive ? "Active" : "Inactive"} /> },
               ].map(({ label, value }) => (
                 <div key={label} className="border-b border-[#edf1f6] py-3">
@@ -3244,7 +3287,7 @@ export default function Vehicles() {
                         const blockers = activeMaintenanceWorkOrders;
                         const blocker = blockers[0];
                         const dueDetail = workOrder.triggerType === "ODOMETER"
-                          ? workOrder.dueOdometer != null ? `Due at ${workOrder.dueOdometer.toLocaleString()} km` : null
+                          ? null
                           : workOrder.dueDate || workOrder.targetDueDate
                             ? `Due by ${formatRepairDate(workOrder.dueDate ?? workOrder.targetDueDate ?? "")}`
                             : null;

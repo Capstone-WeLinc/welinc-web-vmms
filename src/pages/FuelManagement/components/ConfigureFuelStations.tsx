@@ -195,7 +195,7 @@ export default function ConfigureFuelStations({
       title="Configure fuel stations"
       message="Manage stations available to new fuel entries and statement imports. Deactivation keeps existing fuel records intact."
       onClose={closeWhenIdle}
-      size="md"
+      size="lg"
       busy={saving}
       closeDisabled={saving}
       closeOnOverlay={!saving}
@@ -244,6 +244,8 @@ export default function ConfigureFuelStations({
               id="fuel-station-name"
               required
               maxLength={100}
+              pattern="[\\p{L}\\p{M}\\p{N} #,/.:_()’'\\-]+"
+              title="Use letters and numbers with common station-name punctuation."
               autoComplete="off"
               value={name}
               onChange={(event) => {
@@ -346,6 +348,8 @@ export default function ConfigureFuelStations({
                         id={`fuel-station-edit-${station.id}`}
                         required
                         maxLength={100}
+                        pattern="[\\p{L}\\p{M}\\p{N} #,/.:_()’'\\-]+"
+                        title="Use letters and numbers with common station-name punctuation."
                         autoFocus
                         value={editedName}
                         onChange={(event) => {

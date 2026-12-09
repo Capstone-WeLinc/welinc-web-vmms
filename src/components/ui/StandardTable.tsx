@@ -547,7 +547,7 @@ export const FilterDropdown = ({
           onClick={(event) => event.stopPropagation()}
           onChange={notifyOnChange ? () => showFilterToast("Filters applied.") : undefined}
         >
-          <h3 className="text-lg font-extrabold uppercase tracking-wide text-[#141827]">{title}</h3>
+          <h3 className="text-lg font-bold uppercase tracking-wide text-[#141827]">{title}</h3>
           <div className="my-4 h-px bg-[#dde3eb]" />
 
           {showStatuses && <div>
@@ -999,8 +999,8 @@ interface ExportButtonProps {
   disabled?: boolean;
   onToggle: (event: MouseEvent<HTMLButtonElement>) => void;
   onDismiss: () => void;
-  onPdf: () => void;
-  onExcel: () => void;
+  onPdf?: () => void;
+  onExcel?: () => void;
   onCsv?: () => void;
 }
 
@@ -1010,7 +1010,11 @@ export const ExportButton = ({ open, disabled = false, onToggle, onDismiss, onPd
   const menuRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
   const menuItemRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const exportItems = onCsv ? [onPdf, onCsv, onExcel] : [onPdf, onExcel];
+  const exportItems = [
+    ...(onPdf ? [{ label: "PDF", action: onPdf }] : []),
+    ...(onCsv ? [{ label: "CSV", action: onCsv }] : []),
+    ...(onExcel ? [{ label: "Excel", action: onExcel }] : []),
+  ];
   const menuOpen = open && !disabled;
 
   useEffect(() => {
@@ -1093,17 +1097,19 @@ export const ExportButton = ({ open, disabled = false, onToggle, onDismiss, onPd
           className="absolute right-0 top-12 z-30 w-40 overflow-hidden rounded-xl border border-[#dce3ed] bg-white py-1.5 shadow-lg"
           onClick={(event) => event.stopPropagation()}
         >
-          <button ref={(element) => { menuItemRefs.current[0] = element; }} type="button" role="menuitem" tabIndex={-1} className="block w-full px-4 py-2.5 text-left text-sm text-[#344158] hover:bg-[#f8fafc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-brand-primary)]" onClick={() => runExport(onPdf)}>
-            PDF
-          </button>
-          {onCsv && (
-            <button ref={(element) => { menuItemRefs.current[1] = element; }} type="button" role="menuitem" tabIndex={-1} className="block w-full px-4 py-2.5 text-left text-sm text-[#344158] hover:bg-[#f8fafc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-brand-primary)]" onClick={() => runExport(onCsv)}>
-              CSV
+          {exportItems.map((item, index) => (
+            <button
+              key={item.label}
+              ref={(element) => { menuItemRefs.current[index] = element; }}
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              className="block w-full px-4 py-2.5 text-left text-sm text-[#344158] hover:bg-[#f8fafc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-brand-primary)]"
+              onClick={() => runExport(item.action)}
+            >
+              {item.label}
             </button>
-          )}
-          <button ref={(element) => { menuItemRefs.current[onCsv ? 2 : 1] = element; }} type="button" role="menuitem" tabIndex={-1} className="block w-full px-4 py-2.5 text-left text-sm text-[#344158] hover:bg-[#f8fafc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-brand-primary)]" onClick={() => runExport(onExcel)}>
-            Excel
-          </button>
+          ))}
         </div>
       )}
     </div>

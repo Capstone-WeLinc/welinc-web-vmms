@@ -1,11 +1,10 @@
 import { useMemo, useState } from 'react';
 import type { FuelFillUp } from '../types';
-import { Download } from 'lucide-react';
 import { exportRowsAsXlsx } from '../../../lib/utils/excelExport';
 import { exportRowsToCsv, printRowsAsPdf } from '../../../lib/utils/frontendExport';
 import { formatFuelExportDate, summarizeFuelFillUps } from '../fuelReportData';
 import type { FuelReportExportFilters } from '../../../lib/api/fuelService';
-import { DataTable, Pagination, SearchInput, SortSelect, TableToolbar } from '../../../components/ui/StandardTable';
+import { DataTable, ExportButton, Pagination, SearchInput, SortSelect, TableToolbar } from '../../../components/ui/StandardTable';
 
 export default function FleetWideReport({
   fillUps,
@@ -22,6 +21,7 @@ export default function FleetWideReport({
   const [sort, setSort] = useState('cost-desc');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
   const rows = useMemo(() => summarizeFuelFillUps(fillUps).map((summary) => ({
     plate: summary.vehicleName,
     model: summary.model,
@@ -68,13 +68,25 @@ export default function FleetWideReport({
     if (!(await (onExport?.('csv', filters) ?? Promise.resolve(true)))) return;
     exportRowsToCsv(`fleet_fuel_cost_${formatFuelExportDate(new Date())}.csv`, headers, data);
   };
+  const exportPdf = () => {
+    printRowsAsPdf('Fleet Fuel Cost', headers, data, undefined, () => onExport?.('pdf', filters) ?? Promise.resolve(true));
+  };
 
   return (
     <div className="space-y-3">
-      <div className="flex justify-end gap-2">
-        <button type="button" disabled={exportDisabled || !filteredRows.length} onClick={() => void exportCsv()} className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm disabled:opacity-50">Export CSV</button>
-        <button type="button" disabled={exportDisabled || !filteredRows.length} onClick={() => void exportExcel()} className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm disabled:opacity-50"><Download size={15} />Export Excel</button>
-        <button type="button" disabled={exportDisabled || !filteredRows.length} onClick={() => printRowsAsPdf('Fleet Fuel Cost', headers, data, undefined, () => onExport?.('pdf', filters) ?? Promise.resolve(true))} className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm disabled:opacity-50"><Download size={15} />Export PDF</button>
+      <div className="flex justify-end">
+        <ExportButton
+          disabled={exportDisabled || !filteredRows.length}
+          open={isExportMenuOpen}
+          onDismiss={() => setIsExportMenuOpen(false)}
+          onToggle={(event) => {
+            event.stopPropagation();
+            setIsExportMenuOpen((current) => !current);
+          }}
+          onPdf={exportPdf}
+          onExcel={() => void exportExcel()}
+          onCsv={() => void exportCsv()}
+        />
       </div>
       <TableToolbar
         search={<SearchInput className="w-full sm:max-w-sm" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} onClear={() => { setSearch(''); setPage(1); }} placeholder="Search vehicle or model..." aria-label="Search fleet-wide fuel costs" />}

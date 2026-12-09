@@ -23,6 +23,7 @@ import type { MaintenanceTask } from "../../lib/api/maintenanceService";
 import { getVehicles, type VehicleOption } from "../../lib/api/vehicleService";
 import { getGarages } from "../../lib/api/locationService";
 import { isMechanicRole } from "../../lib/utils/permissions";
+import { standaloneTypographyStyles } from "../../lib/utils/standaloneTypography";
 import {
   MaintenanceStatus as MaintenanceStatusEnum,
   maintenanceStatusLabels,
@@ -769,7 +770,8 @@ export default function MaintenanceLogs() {
           <meta charset="utf-8" />
           <title>Maintenance Logs</title>
           <style>
-            body { font-family: Arial, sans-serif; color: #111827; padding: 24px; }
+            ${standaloneTypographyStyles}
+            body { color: #111827; padding: 24px; }
             h1 { margin: 0 0 18px; letter-spacing: .04em; }
             table { border-collapse: collapse; width: 100%; }
             th { background: #070b45; color: white; text-align: left; padding: 10px; font-size: 12px; text-transform: uppercase; }
@@ -790,7 +792,7 @@ export default function MaintenanceLogs() {
       </html>`);
     printWindow.document.close();
     printWindow.focus();
-    printWindow.print();
+    void printWindow.document.fonts.ready.then(() => printWindow.print());
     showToast({ type: "success", message: "Record exported successfully." });
   };
 

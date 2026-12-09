@@ -9,9 +9,9 @@ import {
 
 const statusItems = [
   {
-    key: MaintenanceStatus.PENDING,
-    status: MaintenanceStatus.PENDING,
-    label: maintenanceStatusLabels[MaintenanceStatus.PENDING],
+    key: MaintenanceStatus.UPCOMING,
+    status: MaintenanceStatus.UPCOMING,
+    label: maintenanceStatusLabels[MaintenanceStatus.UPCOMING],
   },
   {
     key: MaintenanceStatus.DUE,

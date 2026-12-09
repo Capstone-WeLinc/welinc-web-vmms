@@ -16,6 +16,13 @@ const optionalRows: Array<{
   preference: keyof VmmsNotificationPreferences['optional'];
 }> = [
   {
+    label: 'Odometer reminders',
+    description: 'A heads-up as an odometer-based service approaches its target.',
+    emailKey: 'odometerReminderEmail',
+    pushKey: 'odometerReminderPush',
+    preference: 'odometerReminder',
+  },
+  {
     label: 'Scheduled reports',
     description: 'Daily or monthly fleet reports for management accounts.',
     emailKey: 'scheduledReportEmail',
@@ -32,10 +39,22 @@ const optionalRows: Array<{
 ];
 
 const requiredRows = [
-  { label: 'Maintenance escalations', description: 'Admin and Operations receive these only when included by the escalation stage policy.' },
-  { label: 'Fuel alerts and referrals', description: 'Fuel anomalies, escalations, and accepted fuel referrals go to Admin and Operations.' },
-  { label: 'BMS review events', description: 'Accepted odometer and pre-trip defect evidence goes to Admin and Operations for review.' },
+  { label: 'Work-order assignments and deadlines', description: 'Sent to the assigned mechanic; overdue notices escalate by stage.' },
+  { label: 'Fuel alerts and referrals', description: 'Sent to eligible Admin and Operations recipients.' },
+  { label: 'BMS review events', description: 'Accepted trip evidence is sent to eligible Admin and Operations recipients.' },
 ];
+
+function Availability({ available, availableLabel, unavailableLabel }: {
+  available: boolean;
+  availableLabel: string;
+  unavailableLabel: string;
+}) {
+  return (
+    <span className={`inline-flex min-h-7 items-center justify-center rounded-full px-2.5 text-xs font-semibold ${available ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-700'}`}>
+      {available ? availableLabel : unavailableLabel}
+    </span>
+  );
+}
 
 export default function NotificationPreferencesCard({ userId }: { userId: string }) {
   const [preferences, setPreferences] = useState<VmmsNotificationPreferences | null>(null);
@@ -80,31 +99,53 @@ export default function NotificationPreferencesCard({ userId }: { userId: string
     }
   };
 
+  const emailAvailable = preferences?.delivery.emailAvailable ?? false;
+  const pushDeviceRegistered = preferences?.delivery.pushDeviceRegistered ?? false;
+
   return (
-    <Card title="VMMS notification preferences" subtitle="Choose optional email and push alerts. Required operational notifications stay on." icon={<BellRing className="size-5 text-[var(--color-brand-primary)]" aria-hidden="true" />}>
+    <div id="notification-preferences" className="scroll-mt-24">
+    <Card title="Notification preferences" subtitle="Choose optional alerts and see which delivery channels are ready for this account." icon={<BellRing className="size-5 text-[var(--color-brand-primary)]" aria-hidden="true" />}>
       {error && <p className="mb-3 text-sm text-[var(--color-brand-danger)]" role="alert">{error} <button type="button" className="font-semibold underline" onClick={() => retrySave ? retrySave() : setReloadVersion((value) => value + 1)}>{retrySave ? 'Retry save' : 'Try again'}</button></p>}
-      <div className="space-y-4">
-        <section className="rounded-lg border border-[var(--color-divider)] p-4" aria-labelledby="vmms-required-notifications">
-          <h3 id="vmms-required-notifications" className="font-semibold">Required alerts</h3>
-          <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Inbox is always on. Email and push stay enabled whenever event recipient rules include this account.</p>
-          <div className="mt-3 space-y-3">
-            <div className="grid grid-cols-[minmax(0,1fr)_3.5rem_3.5rem] gap-2 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]"><span>Event</span><span className="text-center">Email</span><span className="text-center">Push</span></div>
-            {requiredRows.map((row) => (
-              <div key={row.label} className="grid grid-cols-[minmax(0,1fr)_3.5rem_3.5rem] items-center gap-x-3 gap-y-1 border-t border-[var(--color-divider)] pt-3 first:border-0 first:pt-0">
-                <div className="min-w-0">
-                  <p className="text-sm font-medium">{row.label}</p>
-                  <p className="text-xs leading-5 text-[var(--color-text-secondary)]">{row.description}</p>
-                </div>
-                <label className="flex justify-center" aria-label={`Email required for ${row.label}`}><input type="checkbox" checked disabled /></label>
-                <label className="flex justify-center" aria-label={`Push required for ${row.label}`}><input type="checkbox" checked disabled /></label>
+      <div className="space-y-6">
+        <section aria-labelledby="vmms-required-notifications">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 id="vmms-required-notifications" className="font-semibold">Required alerts</h3>
+              <p className="mt-1 max-w-2xl text-sm text-[var(--color-text-secondary)]">Inbox alerts stay on. Email and push are sent when the channel is available and the event includes your account.</p>
+            </div>
+            <div className="flex flex-wrap gap-2" aria-label="Delivery channel readiness">
+              <Availability available={emailAvailable} availableLabel="Email ready" unavailableLabel="Email unavailable" />
+              <Availability available={pushDeviceRegistered} availableLabel="Phone registered" unavailableLabel="No phone registered" />
+            </div>
+          </div>
+          <div className="mt-4 overflow-x-auto rounded-xl border border-[var(--color-border)]">
+            <div className="min-w-[540px]">
+              <div className="grid grid-cols-[minmax(0,1fr)_5rem_5rem_6.5rem] gap-3 bg-[#070b45] px-4 py-3 text-xs font-semibold uppercase tracking-wide text-white">
+                <span>Event</span><span className="text-center">Inbox</span><span className="text-center">Email</span><span className="text-center">Push</span>
               </div>
-            ))}
+              {requiredRows.map((row) => (
+                <div key={row.label} className="grid min-h-16 grid-cols-[minmax(0,1fr)_5rem_5rem_6.5rem] items-center gap-3 border-t border-[var(--color-divider)] px-4 py-3 first:border-t-0">
+                  <div className="min-w-0"><p className="text-sm font-medium">{row.label}</p><p className="text-xs leading-5 text-[var(--color-text-secondary)]">{row.description}</p></div>
+                  <span className="text-center text-xs font-semibold text-emerald-800">Always on</span>
+                  <span className="text-center text-xs font-semibold text-[var(--color-text-secondary)]">{emailAvailable ? 'Available' : 'Unavailable'}</span>
+                  <span className="text-center text-xs font-semibold text-[var(--color-text-secondary)]">{pushDeviceRegistered ? 'Available' : 'No device'}</span>
+                </div>
+              ))}
+            </div>
           </div>
         </section>
 
-        <section className="rounded-lg border border-[var(--color-divider)]" aria-labelledby="vmms-optional-notifications">
-          <div className="grid grid-cols-[minmax(0,1fr)_3.5rem_3.5rem] gap-x-3 border-b border-[var(--color-divider)] px-4 py-3 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]">
-            <h3 id="vmms-optional-notifications" className="text-xs">Optional alerts</h3><span className="text-center">Email</span><span className="text-center">Push</span>
+        <section aria-labelledby="vmms-optional-notifications">
+          <div className="mb-3">
+            <h3 id="vmms-optional-notifications" className="font-semibold">Optional alerts</h3>
+            <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Your choices apply to this VMMS account only.</p>
+            {!emailAvailable && preferences && <p className="mt-2 text-xs text-[var(--color-text-secondary)]">Email is not configured for this VMMS environment.</p>}
+            {!pushDeviceRegistered && preferences && <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Register a phone in the VMMS mobile app to use push alerts.</p>}
+          </div>
+          <div className="overflow-x-auto rounded-xl border border-[var(--color-border)]">
+          <div className="min-w-[460px]">
+          <div className="grid grid-cols-[minmax(0,1fr)_3.5rem_3.5rem] gap-x-3 border-b border-[var(--color-divider)] bg-[var(--color-card-bg-hover)] px-4 py-3 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]">
+            <span>Event</span><span className="text-center">Email</span><span className="text-center">Push</span>
           </div>
           {optionalRows.map((row) => {
             const value = preferences?.optional[row.preference];
@@ -115,20 +156,22 @@ export default function NotificationPreferencesCard({ userId }: { userId: string
                   <p className="text-xs leading-5 text-[var(--color-text-secondary)]">{row.description}</p>
                 </div>
                 <label className="flex justify-center" aria-label={`Email for ${row.label.toLowerCase()}`}>
-                  <input type="checkbox" checked={value?.email ?? false} disabled={loading || saving !== null || !preferences} onChange={(event) => void change(row.emailKey, event.target.checked)} />
+                  <input type="checkbox" className="size-4 accent-[#1a1f6e]" checked={value?.email ?? false} disabled={loading || saving !== null || !preferences || !emailAvailable} onChange={(event) => void change(row.emailKey, event.target.checked)} />
                 </label>
                 <label className="flex justify-center" aria-label={`Push for ${row.label.toLowerCase()}`}>
-                  <input type="checkbox" checked={value?.push ?? false} disabled={loading || saving !== null || !preferences} onChange={(event) => void change(row.pushKey, event.target.checked)} />
+                  <input type="checkbox" className="size-4 accent-[#1a1f6e]" checked={value?.push ?? false} disabled={loading || saving !== null || !preferences || !pushDeviceRegistered} onChange={(event) => void change(row.pushKey, event.target.checked)} />
                 </label>
               </div>
             );
           })}
+          </div>
+          </div>
         </section>
 
-        <p className="text-xs leading-5 text-[var(--color-text-secondary)]">Push goes to registered VMMS mobile devices and still depends on device notification permission. Changing these settings affects this VMMS account only.</p>
         {loading && <p role="status" className="text-sm text-[var(--color-text-secondary)]">Loading notification settings...</p>}
         {savedMessage && <p role="status" className="text-sm text-[var(--color-brand-success)]">{savedMessage}</p>}
       </div>
     </Card>
+    </div>
   );
 }

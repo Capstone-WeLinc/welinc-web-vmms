@@ -446,7 +446,8 @@ export default function Sidebar({
         ariaLabel="VMMS navigation"
         onClose={() => onMobileClose?.()}
         presentation="slide-over"
-        overlayClassName="!justify-start xl:hidden"
+        slideOverFrom="left"
+        overlayClassName="!justify-start !p-0 xl:hidden"
         className="!h-full !max-w-none !w-72 !rounded-none !border-0 !bg-[#0f1445] !p-0 !text-white !shadow-2xl"
         bodyClassName="!overflow-hidden !p-0"
         showCloseButton={false}

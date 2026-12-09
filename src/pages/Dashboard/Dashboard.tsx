@@ -290,7 +290,7 @@ export default function Dashboard() {
   }> = [
     { label: "Total Vehicles", value: model.current.totalVehicles, icon: Truck, color: "#2563eb", path: "/vehicles", dataSource: "fleet", hint: "Current fleet scope" },
     { label: "Vehicles Under Maintenance", value: model.current.vehiclesUnderMaintenance, icon: Wrench, color: "#d97706", path: "/vehicles", dataSource: "fleet", hint: "Fleet status: under maintenance" },
-    { label: "Active Work Orders", value: model.current.activeWorkOrders, icon: ClipboardList, color: maintenanceStatusColors.IN_PROGRESS, path: "/work-orders", dataSource: "fleet", hint: `Across ${model.current.activeWorkOrderTrucks} trucks` },
+    { label: "Open Work Orders", value: model.current.activeWorkOrders, icon: ClipboardList, color: maintenanceStatusColors.IN_PROGRESS, path: "/work-orders", dataSource: "fleet", hint: `In progress or awaiting review across ${model.current.activeWorkOrderTrucks} trucks` },
     { label: "Due Maintenance", value: model.current.due, icon: CalendarClock, color: maintenanceStatusColors.DUE, path: "/maintenance-scheduling", dataSource: "fleet", hint: "Current operational state" },
     { label: "Overdue Maintenance", value: model.current.overdue, icon: AlertTriangle, color: maintenanceStatusColors.OVERDUE, path: "/maintenance-scheduling", dataSource: "fleet", hint: "Needs immediate attention" },
     ...(canSeeOpsPanels
@@ -571,7 +571,7 @@ export default function Dashboard() {
 
         <Panel
           loading={loading} unavailable={unavailable} title="Garage workload"
-          subtitle="Active work orders (due, in progress, overdue) by garage"
+          subtitle="Work orders in progress or awaiting review by garage"
           action={(
             <div className="flex shrink-0 flex-col items-end gap-1 text-right">
               <span className="whitespace-nowrap text-xs text-[var(--color-text-secondary)]">

@@ -6,7 +6,7 @@ export const AccountType = {
 export type AccountType = (typeof AccountType)[keyof typeof AccountType];
 
 export const MaintenanceStatus = {
-  PENDING: "PENDING",
+  UPCOMING: "UPCOMING",
   DUE: "DUE",
   IN_PROGRESS: "IN_PROGRESS",
   DONE: "DONE",
@@ -55,7 +55,7 @@ export type MaintenanceIntervalType =
   (typeof MaintenanceIntervalType)[keyof typeof MaintenanceIntervalType];
 
 export const maintenanceStatusLabels: Record<MaintenanceStatus, string> = {
-  [MaintenanceStatus.PENDING]: "Pending",
+  [MaintenanceStatus.UPCOMING]: "Upcoming",
   [MaintenanceStatus.DUE]: "Due",
   [MaintenanceStatus.IN_PROGRESS]: "In Progress",
   [MaintenanceStatus.DONE]: "Awaiting Review",
@@ -89,6 +89,7 @@ export interface MaintenanceTask {
   timeIntervalUnit?: 'DAYS' | 'MONTHS' | null;
   startDate?: string | null;
   targetDueDate?: string | null;
+  expectedReturnDate?: string | null;
   checklistTemplateId?: string | null;
   dueDate?: string | null;
   dueOdometer?: number | null;

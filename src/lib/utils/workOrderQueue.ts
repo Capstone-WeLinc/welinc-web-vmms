@@ -12,7 +12,7 @@ export function isActiveWorkOrder(task: Pick<WorkOrderQueueTask, "status" | "wor
 
 export function isQueuedWorkOrder(task: Pick<WorkOrderQueueTask, "status" | "workOrderProgress">): boolean {
   return (
-    task.status === MaintenanceStatus.PENDING ||
+    task.status === MaintenanceStatus.UPCOMING ||
     task.status === MaintenanceStatus.DUE ||
     task.status === MaintenanceStatus.OVERDUE
   ) && !isInProgressWorkOrder(task);

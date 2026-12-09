@@ -11,6 +11,7 @@ export type GarageOption = { id: string; name: string };
 export type VmmsDashboardData = {
   schedules: MaintenanceTask[];
   vehicles: VehicleOption[];
+  scheduleStatusVehicles?: VehicleOption[];
   garages: GarageOption[];
 };
 

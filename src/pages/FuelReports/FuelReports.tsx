@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Droplet, PhilippinePeso, TrendingUp, Truck } from "lucide-react";
-import { DataTable, DatePeriodFilter, KpiCard } from "../../components/ui";
+import { DataTable, DatePeriodFilter, ExportButton, KpiCard } from "../../components/ui";
 import FleetWideFuelReport from "../FuelManagement/components/FleetWideFuelReport";
 import FuelCostSummary from "../FuelManagement/components/FuelCostSummary";
 import {
@@ -61,6 +61,7 @@ export default function FuelReports() {
   const [fuelExportError, setFuelExportError] = useState<string | null>(null);
   const [fuelExporting, setFuelExporting] = useState(false);
   const [fuelReportTab, setFuelReportTab] = useState<FuelReportTab>("fleet-wide");
+  const [isAnomalyExportMenuOpen, setIsAnomalyExportMenuOpen] = useState(false);
 
   const selectedDateRange = useMemo(
     () => getManilaReportDateRange(timeFilter, customDateFrom, customDateTo),
@@ -317,7 +318,7 @@ export default function FuelReports() {
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <h3 className="text-base font-bold text-[var(--color-text-primary)]">Fuel cost by vehicle</h3>
-                <div className="rounded bg-[var(--color-card-bg-hover)] px-2 py-0.5 font-mono text-xs text-[var(--color-text-secondary)]">{fuelReportPeriodLabel}</div>
+                <div className="rounded bg-[var(--color-card-bg-hover)] px-2 py-0.5 font-sans tabular-nums text-xs text-[var(--color-text-secondary)]">{fuelReportPeriodLabel}</div>
               </div>
               <FuelCostSummary fillUps={filteredFuelFillUps} loading={fuelLoading} exportDisabled={fuelReportUnavailable || fuelExporting} onExport={(format, filters) => exportFuelReport(format, "PER_VEHICLE", filters)} />
             </div>
@@ -326,11 +327,26 @@ export default function FuelReports() {
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h3 className="text-base font-bold text-[var(--color-text-primary)]">Fuel anomaly log</h3>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" disabled={fuelReportUnavailable || fuelExporting || fuelAnomalies.length === 0} onClick={async () => { if (await exportFuelReport("csv", "ANOMALY_LOG")) exportRowsToCsv("fuel-anomalies.csv", anomalyExportHeaders, anomalyExportRows); }} className="rounded-md border px-3 py-2 text-sm disabled:opacity-50">Export CSV</button>
-                  <button type="button" disabled={fuelReportUnavailable || fuelExporting || fuelAnomalies.length === 0} onClick={async () => { if (await exportFuelReport("excel", "ANOMALY_LOG")) exportRowsAsXlsx(`fuel-anomalies-${getManilaDateKey(new Date())}.xlsx`, "Fuel Anomalies", [anomalyExportHeaders, ...anomalyExportRows]); }} className="rounded-md border px-3 py-2 text-sm disabled:opacity-50">Export Excel</button>
-                  <button type="button" disabled={fuelReportUnavailable || fuelExporting || fuelAnomalies.length === 0} onClick={() => { printRowsAsPdf("Fuel Anomaly Log", anomalyExportHeaders, anomalyExportRows, undefined, () => exportFuelReport("pdf", "ANOMALY_LOG")); }} className="rounded-md border px-3 py-2 text-sm disabled:opacity-50">Export PDF</button>
-                </div>
+                <ExportButton
+                  disabled={fuelReportUnavailable || fuelExporting || fuelAnomalies.length === 0}
+                  open={isAnomalyExportMenuOpen}
+                  onDismiss={() => setIsAnomalyExportMenuOpen(false)}
+                  onToggle={(event) => {
+                    event.stopPropagation();
+                    setIsAnomalyExportMenuOpen((current) => !current);
+                  }}
+                  onPdf={() => printRowsAsPdf("Fuel Anomaly Log", anomalyExportHeaders, anomalyExportRows, undefined, () => exportFuelReport("pdf", "ANOMALY_LOG"))}
+                  onExcel={async () => {
+                    if (await exportFuelReport("excel", "ANOMALY_LOG")) {
+                      exportRowsAsXlsx(`fuel-anomalies-${getManilaDateKey(new Date())}.xlsx`, "Fuel Anomalies", [anomalyExportHeaders, ...anomalyExportRows]);
+                    }
+                  }}
+                  onCsv={async () => {
+                    if (await exportFuelReport("csv", "ANOMALY_LOG")) {
+                      exportRowsToCsv("fuel-anomalies.csv", anomalyExportHeaders, anomalyExportRows);
+                    }
+                  }}
+                />
               </div>
               <DataTable
                 data={fuelAnomalies}

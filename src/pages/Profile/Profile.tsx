@@ -1,27 +1,22 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
-import { BadgeCheck, CircleUserRound, ImagePlus, Phone, UserRound } from 'lucide-react';
+import { BadgeCheck, CircleUserRound, ImagePlus, Phone, Trash2, UserRound } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import FormInput from '../../components/ui/FormInput';
 import PageHeader from '../../components/PageHeader/PageHeader';
 import { PORTAL_URL } from '../../lib/session/session';
 import { useAuthStore } from '../../store/authStore';
+import { getProfilePictureUrl } from '../../lib/utils/profilePicture';
 import EmailAddress from './EmailAddress';
 import {
   getOwnProfile,
   updateOwnProfile,
+  removeOwnProfilePicture,
   uploadOwnProfilePicture,
   type SharedProfile,
 } from './profileApi';
 import { ActivityCard, DeleteAccountCard, PasswordCard, SessionsCard } from './ProfileSecurity';
 import NotificationPreferencesCard from './NotificationPreferencesCard';
-
-const API_BASE_URL = String(import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
-
-function pictureUrl(picture: string | null | undefined): string | null {
-  if (!picture) return null;
-  return picture.startsWith('/uploads/') ? `${API_BASE_URL}${picture}` : picture;
-}
 
 function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('') || 'U';
@@ -35,6 +30,7 @@ export default function Profile() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [removingPhoto, setRemovingPhoto] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -115,7 +111,26 @@ export default function Profile() {
     }
   };
 
-  const photo = pictureUrl(profile?.profilePicture ?? user?.profilePicture);
+  const removePicture = async () => {
+    if (removingPhoto || uploading || !photo) return;
+    setRemovingPhoto(true);
+    setError('');
+    setMessage('');
+    try {
+      const updated = await removeOwnProfilePicture();
+      setProfile((current) => current ? { ...current, ...updated } : updated);
+      const currentUser = useAuthStore.getState().currentUser;
+      if (currentUser) useAuthStore.setState({ currentUser: { ...currentUser, profilePicture: null } });
+      setMessage('Your profile photo has been removed.');
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'The profile photo could not be removed.');
+    } finally {
+      setRemovingPhoto(false);
+    }
+  };
+
+  const photoValue = profile ? profile.profilePicture : user?.profilePicture;
+  const photo = getProfilePictureUrl(photoValue);
 
   return (
     <div className="mx-auto max-w-4xl space-y-5 pb-8">
@@ -140,11 +155,25 @@ export default function Profile() {
               <div className="min-w-0 flex-1">
                 <p className="font-semibold text-[var(--color-text-primary)]">Profile photo</p>
                 <p className="mt-1 text-sm text-[var(--color-text-secondary)]">PNG, JPEG, GIF, or WebP · up to 5 MB</p>
-                <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-md border border-[var(--color-border)] px-3 py-2 text-sm font-medium text-[var(--color-text-primary)] transition hover:bg-[var(--color-input-bg)] focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--color-brand-primary)] has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
-                  <ImagePlus aria-hidden="true" className="size-4" />
-                  {uploading ? 'Uploading…' : photo ? 'Replace photo' : 'Add photo'}
-                  <input className="sr-only" type="file" accept="image/png,image/jpeg,image/gif,image/webp" disabled={uploading} onChange={(event) => void uploadPicture(event)} />
-                </label>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-[var(--color-border)] px-3 py-2 text-sm font-medium text-[var(--color-text-primary)] transition hover:bg-[var(--color-input-bg)] focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--color-brand-primary)] has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
+                    <ImagePlus aria-hidden="true" className="size-4" />
+                    {uploading ? 'Uploading…' : photo ? 'Replace photo' : 'Add photo'}
+                    <input className="sr-only" type="file" accept="image/png,image/jpeg,image/gif,image/webp" disabled={uploading || removingPhoto} onChange={(event) => void uploadPicture(event)} />
+                  </label>
+                  {photo && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      icon={<Trash2 aria-hidden="true" className="size-4" />}
+                      disabled={uploading || removingPhoto}
+                      onClick={() => void removePicture()}
+                    >
+                      {removingPhoto ? 'Removing…' : 'Remove photo'}
+                    </Button>
+                  )}
+                </div>
               </div>
               <div className="flex flex-wrap gap-2 text-xs">
                 <span className="rounded-full bg-[var(--color-input-bg)] px-3 py-1.5 font-medium text-[var(--color-text-secondary)]">VMMS · {user?.role?.replaceAll('_', ' ') ?? 'User'}</span>
@@ -156,11 +185,11 @@ export default function Profile() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="profile-name" className="mb-1.5 block text-sm font-medium text-[var(--color-text-primary)]">Full name</label>
-                  <FormInput id="profile-name" value={name} autoComplete="name" onChange={(event) => setName(event.target.value)} maxLength={120} required disabled={saving || loading} />
+                  <FormInput id="profile-name" value={name} autoComplete="name" validationType="letters" onChange={(event) => setName(event.target.value)} maxLength={120} required disabled={saving || loading} />
                 </div>
                 <div>
                   <label htmlFor="profile-contact" className="mb-1.5 block text-sm font-medium text-[var(--color-text-primary)]">Phone number <span className="font-normal text-[var(--color-text-secondary)]">(optional)</span></label>
-                  <FormInput id="profile-contact" type="tel" autoComplete="tel" icon={<Phone className="size-4" aria-hidden="true" />} value={contact} onChange={(event) => setContact(event.target.value)} maxLength={30} disabled={saving || loading} />
+                  <FormInput id="profile-contact" type="tel" autoComplete="tel" validationType="phone" icon={<Phone className="size-4" aria-hidden="true" />} value={contact} onChange={(event) => setContact(event.target.value)} maxLength={30} disabled={saving || loading} />
                 </div>
               </div>
               <div className="rounded-lg border border-[var(--color-divider)] p-4">
