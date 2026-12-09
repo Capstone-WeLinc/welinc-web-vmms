@@ -4,7 +4,6 @@ import {
   ArrowLeftRight,
   Bell,
   CalendarCheck,
-  CheckCheck,
   ChevronRight,
   FileText,
   Fuel,
@@ -12,7 +11,6 @@ import {
   LayoutGrid,
   LogOut,
   Menu,
-  Settings,
   ShieldCheck,
   Truck,
   UserRound,
@@ -52,13 +50,6 @@ interface NotificationInboxResponse {
   items: NotificationRecord[];
   nextCursor: string | null;
   counts: { total: number; unread: number };
-}
-
-interface NotificationGroup {
-  key: string;
-  items: NotificationRecord[];
-  latest: NotificationRecord;
-  unreadCount: number;
 }
 
 const categoryMeta: Record<
@@ -108,37 +99,6 @@ function mergeNotifications(...groups: NotificationRecord[][]): NotificationReco
     || right.id.localeCompare(left.id)
     || left.source.localeCompare(right.source),
   );
-}
-
-function groupNotifications(items: NotificationRecord[]): NotificationGroup[] {
-  const groups = new Map<string, NotificationRecord[]>();
-  for (const item of items) {
-    const target = item.actionTarget;
-    const key = target?.type === "MAINTENANCE_SCHEDULE" && target.id
-      ? `schedule:${target.id}`
-      : `${item.source}:${item.id}`;
-    groups.set(key, [...(groups.get(key) ?? []), item]);
-  }
-  return [...groups.entries()].map(([key, groupItems]) => ({
-    key,
-    items: groupItems,
-    latest: groupItems[0],
-    unreadCount: groupItems.filter((item) => !item.isRead).length,
-  }));
-}
-
-function relativeNotificationDate(value: string): string {
-  const timestamp = Date.parse(value);
-  if (!Number.isFinite(timestamp)) return "Date unavailable";
-  const deltaSeconds = Math.round((timestamp - Date.now()) / 1000);
-  const minutes = Math.round(deltaSeconds / 60);
-  if (Math.abs(minutes) < 1) return "Just now";
-  if (Math.abs(minutes) < 60) return new Intl.RelativeTimeFormat(undefined, { numeric: "auto" }).format(minutes, "minute");
-  const hours = Math.round(minutes / 60);
-  if (Math.abs(hours) < 24) return new Intl.RelativeTimeFormat(undefined, { numeric: "auto" }).format(hours, "hour");
-  const days = Math.round(hours / 24);
-  if (Math.abs(days) < 30) return new Intl.RelativeTimeFormat(undefined, { numeric: "auto" }).format(days, "day");
-  return formatNotificationDate(value);
 }
 
 function matchesNotificationFilters(notification: NotificationRecord, category: string, readState: string) {
@@ -214,7 +174,6 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
   const systemSwitcherButtonRef = useRef<HTMLButtonElement | null>(null);
   const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [readFilter, setReadFilter] = useState("UNREAD");
-  const [expandedNotificationGroups, setExpandedNotificationGroups] = useState<Set<string>>(() => new Set());
   const requestUserId = useRef(userId);
   const queryKey = JSON.stringify([userId, categoryFilter, readFilter]);
   const notificationQueryRef = useRef(queryKey);
@@ -362,41 +321,11 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
     }
   };
 
-  const markNotificationGroupAsRead = async (group: NotificationGroup) => {
-    const unreadItems = group.items.filter((item) => !item.isRead);
-    if (!unreadItems.length) return;
-    notificationRevisionRef.current += 1;
-    try {
-      const results = await Promise.all(unreadItems.map((item) =>
-        fetchJSON<{ updated: number }>(
-          `/notifications/inbox/${item.source}/${item.id}/read`,
-          { method: "PATCH" },
-        ),
-      ));
-      if (requestUserId.current !== userId) return;
-      setNotifications((current) => current.map((item) =>
-        unreadItems.some((unread) => unread.id === item.id && unread.source === item.source)
-          ? { ...item, isRead: true }
-          : item,
-      ));
-      const updated = results.reduce((total, result) => total + result.updated, 0);
-      setCounts((current) => ({ ...current, unread: Math.max(0, current.unread - updated) }));
-      setNotificationError(null);
-      void loadNotifications(undefined, false, true);
-    } catch (error) {
-      if (requestUserId.current === userId) {
-        setNotificationError(error instanceof Error ? error.message : "Unable to mark the work-order updates as read.");
-        void loadNotifications(undefined, false, true);
-      }
-    }
-  };
-
   const hasCurrentUserData = notificationUserId === userId;
   const visibleNotifications = hasCurrentUserData ? notifications : [];
   const visibleCounts = hasCurrentUserData ? counts : { total: 0, unread: 0 };
   const visibleNextCursor = hasCurrentUserData ? nextCursor : null;
   const visibleError = hasCurrentUserData ? notificationError : null;
-  const groupedNotifications = groupNotifications(visibleNotifications);
   const hasActiveFilters = categoryFilter !== "ALL" || readFilter !== "UNREAD";
 
   useEffect(() => {

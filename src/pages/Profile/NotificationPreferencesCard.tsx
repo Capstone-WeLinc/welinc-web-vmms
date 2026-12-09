@@ -58,30 +58,39 @@ function Availability({ available, availableLabel, unavailableLabel }: {
 
 export default function NotificationPreferencesCard({ userId }: { userId: string }) {
   const [preferences, setPreferences] = useState<VmmsNotificationPreferences | null>(null);
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<OptionalNotificationPreferenceKey | null>(null);
   const [error, setError] = useState('');
   const [savedMessage, setSavedMessage] = useState('');
   const [retrySave, setRetrySave] = useState<(() => void) | null>(null);
   const [reloadVersion, setReloadVersion] = useState(0);
+  const [loadedRequestKey, setLoadedRequestKey] = useState<string | null>(null);
+  const requestKey = JSON.stringify([userId, reloadVersion]);
+  const isLoadedForCurrentRequest = loadedRequestKey === requestKey;
+  const currentPreferences = isLoadedForCurrentRequest ? preferences : null;
+  const loading = !isLoadedForCurrentRequest;
+  const visibleError = isLoadedForCurrentRequest ? error : '';
 
   useEffect(() => {
     let current = true;
-    setPreferences(null);
-    setLoading(true);
-    setError('');
-    setSavedMessage('');
-    setRetrySave(null);
-    if (!userId) {
-      setLoading(false);
-      return () => { current = false; };
-    }
+    if (!userId) return () => { current = false; };
     void getVmmsNotificationPreferences()
-      .then((result) => { if (current) setPreferences(result); })
-      .catch((reason: unknown) => { if (current) setError(reason instanceof Error ? reason.message : 'Notification settings could not be loaded.'); })
-      .finally(() => { if (current) setLoading(false); });
+      .then((result) => {
+        if (!current) return;
+        setPreferences(result);
+        setError('');
+        setSavedMessage('');
+        setRetrySave(null);
+        setLoadedRequestKey(requestKey);
+      })
+      .catch((reason: unknown) => {
+        if (!current) return;
+        setPreferences(null);
+        setError(reason instanceof Error ? reason.message : 'Notification settings could not be loaded.');
+        setRetrySave(null);
+        setLoadedRequestKey(requestKey);
+      });
     return () => { current = false; };
-  }, [userId, reloadVersion]);
+  }, [requestKey, userId]);
 
   const change = async (key: OptionalNotificationPreferenceKey, enabled: boolean) => {
     setSaving(key);
@@ -99,13 +108,13 @@ export default function NotificationPreferencesCard({ userId }: { userId: string
     }
   };
 
-  const emailAvailable = preferences?.delivery.emailAvailable ?? false;
-  const pushDeviceRegistered = preferences?.delivery.pushDeviceRegistered ?? false;
+  const emailAvailable = currentPreferences?.delivery.emailAvailable ?? false;
+  const pushDeviceRegistered = currentPreferences?.delivery.pushDeviceRegistered ?? false;
 
   return (
     <div id="notification-preferences" className="scroll-mt-24">
     <Card title="Notification preferences" subtitle="Choose optional alerts and see which delivery channels are ready for this account." icon={<BellRing className="size-5 text-[var(--color-brand-primary)]" aria-hidden="true" />}>
-      {error && <p className="mb-3 text-sm text-[var(--color-brand-danger)]" role="alert">{error} <button type="button" className="font-semibold underline" onClick={() => retrySave ? retrySave() : setReloadVersion((value) => value + 1)}>{retrySave ? 'Retry save' : 'Try again'}</button></p>}
+      {visibleError && <p className="mb-3 text-sm text-[var(--color-brand-danger)]" role="alert">{visibleError} <button type="button" className="font-semibold underline" onClick={() => retrySave ? retrySave() : setReloadVersion((value) => value + 1)}>{retrySave ? 'Retry save' : 'Try again'}</button></p>}
       <div className="space-y-6">
         <section aria-labelledby="vmms-required-notifications">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -139,8 +148,8 @@ export default function NotificationPreferencesCard({ userId }: { userId: string
           <div className="mb-3">
             <h3 id="vmms-optional-notifications" className="font-semibold">Optional alerts</h3>
             <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Your choices apply to this VMMS account only.</p>
-            {!emailAvailable && preferences && <p className="mt-2 text-xs text-[var(--color-text-secondary)]">Email is not configured for this VMMS environment.</p>}
-            {!pushDeviceRegistered && preferences && <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Register a phone in the VMMS mobile app to use push alerts.</p>}
+            {!emailAvailable && currentPreferences && <p className="mt-2 text-xs text-[var(--color-text-secondary)]">Email is not configured for this VMMS environment.</p>}
+            {!pushDeviceRegistered && currentPreferences && <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Register a phone in the VMMS mobile app to use push alerts.</p>}
           </div>
           <div className="overflow-x-auto rounded-xl border border-[var(--color-border)]">
           <div className="min-w-[460px]">
@@ -148,7 +157,7 @@ export default function NotificationPreferencesCard({ userId }: { userId: string
             <span>Event</span><span className="text-center">Email</span><span className="text-center">Push</span>
           </div>
           {optionalRows.map((row) => {
-            const value = preferences?.optional[row.preference];
+            const value = currentPreferences?.optional[row.preference];
             return (
               <div key={row.preference} className="grid min-h-16 grid-cols-[minmax(0,1fr)_3.5rem_3.5rem] items-center gap-x-3 border-b border-[var(--color-divider)] px-4 py-3 last:border-0">
                 <div className="min-w-0">
@@ -156,10 +165,10 @@ export default function NotificationPreferencesCard({ userId }: { userId: string
                   <p className="text-xs leading-5 text-[var(--color-text-secondary)]">{row.description}</p>
                 </div>
                 <label className="flex justify-center" aria-label={`Email for ${row.label.toLowerCase()}`}>
-                  <input type="checkbox" className="size-4 accent-[#1a1f6e]" checked={value?.email ?? false} disabled={loading || saving !== null || !preferences || !emailAvailable} onChange={(event) => void change(row.emailKey, event.target.checked)} />
+                  <input type="checkbox" className="size-4 accent-[#1a1f6e]" checked={value?.email ?? false} disabled={loading || saving !== null || !currentPreferences || !emailAvailable} onChange={(event) => void change(row.emailKey, event.target.checked)} />
                 </label>
                 <label className="flex justify-center" aria-label={`Push for ${row.label.toLowerCase()}`}>
-                  <input type="checkbox" className="size-4 accent-[#1a1f6e]" checked={value?.push ?? false} disabled={loading || saving !== null || !preferences || !pushDeviceRegistered} onChange={(event) => void change(row.pushKey, event.target.checked)} />
+                  <input type="checkbox" className="size-4 accent-[#1a1f6e]" checked={value?.push ?? false} disabled={loading || saving !== null || !currentPreferences || !pushDeviceRegistered} onChange={(event) => void change(row.pushKey, event.target.checked)} />
                 </label>
               </div>
             );
@@ -169,7 +178,7 @@ export default function NotificationPreferencesCard({ userId }: { userId: string
         </section>
 
         {loading && <p role="status" className="text-sm text-[var(--color-text-secondary)]">Loading notification settings...</p>}
-        {savedMessage && <p role="status" className="text-sm text-[var(--color-brand-success)]">{savedMessage}</p>}
+        {isLoadedForCurrentRequest && savedMessage && <p role="status" className="text-sm text-[var(--color-brand-success)]">{savedMessage}</p>}
       </div>
     </Card>
     </div>

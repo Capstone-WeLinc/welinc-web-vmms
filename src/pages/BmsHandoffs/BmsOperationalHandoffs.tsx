@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowLeftRight, CheckCircle2, LoaderCircle, XCircle } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import PageHeader from '../../components/PageHeader/PageHeader';
@@ -25,19 +25,20 @@ export default function BmsOperationalHandoffs() {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [error, setError] = useState('');
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      setItems(await getBmsOperationalHandoffs());
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : 'BMS handoff reviews could not be loaded.');
-    } finally {
-      setLoading(false);
-    }
+  useEffect(() => {
+    let current = true;
+    void getBmsOperationalHandoffs()
+      .then((result) => {
+        if (current) setItems(result);
+      })
+      .catch((reason: unknown) => {
+        if (current) setError(reason instanceof Error ? reason.message : 'BMS handoff reviews could not be loaded.');
+      })
+      .finally(() => {
+        if (current) setLoading(false);
+      });
+    return () => { current = false; };
   }, []);
-
-  useEffect(() => { void load(); }, [load]);
 
   const decide = async (item: BmsOperationalHandoff, decision: 'CONFIRMED' | 'DISMISSED') => {
     const reason = reasons[item.id]?.trim();
@@ -47,7 +48,9 @@ export default function BmsOperationalHandoffs() {
     try {
       await decideBmsOperationalHandoff(item.id, decision, reason);
       setItems((current) => current.filter((entry) => entry.id !== item.id));
-      setReasons((current) => { const { [item.id]: _removed, ...rest } = current; return rest; });
+      setReasons((current) => Object.fromEntries(
+        Object.entries(current).filter(([id]) => id !== item.id),
+      ));
     } catch (reasonError) {
       setError(reasonError instanceof Error ? reasonError.message : 'The handoff decision could not be saved.');
     } finally {

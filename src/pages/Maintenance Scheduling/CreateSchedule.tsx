@@ -436,7 +436,7 @@ export default function CreateScheduleModal({
       ? targetDueDate
       : odometerEstimate?.estimatedDueDate ??
         (canKeepSavedOdometerEstimate
-          ? editingTask.expectedReturnDate ?? ""
+          ? editingTask?.expectedReturnDate ?? ""
           : "");
   const odometerDefaultsError =
     triggerType === MaintenanceTriggerType.ODOMETER &&
@@ -905,7 +905,7 @@ export default function CreateScheduleModal({
             </p>
             <div className="flex items-center justify-end gap-3">
               <Button type="button" variant="secondary" onClick={onClose} disabled={isSaving}>Cancel</Button>
-              <Button type="button" onClick={handleSaveSchedule} disabled={isSaving || !isFormComplete} loading={isSaving}>
+              <Button type="button" onClick={() => void handleSaveSchedule()} disabled={isSaving || !isFormComplete} loading={isSaving}>
                 {isSaving ? "Saving…" : submitLabel}
               </Button>
             </div>

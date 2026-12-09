@@ -17,6 +17,11 @@ import { MaintenanceTriggerType, MaintenanceStatus, type MaintenanceTask } from 
 import { useAuthStore } from "../../store/authStore";
 
 type Decision = { item: BmsOperationalHandoff; value: "CONFIRMED" | "DISMISSED" };
+const projectionEligibleStatuses = new Set<MaintenanceStatus>([
+  MaintenanceStatus.UPCOMING,
+  MaintenanceStatus.DUE,
+  MaintenanceStatus.OVERDUE,
+]);
 const textValue = (payload: Record<string, unknown>, key: string) =>
   typeof payload[key] === "string" || typeof payload[key] === "number"
     ? String(payload[key])
@@ -40,7 +45,7 @@ function utilizationProjection(
   const projections = schedules.flatMap((schedule) => {
     if (schedule.vehicleId.trim().toLowerCase() !== item.vehiclePlate.trim().toLowerCase()) return [];
     if (schedule.triggerType !== MaintenanceTriggerType.ODOMETER) return [];
-    if (![MaintenanceStatus.UPCOMING, MaintenanceStatus.DUE, MaintenanceStatus.OVERDUE].includes(schedule.status)) return [];
+    if (!projectionEligibleStatuses.has(schedule.status)) return [];
     const suppliedDueOdometer = Number(schedule.dueOdometer);
     const referenceKm = Number(schedule.startingReferenceReadingKm);
     const intervalKm = Number(schedule.intervalKm);
