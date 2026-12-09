@@ -24,13 +24,14 @@ import type { UserRecord } from "../../lib/mocks/vmmsMocks";
 import Modal from "../ui/Modal";
 import { getFuelAnomalies } from "../../lib/api/fuelService";
 import {
+  getBmsOperationalHandoffs,
   getMaintenanceSchedules,
   getPendingMaintenanceScheduleExtensionCount,
   getPendingVrmsOdometerReviewCountSummary,
   getPendingVrmsRetirementRequestCountSummary,
   getPendingVrmsVehicleRegisterRequests,
 } from "../../lib/api/vmmsApi";
-import { canManageVehicles, canSeeVmmsNavigationPath } from "../../lib/utils/permissions";
+import { canSeeVmmsNavigationPath } from "../../lib/utils/permissions";
 import { MaintenanceStatus } from "../../types/maintenance";
 
 interface SidebarProps {
@@ -86,7 +87,7 @@ const navGroups: NavGroup[] = [
       { label: "Checklists", icon: ClipboardCheck, path: "/checklist-templates" },
       { label: "Service Logs", icon: ClipboardList, path: "/maintenance-logs" },
       { label: "Reports", icon: FileBarChart2, path: "/reports" },
-      { label: "BMS handoff reviews", icon: ClipboardCheck, path: "/bms-handoffs" },
+      { label: "Requests & reviews", icon: ClipboardCheck, path: "/requests-reviews" },
     ],
   },
   {
@@ -351,7 +352,7 @@ export default function Sidebar({
   const canViewOperationsQueues = Boolean(currentUser && ["ADMIN", "OPERATIONS"].includes(currentUser.role));
   const canViewFuelQueue = Boolean(currentUser && ["ADMIN", "OPERATIONS", "CHIEF_MECHANIC"].includes(currentUser.role));
   const isAdmin = currentUser?.role === "ADMIN";
-  const canViewVehicleQueue = canManageVehicles(currentUser);
+  const canViewVehicleQueue = canSeeVmmsNavigationPath("/requests-reviews", currentUser);
   const [attentionSnapshot, setAttentionSnapshot] = useState<{
     userId: string | null;
     counts: Record<string, AttentionCount>;
@@ -362,13 +363,14 @@ export default function Sidebar({
     if (!userId) return;
     let active = true;
     const refreshCounts = async () => {
-      const [schedulesResult, anomaliesResult, registrationsResult, retirementsResult, odometerResult, extensionsResult] = await Promise.allSettled([
+      const [schedulesResult, anomaliesResult, registrationsResult, retirementsResult, odometerResult, extensionsResult, handoffsResult] = await Promise.allSettled([
         canViewOperationsQueues ? getMaintenanceSchedules() : Promise.resolve(null),
         canViewFuelQueue ? getFuelAnomalies() : Promise.resolve(null),
         canViewVehicleQueue ? getPendingVrmsVehicleRegisterRequests() : Promise.resolve(null),
         canViewVehicleQueue ? getPendingVrmsRetirementRequestCountSummary() : Promise.resolve(null),
         canViewVehicleQueue ? getPendingVrmsOdometerReviewCountSummary() : Promise.resolve(null),
         isAdmin ? getPendingMaintenanceScheduleExtensionCount() : Promise.resolve(0),
+        canViewVehicleQueue ? getBmsOperationalHandoffs() : Promise.resolve(null),
       ]);
       if (!active) return;
 
@@ -405,10 +407,12 @@ export default function Sidebar({
           retirementsResult.status === "fulfilled" &&
           retirementsResult.value !== null &&
           odometerResult.status === "fulfilled" &&
-          odometerResult.value !== null
+          odometerResult.value !== null &&
+          handoffsResult.status === "fulfilled" &&
+          handoffsResult.value !== null
         ) {
-          counts["/vehicles"] = {
-            count: registrationsResult.value.length + retirementsResult.value.count + odometerResult.value.count,
+          counts["/requests-reviews"] = {
+            count: registrationsResult.value.length + retirementsResult.value.count + odometerResult.value.count + handoffsResult.value.length,
             hasMore: retirementsResult.value.hasMore || odometerResult.value.hasMore,
           };
         }

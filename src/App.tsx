@@ -33,7 +33,7 @@ const MaintenanceReports = lazy(() => import('./pages/MaintenanceReports/Mainten
 const MaintenanceCosting = lazy(() => import('./pages/MaintenanceCosting/MaintenanceCosting'));
 const AuditLogs = lazy(() => import('./pages/AuditLogs/AuditLogs'));
 const Settings = lazy(() => import('./pages/Settings/Settings'));
-const BmsOperationalHandoffs = lazy(() => import('./pages/BmsHandoffs/BmsOperationalHandoffs'));
+const RequestsReviews = lazy(() => import('./pages/RequestsReviews/RequestsReviews'));
 
 function PageLoadingState() {
   return (
@@ -173,9 +173,10 @@ export default function App() {
               <Route path="/maintenance-costing" element={<MaintenanceCosting />} />
               <Route path="/fuel-management" element={<FuelManagement />} />
               <Route path="/vehicles" element={<Vehicles />} />
+              <Route path="/requests-reviews" element={canSeeVmmsNavigationPath('/requests-reviews', currentUser) ? <RequestsReviews /> : <Navigate to="/dashboard" replace />} />
               <Route path="/garages" element={<Garages />} />
               <Route path="/outsourced-providers" element={<OutsourcedProviders />} />
-              <Route path="/bms-handoffs" element={canSeeVmmsNavigationPath('/bms-handoffs', currentUser) ? <BmsOperationalHandoffs /> : <Navigate to="/dashboard" replace />} />
+              <Route path="/bms-handoffs" element={canSeeVmmsNavigationPath('/requests-reviews', currentUser) ? <Navigate to="/requests-reviews?queue=bms-handoffs" replace /> : <Navigate to="/dashboard" replace />} />
               <Route
                 path="/audit-logs"
                 element={canSeeVmmsNavigationPath('/audit-logs', currentUser) ? <AuditLogs /> : <Navigate to="/dashboard" replace />}

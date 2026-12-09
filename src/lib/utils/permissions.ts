@@ -75,6 +75,7 @@ const ADMIN_OPERATIONS_NAV_PATHS = new Set([
   "/maintenance-costing",
   "/fuel-management",
   "/bms-handoffs",
+  "/requests-reviews",
   "/ai-analytics",
 ]);
 

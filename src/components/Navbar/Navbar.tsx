@@ -430,7 +430,7 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
     } else if (target.type === "BMS_HANDOFF" && target.id) {
       setIsNotificationsOpen(false);
       setActionToast("Opening the BMS review item.");
-      navigate(`/bms-handoffs?handoff=${encodeURIComponent(target.id)}`);
+      navigate(`/requests-reviews?queue=bms-handoffs&handoff=${encodeURIComponent(target.id)}`);
     }
   };
 

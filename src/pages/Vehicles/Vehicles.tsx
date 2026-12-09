@@ -1,5 +1,5 @@
 ﻿import { useState, useEffect, useCallback, useRef, type ChangeEvent, type MouseEvent } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowRight, ChevronDown, Eye, FileSpreadsheet, Gauge, Plus, Settings2, Truck } from "lucide-react";
 import {
   getVehicleRecords,
@@ -141,6 +141,7 @@ const keepsVehicleUnderMaintenance = (task: MaintenanceTask) => {
 
 export default function Vehicles() {
   const location = useLocation();
+  const navigate = useNavigate();
   const currentUser = useAuthStore((state) => state.currentUser);
   const canManage = canManageVehicles(currentUser);
   const isOperations = currentUser?.role === "OPERATIONS";
@@ -272,14 +273,10 @@ export default function Vehicles() {
   useEffect(() => {
     const queue = new URLSearchParams(location.search).get("queue");
     if (!["registration-requests", "retirement-requests", "odometer-review"].includes(queue ?? "")) return;
-
-    // Open the matching queue when a notification deep link selects it.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setRequestsAndReviewsExpanded(true);
-    setRegistrationRequestsOpen(queue === "registration-requests");
-    setRetirementRequestsOpen(queue === "retirement-requests");
-    setOdometerReviewsOpen(queue === "odometer-review");
-  }, [location.search]);
+    const target = queue === "odometer-review" ? "odometer-evidence" : "vehicle-requests";
+    const timer = window.setTimeout(() => navigate(`/requests-reviews?queue=${target}`, { replace: true }), 0);
+    return () => window.clearTimeout(timer);
+  }, [location.search, navigate]);
   const [odometerReviewDecision, setOdometerReviewDecision] = useState<{
     review: PendingVrmsOdometerReview;
     decision: "CONFIRM" | "DISMISS";
@@ -487,12 +484,9 @@ export default function Vehicles() {
 
   usePageRefresh(async () => {
     const requestId = ++loadSequenceRef.current;
-    const [vehicleResult, garageResult, odometerResult, retirementResult, registrationResult] = await Promise.allSettled([
+    const [vehicleResult, garageResult] = await Promise.allSettled([
       getVehicleRecords(),
       getGarageRecords(),
-      isOperations ? getPendingVrmsOdometerReviews() : Promise.resolve(null),
-      isOperations ? getPendingVrmsRetirementRequests() : Promise.resolve(null),
-      isOperations ? getPendingVrmsVehicleRegisterRequests() : Promise.resolve(null),
     ]);
     return () => {
       if (requestId !== loadSequenceRef.current) return;
@@ -516,34 +510,6 @@ export default function Vehicles() {
       }
       setLoadError(errors.join(" "));
 
-      if (odometerResult.status === "fulfilled") {
-        if (odometerResult.value) {
-          setPendingOdometerReviews(odometerResult.value.items);
-          setPendingOdometerReviewCursor(odometerResult.value.nextCursor);
-        }
-        setPendingOdometerReviewsError(false);
-        setPendingOdometerReviewsFailedCursor(null);
-      } else {
-        setPendingOdometerReviewsError(true);
-        setPendingOdometerReviewsFailedCursor(null);
-      }
-      if (retirementResult.status === "fulfilled") {
-        if (retirementResult.value) {
-          setPendingRetirementRequests(retirementResult.value.items);
-          setPendingRetirementRequestCursor(retirementResult.value.nextCursor);
-        }
-        setPendingRetirementRequestsError("");
-        setPendingRetirementRequestsFailedCursor(null);
-      } else {
-        setPendingRetirementRequestsError("Pending VRMS retirement requests could not be refreshed.");
-        setPendingRetirementRequestsFailedCursor(null);
-      }
-      if (registrationResult.status === "fulfilled") {
-        if (registrationResult.value) setPendingVehicleRegisterRequests(registrationResult.value);
-        setVehicleRegisterRequestsError("");
-      } else {
-        setVehicleRegisterRequestsError("Vehicle registration requests could not be refreshed.");
-      }
     };
   }, {
     ready: !loading,
@@ -554,22 +520,6 @@ export default function Vehicles() {
     const initialLoad = window.setTimeout(() => void load(), 0);
     return () => window.clearTimeout(initialLoad);
   }, [load]);
-
-  useEffect(() => {
-    const initialLoad = window.setTimeout(
-      () => void loadPendingOdometerReviews(),
-      0,
-    );
-    return () => window.clearTimeout(initialLoad);
-  }, [loadPendingOdometerReviews]);
-
-  useEffect(() => {
-    const initialLoad = window.setTimeout(
-      () => void loadPendingRetirementRequests(),
-      0,
-    );
-    return () => window.clearTimeout(initialLoad);
-  }, [loadPendingRetirementRequests]);
 
   useEffect(() => {
     const initialLoad = window.setTimeout(() => void loadPendingVehicleRegisterRequests(), 0);
@@ -860,7 +810,7 @@ export default function Vehicles() {
     };
   }, [fleetToolsOpen]);
 
-  const openCreate = () => {
+  const openCreate = useCallback(() => {
     if (!canManage || loading || vehicleRecordsStale || garageFiltersStale) return;
     setForm(emptyForm());
     setFormError("");
@@ -868,7 +818,22 @@ export default function Vehicles() {
     setSelectedId(null);
     setInitialEditForm(null);
     setShowModal(true);
-  };
+  }, [canManage, garageFiltersStale, loading, vehicleRecordsStale]);
+
+  const handledRegistrationRequestRef = useRef<string | null>(null);
+  useEffect(() => {
+    const requestId = new URLSearchParams(location.search).get("registerRequestId");
+    if (!requestId || !canManage || loading || vehicleRecordsStale || garageFiltersStale || vehicleRegisterRequestsLoading || handledRegistrationRequestRef.current === requestId) return;
+    const request = pendingVehicleRegisterRequests.find((entry) => entry.requestId === requestId);
+    if (!request) return;
+    const timer = window.setTimeout(() => {
+      handledRegistrationRequestRef.current = requestId;
+      openCreate();
+      setForm({ ...emptyForm(), plateNumber: request.plateNumber, model: request.model });
+      navigate("/vehicles", { replace: true });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [canManage, garageFiltersStale, loading, location.search, navigate, openCreate, pendingVehicleRegisterRequests, vehicleRecordsStale, vehicleRegisterRequestsLoading]);
 
   const openEdit = (v: VehicleRecord) => {
     if (!canManage || loading || vehicleRecordsStale || garageFiltersStale) return;
@@ -1858,7 +1823,12 @@ export default function Vehicles() {
         </div>
       )}
 
-      {isOperations && (
+      {isOperations && <section className="mb-3 mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#dde4ef] bg-white px-4 py-3">
+        <div><h2 className="text-sm font-bold text-[#141827]">Requests &amp; reviews</h2><p className="mt-0.5 text-sm text-[#64748b]">Review registration, retirement, and vehicle evidence in one Operations queue.</p></div>
+        <Link to="/requests-reviews?queue=vehicle-requests" className="inline-flex min-h-10 items-center rounded-lg bg-[#070b45] px-3 py-2 text-sm font-semibold text-white hover:bg-[#11175f]">Open vehicle requests</Link>
+      </section>}
+
+      {isOperations && requestsAndReviewsExpanded && (
         <div className="mb-3 mt-5">
           <button
             type="button"

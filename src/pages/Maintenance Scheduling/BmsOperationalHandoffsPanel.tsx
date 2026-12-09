@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import { Link } from "react-router-dom";
 import { AlertTriangle, Check, RefreshCw, X } from "lucide-react";
 import { ActionButton, ConfirmationModal } from "../../components/ui";
 import {
@@ -69,8 +70,8 @@ function utilizationProjection(
 export default function BmsOperationalHandoffsPanel() {
   const currentUser = useAuthStore((state) => state.currentUser);
   const isAdmin = currentUser?.role === "ADMIN";
-  const [open, setOpen] = useState(false);
   const [issuesOpen, setIssuesOpen] = useState(false);
+  const [utilizationPanelOpen] = useState(false);
   const [items, setItems] = useState<BmsOperationalHandoff[]>([]);
   const [issues, setIssues] = useState<BmsMaintenanceIssue[]>([]);
   const [loading, setLoading] = useState(false);
@@ -111,14 +112,6 @@ export default function BmsOperationalHandoffsPanel() {
       setSaving(false);
     }
   };
-
-  useEffect(() => {
-    if (open) {
-      // Opening the panel triggers its initial data request.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      void load();
-    }
-  }, [load, open]);
 
   const submitDecision = async () => {
     if (!decision) return;
@@ -186,11 +179,9 @@ export default function BmsOperationalHandoffsPanel() {
         </section>
       )}
       <div className="order-2">
-        <ActionButton variant={open ? "secondary" : "primary"} onClick={() => setOpen((current) => !current)}>
-          {open ? "Hide utilization summaries" : "Review utilization summaries"}
-        </ActionButton>
+        <Link to="/requests-reviews?queue=bms-handoffs" className="inline-flex min-h-10 items-center rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 py-2 text-sm font-semibold text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)]">Review BMS handoffs in Requests &amp; reviews</Link>
       </div>
-      {open && (
+      {utilizationPanelOpen && (
       <section className="order-2 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
           <div>

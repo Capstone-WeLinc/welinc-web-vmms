@@ -22,7 +22,7 @@ import {
   MaintenanceStatus,
   maintenanceStatusLabels,
 } from "../../types/maintenance";
-import { canEditWorkOrderPriority, canManageSchedules, canManageVehicles, isMechanicRole } from "../../lib/utils/permissions";
+import { canEditWorkOrderPriority, canManageSchedules, canSeeVmmsNavigationPath, isMechanicRole } from "../../lib/utils/permissions";
 import { useDatePeriodDefault } from "../../lib/utils/datePeriodDefaults";
 import {
   buildModel,
@@ -151,7 +151,7 @@ export default function Dashboard() {
   const isMechanic = isMechanicRole(currentUser);
   const canSeeOpsPanels = canEditWorkOrderPriority(currentUser);
   const canViewSchedulePredictions = canManageSchedules(currentUser);
-  const canManageVehicleRequests = canManageVehicles(currentUser);
+  const canManageVehicleRequests = canSeeVmmsNavigationPath("/requests-reviews", currentUser);
 
   const scope = JSON.stringify([currentUser?.id, canSeeOpsPanels, canViewSchedulePredictions, canManageVehicleRequests]);
   const { snapshot, loading, refreshing, refresh } = useDashboardData(scope, canSeeOpsPanels, canViewSchedulePredictions, canManageVehicleRequests);
@@ -319,22 +319,28 @@ export default function Dashboard() {
   const requestReviewQueues = requestReviewCounts
     ? [
         {
-          key: "registration-requests",
-          label: "Truck registration",
-          count: requestReviewCounts.registration,
+          key: "vehicle-requests",
+          label: "Vehicle requests",
+          count: {
+            count: (requestReviewCounts.registration?.count ?? 0) + (requestReviewCounts.retirement?.count ?? 0),
+            hasMore: Boolean(requestReviewCounts.retirement?.hasMore),
+          },
           tone: "bg-blue-50 text-blue-800",
         },
         {
-          key: "retirement-requests",
-          label: "VRMS retirement",
-          count: requestReviewCounts.retirement,
-          tone: "bg-rose-50 text-rose-800",
+          key: "odometer-evidence",
+          label: "Odometer evidence",
+            count: {
+              count: (requestReviewCounts.odometer?.count ?? 0) + (requestReviewCounts.bmsHandoffs?.odometerEvidence.count ?? 0),
+              hasMore: Boolean(requestReviewCounts.odometer?.hasMore),
+            },
+          tone: "bg-amber-50 text-amber-800",
         },
         {
-          key: "odometer-review",
-          label: "Odometer review",
-          count: requestReviewCounts.odometer,
-          tone: "bg-amber-50 text-amber-800",
+          key: "bms-handoffs",
+          label: "BMS handoffs",
+          count: requestReviewCounts.bmsHandoffs?.handoffs ?? null,
+          tone: "bg-blue-50 text-blue-800",
         },
       ].filter((queue) => (queue.count?.count ?? 0) > 0)
     : [];
@@ -444,7 +450,7 @@ export default function Dashboard() {
       </Panel>
       {canManageVehicleRequests && snapshot?.requests.error ? <p role="alert" className="rounded-xl border border-[var(--color-border)] p-4 text-sm">{snapshot.requests.error}</p> : null}
       {canManageVehicleRequests && requestsLoading ? <p role="status">Loading requests and reviews...</p> : null}
-      {canManageVehicleRequests && snapshot?.requests.data && !snapshot.requests.loading && !snapshot.requests.error && requestReviewTotal === 0 ? <p className="text-sm text-[var(--color-text-secondary)]">No pending vehicle requests or reviews.</p> : null}
+      {canManageVehicleRequests && snapshot?.requests.data && !snapshot.requests.loading && !snapshot.requests.error && requestReviewTotal === 0 ? <p className="text-sm text-[var(--color-text-secondary)]">No open requests or reviews.</p> : null}
       {canManageVehicleRequests && requestReviewQueues.length > 0 && (
         <section aria-labelledby="pending-vrms-queues-title" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4 sm:p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -457,7 +463,7 @@ export default function Dashboard() {
             {requestReviewQueues.map((queue) => (
               <Link
                 key={queue.key}
-                to={`/vehicles?queue=${queue.key}`}
+                to={`/requests-reviews?queue=${queue.key}`}
                 className="flex min-h-14 items-center gap-3 rounded-lg border border-[var(--color-border)] px-3 py-2.5 transition-colors hover:border-[#b8c4d6] hover:bg-[var(--color-input-bg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]"
               >
                 <span className={`inline-flex h-9 min-w-9 items-center justify-center rounded-lg px-2 text-sm font-bold ${queue.tone}`}>
