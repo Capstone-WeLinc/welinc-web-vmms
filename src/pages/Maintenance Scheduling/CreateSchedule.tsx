@@ -854,7 +854,7 @@ export default function CreateScheduleModal({
                   </p>
                 </div>
               )}
-              {triggerType !== MaintenanceTriggerType.ODOMETER && (
+              {triggerType === MaintenanceTriggerType.TIME && (
                 <div>
                   <label htmlFor="schedule-due-date" className={SCHEDULE_FIELD_LABEL_CLASS}>Due Date *</label>
                   <input id="schedule-due-date" type="date" required value={targetDueDate}
@@ -1282,7 +1282,18 @@ export default function CreateScheduleModal({
             </div>
             )}
             {triggerType === MaintenanceTriggerType.MANUAL && (
-              <p className="text-sm text-[var(--color-text-secondary)]">Manual schedules use the calendar due date and do not repeat automatically.</p>
+              <div className="max-w-xl">
+                <label htmlFor="schedule-due-date" className={SCHEDULE_FIELD_LABEL_CLASS}>Due Date *</label>
+                <input id="schedule-due-date" type="date" required value={targetDueDate}
+                  min={internalStartDate}
+                  onChange={(event) => {
+                    setTargetDueDate(event.target.value);
+                  }}
+                  aria-invalid={Boolean(targetDueDateError)} aria-describedby="schedule-due-date-error"
+                  className={SCHEDULE_FIELD_CONTROL_CLASS} />
+                {targetDueDateError && <p id="schedule-due-date-error" role="alert" className="mt-1 text-sm text-red-600">{targetDueDateError}</p>}
+                <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Set the planned service date. Manual schedules do not repeat automatically.</p>
+              </div>
             )}
           </section>
 
