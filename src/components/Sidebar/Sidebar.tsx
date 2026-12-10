@@ -111,7 +111,7 @@ const roleLabels: Record<UserRecord["role"], string> = {
 };
 
 const linkClasses = (collapsed: boolean) =>
-  `flex h-10 w-full items-center rounded-md text-sm font-medium tracking-tight outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-white/70 ${collapsed ? "justify-center px-0" : "justify-start gap-3 px-2.5"}`;
+  `relative flex h-10 w-full items-center rounded-md text-sm font-medium tracking-tight outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-white/70 ${collapsed ? "justify-center px-0" : "justify-start gap-3 px-2.5"}`;
 
 function VmmsTitleMark() {
   return (
@@ -184,15 +184,23 @@ function SidebarNavigation({
           return { count: total.count + current.count, hasMore: total.hasMore || current.hasMore };
         }, { count: 0 });
         const attentionCountText = formatAttentionCount(attentionCount);
+        const itemTitle = attentionCount.count > 0
+          ? `${item.label}, ${attentionCountText} items need action`
+          : item.label;
         const isActive = matchesPath(item.path) && !children.some((child) => matchesPath(child.path));
         const className = `relative ${linkClasses(false)} ${isActive ? "bg-white/[0.13] font-semibold text-white" : "text-white/[0.72] hover:bg-white/[0.08] hover:text-white"}`;
         const content = (
           <>
             <Icon aria-hidden="true" className="size-4.5 shrink-0" strokeWidth={1.9} />
             {!collapsed && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
-            {!collapsed && attentionCount.count > 0 && (
+            {attentionCount.count > 0 && (
               <>
-                <span aria-hidden="true" className="ml-auto inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                <span
+                  aria-hidden="true"
+                  className={collapsed
+                    ? "absolute right-0 top-0 z-10 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold leading-none text-white ring-2 ring-[#0f1445]"
+                    : "ml-auto inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white"}
+                >
                   {attentionCountText}
                 </span>
                 <span className="sr-only">{attentionCountText} items need action</span>
@@ -202,13 +210,13 @@ function SidebarNavigation({
           </>
         );
         const topLink = item.externalHref ? (
-          <a href={item.externalHref} target="_blank" rel="noreferrer" title={item.label} onClick={onNavigate} className={`${className} ${collapsed ? "justify-center px-0" : "justify-start gap-3 px-2.5"}`}>
+          <a href={item.externalHref} target="_blank" rel="noreferrer" title={itemTitle} onClick={onNavigate} className={`${className} ${collapsed ? "justify-center px-0" : "justify-start gap-3 px-2.5"}`}>
             {content}
           </a>
         ) : collapsed && children.length > 0 ? (
           <button
             type="button"
-            title={item.label}
+            title={itemTitle}
             aria-label={attentionCount.count > 0 ? `${item.label}, ${attentionCountText} items need action` : item.label}
             aria-expanded={isExpanded}
             aria-controls={itemId(item.path)}
@@ -221,7 +229,7 @@ function SidebarNavigation({
             {content}
           </button>
         ) : (
-          <NavLink to={item.path} end={children.length === 0} title={collapsed ? item.label : undefined} onClick={onNavigate} className={({ isActive: routeActive }) => `${linkClasses(collapsed)} ${routeActive ? "bg-white/[0.13] font-semibold text-white" : "text-white/[0.72] hover:bg-white/[0.08] hover:text-white"}`}>
+          <NavLink to={item.path} end={children.length === 0} title={collapsed ? itemTitle : undefined} onClick={onNavigate} className={({ isActive: routeActive }) => `${linkClasses(collapsed)} ${routeActive ? "bg-white/[0.13] font-semibold text-white" : "text-white/[0.72] hover:bg-white/[0.08] hover:text-white"}`}>
             {content}
           </NavLink>
         );

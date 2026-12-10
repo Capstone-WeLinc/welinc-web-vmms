@@ -1,20 +1,14 @@
-import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Check, RefreshCw, X } from "lucide-react";
+import { useCallback, useState } from "react";
+import { Check, X } from "lucide-react";
 import { ActionButton, ConfirmationModal } from "../../components/ui";
 import {
   decideBmsOperationalHandoff,
   getBmsOperationalHandoffs,
-  getBmsMaintenanceIssues,
-  retryBmsMaintenanceEvent,
-  confirmBmsMaintenanceConflicts,
   getMaintenanceSchedules,
   type BmsOperationalHandoff,
-  type BmsMaintenanceConflict,
-  type BmsMaintenanceIssue,
 } from "../../lib/api/maintenanceService";
 import { getVehicles, type VehicleOption } from "../../lib/api/vehicleService";
 import { MaintenanceTriggerType, MaintenanceStatus, type MaintenanceTask } from "../../types/maintenance";
-import { useAuthStore } from "../../store/authStore";
 
 type Decision = { item: BmsOperationalHandoff; value: "CONFIRMED" | "DISMISSED" };
 const projectionEligibleStatuses = new Set<MaintenanceStatus>([
@@ -67,15 +61,9 @@ function utilizationProjection(
 }
 
 export default function BmsOperationalHandoffsPanel() {
-  const currentUser = useAuthStore((state) => state.currentUser);
-  const isAdmin = currentUser?.role === "ADMIN";
-  const [issuesOpen, setIssuesOpen] = useState(false);
   const [utilizationPanelOpen] = useState(false);
   const [items, setItems] = useState<BmsOperationalHandoff[]>([]);
-  const [issues, setIssues] = useState<BmsMaintenanceIssue[]>([]);
   const [loading, setLoading] = useState(false);
-  const [issuesLoading, setIssuesLoading] = useState(true);
-  const [issuesLoadError, setIssuesLoadError] = useState("");
   const [error, setError] = useState("");
   const [decision, setDecision] = useState<Decision | null>(null);
   const [reason, setReason] = useState("");
@@ -83,31 +71,13 @@ export default function BmsOperationalHandoffsPanel() {
   const [vehicles, setVehicles] = useState<VehicleOption[]>([]);
   const [schedules, setSchedules] = useState<MaintenanceTask[]>([]);
 
-  const loadIssueSummary = useCallback(async () => {
-    setIssuesLoading(true);
-    try {
-      setIssues(await getBmsMaintenanceIssues());
-      setIssuesLoadError("");
-    } catch {
-      setIssuesLoadError("Sync status could not be loaded.");
-    } finally {
-      setIssuesLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => void loadIssueSummary(), 0);
-    return () => window.clearTimeout(timer);
-  }, [loadIssueSummary]);
-
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [handoffs, issueRows, vehicleRows, scheduleRows] = await Promise.all([
-        getBmsOperationalHandoffs(), getBmsMaintenanceIssues(), getVehicles(false), getMaintenanceSchedules(),
+      const [handoffs, vehicleRows, scheduleRows] = await Promise.all([
+        getBmsOperationalHandoffs(), getVehicles(false), getMaintenanceSchedules(),
       ]);
       setItems(handoffs.filter((item) => item.handoffType === "UTILIZATION_SUMMARY"));
-      setIssues(issueRows);
       setVehicles(vehicleRows);
       setSchedules(scheduleRows);
       setError("");
@@ -117,19 +87,6 @@ export default function BmsOperationalHandoffsPanel() {
       setLoading(false);
     }
   }, []);
-
-  const runIssueAction = async (issue: BmsMaintenanceIssue, action: "RETRY" | "CONFIRM_CONFLICTS") => {
-    setSaving(true);
-    try {
-      if (action === "RETRY") await retryBmsMaintenanceEvent(issue.eventId);
-      else await confirmBmsMaintenanceConflicts(issue.eventId);
-      await load();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not update the BMS maintenance event.");
-    } finally {
-      setSaving(false);
-    }
-  };
 
   const submitDecision = async () => {
     if (!decision) return;
@@ -151,84 +108,6 @@ export default function BmsOperationalHandoffsPanel() {
 
   return (
     <>
-      <section aria-labelledby="bms-sync-issues-heading" className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
-        <div className="flex flex-col gap-4 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-          <div className="flex min-w-0 items-start gap-3">
-            <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-800">
-              <AlertTriangle aria-hidden="true" className="size-5" />
-            </span>
-            <div className="min-w-0">
-              <h2 id="bms-sync-issues-heading" className="font-semibold text-[var(--color-text-primary)]">Maintenance schedule sync</h2>
-              <p className="mt-1 max-w-3xl text-sm text-[var(--color-text-secondary)]">
-                Schedules remain available in VMMS while BMS checks or confirms their maintenance dates. Pending syncs retry automatically; failed deliveries can be retried here.
-              </p>
-              {issuesLoadError && (
-                <p role="alert" className="mt-2 text-sm text-red-700">{issuesLoadError} Retry the check to see current delivery issues.</p>
-              )}
-            </div>
-          </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
-            <span className={`rounded-full px-3 py-1 text-sm font-semibold tabular-nums ${issuesLoading ? "bg-[var(--color-card-bg-hover)] text-[var(--color-text-secondary)]" : issues.length ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-800"}`} aria-live="polite">
-              {issuesLoading ? "Checking syncs…" : issuesLoadError ? "Status unavailable" : issues.length ? `${issues.length} need attention` : "All schedules synced"}
-            </span>
-            {issuesLoadError && <ActionButton variant="secondary" onClick={() => void loadIssueSummary()}>Retry check</ActionButton>}
-            <ActionButton
-              variant={issuesOpen ? "secondary" : issues.length ? "primary" : "secondary"}
-              aria-expanded={issuesOpen}
-              onClick={() => {
-                const nextOpen = !issuesOpen;
-                setIssuesOpen(nextOpen);
-                if (nextOpen) void load();
-              }}
-            >
-              {issuesOpen ? "Hide sync issues" : "Review sync issues"}
-            </ActionButton>
-          </div>
-        </div>
-      </section>
-      {issuesOpen && (
-        <section className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
-          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-            <div>
-              <h3 className="text-base font-bold text-[var(--color-text-primary)]">Sync issue details</h3>
-              <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Failed deliveries can be retried. For expired holds, confirm the listed booking conflicts before the schedule is sent again.</p>
-            </div>
-            <span className="rounded-full bg-amber-50 px-3 py-1 text-sm font-semibold tabular-nums text-amber-800">{issues.length} {issues.length === 1 ? "issue" : "issues"}</span>
-          </div>
-          {error && <p role="alert" className="mx-5 mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
-          {loading && <p role="status" className="px-5 py-4 text-sm text-[var(--color-text-secondary)]">Loading BMS sync issues…</p>}
-          {!loading && issues.length === 0 && <p role="status" className="px-5 py-4 text-sm text-[var(--color-text-secondary)]">No BMS maintenance sync issues.</p>}
-          {!loading && issues.length > 0 && <ul className="divide-y divide-[var(--color-divider)] border-t border-[var(--color-divider)]">
-            {issues.map((issue) => {
-              const conflicts = Array.isArray(issue.hold?.conflicts) ? issue.hold.conflicts as BmsMaintenanceConflict[] : [];
-              const needsConflictReview = issue.status === "NEEDS_REVIEW" && issue.lastErrorCode === "conflicts_after_hold_expiry";
-              const acquisitionRejected = issue.eventType === "ACQUIRE_HOLD" && issue.status === "NEEDS_REVIEW";
-              return <li key={issue.id} className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-start lg:justify-between">
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <AlertTriangle className="h-4 w-4 text-[var(--color-status-warning)]" />
-                    <span className="font-semibold text-[var(--color-text-primary)]">{issue.schedule?.workOrderNumber ?? "Schedule unavailable"} · {issue.eventType.replaceAll("_", " ")}</span>
-                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">{issue.status.replaceAll("_", " ")}</span>
-                  </div>
-                  <p className="text-sm text-[var(--color-text-secondary)]">{issue.schedule?.vehicleId ?? "Vehicle unavailable"} · {issue.schedule?.title ?? "Maintenance schedule"} · {issue.lastErrorCode ?? "No error code"}</p>
-                  {conflicts.length > 0 && <ul className="list-inside list-disc text-sm text-[var(--color-text-secondary)]">
-                    {conflicts.map((conflict, index) => <li key={`${conflict.bookingNumber ?? conflict.jobOrderNumber ?? "conflict"}-${index}`}>{conflict.bookingNumber ? `Booking ${conflict.bookingNumber}` : conflict.jobOrderNumber ? `Job ${conflict.jobOrderNumber}` : "BMS booking"} · {conflict.serviceDate} · {conflict.status}</li>)}
-                  </ul>}
-                  {issue.eventType === "ACQUIRE_HOLD" && issue.status === "PENDING" && <p className="text-sm font-medium text-amber-900">The VMMS schedule is saved. BMS has not confirmed the maintenance date yet; automatic retry is in progress.</p>}
-                  {acquisitionRejected && <p className="text-sm font-medium text-amber-900">The BMS hold was rejected and needs BMS-side review. The VMMS schedule remains saved and its workflow can continue; booking conflicts do not take priority over maintenance.</p>}
-                  {needsConflictReview && <p className="text-sm font-medium text-[var(--color-text-primary)]">The hold expired and new bookings now overlap. Review the conflicts before confirming the maintenance block.</p>}
-                </div>
-                <div className="flex shrink-0 flex-wrap gap-2">
-                  {needsConflictReview && <ActionButton variant="primary" disabled={saving} onClick={() => void runIssueAction(issue, "CONFIRM_CONFLICTS")}><Check className="mr-1.5 h-4 w-4" /> Acknowledge and retry</ActionButton>}
-                  {issue.status === "FAILED" && (isAdmin
-                    ? <ActionButton variant="secondary" disabled={saving} onClick={() => void runIssueAction(issue, "RETRY")}><RefreshCw className="mr-1.5 h-4 w-4" /> Retry</ActionButton>
-                    : <span className="self-center text-xs text-[var(--color-text-secondary)]">VMMS Admin can retry delivery.</span>)}
-                </div>
-              </li>;
-            })}
-          </ul>}
-        </section>
-      )}
       {utilizationPanelOpen && (
       <section className="order-2 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
