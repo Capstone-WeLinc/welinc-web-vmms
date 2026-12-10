@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   BarChart3,
   CalendarClock,
@@ -12,6 +12,7 @@ import {
 import PageHeader from "../../components/PageHeader/PageHeader";
 import FuelReports from "../FuelReports/FuelReports";
 import {
+  ChartTooltip,
   DataTable,
   DropdownSelect,
   ExportButton,
@@ -25,11 +26,13 @@ import {
   TableToolbar,
 } from "../../components/ui";
 import { getVmmsDashboardData, type VmmsDashboardData } from "../../lib/api/dashboardService";
+import { getVehicles } from "../../lib/api/vmmsApi";
 import { getScheduledFleetReports, type ScheduledFleetReport } from "../../lib/api/scheduledReportsService";
 import { exportRowsAsXlsx } from "../../lib/utils/excelExport";
 import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
 import { exportRowsToCsv, printRowsAsPdf } from "../../lib/utils/frontendExport";
 import { isInProgressWorkOrder } from "../../lib/utils/workOrders";
+import { getEffectiveMaintenanceStatus } from "../../lib/utils/maintenanceStatusCounts";
 import {
   getManilaDateKey,
   getManilaReportDateRange,
@@ -55,35 +58,62 @@ type UpcomingSort =
 
 function StatusDonut({ rows }: { rows: { label: string; count: number; color: string }[] }) {
   const total = rows.reduce((sum, row) => sum + row.count, 0);
-  let offset = 0;
-  const gradient = total
-    ? rows
-        .map((row) => {
-          const start = offset;
-          const end = offset + (row.count / total) * 100;
-          offset = end;
-          return `${row.color} ${start}% ${end}%`;
-        })
-        .join(", ")
-    : "#e2e8f0 0% 100%";
+  const radius = 74;
+  const circumference = 2 * Math.PI * radius;
+  const segments = rows.reduce<{ rows: { row: (typeof rows)[number]; length: number; offset: number }[]; offset: number }>(
+    (result, row) => {
+      const length = total > 0 ? (row.count / total) * circumference : 0;
+      return {
+        rows: [...result.rows, { row, length, offset: result.offset }],
+        offset: result.offset + length,
+      };
+    },
+    { rows: [], offset: 0 },
+  ).rows;
 
   return (
     <div className="grid gap-5 p-5 md:grid-cols-[12rem_1fr] md:items-center">
-      <div className="relative mx-auto h-44 w-44 rounded-full" style={{ background: `conic-gradient(${gradient})` }}>
+      <div className="relative mx-auto h-44 w-44">
+        <svg viewBox="0 0 192 192" className="h-full w-full" role="group" aria-label="Work order counts by current status">
+          <circle cx="96" cy="96" r={radius} fill="none" stroke="#e2e8f0" strokeWidth="30" />
+          {segments.map(({ row, length, offset: segmentOffset }) => total > 0 && row.count > 0 ? (
+            <circle
+              key={row.label}
+              cx="96"
+              cy="96"
+              r={radius}
+              fill="none"
+              stroke={row.color}
+              strokeWidth="30"
+              strokeDasharray={`${length} ${circumference - length}`}
+              strokeDashoffset={-segmentOffset}
+              transform="rotate(-90 96 96)"
+              tabIndex={0}
+              aria-label={`${row.label}: ${row.count} of ${total} work orders (${((row.count / total) * 100).toFixed(1)}%)`}
+            >
+              <title>{`${row.label}: ${row.count} of ${total} work orders (${((row.count / total) * 100).toFixed(1)}%)`}</title>
+            </circle>
+          ) : null)}
+        </svg>
         <div className="absolute inset-6 flex flex-col items-center justify-center rounded-full bg-white text-center">
-          <span className="text-3xl font-extrabold text-slate-950">{total}</span>
+          <span className="text-3xl font-bold text-slate-950">{total}</span>
           <span className="text-xs font-bold uppercase text-slate-500">Orders</span>
         </div>
       </div>
       <div className="space-y-3">
         {rows.map((row) => (
-          <div key={row.label} className="flex items-center justify-between text-sm">
+          <ChartTooltip
+            key={row.label}
+            title={row.label}
+            detail={`${row.count} of ${total} work orders in the selected report period (${total ? ((row.count / total) * 100).toFixed(1) : "0.0"}%).`}
+            className="flex w-full items-center justify-between rounded-md text-sm"
+          >
             <span className="flex items-center gap-2 font-semibold text-slate-700">
               <span className="h-3 w-3 rounded-full" style={{ backgroundColor: row.color }} />
               {row.label}
             </span>
             <span className="font-bold text-slate-950">{row.count}</span>
-          </div>
+          </ChartTooltip>
         ))}
       </div>
     </div>
@@ -92,6 +122,7 @@ function StatusDonut({ rows }: { rows: { label: string; count: number; color: st
 
 export default function MaintenanceReports() {
   const [reportTab, setReportTab] = useState<ReportTab>("maintenance");
+  const [fuelReportHeaderActions, setFuelReportHeaderActions] = useState<ReactNode | null>(null);
   const currentUser = useAuthStore((state) => state.currentUser);
   const datePeriodDefault = useDatePeriodDefault(
     `vmms-date-period:${currentUser?.id ?? currentUser?.email ?? "guest"}:reports`,
@@ -105,6 +136,7 @@ export default function MaintenanceReports() {
   const [maintenanceExporting, setMaintenanceExporting] = useState(false);
   const [completedServiceSearch, setCompletedServiceSearch] = useState("");
   const [completedServiceSort, setCompletedServiceSort] = useState("date-desc");
+  const [completedServiceFilterOpen, setCompletedServiceFilterOpen] = useState(false);
   const [completedServicePage, setCompletedServicePage] = useState(1);
   const [completedServicePageSize, setCompletedServicePageSize] = useState(10);
   const [upcomingSearch, setUpcomingSearch] = useState("");
@@ -143,8 +175,16 @@ export default function MaintenanceReports() {
     : timeFilterOptions.find((option) => option.value === timeFilter)?.label ?? "All Time";
 
   usePageRefresh(async () => {
-    const [dashboard, reports] = await Promise.all([getVmmsDashboardData(), getScheduledFleetReports()]);
-    return () => { setData(dashboard); setScheduledReports(reports); setScheduledReportsError(null); };
+    const [dashboard, scheduleStatusVehicles, reports] = await Promise.all([
+      getVmmsDashboardData(),
+      getVehicles(false),
+      getScheduledFleetReports(),
+    ]);
+    return () => {
+      setData({ ...dashboard, scheduleStatusVehicles });
+      setScheduledReports(reports);
+      setScheduledReportsError(null);
+    };
   }, {
     ready: !loading && !dashboardError && !scheduledReportsLoading && !invalidCustomPeriod,
     pageKey: JSON.stringify([selectedDateRange, dashboardReload]),
@@ -154,7 +194,11 @@ export default function MaintenanceReports() {
     if (!background) setLoading(true);
     setDashboardError(null);
     try {
-      setData(await getVmmsDashboardData());
+      const [dashboard, scheduleStatusVehicles] = await Promise.all([
+        getVmmsDashboardData(),
+        getVehicles(false),
+      ]);
+      setData({ ...dashboard, scheduleStatusVehicles });
     } catch {
       setDashboardError("Unable to load maintenance schedules, vehicles, and garages. Retry to load the report.");
     } finally {
@@ -198,6 +242,17 @@ export default function MaintenanceReports() {
       ),
     [data.vehicles],
   );
+
+  const scheduleStatusOdometerByVehicle = useMemo(() => {
+    const vehicles = data.scheduleStatusVehicles ?? data.vehicles;
+    const odometers = new Map<string, number | undefined>();
+    for (const vehicle of vehicles) {
+      for (const identifier of [vehicle.id, vehicle.value, vehicle.plateNumber]) {
+        if (identifier) odometers.set(identifier.trim().toUpperCase(), vehicle.odometer);
+      }
+    }
+    return odometers;
+  }, [data.scheduleStatusVehicles, data.vehicles]);
 
   const filteredReportSchedules = useMemo(
     () => {
@@ -253,7 +308,7 @@ export default function MaintenanceReports() {
     nextSevenDays?.setUTCDate(nextSevenDays.getUTCDate() + 7);
     const nextSevenDaysKey = nextSevenDays?.toISOString().slice(0, 10);
     const upcomingStatuses: MaintenanceStatus[] = [
-      MaintenanceStatus.PENDING,
+      MaintenanceStatus.UPCOMING,
       MaintenanceStatus.DUE,
       MaintenanceStatus.OVERDUE,
     ];
@@ -284,17 +339,24 @@ export default function MaintenanceReports() {
     const maintenanceAvailability = data.vehicles.length
       ? Math.round(((data.vehicles.length - unavailableVehicleIds.size) / data.vehicles.length) * 100)
       : null;
-    const maxStatusCount = Math.max(
-      ...Object.values(MaintenanceStatus).map(
-        (status) => filteredReportSchedules.filter((task) => task.status === status).length,
+    const currentStatusSchedules = filteredReportSchedules.map((task) => ({
+      ...task,
+      status: getEffectiveMaintenanceStatus(
+        task,
+        scheduleStatusOdometerByVehicle.get(task.vehicleId.trim().toUpperCase()),
       ),
-      1,
-    );
-    const statusBreakdown = Object.values(MaintenanceStatus).map((status) => ({
-      status,
-      count: filteredReportSchedules.filter((task) => task.status === status).length,
-      width: (filteredReportSchedules.filter((task) => task.status === status).length / maxStatusCount) * 100,
     }));
+    const countsByStatus = new Map<MaintenanceStatus, number>(
+      Object.values(MaintenanceStatus).map((status) => [
+        status,
+        currentStatusSchedules.filter((task) => task.status === status).length,
+      ]),
+    );
+    const maxStatusCount = Math.max(...countsByStatus.values(), 1);
+    const statusBreakdown = Object.values(MaintenanceStatus).map((status) => {
+      const count = countsByStatus.get(status) ?? 0;
+      return { status, count, width: (count / maxStatusCount) * 100 };
+    });
     const upcomingThisWeek = upcoming.filter((task) => {
       const due = getManilaDateKey(task.startReferenceDate || task.date);
       return Boolean(today && nextSevenDaysKey && due && due >= today && due <= nextSevenDaysKey);
@@ -309,7 +371,7 @@ export default function MaintenanceReports() {
       maintenanceAvailability,
       statusBreakdown,
     };
-  }, [completedServices.length, data.schedules, data.vehicles, filteredReportSchedules]);
+  }, [completedServices.length, data.schedules, data.vehicles, filteredReportSchedules, scheduleStatusOdometerByVehicle]);
 
   const filteredUpcoming = useMemo(() => {
     const query = upcomingSearch.trim().toLowerCase();
@@ -457,9 +519,9 @@ export default function MaintenanceReports() {
         icon={BarChart3}
         title={reportTab === "maintenance" ? "MAINTENANCE REPORTS" : "FUEL REPORTS"}
         subtitle={reportTab === "maintenance" ? "Upcoming schedules, completed services, and VMMS maintenance availability" : "Fuel costs, efficiency, and anomaly reporting"}
-        action={
+        action={reportTab === "maintenance" ? (
           <div className="flex flex-wrap items-center justify-end gap-2">
-            {reportTab === "maintenance" ? <DatePeriodFilter
+            <DatePeriodFilter
               label="Report period"
               value={timeFilter}
               onChange={(value: string) => {
@@ -495,8 +557,8 @@ export default function MaintenanceReports() {
                   }
                 },
               }}
-            /> : null}
-            {reportTab === "maintenance" ? <ExportButton
+            />
+            <ExportButton
               open={isExportMenuOpen}
               onDismiss={() => setIsExportMenuOpen(false)}
               disabled={!canExportMaintenanceReport || maintenanceExporting}
@@ -516,16 +578,17 @@ export default function MaintenanceReports() {
                 setIsExportMenuOpen(false);
                 exportReportsExcel();
               }}
-            /> : null}
+            />
           </div>
-        }
+        ) : fuelReportHeaderActions}
       />
 
       <nav className="-mb-2 overflow-x-auto border-b border-[var(--color-border)]" role="tablist" aria-label="Report type">
         <div className="flex min-w-max gap-6 sm:gap-8">
-        <button type="button" id="report-tab-maintenance" role="tab" aria-controls="report-panel-maintenance" aria-selected={reportTab === "maintenance"} tabIndex={reportTab === "maintenance" ? 0 : -1} onClick={() => setReportTab("maintenance")} onKeyDown={(event) => {
+        <button type="button" id="report-tab-maintenance" role="tab" aria-controls="report-panel-maintenance" aria-selected={reportTab === "maintenance"} tabIndex={reportTab === "maintenance" ? 0 : -1} onClick={() => { setFuelReportHeaderActions(null); setReportTab("maintenance"); }} onKeyDown={(event) => {
           if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
             event.preventDefault();
+            setFuelReportHeaderActions(null);
             setReportTab("fuel");
             document.getElementById("report-tab-fuel")?.focus();
           }
@@ -535,9 +598,10 @@ export default function MaintenanceReports() {
           Maintenance Reports
           </span>
         </button>
-        <button type="button" id="report-tab-fuel" role="tab" aria-controls="report-panel-fuel" aria-selected={reportTab === "fuel"} tabIndex={reportTab === "fuel" ? 0 : -1} onClick={() => setReportTab("fuel")} onKeyDown={(event) => {
+        <button type="button" id="report-tab-fuel" role="tab" aria-controls="report-panel-fuel" aria-selected={reportTab === "fuel"} tabIndex={reportTab === "fuel" ? 0 : -1} onClick={() => { setFuelReportHeaderActions(null); setReportTab("fuel"); }} onKeyDown={(event) => {
           if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
             event.preventDefault();
+            setFuelReportHeaderActions(null);
             setReportTab("maintenance");
             document.getElementById("report-tab-maintenance")?.focus();
           }
@@ -582,59 +646,69 @@ export default function MaintenanceReports() {
         </>
       )}
       <section className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]" aria-labelledby="completed-service-records-title">
-        <div className="flex flex-col gap-4 border-b border-[var(--color-divider)] px-5 py-4 xl:flex-row xl:items-end xl:justify-between">
-          <div>
-            <h2 id="completed-service-records-title" className="text-base font-bold text-[var(--color-text-primary)]">Completed maintenance work</h2>
-            <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Completed work orders during {maintenanceReportPeriodLabel}.</p>
-          </div>
-          <div className="flex w-full flex-col gap-2 sm:flex-row xl:w-auto">
-            <SearchInput
-              className="min-w-0 flex-1 sm:min-w-64 xl:w-[22rem]"
-              value={completedServiceSearch}
-              onChange={(event) => {
-                setCompletedServiceSearch(event.target.value);
-                setCompletedServicePage(1);
-              }}
-              placeholder="Search work order, vehicle, service, mechanic..."
-            />
-            <SortSelect
-              className="w-full sm:w-60 xl:w-56"
-              value={completedServiceSort}
-              onChange={(value) => {
-                setCompletedServiceSort(value);
-                setCompletedServicePage(1);
-              }}
-              options={[
-                { value: "date-desc", label: "Completion date: newest" },
-                { value: "date-asc", label: "Completion date: oldest" },
-                { value: "vehicle-asc", label: "Vehicle: A to Z" },
-                { value: "vehicle-desc", label: "Vehicle: Z to A" },
-              ]}
-            />
-          </div>
+        <div className="border-b border-[var(--color-divider)] px-5 py-4">
+          <h2 id="completed-service-records-title" className="text-base font-bold text-[var(--color-text-primary)]">Completed maintenance work</h2>
+          <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Completed work orders during {maintenanceReportPeriodLabel}.</p>
         </div>
-        {loading ? (
-          <p role="status" className="px-5 py-6 text-sm text-[var(--color-text-secondary)]">Loading maintenance work…</p>
-        ) : completedServices.length === 0 ? (
-          <p className="px-5 py-6 text-sm text-[var(--color-text-secondary)]">No completed work orders were found for this period.</p>
-        ) : (
-          <>
-            <DataTable
-              data={paginatedCompletedServices}
-              getRowKey={(task) => task.id}
-              minWidth="900px"
-              emptyMessage="No completed work orders match this search."
-              columns={[
-                { key: "work-order", header: "Work order", width: "18%", render: (task) => <span className="font-semibold">{task.workOrderNumber ?? task.logNumber ?? task.id}</span> },
-                { key: "vehicle", header: "Vehicle", width: "17%", render: (task) => <span className="font-semibold">{vehicleById.get(task.vehicleId)?.plateNumber ?? task.vehicleId}</span> },
-                { key: "completed", header: "Completed", width: "15%", render: (task) => getManilaDateKey(task.startReferenceDate || task.date) ?? "Unavailable" },
-                { key: "service", header: "Service", width: "20%", render: (task) => task.title },
-                { key: "mechanic", header: "Mechanic", width: "18%", render: (task) => task.chiefMechanic || task.assignedDriver || "Unassigned" },
-                { key: "status", header: "Status", width: "12%", render: (task) => <MaintenanceStatusBadge status={task.status} /> },
-              ]}
-            />
-            {completedServiceRows.length > completedServicePageSize ? (
-              <div className="border-t border-[var(--color-divider)] px-5 py-3">
+        <div className="px-5 pb-5 pt-4">
+          <TableToolbar
+            search={
+              <SearchInput
+                value={completedServiceSearch}
+                onChange={(event) => {
+                  setCompletedServiceSearch(event.target.value);
+                  setCompletedServicePage(1);
+                }}
+                placeholder="Search work order, vehicle, service, mechanic..."
+              />
+            }
+            actions={<FilterDropdown
+              open={completedServiceFilterOpen}
+              onToggle={() => setCompletedServiceFilterOpen((current) => !current)}
+              statuses={[]}
+              selectedStatuses={[]}
+              onStatusChange={() => {}}
+              dateFrom=""
+              dateTo=""
+              onDateFromChange={() => {}}
+              onDateToChange={() => {}}
+              onClear={() => { setCompletedServiceSort("date-desc"); setCompletedServiceFilterOpen(false); }}
+              showStatuses={false}
+              showDateRange={false}
+              notifyOnChange={false}
+            >
+              <label className="block text-sm font-semibold text-[#141827]">
+                Sort by
+                <SortSelect className="mt-2 w-full" value={completedServiceSort} onChange={(value) => { setCompletedServiceSort(value); setCompletedServicePage(1); }} options={[
+                  { value: "date-desc", label: "Completion date: newest" },
+                  { value: "date-asc", label: "Completion date: oldest" },
+                  { value: "vehicle-asc", label: "Vehicle: A to Z" },
+                  { value: "vehicle-desc", label: "Vehicle: Z to A" },
+                ]} />
+              </label>
+            </FilterDropdown>}
+          />
+          {loading ? (
+            <p role="status" className="py-6 text-sm text-[var(--color-text-secondary)]">Loading maintenance work…</p>
+          ) : completedServices.length === 0 ? (
+            <p className="py-6 text-sm text-[var(--color-text-secondary)]">No completed work orders were found for this period.</p>
+          ) : (
+            <>
+              <DataTable
+                data={paginatedCompletedServices}
+                getRowKey={(task) => task.id}
+                minWidth="900px"
+                emptyMessage="No completed work orders match this search."
+                columns={[
+                  { key: "work-order", header: "Work order", width: "18%", render: (task) => <span className="font-semibold">{task.workOrderNumber ?? task.logNumber ?? task.id}</span> },
+                  { key: "vehicle", header: "Vehicle", width: "17%", render: (task) => <span className="font-semibold">{vehicleById.get(task.vehicleId)?.plateNumber ?? task.vehicleId}</span> },
+                  { key: "completed", header: "Completed", width: "15%", render: (task) => getManilaDateKey(task.startReferenceDate || task.date) ?? "Unavailable" },
+                  { key: "service", header: "Service", width: "20%", render: (task) => task.title },
+                  { key: "mechanic", header: "Mechanic", width: "18%", render: (task) => task.chiefMechanic || task.assignedDriver || "Unassigned" },
+                  { key: "status", header: "Status", width: "12%", render: (task) => <MaintenanceStatusBadge status={task.status} /> },
+                ]}
+              />
+              {completedServiceRows.length > completedServicePageSize ? (
                 <Pagination
                   page={completedServicePage}
                   totalPages={completedServicePageCount}
@@ -647,10 +721,10 @@ export default function MaintenanceReports() {
                     setCompletedServicePage(1);
                   }}
                 />
-              </div>
-            ) : null}
-          </>
-        )}
+              ) : null}
+            </>
+          )}
+        </div>
       </section>
       <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]" aria-labelledby="scheduled-report-history-title">
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
@@ -727,7 +801,7 @@ export default function MaintenanceReports() {
             <div className="flex items-center justify-between gap-4">
               <div>
                 <h2 className="text-base font-bold text-[var(--color-text-primary)]">Work Order Status Summary</h2>
-                <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Pending, in-progress, overdue, completed, and cancelled work</p>
+                <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Current status of work orders recorded in the selected period, including cancelled.</p>
               </div>
               <PieChart className="h-5 w-5 text-[#1a1f6e]" />
             </div>
@@ -758,29 +832,11 @@ export default function MaintenanceReports() {
                 placeholder="Search vehicle, task, or mechanic..."
               />
             }
-            sort={
-              <SortSelect
-                className="w-full sm:w-60"
-                value={upcomingSort}
-                onChange={(value: string) => {
-                  setUpcomingSort(value as UpcomingSort);
-                  setUpcomingPage(1);
-                }}
-                options={[
-                  { value: "date-desc", label: "Date - Newest" },
-                  { value: "date-asc", label: "Date - Oldest" },
-                  { value: "vehicle-asc", label: "Vehicle - A to Z" },
-                  { value: "vehicle-desc", label: "Vehicle - Z to A" },
-                  { value: "status-asc", label: "Status - A to Z" },
-                  { value: "status-desc", label: "Status - Z to A" },
-                ]}
-              />
-            }
             actions={
               <FilterDropdown
                 open={upcomingFilterOpen}
                 onToggle={() => setUpcomingFilterOpen((current) => !current)}
-                statuses={["Pending", "Due", "Overdue", "In Progress", "Completed", "Cancelled"]}
+                statuses={["Upcoming", "Due", "Overdue", "In Progress", "Completed", "Cancelled"]}
                 selectedStatuses={upcomingStatusFilters}
                 onStatusChange={(statuses) => {
                   setUpcomingStatusFilters(statuses);
@@ -802,11 +858,24 @@ export default function MaintenanceReports() {
                   setUpcomingMechanicFilter("All");
                   setUpcomingDateFrom("");
                   setUpcomingDateTo("");
+                  setUpcomingSort("date-desc");
                   setUpcomingPage(1);
                   setUpcomingFilterOpen(false);
                 }}
                 legendTitle="Upcoming Maintenance Legend"
+                activeCount={upcomingStatusFilters.length + (upcomingVehicleFilter !== "All" ? 1 : 0) + (upcomingMechanicFilter !== "All" ? 1 : 0) + (upcomingDateFrom || upcomingDateTo ? 1 : 0)}
               >
+                <label className="block text-sm font-semibold text-[#141827]">
+                  Sort by
+                  <SortSelect className="mt-2 w-full" value={upcomingSort} onChange={(value) => { setUpcomingSort(value as UpcomingSort); setUpcomingPage(1); }} options={[
+                    { value: "date-desc", label: "Date - Newest" },
+                    { value: "date-asc", label: "Date - Oldest" },
+                    { value: "vehicle-asc", label: "Vehicle - A to Z" },
+                    { value: "vehicle-desc", label: "Vehicle - Z to A" },
+                    { value: "status-asc", label: "Status - A to Z" },
+                    { value: "status-desc", label: "Status - Z to A" },
+                  ]} />
+                </label>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="block">
                     <span className="text-sm font-semibold text-[#141827]">Vehicle</span>
@@ -901,7 +970,7 @@ export default function MaintenanceReports() {
         </>
       )}
       </div>
-      ) : <div id="report-panel-fuel" role="tabpanel" aria-labelledby="report-tab-fuel"><FuelReports /></div>}
+      ) : <div id="report-panel-fuel" role="tabpanel" aria-labelledby="report-tab-fuel" className="min-w-0 max-w-full"><FuelReports onHeaderActionsChange={setFuelReportHeaderActions} /></div>}
 
     </div>
   );

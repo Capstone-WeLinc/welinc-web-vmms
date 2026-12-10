@@ -20,6 +20,9 @@ export type MaintenanceCostTruck = {
   garageName: string | null;
   isActive: boolean;
   totalCost: number;
+  overrideThreshold?: number | null;
+  effectiveThreshold?: number | null;
+  thresholdSource?: 'VEHICLE_OVERRIDE' | 'FLEET_DEFAULT' | 'UNCONFIGURED';
   flagged: boolean;
   recurringHighCost: boolean;
   records: MaintenanceCostRecord[];
@@ -34,6 +37,24 @@ export type MaintenanceCostingDashboard = {
   totalActiveTrucks: number;
   trucksWithCosts: number;
   trucks: MaintenanceCostTruck[];
+};
+
+export type MaintenanceCostThresholdVehicle = {
+  vehicleId: string;
+  plateNumber: string;
+  make: string | null;
+  model: string;
+  isActive: boolean;
+  overrideThreshold: number | null;
+  effectiveThreshold: number | null;
+  thresholdSource: 'VEHICLE_OVERRIDE' | 'FLEET_DEFAULT' | 'UNCONFIGURED';
+  updatedAt: string | null;
+};
+
+export type MaintenanceCostThresholdSettings = {
+  fleetThreshold: number | null;
+  fleetUpdatedAt: string | null;
+  vehicles: MaintenanceCostThresholdVehicle[];
 };
 
 const MAINTENANCE_COSTING_TIMEOUT_MS = 30_000;
@@ -69,6 +90,36 @@ export async function updateMaintenanceCostThreshold(threshold: number) {
   return fetchJSON<{ threshold: number; updatedAt: string }>('/maintenance-costing/threshold', {
     method: 'PATCH',
     body: JSON.stringify({ threshold }),
+  });
+}
+
+export async function getMaintenanceCostThresholdSettings() {
+  return fetchJSON<MaintenanceCostThresholdSettings>(
+    '/maintenance-costing/thresholds',
+  );
+}
+
+export async function setVehicleMaintenanceCostThreshold(
+  vehicleId: string,
+  threshold: number,
+) {
+  return fetchJSON<{
+    vehicleId: string;
+    overrideThreshold: number;
+    updatedAt: string;
+  }>(`/maintenance-costing/thresholds/${encodeURIComponent(vehicleId)}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ threshold }),
+  });
+}
+
+export async function clearVehicleMaintenanceCostThreshold(vehicleId: string) {
+  return fetchJSON<{
+    vehicleId: string;
+    overrideThreshold: null;
+    cleared: boolean;
+  }>(`/maintenance-costing/thresholds/${encodeURIComponent(vehicleId)}`, {
+    method: 'DELETE',
   });
 }
 

@@ -32,13 +32,13 @@ describe("work-order queue rules", () => {
     [MaintenanceStatus.DONE, null, true],
     [MaintenanceStatus.OVERDUE, { overdueFromStatus: "IN_PROGRESS" }, true],
     [MaintenanceStatus.OVERDUE, null, false],
-    [MaintenanceStatus.PENDING, null, false],
+    [MaintenanceStatus.UPCOMING, null, false],
     [MaintenanceStatus.DUE, null, false],
   ] as const)("classifies %s with progress %s as active=%s", (status, progress, active) => {
     const workOrder = task("1", status, "TRK-1", progress);
     expect(isActiveWorkOrder(workOrder)).toBe(active);
     expect(isQueuedWorkOrder(workOrder)).toBe(
-      status === MaintenanceStatus.PENDING ||
+      status === MaintenanceStatus.UPCOMING ||
       status === MaintenanceStatus.DUE ||
       (status === MaintenanceStatus.OVERDUE && !active),
     );
@@ -65,10 +65,10 @@ describe("work-order queue rules", () => {
     render(<WorkOrderQueueCue blockers={[blocker]} onOpen={onOpen} />);
 
     expect(screen.getByRole("button", {
-      name: "Open blocking work order WO-active",
-    }).textContent).toContain("WO-active (Awaiting review)");
+      name: "Open blocking work order. Waiting for WO-active (Awaiting review) to close",
+    }).textContent).toContain("Waiting on WO-active");
     fireEvent.click(screen.getByRole("button", {
-      name: "Open blocking work order WO-active",
+      name: "Open blocking work order. Waiting for WO-active (Awaiting review) to close",
     }));
     expect(onOpen).toHaveBeenCalledWith(blocker);
   });

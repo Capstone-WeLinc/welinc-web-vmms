@@ -195,7 +195,7 @@ export default function ConfigureFuelStations({
       title="Configure fuel stations"
       message="Manage stations available to new fuel entries and statement imports. Deactivation keeps existing fuel records intact."
       onClose={closeWhenIdle}
-      size="md"
+      size="lg"
       busy={saving}
       closeDisabled={saving}
       closeOnOverlay={!saving}
@@ -244,6 +244,8 @@ export default function ConfigureFuelStations({
               id="fuel-station-name"
               required
               maxLength={100}
+              pattern="[\\p{L}\\p{M}\\p{N} #,/.:_()’'\\-]+"
+              title="Use letters and numbers with common station-name punctuation."
               autoComplete="off"
               value={name}
               onChange={(event) => {
@@ -346,6 +348,8 @@ export default function ConfigureFuelStations({
                         id={`fuel-station-edit-${station.id}`}
                         required
                         maxLength={100}
+                        pattern="[\\p{L}\\p{M}\\p{N} #,/.:_()’'\\-]+"
+                        title="Use letters and numbers with common station-name punctuation."
                         autoFocus
                         value={editedName}
                         onChange={(event) => {
@@ -387,7 +391,7 @@ export default function ConfigureFuelStations({
                     </form>
                   ) : (
                     <>
-                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <div className="flex min-w-0 items-start gap-2">
                           <MapPin
                             size={16}
@@ -409,7 +413,7 @@ export default function ConfigureFuelStations({
                             </span>
                           </div>
                         </div>
-                        <div className="flex flex-wrap gap-2 sm:justify-end">
+                        <div className="flex w-full flex-nowrap justify-end gap-2 sm:w-auto sm:shrink-0">
                           <Button
                             type="button"
                             variant="secondary"
@@ -417,7 +421,7 @@ export default function ConfigureFuelStations({
                             icon={<Pencil size={14} aria-hidden="true" />}
                             disabled={saving}
                             onClick={() => beginEdit(station)}
-                            className="min-h-10"
+                            className="min-h-10 shrink-0 whitespace-nowrap"
                           >
                             Edit
                           </Button>
@@ -434,7 +438,7 @@ export default function ConfigureFuelStations({
                                 setEditingStationId(null);
                                 setDeactivationCandidate(station);
                               }}
-                              className="min-h-10"
+                              className="min-h-10 shrink-0 whitespace-nowrap"
                             >
                               Deactivate
                             </Button>
@@ -446,7 +450,7 @@ export default function ConfigureFuelStations({
                               icon={<RotateCcw size={14} aria-hidden="true" />}
                               disabled={saving}
                               onClick={() => void updateStatus(station, true)}
-                              className="min-h-10"
+                              className="min-h-10 shrink-0 whitespace-nowrap"
                             >
                               Reactivate
                             </Button>

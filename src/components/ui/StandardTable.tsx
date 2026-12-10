@@ -247,7 +247,7 @@ export const SearchInput = ({ className = "", onClear, value, onChange, onFocus,
   };
 
   return (
-    <div className={`relative ${className}`}>
+    <div className={`relative w-full min-w-0 sm:w-80 ${className}`}>
       <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9aa3b2]" />
       <input
         ref={inputRef}
@@ -397,6 +397,45 @@ export const TableToolbar = ({
   </div>
 );
 
+export interface FilterSelectOption {
+  value: string;
+  label: string;
+  count?: number;
+}
+
+export interface FilterSelectProps {
+  label: string;
+  ariaLabel: string;
+  value: string;
+  options: FilterSelectOption[];
+  onChange: (value: string) => void;
+  disabled?: boolean;
+}
+
+/** Shared labeled select used for page-specific controls inside the filter popover. */
+export function FilterSelect({ label, ariaLabel, value, options, onChange, disabled = false }: FilterSelectProps) {
+  const id = useId();
+  return (
+    <label htmlFor={id} className="grid min-w-0 gap-1 text-xs font-semibold text-[#344158]">
+      {label}
+      <select
+        id={id}
+        aria-label={ariaLabel}
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+        className="h-10 min-w-0 w-full rounded-lg border border-[#c8ced8] bg-white px-3 text-sm disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500"
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}{option.count === undefined ? "" : ` (${option.count})`}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 interface FilterPanelProps {
   open: boolean;
   onToggle: () => void;
@@ -417,6 +456,8 @@ interface FilterPanelProps {
   showStatuses?: boolean;
   showDateRange?: boolean;
   notifyOnChange?: boolean;
+  statusCounts?: Record<string, number>;
+  statusLabels?: Record<string, string>;
 }
 
 export const FilterDropdown = ({
@@ -432,12 +473,14 @@ export const FilterDropdown = ({
   onClear,
   className = "",
   children,
-  title = "Filter By",
+  title = "Filters & sort",
   label = "Filters",
   activeCount = 0,
   showStatuses = true,
   showDateRange = true,
   notifyOnChange = true,
+  statusCounts,
+  statusLabels,
 }: FilterPanelProps) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
@@ -547,7 +590,7 @@ export const FilterDropdown = ({
           onClick={(event) => event.stopPropagation()}
           onChange={notifyOnChange ? () => showFilterToast("Filters applied.") : undefined}
         >
-          <h3 className="text-lg font-extrabold uppercase tracking-wide text-[#141827]">{title}</h3>
+          <h3 className="text-lg font-bold uppercase tracking-wide text-[#141827]">{title}</h3>
           <div className="my-4 h-px bg-[#dde3eb]" />
 
           {showStatuses && <div>
@@ -577,7 +620,8 @@ export const FilterDropdown = ({
                       checked={checked}
                       onChange={() => toggleStatus(status)}
                     />
-                    {filterStatusLabels[status] ?? status.replace(/_/g, " ")}
+                    {statusLabels?.[status] ?? filterStatusLabels[status] ?? status.replace(/_/g, " ")}
+                    {statusCounts && ` (${statusCounts[status] ?? 0})`}
                   </label>
                 );
               })}
@@ -660,6 +704,7 @@ interface DataTableProps<T> {
   getRowClassName?: (row: T) => string;
   emptyMessage?: ReactNode;
   minWidth?: string;
+  containerClassName?: string;
   onRowClick?: (row: T) => void;
   density?: "default" | "compact";
 }
@@ -672,6 +717,7 @@ export function DataTable<T>({
   getRowClassName,
   emptyMessage = "No records found.",
   minWidth = "760px",
+  containerClassName = tableShellClasses,
   onRowClick,
 }: DataTableProps<T>) {
   // Keep row spacing consistent even when a caller requests compact density.
@@ -680,7 +726,7 @@ export function DataTable<T>({
 
   return (
     <div
-      className={`${tableShellClasses} overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2`}
+      className={`${containerClassName} overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2`}
       role="region"
       aria-label="Scrollable results table"
       aria-busy={loading || undefined}
@@ -999,8 +1045,8 @@ interface ExportButtonProps {
   disabled?: boolean;
   onToggle: (event: MouseEvent<HTMLButtonElement>) => void;
   onDismiss: () => void;
-  onPdf: () => void;
-  onExcel: () => void;
+  onPdf?: () => void;
+  onExcel?: () => void;
   onCsv?: () => void;
 }
 
@@ -1010,7 +1056,11 @@ export const ExportButton = ({ open, disabled = false, onToggle, onDismiss, onPd
   const menuRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
   const menuItemRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const exportItems = onCsv ? [onPdf, onCsv, onExcel] : [onPdf, onExcel];
+  const exportItems = [
+    ...(onPdf ? [{ label: "PDF", action: onPdf }] : []),
+    ...(onCsv ? [{ label: "CSV", action: onCsv }] : []),
+    ...(onExcel ? [{ label: "Excel", action: onExcel }] : []),
+  ];
   const menuOpen = open && !disabled;
 
   useEffect(() => {
@@ -1093,17 +1143,19 @@ export const ExportButton = ({ open, disabled = false, onToggle, onDismiss, onPd
           className="absolute right-0 top-12 z-30 w-40 overflow-hidden rounded-xl border border-[#dce3ed] bg-white py-1.5 shadow-lg"
           onClick={(event) => event.stopPropagation()}
         >
-          <button ref={(element) => { menuItemRefs.current[0] = element; }} type="button" role="menuitem" tabIndex={-1} className="block w-full px-4 py-2.5 text-left text-sm text-[#344158] hover:bg-[#f8fafc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-brand-primary)]" onClick={() => runExport(onPdf)}>
-            PDF
-          </button>
-          {onCsv && (
-            <button ref={(element) => { menuItemRefs.current[1] = element; }} type="button" role="menuitem" tabIndex={-1} className="block w-full px-4 py-2.5 text-left text-sm text-[#344158] hover:bg-[#f8fafc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-brand-primary)]" onClick={() => runExport(onCsv)}>
-              CSV
+          {exportItems.map((item, index) => (
+            <button
+              key={item.label}
+              ref={(element) => { menuItemRefs.current[index] = element; }}
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              className="block w-full px-4 py-2.5 text-left text-sm text-[#344158] hover:bg-[#f8fafc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-brand-primary)]"
+              onClick={() => runExport(item.action)}
+            >
+              {item.label}
             </button>
-          )}
-          <button ref={(element) => { menuItemRefs.current[onCsv ? 2 : 1] = element; }} type="button" role="menuitem" tabIndex={-1} className="block w-full px-4 py-2.5 text-left text-sm text-[#344158] hover:bg-[#f8fafc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-brand-primary)]" onClick={() => runExport(onExcel)}>
-            Excel
-          </button>
+          ))}
         </div>
       )}
     </div>

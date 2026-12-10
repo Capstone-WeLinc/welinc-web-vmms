@@ -14,6 +14,7 @@ import {
   getAnalyticsVehicles,
 } from "../../lib/api/analyticsService";
 import {
+  getVehicles,
   getMaintenanceSchedules,
   getVrmsRepeatRepairAlerts,
 } from "../../lib/api/vmmsApi";
@@ -31,6 +32,7 @@ vi.mock("../../lib/api/analyticsService", () => ({
 }));
 
 vi.mock("../../lib/api/vmmsApi", () => ({
+  getVehicles: vi.fn(),
   getMaintenanceSchedules: vi.fn(),
   getVrmsRepeatRepairAlerts: vi.fn(),
 }));
@@ -64,6 +66,7 @@ describe("AI Analytics VRMS repeated-repair alerts", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(getVehicles).mockResolvedValue([]);
     vi.mocked(getAnalyticsHealth).mockResolvedValue({
       status: "ok",
       service: "analytics",

@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState, useRef, type FormEvent } fro
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   Wrench,
-  FileDown,
   AlertTriangle,
   ChevronLeft,
   CheckCircle2,
@@ -16,6 +15,7 @@ import {
   ActionMenu,
   ConfirmationModal,
   DataTable,
+  ExportButton,
   FilterDropdown,
   MaintenanceStatusBadge,
   Pagination,
@@ -25,6 +25,7 @@ import {
   FormModal,
 } from "../../components/ui";
 import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
+import { standaloneTypographyStyles } from "../../lib/utils/standaloneTypography";
 import {
   MaintenancePriority,
   MaintenanceStatus,
@@ -75,9 +76,9 @@ import {
   isInProgressWorkOrder,
   isInProgressStatus,
   isOverdueStatus,
-  isPendingStatus,
-  isPendingOdometerScheduleReadyForMechanic,
-  isPendingTimeScheduleReadyForMechanic,
+  isUpcomingStatus,
+  isOdometerScheduleReadyForMechanic,
+  isUpcomingTimeScheduleReadyForMechanic,
 } from "../../lib/utils/workOrders";
 import {
   buildBackendWorkOrderProgress,
@@ -383,6 +384,7 @@ export default function WorkOrders() {
   const [currentPage, setCurrentPage] = useState(1);
   const [workOrdersPerPage, setWorkOrdersPerPage] = useState(8);
   const [workOrderStep, setWorkOrderStep] = useState(1);
+  const [isWorkOrderExportMenuOpen, setIsWorkOrderExportMenuOpen] = useState(false);
   const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
   const [cancellingTaskId, setCancellingTaskId] = useState<string | null>(null);
   const [cancellationTarget, setCancellationTarget] = useState<MaintenanceTask | null>(null);
@@ -545,7 +547,7 @@ export default function WorkOrders() {
 
   let activeTasks = tasks.filter(
     (task) =>
-      (isPendingStatus(getDisplayStatus(task)) ||
+      (isUpcomingStatus(getDisplayStatus(task)) ||
         isDueStatus(getDisplayStatus(task)) ||
         isInProgressStatus(getDisplayStatus(task)) ||
         isDoneStatus(getDisplayStatus(task)) ||
@@ -558,7 +560,7 @@ export default function WorkOrders() {
       selectedStatusFilters.some(
         (status) =>
           status === getDisplayStatus(t) ||
-          (status === MaintenanceStatus.PENDING && isPendingStatus(getDisplayStatus(t))) ||
+          (status === MaintenanceStatus.UPCOMING && isUpcomingStatus(getDisplayStatus(t))) ||
           (status === MaintenanceStatus.DUE && isDueStatus(getDisplayStatus(t))) ||
           (status === MaintenanceStatus.IN_PROGRESS && isInProgressWorkOrder(t)) ||
           (status === "RETURNED" && isReturnedTask(t)) ||
@@ -868,8 +870,8 @@ export default function WorkOrders() {
   const canMechanicStartTask =
     !selectedTask ||
     !isMechanic ||
-    (isPendingOdometerScheduleReadyForMechanic(selectedTaskForStartCheck!) &&
-      isPendingTimeScheduleReadyForMechanic(selectedTaskForStartCheck!));
+    (isOdometerScheduleReadyForMechanic(selectedTaskForStartCheck!) &&
+      isUpcomingTimeScheduleReadyForMechanic(selectedTaskForStartCheck!));
   const canModifySelectedTask =
     isMechanic &&
     Boolean(selectedTask) &&
@@ -904,18 +906,23 @@ export default function WorkOrders() {
         return "This time-based work order is available to view, but it cannot be started until its interval and start reference date are configured.";
       }
 
-      return `This time-based work order becomes due on ${formatDateForDisplay(activationDate)}. Before that date it stays Pending; after that date it becomes Overdue if it has not started.`;
+      return `This time-based work order becomes due on ${formatDateForDisplay(activationDate)}. Before that date it stays Upcoming; after that date it becomes Overdue if it has not started.`;
     }
 
     const activationRange = getOdometerActivationRange(task);
-    const currentReading = getVehicleOdometer(task.vehicleId)?.toString() ?? task.odometerReading?.trim();
+    const currentReading = getVehicleOdometer(task.vehicleId) ?? Number(task.odometerReading);
 
     if (!activationRange) {
       return "This odometer-based work order is available to view, but it cannot be started until its active odometer stage is configured.";
     }
 
-    const readingText = currentReading ? `${currentReading} km` : "not recorded";
-    return `Current odometer reading is ${readingText}. Activation starts at ${activationRange.activationMileage.toLocaleString()} km and due mileage is ${activationRange.dueMileage.toLocaleString()} km.`;
+    const readingText = Number.isFinite(currentReading) && currentReading > 0
+      ? `${currentReading.toLocaleString()} km`
+      : "not recorded";
+    if (!Number.isFinite(currentReading) || currentReading < activationRange.dueMileage) {
+      return `This work order stays queued until the current odometer reaches ${activationRange.dueMileage.toLocaleString()} km. Current reading: ${readingText}.`;
+    }
+    return `Current odometer reading is ${readingText}; the due threshold is ${activationRange.dueMileage.toLocaleString()} km.`;
   };
 
   const deriveTaskStatus = (
@@ -1006,6 +1013,9 @@ export default function WorkOrders() {
       { label: "Priority", value: task.priority ?? MaintenancePriority.MEDIUM },
       { label: "Assigned Mechanic", value: task.assignedDriver },
       { label: "Date Created", value: task.date },
+      ...(task.expectedReturnDate || isInProgressWorkOrder(task) || isDoneStatus(task.status)
+        ? [{ label: "Vehicle return estimate", value: task.expectedReturnDate || "Not estimated" }]
+        : []),
       { label: "Garage", value: getGarageName(task.garageId, task.vehicleId) },
       { label: "Account Type", value: formatAccountType(task.accountType) },
       { label: "Provider", value: task.outsourcedProvider },
@@ -1175,7 +1185,8 @@ export default function WorkOrders() {
           <meta charset="utf-8" />
           <title>Work Order - ${selectedTask.title}</title>
           <style>
-            body{font-family:Arial,Helvetica,sans-serif;color:#0d0d0d;background:#ffffff;padding:24px}
+            ${standaloneTypographyStyles}
+            body{color:#0d0d0d;background:#ffffff;padding:24px}
             h1,h2{margin:0 0 8px 0}
             .muted{color:#64748b}
             table{border-collapse:collapse;width:100%;margin-top:12px}
@@ -1236,7 +1247,7 @@ export default function WorkOrders() {
     printWindow.document.close();
     const printAndClose = () => {
       printWindow.focus();
-      printWindow.print();
+      void printWindow.document.fonts.ready.then(() => printWindow.print());
     };
 
     if (printWindow.document.readyState === 'complete') {
@@ -1291,7 +1302,7 @@ export default function WorkOrders() {
       maximumFractionDigits: 2,
     }).format(value);
   const workOrderStatusOptions = [
-    MaintenanceStatus.PENDING,
+    MaintenanceStatus.UPCOMING,
     MaintenanceStatus.DUE,
     MaintenanceStatus.IN_PROGRESS,
     MaintenanceStatus.DONE,
@@ -1303,7 +1314,7 @@ export default function WorkOrders() {
     if (
       isMechanic &&
       selectedTask &&
-      (isPendingStatus(selectedTask.status) || isReturnedWorkOrder)
+      (isUpcomingStatus(selectedTask.status) || isReturnedWorkOrder)
     ) {
       setPendingStartChange(() => change);
       return;
@@ -1730,7 +1741,6 @@ export default function WorkOrders() {
         <section className="overflow-visible">
           <div className="flex flex-col gap-4 border-b border-[var(--color-divider)] px-6 py-5 lg:flex-row lg:items-center lg:justify-between">
             <SearchInput
-              className="w-full max-w-xl"
                 placeholder="Search vehicle, task, or mechanic..."
                 value={searchQuery}
                 onChange={(e) => {
@@ -2016,9 +2026,15 @@ export default function WorkOrders() {
                       {cancellingTaskId === selectedTask.id ? "Cancelling…" : "Cancel Work Order"}
                     </ActionButton>
                   )}
-                  <ActionButton onClick={exportPdf} variant="primary">
-                    <FileDown size={18} /> Export to PDF
-                  </ActionButton>
+                  <ExportButton
+                    open={isWorkOrderExportMenuOpen}
+                    onDismiss={() => setIsWorkOrderExportMenuOpen(false)}
+                    onToggle={(event) => {
+                      event.stopPropagation();
+                      setIsWorkOrderExportMenuOpen((current) => !current);
+                    }}
+                    onPdf={exportPdf}
+                  />
                 </div>}
               </div>
           </section>

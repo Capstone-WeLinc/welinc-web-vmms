@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { Ban, Eye, FileText, KeyRound, Pencil, Trash2 } from "lucide-react";
+import { Ban, ClipboardCheck, Eye, FileText, KeyRound, Pencil, Trash2 } from "lucide-react";
 import PageHeader from "../../components/PageHeader/PageHeader";
 import MaintenanceLogDetailsPage, {
   type MaintenanceLogAction,
@@ -23,6 +23,7 @@ import type { MaintenanceTask } from "../../lib/api/maintenanceService";
 import { getVehicles, type VehicleOption } from "../../lib/api/vehicleService";
 import { getGarages } from "../../lib/api/locationService";
 import { isMechanicRole } from "../../lib/utils/permissions";
+import { standaloneTypographyStyles } from "../../lib/utils/standaloneTypography";
 import {
   MaintenanceStatus as MaintenanceStatusEnum,
   maintenanceStatusLabels,
@@ -37,6 +38,7 @@ import {
   SearchInput,
   StatusBadge,
   ToastNotification,
+  checkboxClasses,
 } from "../../components/ui";
 import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
 
@@ -45,7 +47,6 @@ type MaintenanceStatus = "Completed" | "Cancelled" | "Flagged";
 
 interface MaintenanceLog extends MaintenanceLogDetail {
   id: string;
-  completedAt: string | null;
   cancellations: NonNullable<MaintenanceTask["cancellations"]>;
   maintenanceLogUnlockRequests: NonNullable<MaintenanceTask["maintenanceLogUnlockRequests"]>;
 }
@@ -56,10 +57,13 @@ interface ToastState {
 }
 
 type LogConfirmation = {
-  action: "unlock" | "delete" | "void" | "approve-void" | "reject-void" | "approve-unlock" | "reject-unlock";
+  action: "unlock" | "delete" | "void" | "bulk-void" | "approve-void" | "reject-void" | "approve-unlock" | "reject-unlock";
   log: MaintenanceLog;
   requestId?: string;
+  logIds?: string[];
 };
+
+type PendingReviewFilter = "all" | "void" | "unlock" | null;
 
 const logStatusOptions: MaintenanceStatus[] = ["Completed", "Cancelled", "Flagged"];
 const statusOptions = [...logStatusOptions];
@@ -69,6 +73,12 @@ const formatOdometer = (value: number) => `${value.toLocaleString()} km`;
 
 const getPendingVoidRequest = (log: MaintenanceLog) =>
   log.cancellations.find((entry) => entry.reviewStatus === "PENDING");
+
+const isVoidRequestEligible = (log: MaintenanceLog) =>
+  log.isFormalLog &&
+  log.status === "Completed" &&
+  !getPendingVoidRequest(log) &&
+  !log.maintenanceLogUnlockRequests.some((request) => request.reviewStatus === "PENDING");
 
 const normalizeStatus = (status?: string): MaintenanceStatus | null => {
   const normalized = status?.trim().toUpperCase().replace(/[\s-]+/g, "_");
@@ -301,7 +311,6 @@ const mapScheduleToLog = (
     triggerType: task.triggerType || "MANUAL",
     intervalKm: task.intervalKm || "N/A",
     bufferDistanceKm: task.bufferDistanceKm || "N/A",
-    startReferenceDate: task.startReferenceDate || "N/A",
     odometerReading: serviceOdometerReading,
     laborCost: laborSubtotal,
     partsCost: partsSubtotal,
@@ -350,6 +359,7 @@ export default function MaintenanceLogs() {
     dateTo?: string;
     currentPage?: number;
     itemsPerPage?: number;
+    reviewFilter?: PendingReviewFilter;
   } } | null)?.maintenanceLogsListState;
   const [logs, setLogs] = useState<MaintenanceLog[]>([]);
   const [scheduleRecords, setScheduleRecords] = useState<MaintenanceTask[]>([]);
@@ -374,6 +384,8 @@ export default function MaintenanceLogs() {
   const [toast, setToast] = useState<ToastState | null>(null);
   const [currentPage, setCurrentPage] = useState(preservedListState?.currentPage ?? 1);
   const [itemsPerPage, setItemsPerPage] = useState(preservedListState?.itemsPerPage ?? 10);
+  const [reviewFilter, setReviewFilter] = useState<PendingReviewFilter>(preservedListState?.reviewFilter ?? null);
+  const [selectedLogIds, setSelectedLogIds] = useState<string[]>([]);
 
   useEffect(() => {
     // Logs are a view model derived from schedules and their garage/vehicle labels.
@@ -394,6 +406,7 @@ export default function MaintenanceLogs() {
   const pendingUnlockReviewCount = isAdmin
     ? logs.filter((log) => log.isFormalLog && log.maintenanceLogUnlockRequests.some((request) => request.reviewStatus === "PENDING")).length
     : 0;
+  const pendingReviewCount = pendingVoidReviewCount + pendingUnlockReviewCount;
 
   useEffect(() => {
     // Reset action reason and validation state whenever the confirmation target changes.
@@ -469,6 +482,32 @@ export default function MaintenanceLogs() {
     showToast({ type: "success", message: "Void request sent. The log remains Completed until an Admin approves it." });
   };
 
+  const handleBulkVoidLogs = async (logIds: string[], reason: string) => {
+    let sentCount = 0;
+    for (const logId of logIds) {
+      const log = logs.find((entry) => entry.id === logId);
+      if (!log || !isVoidRequestEligible(log)) continue;
+      const requested = await voidMaintenanceLog(log.id, reason);
+      const updatedLog = {
+        ...log,
+        status: normalizeStatus(requested.status) ?? log.status,
+        cancellations: requested.cancellations ?? log.cancellations,
+        cancellationRequests: requested.cancellations ?? log.cancellationRequests,
+      };
+      setLogs((current) => current.map((entry) => entry.id === log.id ? updatedLog : entry));
+      setSelectedLogIds((current) => current.filter((id) => id !== log.id));
+      setPendingLogConfirmation((current) => current?.action === "bulk-void"
+        ? { ...current, logIds: current.logIds?.filter((id) => id !== log.id) }
+        : current);
+      sentCount += 1;
+    }
+    setPendingLogConfirmation(null);
+    showToast({
+      type: "success",
+      message: `Void requests sent for ${sentCount} ${sentCount === 1 ? "maintenance log" : "maintenance logs"}. Each awaits Admin approval.`,
+    });
+  };
+
   const handleDeleteLog = async (log: MaintenanceLog) => {
     await deleteMaintenanceSchedule(log.id);
     setLogs((current) => current.filter((entry) => entry.id !== log.id));
@@ -502,8 +541,8 @@ export default function MaintenanceLogs() {
 
   const confirmLogAction = () => {
     if (!pendingLogConfirmation || isSavingLogAction) return;
-    const { action, log, requestId } = pendingLogConfirmation;
-    const needsReason = ["unlock", "void", "reject-void", "reject-unlock"].includes(action);
+    const { action, log, requestId, logIds } = pendingLogConfirmation;
+    const needsReason = ["unlock", "void", "bulk-void", "reject-void", "reject-unlock"].includes(action);
     if (needsReason && !logActionReason.trim()) {
       setLogActionError("A reason is required.");
       return;
@@ -516,6 +555,8 @@ export default function MaintenanceLogs() {
       ? handleUnlock(log, logActionReason)
       : action === "void"
         ? handleVoidLog(log, logActionReason)
+        : action === "bulk-void"
+          ? handleBulkVoidLogs(logIds ?? [], logActionReason)
         : action === "delete"
           ? handleDeleteLog(log)
           : action === "approve-unlock" || action === "reject-unlock"
@@ -619,8 +660,14 @@ export default function MaintenanceLogs() {
         selectedStatuses.length === 0 || selectedStatuses.includes(log.status);
       const matchesDateFrom = !dateFrom || log.date >= dateFrom;
       const matchesDateTo = !dateTo || log.date <= dateTo;
+      const hasPendingVoid = log.isFormalLog && Boolean(getPendingVoidRequest(log));
+      const hasPendingUnlock = log.isFormalLog && log.maintenanceLogUnlockRequests.some((request) => request.reviewStatus === "PENDING");
+      const matchesReview = !reviewFilter || (
+        reviewFilter === "all" ? hasPendingVoid || hasPendingUnlock :
+        reviewFilter === "void" ? hasPendingVoid : hasPendingUnlock
+      );
 
-      return matchesSearch && matchesStatus && matchesDateFrom && matchesDateTo;
+      return matchesSearch && matchesStatus && matchesDateFrom && matchesDateTo && matchesReview;
     }).sort((left, right) => {
       const leftCompletedAt = left.completedAt ? Date.parse(left.completedAt) : Number.NaN;
       const rightCompletedAt = right.completedAt ? Date.parse(right.completedAt) : Number.NaN;
@@ -632,7 +679,18 @@ export default function MaintenanceLogs() {
       }
       return right.date.localeCompare(left.date) || left.id.localeCompare(right.id);
     });
-  }, [logs, searchQuery, selectedStatuses, dateFrom, dateTo, isAssignedToCurrentMechanic]);
+  }, [logs, searchQuery, selectedStatuses, dateFrom, dateTo, reviewFilter, isAssignedToCurrentMechanic]);
+  const selectableLogs = useMemo(
+    () => isOperations ? filteredLogs.filter(isVoidRequestEligible) : [],
+    [filteredLogs, isOperations],
+  );
+
+  useEffect(() => {
+    const selectableIds = new Set(selectableLogs.map((log) => log.id));
+    // Keep bulk selection limited to eligible logs in the current filtered result set.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSelectedLogIds((current) => current.filter((id) => selectableIds.has(id)));
+  }, [selectableLogs]);
 
   const viewingLog = useMemo(
     () => logs.find((log) => log.id === logId) ?? null,
@@ -645,6 +703,7 @@ export default function MaintenanceLogs() {
     dateTo,
     currentPage,
     itemsPerPage,
+    reviewFilter,
   };
   const openLogDetails = (log: MaintenanceLog) => {
     navigate(`/maintenance-logs/${encodeURIComponent(log.id)}`, {
@@ -769,7 +828,8 @@ export default function MaintenanceLogs() {
           <meta charset="utf-8" />
           <title>Maintenance Logs</title>
           <style>
-            body { font-family: Arial, sans-serif; color: #111827; padding: 24px; }
+            ${standaloneTypographyStyles}
+            body { color: #111827; padding: 24px; }
             h1 { margin: 0 0 18px; letter-spacing: .04em; }
             table { border-collapse: collapse; width: 100%; }
             th { background: #070b45; color: white; text-align: left; padding: 10px; font-size: 12px; text-transform: uppercase; }
@@ -790,7 +850,7 @@ export default function MaintenanceLogs() {
       </html>`);
     printWindow.document.close();
     printWindow.focus();
-    printWindow.print();
+    void printWindow.document.fonts.ready.then(() => printWindow.print());
     showToast({ type: "success", message: "Record exported successfully." });
   };
 
@@ -834,17 +894,72 @@ export default function MaintenanceLogs() {
       />
 
       {isAdmin && (
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-3 text-sm">
-          <span className="font-semibold text-[var(--color-text-primary)]">Pending reviews</span>
-          <span className="text-[var(--color-text-secondary)]"><strong className="mr-1 text-[var(--color-text-primary)]">{pendingVoidReviewCount}</strong>void requests</span>
-          <span className="text-[var(--color-text-secondary)]"><strong className="mr-1 text-[var(--color-text-primary)]">{pendingUnlockReviewCount}</strong>unlock requests</span>
-        </div>
+        <section aria-labelledby="pending-review-heading" className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border)] px-4 py-3 sm:px-5">
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--color-input-bg)] text-[var(--color-brand-primary)]">
+                <ClipboardCheck aria-hidden="true" className="size-5" />
+              </span>
+              <div className="min-w-0">
+                <h2 id="pending-review-heading" className="font-semibold text-[var(--color-text-primary)]">Pending reviews</h2>
+                <p className="text-sm text-[var(--color-text-secondary)]">Maintenance log requests waiting for an Admin decision.</p>
+              </div>
+            </div>
+            <span className="inline-flex items-center gap-2 rounded-full bg-[var(--color-input-bg)] px-3 py-1 text-sm font-semibold text-[var(--color-text-primary)]" aria-live="polite">
+              <span className="tabular-nums">{pendingReviewCount}</span>
+              <span>{pendingReviewCount === 1 ? "request" : "requests"}</span>
+            </span>
+          </div>
+          <div className="grid gap-2 p-3 sm:grid-cols-3 sm:p-4">
+            {([
+              { filter: "all" as const, label: "All pending", count: pendingReviewCount, detail: "Review queue", Icon: ClipboardCheck },
+              { filter: "void" as const, label: "Void requests", count: pendingVoidReviewCount, detail: "Cancel a completed log", Icon: Ban },
+              { filter: "unlock" as const, label: "Unlock requests", count: pendingUnlockReviewCount, detail: "Reopen a locked log", Icon: KeyRound },
+            ]).map(({ filter, label, count, detail, Icon }) => {
+              const selected = reviewFilter === filter;
+              return (
+                <button
+                  key={filter}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => {
+                    setReviewFilter(selected ? null : filter);
+                    setSearchQuery("");
+                    setSelectedStatuses([]);
+                    setDateFrom("");
+                    setDateTo("");
+                    setCurrentPage(1);
+                  }}
+                  className={`group flex min-w-0 items-center justify-between gap-3 rounded-lg border px-3 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2 ${selected ? "border-[var(--color-brand-primary)] bg-[var(--color-input-bg)]" : "border-[var(--color-border)] hover:bg-[var(--color-input-bg)]"}`}
+                >
+                  <span className="flex min-w-0 items-center gap-3">
+                    <span className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${selected ? "bg-[var(--color-brand-primary)] text-white" : "bg-[var(--color-input-bg)] text-[var(--color-text-secondary)]"}`}>
+                      <Icon aria-hidden="true" className="size-4" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-semibold text-[var(--color-text-primary)]">{label}</span>
+                      <span className="block truncate text-xs text-[var(--color-text-secondary)]">{detail}</span>
+                    </span>
+                  </span>
+                  <span className="shrink-0 font-semibold tabular-nums text-[var(--color-text-primary)]">{count}</span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       <section className="overflow-visible">
+        {reviewFilter && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-2.5 text-sm" role="status">
+            <span className="text-[var(--color-text-secondary)]">
+              Showing <strong className="text-[var(--color-text-primary)]">{reviewFilter === "all" ? "all pending reviews" : `${reviewFilter} requests`}</strong>
+            </span>
+            <button type="button" onClick={() => setReviewFilter(null)} className="rounded-md px-2 py-1 font-semibold text-[var(--color-brand-primary)] hover:bg-[var(--color-input-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]">Clear review filter</button>
+          </div>
+        )}
         <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <SearchInput
-            className="w-full max-w-xl"
             placeholder="Search by log #, plate, work order, or class..."
             value={searchQuery}
             onChange={(event) => {
@@ -900,10 +1015,43 @@ export default function MaintenanceLogs() {
           </div>
         </div>
 
+        {isOperations && selectedLogIds.length > 0 && (
+          <div className="mb-4 flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-semibold text-amber-950">
+                {selectedLogIds.length} maintenance {selectedLogIds.length === 1 ? "log" : "logs"} selected
+              </p>
+              <p className="mt-0.5 text-sm text-amber-900">Submit a void request for each. Records remain completed until Admin review.</p>
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const selectedLogs = selectableLogs.filter((log) => selectedLogIds.includes(log.id));
+                  const firstLog = selectedLogs[0];
+                  if (!firstLog) return;
+                  setPendingLogConfirmation({ action: "bulk-void", log: firstLog, logIds: selectedLogs.map((log) => log.id) });
+                }}
+                className="rounded-lg bg-[#070b45] px-3 py-2 text-sm font-semibold text-white transition hover:bg-[#151b4f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#070b45] focus-visible:ring-offset-2"
+              >
+                Request void for selected
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedLogIds([])}
+                className="rounded-lg border border-[var(--color-border)] bg-white px-3 py-2 text-sm font-semibold text-[var(--color-text-primary)] transition hover:bg-[var(--color-input-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2"
+              >
+                Clear selection
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="overflow-hidden rounded-2xl border border-[#dde4ef] bg-white">
           <DataTable
             data={paginatedLogs}
             getRowKey={(log) => log.id}
+            getRowClassName={(log) => selectedLogIds.includes(log.id) ? "bg-[var(--color-brand-primary)]/5" : ""}
             loading={isLoading}
             onRowClick={(log) => {
               setOpenActionMenuId(null);
@@ -924,6 +1072,43 @@ export default function MaintenanceLogs() {
               </div>
             }
             columns={[
+            ...(isOperations ? [{
+              key: "select",
+              header: (
+                <input
+                  type="checkbox"
+                  aria-label="Select all eligible maintenance logs"
+                  className={checkboxClasses}
+                  disabled={selectableLogs.length === 0}
+                  checked={selectableLogs.length > 0 && selectableLogs.every((log) => selectedLogIds.includes(log.id))}
+                  onChange={(event) => {
+                    if (event.target.checked) {
+                      setSelectedLogIds(selectableLogs.map((log) => log.id));
+                    } else {
+                      setSelectedLogIds([]);
+                    }
+                  }}
+                />
+              ),
+              width: "4%",
+              render: (log: MaintenanceLog) => (
+                <input
+                  type="checkbox"
+                  aria-label={`Select ${log.logNumber}, ${log.plateNo}`}
+                  className={checkboxClasses}
+                  checked={selectedLogIds.includes(log.id)}
+                  disabled={!isVoidRequestEligible(log)}
+                  onClick={(event) => event.stopPropagation()}
+                  onChange={(event) => {
+                    if (event.target.checked) {
+                      setSelectedLogIds((current) => current.includes(log.id) ? current : [...current, log.id]);
+                    } else {
+                      setSelectedLogIds((current) => current.filter((id) => id !== log.id));
+                    }
+                  }}
+                />
+              ),
+            }] : []),
             {
               key: "logNumber",
               header: "Log No.",
@@ -1112,6 +1297,7 @@ export default function MaintenanceLogs() {
           pendingLogConfirmation?.action === "unlock" ? "Request Maintenance Log Unlock"
             : pendingLogConfirmation?.action === "delete" ? "Delete Maintenance Log"
               : pendingLogConfirmation?.action === "void" ? "Request Log Void"
+              : pendingLogConfirmation?.action === "bulk-void" ? "Request Multiple Log Voids"
               : pendingLogConfirmation?.action === "approve-void" ? "Approve Log Void"
                 : pendingLogConfirmation?.action === "approve-unlock" ? "Approve Log Unlock"
                   : pendingLogConfirmation?.action === "reject-unlock" ? "Reject Log Unlock Request"
@@ -1119,13 +1305,14 @@ export default function MaintenanceLogs() {
         }
         variant={pendingLogConfirmation?.action === "unlock" || pendingLogConfirmation?.action === "approve-void" || pendingLogConfirmation?.action === "approve-unlock" ? "primary" : "danger"}
         confirmDisabled={
-          (pendingLogConfirmation?.action === "unlock" || pendingLogConfirmation?.action === "void" || pendingLogConfirmation?.action === "reject-void" || pendingLogConfirmation?.action === "reject-unlock") &&
+          (pendingLogConfirmation?.action === "unlock" || pendingLogConfirmation?.action === "void" || pendingLogConfirmation?.action === "bulk-void" || pendingLogConfirmation?.action === "reject-void" || pendingLogConfirmation?.action === "reject-unlock") &&
           !logActionReason.trim()
         }
         confirmLabel={
           pendingLogConfirmation?.action === "unlock" ? "Request Unlock"
             : pendingLogConfirmation?.action === "delete" ? "Delete Log"
               : pendingLogConfirmation?.action === "void" ? "Submit Void Request"
+              : pendingLogConfirmation?.action === "bulk-void" ? `Submit ${pendingLogConfirmation.logIds?.length ?? 0} Void Requests`
               : pendingLogConfirmation?.action === "approve-void" ? "Approve Void"
                 : pendingLogConfirmation?.action === "approve-unlock" ? "Approve Unlock"
                   : "Reject Request"
@@ -1139,6 +1326,8 @@ export default function MaintenanceLogs() {
                   ? "Remove this log from active maintenance history? The record will be soft-deleted, not physically erased."
                   : pendingLogConfirmation.action === "void"
                     ? "Submit this completed log for Admin void approval? It remains Completed and included in completed cost totals until approved."
+                    : pendingLogConfirmation.action === "bulk-void"
+                      ? `Submit void requests for ${pendingLogConfirmation.logIds?.length ?? 0} selected completed logs? Each remains Completed and included in cost totals until an Admin reviews its request.`
                     : pendingLogConfirmation.action === "approve-void"
                       ? "Approve voiding this log? It will be retained as Cancelled and excluded from completed maintenance cost totals."
                       : pendingLogConfirmation.action === "approve-unlock"
@@ -1147,11 +1336,12 @@ export default function MaintenanceLogs() {
                           ? "Reject this unlock request? The maintenance log will remain locked."
                           : "Reject this void request? The log will remain Completed."}
             </p>
-            <p className="font-semibold">{pendingLogConfirmation.log.logNumber} — {pendingLogConfirmation.log.plateNo}</p>
-            {(pendingLogConfirmation.action === "unlock" || pendingLogConfirmation.action === "void" || pendingLogConfirmation.action === "reject-void" || pendingLogConfirmation.action === "reject-unlock") && (
+            <p className="font-semibold">{pendingLogConfirmation.action === "bulk-void" ? `${pendingLogConfirmation.logIds?.length ?? 0} selected maintenance logs` : `${pendingLogConfirmation.log.logNumber} — ${pendingLogConfirmation.log.plateNo}`}</p>
+            {(pendingLogConfirmation.action === "unlock" || pendingLogConfirmation.action === "void" || pendingLogConfirmation.action === "bulk-void" || pendingLogConfirmation.action === "reject-void" || pendingLogConfirmation.action === "reject-unlock") && (
               <label className="block text-sm font-medium">
                 {pendingLogConfirmation.action === "unlock" ? "Operations unlock request reason"
-                  : pendingLogConfirmation.action === "void" ? "Operations void reason"
+                  : pendingLogConfirmation.action === "bulk-void" ? "Operations void reason for selected logs"
+                    : pendingLogConfirmation.action === "void" ? "Operations void reason"
                     : "Admin rejection reason"} (required)
                 <textarea
                   required

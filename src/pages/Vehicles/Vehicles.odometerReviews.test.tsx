@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import Vehicles from "./Vehicles";
+import RequestsReviews from "../RequestsReviews/RequestsReviews";
 
 const authMock = vi.hoisted(() => ({ role: "OPERATIONS" }));
 const apiMocks = vi.hoisted(() => ({
@@ -11,6 +11,8 @@ const apiMocks = vi.hoisted(() => ({
   getGarageRecords: vi.fn(),
   getPendingVrmsOdometerReviews: vi.fn(),
   getPendingVrmsRetirementRequests: vi.fn(),
+  getPendingVrmsVehicleRegisterRequests: vi.fn(),
+  getBmsOperationalHandoffs: vi.fn(),
   decideVrmsRetirementRequest: vi.fn(),
   confirmVrmsOdometerReview: vi.fn(),
   dismissVrmsOdometerReview: vi.fn(),
@@ -32,6 +34,8 @@ vi.mock("../../lib/api/vmmsApi", async (importOriginal) => {
     getGarageRecords: apiMocks.getGarageRecords,
     getPendingVrmsOdometerReviews: apiMocks.getPendingVrmsOdometerReviews,
     getPendingVrmsRetirementRequests: apiMocks.getPendingVrmsRetirementRequests,
+    getPendingVrmsVehicleRegisterRequests: apiMocks.getPendingVrmsVehicleRegisterRequests,
+    getBmsOperationalHandoffs: apiMocks.getBmsOperationalHandoffs,
     decideVrmsRetirementRequest: apiMocks.decideVrmsRetirementRequest,
     confirmVrmsOdometerReview: apiMocks.confirmVrmsOdometerReview,
     dismissVrmsOdometerReview: apiMocks.dismissVrmsOdometerReview,
@@ -59,6 +63,7 @@ const pendingRetirementRequest = {
   repairTicketId: "ee3d6c66-1d30-4c38-9f31-1d8e13b78816",
   repairTicketNumber: "VR-RET-100",
   reason: "Beyond economical repair",
+  estimatedRepairCost: null,
   occurredAt: "2026-11-27T00:00:00.000Z",
 };
 
@@ -78,13 +83,13 @@ const vehicle = {
   isActive: true,
 };
 
-describe("Vehicles page VRMS odometer review", () => {
+describe("Requests and reviews VRMS queues", () => {
   afterEach(cleanup);
 
-  const renderVehicles = (queue: "odometer-review" | "retirement-requests") =>
+  const renderRequestsReviews = (queue: "odometer-evidence" | "vehicle-requests") =>
     render(
-      <MemoryRouter initialEntries={[`/vehicles?queue=${queue}`]}>
-        <Vehicles />
+      <MemoryRouter initialEntries={[`/requests-reviews?queue=${queue}`]}>
+        <RequestsReviews />
       </MemoryRouter>,
     );
 
@@ -93,6 +98,8 @@ describe("Vehicles page VRMS odometer review", () => {
     authMock.role = "OPERATIONS";
     apiMocks.getVehicleRecords.mockResolvedValue([vehicle]);
     apiMocks.getGarageRecords.mockResolvedValue([]);
+    apiMocks.getPendingVrmsVehicleRegisterRequests.mockResolvedValue([]);
+    apiMocks.getBmsOperationalHandoffs.mockResolvedValue([]);
     apiMocks.getPendingVrmsOdometerReviews
       .mockResolvedValueOnce({
         items: [pendingReview],
@@ -125,20 +132,19 @@ describe("Vehicles page VRMS odometer review", () => {
 
   it("confirms the ticket-linked reading through the confirmation step", async () => {
     const user = userEvent.setup();
-    renderVehicles("odometer-review");
+    renderRequestsReviews("odometer-evidence");
 
     await waitFor(() =>
-      expect(screen.getByText("VRMS ticket VR-100")).toBeTruthy(),
+      expect(screen.getByText(/VR-100/)).toBeTruthy(),
     );
-    expect(screen.getByText("45,678 km")).toBeTruthy();
-    expect(screen.getAllByText("45,000 km").length).toBeGreaterThan(0);
+    expect(screen.getByText(/45,678 km · current 45,000 km/)).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Confirm reading" }));
     expect(
-      screen.getByRole("heading", { name: "Confirm service reading" }),
+      screen.getByRole("heading", { name: "Confirm evidence" }),
     ).toBeTruthy();
     await user.click(
-      screen.getByRole("button", { name: "Confirm and update" }),
+      screen.getByRole("button", { name: "Confirm" }),
     );
 
     await waitFor(() =>
@@ -150,28 +156,27 @@ describe("Vehicles page VRMS odometer review", () => {
     expect(apiMocks.updateVehicleOdometerRecord).not.toHaveBeenCalled();
     await waitFor(() =>
       expect(
-        screen.getByText("No completed VRMS readings are waiting for review."),
+        screen.getByText("Nothing is waiting for review"),
       ).toBeTruthy(),
     );
   });
 
   it("dismisses without calling the master odometer update", async () => {
     const user = userEvent.setup();
-    renderVehicles("odometer-review");
+    renderRequestsReviews("odometer-evidence");
 
     await waitFor(() =>
-      expect(screen.getByText("VRMS ticket VR-100")).toBeTruthy(),
+      expect(screen.getByText(/VR-100/)).toBeTruthy(),
     );
     await user.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(
-      screen.getByRole("heading", { name: "Dismiss service reading" }),
+      screen.getByRole("heading", { name: "Dismiss evidence" }),
     ).toBeTruthy();
     expect(
-      screen.getByText(
-        /The vehicle master odometer will remain unchanged\./,
-      ),
+      screen.getByText("This decision is recorded in the review audit history."),
     ).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Dismiss reading" }));
+    const dismissButtons = screen.getAllByRole("button", { name: "Dismiss" });
+    await user.click(dismissButtons[dismissButtons.length - 1]);
 
     await waitFor(() =>
       expect(apiMocks.dismissVrmsOdometerReview).toHaveBeenCalledWith(
@@ -195,7 +200,7 @@ describe("Vehicles page VRMS odometer review", () => {
       ],
       nextCursor: null,
     });
-    renderVehicles("odometer-review");
+    renderRequestsReviews("odometer-evidence");
 
     const confirmButton = await screen.findByRole("button", {
       name: "Confirm reading",
@@ -203,7 +208,7 @@ describe("Vehicles page VRMS odometer review", () => {
     expect(confirmButton).toHaveProperty("disabled", true);
     expect(
       screen.getByText(
-        /below the current master reading and cannot be confirmed\./,
+        /vehicle is inactive or the value is below the master reading\./,
       ),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Dismiss" })).toHaveProperty(
@@ -219,15 +224,15 @@ describe("Vehicles page VRMS odometer review", () => {
       items: [pendingRetirementRequest],
       nextCursor: null,
     });
-    renderVehicles("retirement-requests");
+    renderRequestsReviews("vehicle-requests");
 
     await user.click(
       await screen.findByRole("button", { name: "Decline" }),
     );
     const reason = screen.getByRole("textbox", {
-      name: "Reason for declining retirement request",
+      name: "Decision reason *",
     });
-    const sendDecline = screen.getByRole("button", { name: "Send decline" });
+    const sendDecline = screen.getByRole("button", { name: "Decline request" });
     expect(sendDecline).toHaveProperty("disabled", true);
     expect(apiMocks.decideVrmsRetirementRequest).not.toHaveBeenCalled();
 
@@ -250,19 +255,16 @@ describe("Vehicles page VRMS odometer review", () => {
       items: [pendingRetirementRequest],
       nextCursor: null,
     });
-    renderVehicles("retirement-requests");
+    renderRequestsReviews("vehicle-requests");
 
     await user.click(
       await screen.findByRole("button", { name: "Approve retirement" }),
     );
     expect(
-      screen.getByText(/This deactivates the VMMS vehicle/),
+      screen.getByText(/Approval deactivates the VMMS vehicle/),
     ).toBeTruthy();
     expect(apiMocks.decideVrmsRetirementRequest).not.toHaveBeenCalled();
-    const approveButtons = screen.getAllByRole("button", {
-      name: "Approve retirement",
-    });
-    await user.click(approveButtons[approveButtons.length - 1]);
+    await user.click(screen.getByRole("button", { name: "Approve and send" }));
 
     await waitFor(() =>
       expect(apiMocks.decideVrmsRetirementRequest).toHaveBeenCalledWith(

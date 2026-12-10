@@ -9,8 +9,8 @@ import { timeIntervalDueDate } from './timeInterval.ts';
 export const normalizeMaintenanceStatus = (status?: string | null) =>
   (status ?? "").trim().toLowerCase().replace(/[\s_]+/g, "-");
 
-export const isPendingStatus = (status?: string | null) =>
-  normalizeMaintenanceStatus(status) === "pending";
+export const isUpcomingStatus = (status?: string | null) =>
+  normalizeMaintenanceStatus(status) === "upcoming";
 
 export const isDueStatus = (status?: string | null) =>
   normalizeMaintenanceStatus(status) === "due";
@@ -189,14 +189,14 @@ export const getCalculatedMaintenanceStatus = (
       ? MaintenanceStatus.OVERDUE
       : normalized === "due"
         ? MaintenanceStatus.DUE
-        : MaintenanceStatus.PENDING;
+        : MaintenanceStatus.UPCOMING;
 
   if (task.triggerType === MaintenanceTriggerType.ODOMETER) {
     const odometerReading = parseKm(task.odometerReading);
     const milestones = getOdometerMilestones(task);
 
     if (odometerReading === null || !milestones) return fallbackStatus;
-    if (odometerReading < milestones.activationMileage) return MaintenanceStatus.PENDING;
+    if (odometerReading < milestones.activationMileage) return MaintenanceStatus.UPCOMING;
     if (odometerReading <= milestones.dueMileage) return MaintenanceStatus.DUE;
     return MaintenanceStatus.OVERDUE;
   }
@@ -209,7 +209,7 @@ export const getCalculatedMaintenanceStatus = (
     today.setHours(0, 0, 0, 0);
     dueDate.setHours(0, 0, 0, 0);
 
-    if (today.getTime() < dueDate.getTime()) return MaintenanceStatus.PENDING;
+    if (today.getTime() < dueDate.getTime()) return MaintenanceStatus.UPCOMING;
     if (today.getTime() === dueDate.getTime()) return MaintenanceStatus.DUE;
     return MaintenanceStatus.OVERDUE;
   }
@@ -229,14 +229,25 @@ export const isScheduleReadyForMechanic = (
   );
 };
 
-export const isPendingOdometerScheduleReadyForMechanic = (
+export const isOdometerScheduleReadyForMechanic = (
   task: MaintenanceTask,
 ) => {
-  if (!isPendingStatus(task.status) || task.triggerType !== MaintenanceTriggerType.ODOMETER) {
+  if (
+    task.triggerType !== MaintenanceTriggerType.ODOMETER ||
+    (!isUpcomingStatus(task.status) &&
+      !isDueStatus(task.status) &&
+      !isOverdueStatus(task.status))
+  ) {
     return true;
   }
 
-  return isScheduleReadyForMechanic(task);
+  const currentOdometer = parseKm(task.odometerReading);
+  const dueMileage = getOdometerActivationRange(task)?.dueMileage;
+  return (
+    currentOdometer !== null &&
+    dueMileage !== undefined &&
+    currentOdometer >= dueMileage
+  );
 };
 
 export const getTimeBasedActivationDate = (task: MaintenanceTask) => {
@@ -246,11 +257,11 @@ export const getTimeBasedActivationDate = (task: MaintenanceTask) => {
   return timeIntervalDueDate(startReferenceDate, task);
 };
 
-export const isPendingTimeScheduleReadyForMechanic = (
+export const isUpcomingTimeScheduleReadyForMechanic = (
   task: MaintenanceTask,
   currentDate = new Date(),
 ) => {
-  if (!isPendingStatus(task.status) || task.triggerType !== MaintenanceTriggerType.TIME) {
+  if (!isUpcomingStatus(task.status) || task.triggerType !== MaintenanceTriggerType.TIME) {
     return true;
   }
 

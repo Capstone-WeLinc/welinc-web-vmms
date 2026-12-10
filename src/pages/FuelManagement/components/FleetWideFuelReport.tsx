@@ -1,25 +1,30 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FuelFillUp } from '../types';
-import { Download } from 'lucide-react';
 import { exportRowsAsXlsx } from '../../../lib/utils/excelExport';
 import { exportRowsToCsv, printRowsAsPdf } from '../../../lib/utils/frontendExport';
 import { formatFuelExportDate, summarizeFuelFillUps } from '../fuelReportData';
 import type { FuelReportExportFilters } from '../../../lib/api/fuelService';
-import { DataTable, Pagination, SearchInput, SortSelect, TableToolbar } from '../../../components/ui/StandardTable';
+import { DataTable, FilterDropdown, Pagination, SearchInput, SortSelect, TableToolbar } from '../../../components/ui/StandardTable';
+import type { RegisterFuelReportExportActions } from '../../FuelReports/fuelReportExport';
+
+const headers = ['Vehicle', 'Model', 'Fill-ups', 'Total Liters', 'Total Fuel Cost (PHP)', 'Valid Cycles', 'Average Efficiency (km/L)'];
 
 export default function FleetWideReport({
   fillUps,
   loading = false,
   onExport,
   exportDisabled = false,
+  onExportActionsChange,
 }: {
   fillUps: FuelFillUp[];
   loading?: boolean;
   onExport?: (format: 'csv' | 'excel' | 'pdf' | 'print', filters: FuelReportExportFilters) => Promise<boolean>;
   exportDisabled?: boolean;
+  onExportActionsChange: RegisterFuelReportExportActions;
 }) {
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState('cost-desc');
+  const [showFilters, setShowFilters] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const rows = useMemo(() => summarizeFuelFillUps(fillUps).map((summary) => ({
@@ -57,33 +62,37 @@ export default function FleetWideReport({
   const fleetEfficiency = fleetTotals.validCycleFuelLiters > 0
     ? fleetTotals.validCycleDistanceKm / fleetTotals.validCycleFuelLiters
     : null;
-  const headers = ['Vehicle', 'Model', 'Fill-ups', 'Total Liters', 'Total Fuel Cost (PHP)', 'Valid Cycles', 'Average Efficiency (km/L)'];
-  const data = filteredRows.map((row) => [row.plate, row.model, row.count, row.liters, row.cost, row.validCycles, row.efficiency ?? 'Insufficient Data']);
-  const filters: FuelReportExportFilters = { searchApplied: Boolean(search.trim()) };
-  const exportExcel = async () => {
+  const data = useMemo(() => filteredRows.map((row) => [row.plate, row.model, row.count, row.liters, row.cost, row.validCycles, row.efficiency ?? 'Insufficient Data']), [filteredRows]);
+  const filters = useMemo<FuelReportExportFilters>(() => ({ searchApplied: Boolean(search.trim()) }), [search]);
+  const exportExcel = useCallback(async () => {
     if (!(await (onExport?.('excel', filters) ?? Promise.resolve(true)))) return;
     exportRowsAsXlsx(`fleet_fuel_cost_${formatFuelExportDate(new Date())}.xlsx`, 'Fleet Fuel Cost', [headers, ...data]);
-  };
-  const exportCsv = async () => {
+  }, [data, filters, onExport]);
+  const exportCsv = useCallback(async () => {
     if (!(await (onExport?.('csv', filters) ?? Promise.resolve(true)))) return;
     exportRowsToCsv(`fleet_fuel_cost_${formatFuelExportDate(new Date())}.csv`, headers, data);
-  };
+  }, [data, filters, onExport]);
+  const exportPdf = useCallback(() => {
+    printRowsAsPdf('Fleet Fuel Cost', headers, data, undefined, () => onExport?.('pdf', filters) ?? Promise.resolve(true));
+  }, [data, filters, onExport]);
+  useEffect(() => {
+    onExportActionsChange({ disabled: exportDisabled || !filteredRows.length, onPdf: exportPdf, onExcel: exportExcel, onCsv: exportCsv });
+  }, [exportCsv, exportDisabled, exportExcel, exportPdf, filteredRows.length, onExportActionsChange]);
 
   return (
     <div className="space-y-3">
-      <div className="flex justify-end gap-2">
-        <button type="button" disabled={exportDisabled || !filteredRows.length} onClick={() => void exportCsv()} className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm disabled:opacity-50">Export CSV</button>
-        <button type="button" disabled={exportDisabled || !filteredRows.length} onClick={() => void exportExcel()} className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm disabled:opacity-50"><Download size={15} />Export Excel</button>
-        <button type="button" disabled={exportDisabled || !filteredRows.length} onClick={() => printRowsAsPdf('Fleet Fuel Cost', headers, data, undefined, () => onExport?.('pdf', filters) ?? Promise.resolve(true))} className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm disabled:opacity-50"><Download size={15} />Export PDF</button>
-      </div>
       <TableToolbar
-        search={<SearchInput className="w-full sm:max-w-sm" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} onClear={() => { setSearch(''); setPage(1); }} placeholder="Search vehicle or model..." aria-label="Search fleet-wide fuel costs" />}
-        sort={<SortSelect className="w-full sm:w-60" label="Sort fleet-wide fuel costs" value={sort} onChange={(value) => { setSort(value); setPage(1); }} options={[
-          { value: 'cost-desc', label: 'Fuel cost: highest first' },
-          { value: 'cost-asc', label: 'Fuel cost: lowest first' },
-          { value: 'liters-desc', label: 'Liters: highest first' },
-          { value: 'vehicle-asc', label: 'Vehicle: A to Z' },
-        ]} />}
+        search={<SearchInput value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} onClear={() => { setSearch(''); setPage(1); }} placeholder="Search vehicle or model..." aria-label="Search fleet-wide fuel costs" />}
+        actions={<FilterDropdown open={showFilters} onToggle={() => setShowFilters((current) => !current)} statuses={[]} selectedStatuses={[]} onStatusChange={() => {}} dateFrom="" dateTo="" onDateFromChange={() => {}} onDateToChange={() => {}} onClear={() => { setSort('cost-desc'); setShowFilters(false); }} showStatuses={false} showDateRange={false} notifyOnChange={false}>
+          <label className="block text-sm font-semibold text-[#141827]">Sort by
+            <SortSelect className="mt-2 w-full" label="Sort fleet-wide fuel costs" value={sort} onChange={(value) => { setSort(value); setPage(1); }} options={[
+              { value: 'cost-desc', label: 'Fuel cost: highest first' },
+              { value: 'cost-asc', label: 'Fuel cost: lowest first' },
+              { value: 'liters-desc', label: 'Liters: highest first' },
+              { value: 'vehicle-asc', label: 'Vehicle: A to Z' },
+            ]} />
+          </label>
+        </FilterDropdown>}
       />
       <div id="fuel-fleet-report-table" className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
         <DataTable
@@ -91,12 +100,13 @@ export default function FleetWideReport({
           loading={loading}
           getRowKey={(row) => row.plate}
           minWidth="1050px"
+          containerClassName="rounded-none border-0 bg-transparent shadow-none"
           emptyMessage="No vehicles match this search for the selected period."
           columns={[
             { key: 'vehicle', header: 'Vehicle', width: '17%', render: (row) => <span className="font-semibold">{row.plate}</span> },
             { key: 'model', header: 'Model', width: '20%', render: (row) => row.model },
             { key: 'fill-ups', header: 'Fill-ups', align: 'right', width: '10%', render: (row) => <span className="tabular-nums">{row.count}</span> },
-            { key: 'liters', header: 'Liters', align: 'right', width: '12%', render: (row) => <span className="tabular-nums">{row.liters.toFixed(2)} L</span> },
+            { key: 'liters', header: 'Liters', align: 'right', width: '12%', render: (row) => <span className="tabular-nums">{row.liters.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} L</span> },
             { key: 'cost', header: 'Fuel cost', align: 'right', width: '15%', render: (row) => <span className="tabular-nums">₱{row.cost.toLocaleString('en-PH', { minimumFractionDigits: 2 })}</span> },
             { key: 'cycles', header: 'Valid cycles', align: 'right', width: '12%', render: (row) => <span className="tabular-nums">{row.validCycles}</span> },
             { key: 'efficiency', header: 'Average km/L', align: 'right', width: '14%', render: (row) => <span className="tabular-nums">{row.efficiency == null ? 'Insufficient data' : `${row.efficiency.toFixed(1)} km/L`}</span> },

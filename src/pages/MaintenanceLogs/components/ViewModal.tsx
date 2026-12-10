@@ -12,12 +12,12 @@ export interface MaintenanceLogDetail {
   workOrderNumber: string;
   class: "Preventive" | "Repair";
   date: string;
+  completedAt: string | null;
   garage: string;
   accountType: string;
   triggerType: string;
   intervalKm: string;
   bufferDistanceKm: string;
-  startReferenceDate: string;
   odometerReading: number;
   status: "Completed" | "Cancelled" | "Flagged";
   mechanic: string;
@@ -266,7 +266,7 @@ export default function MaintenanceLogDetailsPage({
           <LabelValue label="Schedule trigger" value={log.triggerType} />
           <LabelValue label="Interval" value={log.intervalKm === "N/A" ? "Not applicable" : `${log.intervalKm} km`} />
           <LabelValue label="Buffer distance" value={log.bufferDistanceKm === "N/A" ? "Not applicable" : `${log.bufferDistanceKm} km`} />
-          <LabelValue label="Reference date" value={formatDate(log.startReferenceDate)} />
+          <LabelValue label="Date completed" value={formatDate(log.completedAt)} />
         </DetailGrid>
       </DetailSection>
 

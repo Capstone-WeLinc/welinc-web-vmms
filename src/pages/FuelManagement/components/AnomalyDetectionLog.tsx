@@ -110,7 +110,7 @@ export default function AnomalyDetectionLog({ logs = [] }: AnomalyDetectionLogPr
   const rootClasses = 'space-y-4';
   const headerRowClasses = 'flex flex-col gap-3';
   const headerContentClasses = 'flex gap-3 items-end justify-between flex-wrap';
-  const searchContainerClasses = 'flex-1';
+  const searchContainerClasses = 'w-full sm:w-80';
   const headerRightClasses = 'flex gap-3 items-center';
   const tableWrapClasses = 'overflow-auto overscroll-contain rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] lg:max-h-[min(40rem,calc(100vh-12rem))]';
   const tableClasses = 'w-full text-left text-sm';
@@ -187,7 +187,7 @@ export default function AnomalyDetectionLog({ logs = [] }: AnomalyDetectionLogPr
             ) : (
               paginatedLogs.map((log) => (
                 <tr key={log.id} className={tableRowClasses}>
-                  <td className={`${tableCellClasses} text-[var(--color-text-secondary)] font-mono text-xs`}>{log.timestamp}</td>
+                  <td className={`${tableCellClasses} text-[var(--color-text-secondary)] font-sans tabular-nums text-xs`}>{log.timestamp}</td>
                   <td className={tableCellClasses}>
                     <div className="font-bold text-[var(--color-text-primary)]">{log.vehicleName}</div>
                     <div className="text-xs text-[var(--color-text-secondary)]">{log.model}</div>
@@ -195,8 +195,8 @@ export default function AnomalyDetectionLog({ logs = [] }: AnomalyDetectionLogPr
                   <td className={tableCellClasses}>
                     <FuelStatusBadge status={log.alertType === 'Anomaly' ? 'Anomaly' : 'Below Avg'} size="sm" />
                   </td>
-                  <td className={`${tableCellClasses} text-right font-bold text-[var(--color-text-primary)] font-mono`}>{log.vehicleEfficiency} km/L</td>
-                  <td className={`${tableCellClasses} text-right text-[var(--color-text-secondary)] font-mono`}>{log.fleetAverage} km/L</td>
+                  <td className={`${tableCellClasses} text-right font-bold text-[var(--color-text-primary)] font-sans tabular-nums`}>{log.vehicleEfficiency} km/L</td>
+                  <td className={`${tableCellClasses} text-right text-[var(--color-text-secondary)] font-sans tabular-nums`}>{log.fleetAverage} km/L</td>
                   <td className={`${tableCellClasses} text-[var(--color-text-secondary)] text-xs`}>{log.detectedBy}</td>
                 </tr>
               ))

@@ -57,6 +57,24 @@ export function formatFuelExportDate(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+/** Render API date values as calendar dates without exposing ISO timestamps or shifting date-only values. */
+export function formatFuelEntryDate(value: string | null | undefined): string {
+  if (!value) return 'Unavailable';
+
+  const calendarDate = value.match(/^(\d{4}-\d{2}-\d{2})/)?.[1];
+  if (calendarDate) return calendarDate;
+
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return 'Unavailable';
+
+  return new Intl.DateTimeFormat('en-PH', {
+    timeZone: 'Asia/Manila',
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  }).format(parsed);
+}
+
 export function excludeVoidedFuelFillUps(fillUps: FuelFillUp[]): FuelFillUp[] {
   return fillUps.filter((fillUp) => !fillUp.isVoided);
 }

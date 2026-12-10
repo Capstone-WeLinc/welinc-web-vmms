@@ -22,8 +22,11 @@ type SessionAnswer = {
     id: string;
     name: string;
     email: string;
+    picture?: string | null;
     roles: { role: string; system: string }[];
     systems?: string[];
+    systemRoles?: { system: string; roles: string[] }[];
+    suiteAdmin?: boolean;
   };
 };
 
@@ -297,10 +300,21 @@ function asUser(answer: SessionAnswer['user']): UserRecord {
     id: answer.id,
     name: answer.name,
     email: answer.email,
+    profilePicture: answer.picture ?? null,
     role: role as UserRecord['role'],
     status: 'Active',
     lastActive: new Date().toISOString(),
     systems: Array.isArray(answer.systems) ? answer.systems : [],
+    systemRoles: Array.isArray(answer.systemRoles)
+      ? answer.systemRoles.flatMap((entry) => {
+          if (!entry || typeof entry.system !== 'string' || !Array.isArray(entry.roles)) return [];
+          return [{
+            system: entry.system,
+            roles: entry.roles.filter((code): code is string => typeof code === 'string'),
+          }];
+        })
+      : [],
+    suiteAdmin: answer.suiteAdmin === true,
   };
 }
 

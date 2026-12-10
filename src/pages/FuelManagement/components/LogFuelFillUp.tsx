@@ -499,6 +499,8 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
                     id="fuel-filled-by"
                     required
                     maxLength={100}
+                    pattern="[\\p{L}\\p{M} .’'\\-]+"
+                    title="Use a person's name with letters, spaces, apostrophes, periods, or hyphens."
                     className={fieldClass}
                     value={form.filledBy}
                     onChange={(event) => set('filledBy', event.target.value)}
@@ -540,6 +542,8 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
                   <input
                     id="fuel-product"
                     maxLength={100}
+                    pattern="[\\p{L}\\p{M}\\p{N} #,/.:_()’'\\-]+"
+                    title="Use letters and numbers with common product-name punctuation."
                     className={fieldClass}
                     value={form.product}
                     onChange={(event) => set('product', event.target.value)}
@@ -552,6 +556,8 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
                   <input
                     id="fuel-si-number"
                     maxLength={100}
+                    pattern="[\\p{L}\\p{M}\\p{N} #,/.:_()’'\\-]+"
+                    title="Use letters and numbers with common invoice-reference separators."
                     className={fieldClass}
                     value={form.siNumber}
                     onChange={(event) => set('siNumber', event.target.value)}

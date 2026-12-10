@@ -17,6 +17,7 @@ export interface ModalProps {
   confirmVariant?: 'primary' | 'danger' | 'warning';
   size?: 'sm' | 'md' | 'lg';
   presentation?: 'dialog' | 'slide-over';
+  slideOverFrom?: 'left' | 'right';
   className?: string;
   bodyClassName?: string;
   overlayClassName?: string;
@@ -43,6 +44,7 @@ const Modal: React.FC<ModalProps> = ({
   confirmVariant = 'primary',
   size = 'md',
   presentation = 'dialog',
+  slideOverFrom = 'right',
   className = '',
   bodyClassName = '',
   overlayClassName = '',
@@ -58,6 +60,21 @@ const Modal: React.FC<ModalProps> = ({
   const titleId = useId();
   const descriptionId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
+
+  const handleConfirm = () => {
+    const controls = dialogRef.current?.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+      'input:not([type="hidden"]), select, textarea',
+    );
+    if (controls) {
+      for (const control of controls) {
+        if (!control.disabled && !control.checkValidity()) {
+          control.reportValidity();
+          return;
+        }
+      }
+    }
+    onConfirm?.();
+  };
 
   useBodyScrollLock(isOpen);
 
@@ -143,7 +160,7 @@ const Modal: React.FC<ModalProps> = ({
 
   return createPortal((
     <div
-      className={`modal-overlay ${presentation === 'slide-over' ? '!items-stretch !justify-end !p-0 !backdrop-blur-none' : ''} ${overlayClassName}`.trim()}
+      className={`modal-overlay ${presentation === 'slide-over' ? 'modal-overlay--slide-over' : ''} ${overlayClassName}`.trim()}
       onClick={(e) => {
         if (closeOnOverlay && !closeDisabled && !busy && e.target === e.currentTarget) {
           onClose();
@@ -153,7 +170,7 @@ const Modal: React.FC<ModalProps> = ({
     >
       <div
         ref={dialogRef}
-        className={`modal-content ${sizeStyles[size]} ${presentation === 'slide-over' ? '!h-full !max-h-full !rounded-none motion-safe:animate-in motion-safe:slide-in-from-right motion-safe:duration-200' : ''} ${className}`.trim()}
+        className={`modal-content ${sizeStyles[size]} ${presentation === 'slide-over' ? `modal-content--slide-over modal-content--slide-over-${slideOverFrom}` : ''} ${className}`.trim()}
         role={dialogRole}
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
@@ -211,7 +228,7 @@ const Modal: React.FC<ModalProps> = ({
                 {onConfirm && (
                   <Button
                     variant={confirmVariant}
-                    onClick={onConfirm}
+                    onClick={handleConfirm}
                     disabled={confirmDisabled || busy}
                     loading={busy}
                   >

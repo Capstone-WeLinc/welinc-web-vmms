@@ -7,7 +7,31 @@ interface FormInputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   errorMessage?: React.ReactNode;
   icon?: React.ReactNode;
   iconPosition?: 'left' | 'right';
+  validationType?: 'letters' | 'alphanumeric' | 'plate' | 'phone';
 }
+
+const validationRules = {
+  letters: {
+    pattern: "[\\p{L}\\p{M} &+.\\u2019'\\-]+",
+    message: 'Use letters, spaces, apostrophes, periods, plus signs, or hyphens.',
+    inputMode: 'text' as const,
+  },
+  alphanumeric: {
+    pattern: "[\\p{L}\\p{M}\\p{N} #,/.:_()&+\\u2019'\\-]+",
+    message: 'Use letters and numbers; common spaces and identifier separators are allowed.',
+    inputMode: 'text' as const,
+  },
+  plate: {
+    pattern: "[\\p{L}\\p{M}\\p{N} #,/._-]+",
+    message: 'Use letters and numbers with spaces or common plate separators.',
+    inputMode: 'text' as const,
+  },
+  phone: {
+    pattern: "\\+?[0-9() .-]+",
+    message: 'Use digits and common phone separators; an international number may start with +.',
+    inputMode: 'tel' as const,
+  },
+} as const;
 
 const FormInput = React.forwardRef<HTMLInputElement, FormInputProps>(
   (
@@ -18,6 +42,10 @@ const FormInput = React.forwardRef<HTMLInputElement, FormInputProps>(
       errorMessage,
       icon,
       iconPosition = 'left',
+      validationType,
+      pattern,
+      title,
+      inputMode,
       className = '',
       ...props
     },
@@ -34,7 +62,7 @@ const FormInput = React.forwardRef<HTMLInputElement, FormInputProps>(
     return (
       <div className="flex flex-col gap-2">
         {label && (
-          <label className="text-sm font-semibold text-[var(--color-text-primary)]">
+          <label htmlFor={props.id} className="text-sm font-semibold text-[var(--color-text-primary)]">
             {label}
             {props.required ? (
               <span className="ml-1 text-[var(--color-brand-danger)]">*</span>
@@ -60,6 +88,9 @@ const FormInput = React.forwardRef<HTMLInputElement, FormInputProps>(
             `.trim()}
             aria-invalid={error}
             aria-describedby={error && errorMessage ? `${props.id}-error` : undefined}
+            pattern={validationType ? validationRules[validationType].pattern : pattern}
+            title={validationType ? validationRules[validationType].message : title}
+            inputMode={validationType ? validationRules[validationType].inputMode : inputMode}
             {...props}
           />
           {icon && iconPosition === 'right' && (

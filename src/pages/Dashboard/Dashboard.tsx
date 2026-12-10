@@ -10,7 +10,8 @@ import {
   Truck,
   Wrench,
 } from "lucide-react";
-import PageHeader from "../../components/PageHeader/PageHeader";
+import PageHeader, { PageHeaderRefreshButton } from "../../components/PageHeader/PageHeader";
+import { ChartTooltip } from "../../components/ui";
 import MaintenanceStatusBadge from "../../components/ui/MaintenanceStatusBadge";
 import KpiCard from "../../components/ui/KpiCard";
 import DatePeriodFilter from "../../components/ui/DatePeriodFilter";
@@ -22,7 +23,7 @@ import {
   MaintenanceStatus,
   maintenanceStatusLabels,
 } from "../../types/maintenance";
-import { canEditWorkOrderPriority, canManageSchedules, canManageVehicles, isMechanicRole } from "../../lib/utils/permissions";
+import { canEditWorkOrderPriority, canManageSchedules, canSeeVmmsNavigationPath, isMechanicRole } from "../../lib/utils/permissions";
 import { useDatePeriodDefault } from "../../lib/utils/datePeriodDefaults";
 import {
   buildModel,
@@ -151,7 +152,7 @@ export default function Dashboard() {
   const isMechanic = isMechanicRole(currentUser);
   const canSeeOpsPanels = canEditWorkOrderPriority(currentUser);
   const canViewSchedulePredictions = canManageSchedules(currentUser);
-  const canManageVehicleRequests = canManageVehicles(currentUser);
+  const canManageVehicleRequests = canSeeVmmsNavigationPath("/requests-reviews", currentUser);
 
   const scope = JSON.stringify([currentUser?.id, canSeeOpsPanels, canViewSchedulePredictions, canManageVehicleRequests]);
   const { snapshot, loading, refreshing, refresh } = useDashboardData(scope, canSeeOpsPanels, canViewSchedulePredictions, canManageVehicleRequests);
@@ -290,7 +291,7 @@ export default function Dashboard() {
   }> = [
     { label: "Total Vehicles", value: model.current.totalVehicles, icon: Truck, color: "#2563eb", path: "/vehicles", dataSource: "fleet", hint: "Current fleet scope" },
     { label: "Vehicles Under Maintenance", value: model.current.vehiclesUnderMaintenance, icon: Wrench, color: "#d97706", path: "/vehicles", dataSource: "fleet", hint: "Fleet status: under maintenance" },
-    { label: "Active Work Orders", value: model.current.activeWorkOrders, icon: ClipboardList, color: maintenanceStatusColors.IN_PROGRESS, path: "/work-orders", dataSource: "fleet", hint: `Across ${model.current.activeWorkOrderTrucks} trucks` },
+    { label: "Open Work Orders", value: model.current.activeWorkOrders, icon: ClipboardList, color: maintenanceStatusColors.IN_PROGRESS, path: "/work-orders", dataSource: "fleet", hint: `In progress or awaiting review across ${model.current.activeWorkOrderTrucks} trucks` },
     { label: "Due Maintenance", value: model.current.due, icon: CalendarClock, color: maintenanceStatusColors.DUE, path: "/maintenance-scheduling", dataSource: "fleet", hint: "Current operational state" },
     { label: "Overdue Maintenance", value: model.current.overdue, icon: AlertTriangle, color: maintenanceStatusColors.OVERDUE, path: "/maintenance-scheduling", dataSource: "fleet", hint: "Needs immediate attention" },
     ...(canSeeOpsPanels
@@ -319,22 +320,28 @@ export default function Dashboard() {
   const requestReviewQueues = requestReviewCounts
     ? [
         {
-          key: "registration-requests",
-          label: "Truck registration",
-          count: requestReviewCounts.registration,
+          key: "vehicle-requests",
+          label: "Vehicle requests",
+          count: {
+            count: (requestReviewCounts.registration?.count ?? 0) + (requestReviewCounts.retirement?.count ?? 0),
+            hasMore: Boolean(requestReviewCounts.retirement?.hasMore),
+          },
           tone: "bg-blue-50 text-blue-800",
         },
         {
-          key: "retirement-requests",
-          label: "VRMS retirement",
-          count: requestReviewCounts.retirement,
-          tone: "bg-rose-50 text-rose-800",
+          key: "odometer-evidence",
+          label: "Odometer evidence",
+            count: {
+              count: (requestReviewCounts.odometer?.count ?? 0) + (requestReviewCounts.bmsHandoffs?.odometerEvidence.count ?? 0),
+              hasMore: Boolean(requestReviewCounts.odometer?.hasMore),
+            },
+          tone: "bg-amber-50 text-amber-800",
         },
         {
-          key: "odometer-review",
-          label: "Odometer review",
-          count: requestReviewCounts.odometer,
-          tone: "bg-amber-50 text-amber-800",
+          key: "bms-handoffs",
+          label: "BMS handoffs",
+          count: requestReviewCounts.bmsHandoffs?.handoffs ?? null,
+          tone: "bg-blue-50 text-blue-800",
         },
       ].filter((queue) => (queue.count?.count ?? 0) > 0)
     : [];
@@ -347,7 +354,7 @@ export default function Dashboard() {
         icon={LayoutDashboard}
         title="DASHBOARD"
         subtitle={isMechanic ? "Your assigned maintenance workload" : "Vehicle maintenance operations overview"}
-        action={<button type="button" disabled={refreshing && !loading} onClick={refresh} className="min-h-11 rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm font-semibold disabled:opacity-50">{loading ? "Retry loading" : refreshing ? "Refreshing..." : "Refresh"}</button>}
+        action={<PageHeaderRefreshButton aria-label="Refresh dashboard" refreshing={refreshing && !loading} onClick={refresh} />}
       />
 
       {error ? (
@@ -444,7 +451,7 @@ export default function Dashboard() {
       </Panel>
       {canManageVehicleRequests && snapshot?.requests.error ? <p role="alert" className="rounded-xl border border-[var(--color-border)] p-4 text-sm">{snapshot.requests.error}</p> : null}
       {canManageVehicleRequests && requestsLoading ? <p role="status">Loading requests and reviews...</p> : null}
-      {canManageVehicleRequests && snapshot?.requests.data && !snapshot.requests.loading && !snapshot.requests.error && requestReviewTotal === 0 ? <p className="text-sm text-[var(--color-text-secondary)]">No pending vehicle requests or reviews.</p> : null}
+      {canManageVehicleRequests && snapshot?.requests.data && !snapshot.requests.loading && !snapshot.requests.error && requestReviewTotal === 0 ? <p className="text-sm text-[var(--color-text-secondary)]">No open requests or reviews.</p> : null}
       {canManageVehicleRequests && requestReviewQueues.length > 0 && (
         <section aria-labelledby="pending-vrms-queues-title" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4 sm:p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -457,7 +464,7 @@ export default function Dashboard() {
             {requestReviewQueues.map((queue) => (
               <Link
                 key={queue.key}
-                to={`/vehicles?queue=${queue.key}`}
+                to={`/requests-reviews?queue=${queue.key}`}
                 className="flex min-h-14 items-center gap-3 rounded-lg border border-[var(--color-border)] px-3 py-2.5 transition-colors hover:border-[#b8c4d6] hover:bg-[var(--color-input-bg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]"
               >
                 <span className={`inline-flex h-9 min-w-9 items-center justify-center rounded-lg px-2 text-sm font-bold ${queue.tone}`}>
@@ -516,7 +523,7 @@ export default function Dashboard() {
       ) : null}
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <Panel loading={loading} unavailable={unavailable} title="Maintenance status breakdown" subtitle="Current visible work orders by status">
+        <Panel loading={loading} unavailable={unavailable} title="Maintenance status breakdown" subtitle="Current status of visible, non-cancelled work orders. The date filter applies to period activity, not this status snapshot.">
           <div className="space-y-4 p-5">
             {(() => {
               const total = model.statusBreakdown.reduce((acc, item) => acc + item.count, 0);
@@ -527,6 +534,7 @@ export default function Dashboard() {
                     <span>Work orders by status</span>
                     <span className="font-bold text-[var(--color-text-primary)]">{total} total</span>
                   </div>
+                  <p className="text-xs text-[var(--color-text-secondary)]">Percentages show each status&apos;s share of the total; bar lengths compare counts to the largest status.</p>
                   {total === 0 ? (
                     <div className="rounded-xl border border-dashed border-[var(--color-border)] bg-[var(--color-input-bg)] px-4 py-8 text-center text-sm text-[var(--color-text-secondary)]">
                       No work orders in the current view.
@@ -551,13 +559,19 @@ export default function Dashboard() {
                                 <span className="ml-1.5 text-xs text-[var(--color-text-secondary)]">({pctOfTotal}%)</span>
                               </div>
                             </div>
-                            <div className="h-3 w-full overflow-hidden rounded-full bg-[var(--color-input-bg)]">
-                              <div
-                                className="h-full rounded-full transition-all duration-300"
-                                style={{ width: `${barPct}%`, backgroundColor: color }}
-                                title={`${maintenanceStatusLabels[status]}: ${count} (${pctOfTotal}%)`}
-                              />
-                            </div>
+                            <ChartTooltip
+                              title={maintenanceStatusLabels[status]}
+                              detail={`${count} of ${total} non-cancelled visible work orders (${pctOfTotal}%). Bar length is relative to the largest status count (${maxCount}).`}
+                              className="block h-3 w-full"
+                            >
+                              <div className="h-full w-full overflow-hidden rounded-full bg-[var(--color-input-bg)]">
+                                <div
+                                  aria-hidden="true"
+                                  className="h-full rounded-full transition-all duration-300"
+                                  style={{ width: `${barPct}%`, backgroundColor: color }}
+                                />
+                              </div>
+                            </ChartTooltip>
                           </div>
                         );
                       })}
@@ -571,7 +585,7 @@ export default function Dashboard() {
 
         <Panel
           loading={loading} unavailable={unavailable} title="Garage workload"
-          subtitle="Active work orders (due, in progress, overdue) by garage"
+          subtitle="Work orders in progress or awaiting review by garage"
           action={(
             <div className="flex shrink-0 flex-col items-end gap-1 text-right">
               <span className="whitespace-nowrap text-xs text-[var(--color-text-secondary)]">

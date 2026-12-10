@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Droplet, PhilippinePeso, TrendingUp, Truck } from "lucide-react";
-import { DataTable, DatePeriodFilter, KpiCard } from "../../components/ui";
+import { ChartTooltip, DataTable, DatePeriodFilter, ExportButton, KpiCard } from "../../components/ui";
 import FleetWideFuelReport from "../FuelManagement/components/FleetWideFuelReport";
 import FuelCostSummary from "../FuelManagement/components/FuelCostSummary";
 import {
@@ -16,6 +16,7 @@ import { exportRowsAsXlsx } from "../../lib/utils/excelExport";
 import { exportRowsToCsv, printRowsAsPdf } from "../../lib/utils/frontendExport";
 import {
   excludeVoidedFuelFillUps,
+  formatFuelEntryDate,
   summarizeFuelEfficiency,
 } from "../FuelManagement/fuelReportData";
 import {
@@ -26,8 +27,11 @@ import {
 import { timeFilterOptions, type TimeFilterValue } from "../../lib/utils/timeFilters";
 import { useAuthStore } from "../../store/authStore";
 import { useDatePeriodDefault } from "../../lib/utils/datePeriodDefaults";
+import type { FuelReportExportActions, RegisterFuelReportExportActions } from "./fuelReportExport";
 
 type FuelReportTab = "fleet-wide" | "per-vehicle" | "anomaly-log";
+
+const anomalyExportHeaders = ["Vehicle", "Fill-up Date", "Station", "Detected At", "Efficiency km/L", "Rolling Average km/L", "Drop from Average %", "Age escalation", "Status", "Note"];
 
 const formatCurrency = (value: number) => new Intl.NumberFormat("en-PH", {
   style: "currency",
@@ -41,12 +45,25 @@ const fuelAnomalyDropPercent = (efficiency: number, rollingAverage: number) =>
     ? Math.max(0, ((rollingAverage - efficiency) / rollingAverage) * 100)
     : 0;
 
-export default function FuelReports() {
+const getFuelAnomalyEscalation = (severity: string, status: string) => {
+  if (status === "RESOLVED") return null;
+
+  switch (severity) {
+    case "OPEN": return { label: "New", timing: "Under 1 day", styles: "border-blue-200 bg-blue-50 text-blue-800" };
+    case "DUE": return { label: "Due", timing: "1+ day", styles: "border-amber-200 bg-amber-50 text-amber-800" };
+    case "ESCALATED": return { label: "Escalated", timing: "3+ days", styles: "border-orange-200 bg-orange-50 text-orange-800" };
+    case "CRITICAL": return { label: "Critical", timing: "7+ days", styles: "border-red-200 bg-red-50 text-red-800" };
+    default: return { label: "Unknown", timing: "Age unavailable", styles: "border-[var(--color-border)] bg-[var(--color-card-bg-hover)] text-[var(--color-text-secondary)]" };
+  }
+};
+
+export default function FuelReports({ onHeaderActionsChange }: { onHeaderActionsChange: (actions: ReactNode | null) => void }) {
   const currentUser = useAuthStore((state) => state.currentUser);
   const datePeriodDefault = useDatePeriodDefault(
     `vmms-date-period:${currentUser?.id ?? currentUser?.email ?? "guest"}:fuel-reports`,
     timeFilterOptions.map((option) => option.value),
   );
+  const saveDatePeriodDefault = datePeriodDefault.saveDefault;
   const [timeFilter, setTimeFilter] = useState<TimeFilterValue>(
     () => (datePeriodDefault.savedDefault?.value as TimeFilterValue | undefined) ?? "all",
   );
@@ -61,6 +78,11 @@ export default function FuelReports() {
   const [fuelExportError, setFuelExportError] = useState<string | null>(null);
   const [fuelExporting, setFuelExporting] = useState(false);
   const [fuelReportTab, setFuelReportTab] = useState<FuelReportTab>("fleet-wide");
+  const [fuelExportActions, setFuelExportActions] = useState<FuelReportExportActions | null>(null);
+  const [isFuelExportMenuOpen, setIsFuelExportMenuOpen] = useState(false);
+  const registerFuelExportActions = useCallback<RegisterFuelReportExportActions>((actions) => {
+    setFuelExportActions(actions);
+  }, []);
 
   const selectedDateRange = useMemo(
     () => getManilaReportDateRange(timeFilter, customDateFrom, customDateTo),
@@ -181,60 +203,95 @@ export default function FuelReports() {
       setFuelExporting(false);
     }
   }, [fuelError, fuelExporting, fuelLoading, fuelRefreshError, fuelReport, invalidCustomPeriod, selectedDateRange, timeFilter]);
+  const authorizeFleetWideExport = useCallback(
+    (format: "csv" | "excel" | "pdf" | "print", filters: FuelReportExportFilters) => exportFuelReport(format, "FLEET_WIDE", filters),
+    [exportFuelReport],
+  );
+  const authorizePerVehicleExport = useCallback(
+    (format: "csv" | "excel" | "pdf" | "print", filters: FuelReportExportFilters) => exportFuelReport(format, "PER_VEHICLE", filters),
+    [exportFuelReport],
+  );
 
-  const anomalyExportHeaders = ["Vehicle", "Fill-up Date", "Station", "Detected At", "Efficiency km/L", "Rolling Average km/L", "Drop from Average %", "Severity", "Status", "Note"];
-  const anomalyExportRows = fuelAnomalies.map((item) => [
+  const anomalyExportRows = useMemo(() => fuelAnomalies.map((item) => [
     item.vehicle.plateNumber,
-    item.fillUp.entryDate ?? item.fillUp.date ?? "Unavailable",
+    formatFuelEntryDate(item.fillUp.entryDate ?? item.fillUp.date),
     item.fillUp.station.name,
     new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", dateStyle: "medium", timeStyle: "short" }).format(new Date(item.createdAt)),
     item.efficiency,
     item.rollingAverage,
     fuelAnomalyDropPercent(item.efficiency, item.rollingAverage).toFixed(1),
-    item.severity,
-    item.status,
+    getFuelAnomalyEscalation(item.severity, item.status)?.label ?? "—",
+    item.status === "RESOLVED" ? "Resolved" : "Open",
     item.note ?? "No note",
-  ]);
+  ]), [fuelAnomalies]);
+  const anomalyExportActions = useMemo<FuelReportExportActions>(() => ({
+    disabled: fuelReportUnavailable || fuelExporting || !anomalyExportRows.length,
+    onPdf: () => printRowsAsPdf("Fuel Anomaly Log", anomalyExportHeaders, anomalyExportRows, undefined, () => exportFuelReport("pdf", "ANOMALY_LOG")),
+    onExcel: async () => {
+      if (await exportFuelReport("excel", "ANOMALY_LOG")) {
+        exportRowsAsXlsx(`fuel-anomalies-${getManilaDateKey(new Date())}.xlsx`, "Fuel Anomalies", [anomalyExportHeaders, ...anomalyExportRows]);
+      }
+    },
+    onCsv: async () => {
+      if (await exportFuelReport("csv", "ANOMALY_LOG")) {
+        exportRowsToCsv("fuel-anomalies.csv", anomalyExportHeaders, anomalyExportRows);
+      }
+    },
+  }), [anomalyExportRows, exportFuelReport, fuelExporting, fuelReportUnavailable]);
+  const activeFuelExportActions = fuelReportTab === "anomaly-log" ? anomalyExportActions : fuelExportActions;
+  const headerActions = useMemo(() => (
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      <DatePeriodFilter
+        label="Report period"
+        value={timeFilter}
+        onChange={(value: string) => {
+          const next = value as TimeFilterValue;
+          setTimeFilter(next);
+          if (next !== "custom") saveDatePeriodDefault({ value: next });
+          else if (customDateFrom && customDateTo && customDateFrom <= customDateTo) {
+            saveDatePeriodDefault({ value: next, from: customDateFrom, to: customDateTo });
+          }
+        }}
+        options={timeFilterOptions}
+        customRange={{
+          from: customDateFrom,
+          to: customDateTo,
+          fromLabel: "Fuel report custom date from",
+          toLabel: "Fuel report custom date to",
+          onFromChange: (value) => {
+            setCustomDateFrom(value);
+            if (timeFilter === "custom" && value && customDateTo && value <= customDateTo) {
+              saveDatePeriodDefault({ value: timeFilter, from: value, to: customDateTo });
+            }
+          },
+          onToChange: (value) => {
+            setCustomDateTo(value);
+            if (timeFilter === "custom" && customDateFrom && value && customDateFrom <= value) {
+              saveDatePeriodDefault({ value: timeFilter, from: customDateFrom, to: value });
+            }
+          },
+        }}
+      />
+      <ExportButton
+        disabled={!activeFuelExportActions || activeFuelExportActions.disabled || fuelExporting}
+        open={isFuelExportMenuOpen}
+        onDismiss={() => setIsFuelExportMenuOpen(false)}
+        onToggle={(event) => {
+          event.stopPropagation();
+          setIsFuelExportMenuOpen((current) => !current);
+        }}
+        onPdf={() => activeFuelExportActions?.onPdf()}
+        onExcel={() => activeFuelExportActions?.onExcel()}
+        onCsv={() => activeFuelExportActions?.onCsv()}
+      />
+    </div>
+  ), [activeFuelExportActions, customDateFrom, customDateTo, fuelExporting, isFuelExportMenuOpen, saveDatePeriodDefault, timeFilter]);
+  useEffect(() => {
+    onHeaderActionsChange(headerActions);
+  }, [headerActions, onHeaderActionsChange]);
 
   return (
-    <div className="space-y-6 pt-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-3">
-        <p className="text-sm text-[var(--color-text-secondary)]">Fuel report period: <span className="font-semibold text-[var(--color-text-primary)]">{fuelReportPeriodLabel}</span></p>
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <DatePeriodFilter
-            label="Report period"
-            value={timeFilter}
-            onChange={(value: string) => {
-              const next = value as TimeFilterValue;
-              setTimeFilter(next);
-              if (next !== "custom") datePeriodDefault.saveDefault({ value: next });
-              else if (customDateFrom && customDateTo && customDateFrom <= customDateTo) {
-                datePeriodDefault.saveDefault({ value: next, from: customDateFrom, to: customDateTo });
-              }
-            }}
-            options={timeFilterOptions}
-            customRange={{
-              from: customDateFrom,
-              to: customDateTo,
-              fromLabel: "Fuel report custom date from",
-              toLabel: "Fuel report custom date to",
-              onFromChange: (value) => {
-                setCustomDateFrom(value);
-                if (timeFilter === "custom" && value && customDateTo && value <= customDateTo) {
-                  datePeriodDefault.saveDefault({ value: timeFilter, from: value, to: customDateTo });
-                }
-              },
-              onToChange: (value) => {
-                setCustomDateTo(value);
-                if (timeFilter === "custom" && customDateFrom && value && customDateFrom <= value) {
-                  datePeriodDefault.saveDefault({ value: timeFilter, from: customDateFrom, to: value });
-                }
-              },
-            }}
-          />
-        </div>
-      </div>
-
+    <div className="min-w-0 max-w-full space-y-6 overflow-x-clip pt-6">
       {invalidCustomPeriod && (
         <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           Choose a valid custom date range. Both dates are required, and the start must not be after the end.
@@ -279,9 +336,15 @@ export default function FuelReports() {
                 <span className="font-medium text-[var(--color-text-secondary)]">
                   {new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", month: "short", year: "numeric" }).format(new Date(`${month.month}-01T00:00:00.000Z`))}
                 </span>
-                <div className="h-3 overflow-hidden rounded-full bg-[var(--color-card-bg-hover)]" aria-label={`${formatCurrency(month.cost)}, ${month.fillUps} fill-ups, ${Math.round(month.liters).toLocaleString()} liters`}>
-                  <div className="h-full rounded-full bg-[var(--color-brand-primary)]" style={{ width: `${Math.max(2, (month.cost / monthlyFuelSpendMax) * 100)}%` }} />
-                </div>
+                <ChartTooltip
+                  title={new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", month: "long", year: "numeric" }).format(new Date(`${month.month}-01T00:00:00.000Z`))}
+                  detail={`${formatCurrency(month.cost)} across ${month.fillUps} fill-ups and ${Math.round(month.liters).toLocaleString()} L. Bar length compares spend to the highest month (${formatCurrency(monthlyFuelSpendMax)}).`}
+                  className="block h-3 min-w-0"
+                >
+                  <div aria-hidden="true" className="h-full w-full overflow-hidden rounded-full bg-[var(--color-card-bg-hover)]">
+                    <div className="h-full rounded-full bg-[var(--color-brand-primary)]" style={{ width: `${Math.max(2, (month.cost / monthlyFuelSpendMax) * 100)}%` }} />
+                  </div>
+                </ChartTooltip>
                 <span className="min-w-28 text-right font-semibold tabular-nums text-[var(--color-text-primary)]">{formatCurrency(month.cost)}</span>
               </div>
             ))}
@@ -299,7 +362,7 @@ export default function FuelReports() {
               ["per-vehicle", "Per-vehicle summary"],
               ["anomaly-log", "Anomaly logs"],
             ] as const).map(([tab, label]) => (
-              <button key={tab} type="button" aria-pressed={fuelReportTab === tab} onClick={() => setFuelReportTab(tab)} className={`${fuelReportTab === tab ? "bg-[var(--color-brand-primary)] text-white" : "text-[var(--color-text-secondary)]"} whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium`}>
+              <button key={tab} type="button" aria-pressed={fuelReportTab === tab} onClick={() => { if (fuelReportTab !== tab) { setFuelExportActions(null); setFuelReportTab(tab); setIsFuelExportMenuOpen(false); } }} className={`${fuelReportTab === tab ? "bg-[var(--color-brand-primary)] text-white" : "text-[var(--color-text-secondary)]"} whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium`}>
                 {label}
               </button>
             ))}
@@ -310,48 +373,53 @@ export default function FuelReports() {
           {fuelReportTab === "fleet-wide" && (
             <div className="space-y-3">
               <h3 className="text-base font-bold text-[var(--color-text-primary)]">Fleet-wide fuel costs</h3>
-              <FleetWideFuelReport fillUps={filteredFuelFillUps} loading={fuelLoading} exportDisabled={fuelReportUnavailable || fuelExporting} onExport={(format, filters) => exportFuelReport(format, "FLEET_WIDE", filters)} />
+              <FleetWideFuelReport fillUps={filteredFuelFillUps} loading={fuelLoading} exportDisabled={fuelReportUnavailable || fuelExporting} onExport={authorizeFleetWideExport} onExportActionsChange={registerFuelExportActions} />
             </div>
           )}
           {fuelReportTab === "per-vehicle" && (
             <div className="space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <h3 className="text-base font-bold text-[var(--color-text-primary)]">Fuel cost by vehicle</h3>
-                <div className="rounded bg-[var(--color-card-bg-hover)] px-2 py-0.5 font-mono text-xs text-[var(--color-text-secondary)]">{fuelReportPeriodLabel}</div>
+                <div className="rounded bg-[var(--color-card-bg-hover)] px-2 py-0.5 font-sans tabular-nums text-xs text-[var(--color-text-secondary)]">{fuelReportPeriodLabel}</div>
               </div>
-              <FuelCostSummary fillUps={filteredFuelFillUps} loading={fuelLoading} exportDisabled={fuelReportUnavailable || fuelExporting} onExport={(format, filters) => exportFuelReport(format, "PER_VEHICLE", filters)} />
+              <FuelCostSummary fillUps={filteredFuelFillUps} loading={fuelLoading} exportDisabled={fuelReportUnavailable || fuelExporting} onExport={authorizePerVehicleExport} onExportActionsChange={registerFuelExportActions} />
             </div>
           )}
           {fuelReportTab === "anomaly-log" && (
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h3 className="text-base font-bold text-[var(--color-text-primary)]">Fuel anomaly log</h3>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" disabled={fuelReportUnavailable || fuelExporting || fuelAnomalies.length === 0} onClick={async () => { if (await exportFuelReport("csv", "ANOMALY_LOG")) exportRowsToCsv("fuel-anomalies.csv", anomalyExportHeaders, anomalyExportRows); }} className="rounded-md border px-3 py-2 text-sm disabled:opacity-50">Export CSV</button>
-                  <button type="button" disabled={fuelReportUnavailable || fuelExporting || fuelAnomalies.length === 0} onClick={async () => { if (await exportFuelReport("excel", "ANOMALY_LOG")) exportRowsAsXlsx(`fuel-anomalies-${getManilaDateKey(new Date())}.xlsx`, "Fuel Anomalies", [anomalyExportHeaders, ...anomalyExportRows]); }} className="rounded-md border px-3 py-2 text-sm disabled:opacity-50">Export Excel</button>
-                  <button type="button" disabled={fuelReportUnavailable || fuelExporting || fuelAnomalies.length === 0} onClick={() => { printRowsAsPdf("Fuel Anomaly Log", anomalyExportHeaders, anomalyExportRows, undefined, () => exportFuelReport("pdf", "ANOMALY_LOG")); }} className="rounded-md border px-3 py-2 text-sm disabled:opacity-50">Export PDF</button>
-                </div>
               </div>
+              <div className="w-full min-w-0 max-w-full">
               <DataTable
                 data={fuelAnomalies}
                 loading={fuelLoading}
                 getRowKey={(item) => item.id}
-                minWidth="1300px"
+                minWidth="1400px"
+                containerClassName="min-w-0 max-w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] shadow-sm"
                 emptyMessage={fuelReportUnavailable ? "Fuel anomaly data is unavailable for this period." : "No anomaly history for this period."}
                 columns={[
-                  { key: "vehicle", header: "Vehicle", width: "9%", render: (item) => <span className="font-semibold">{item.vehicle.plateNumber}</span> },
-                  { key: "fill-up", header: "Fill-up date", width: "9%", render: (item) => item.fillUp.entryDate ?? item.fillUp.date ?? "Unavailable" },
-                  { key: "station", header: "Station", width: "11%", render: (item) => item.fillUp.station.name },
+                  { key: "vehicle", header: "Vehicle", width: "8%", render: (item) => <span className="whitespace-nowrap font-semibold">{item.vehicle.plateNumber}</span> },
+                  { key: "fill-up", header: "Fill-up date", width: "10%", render: (item) => <span className="whitespace-nowrap tabular-nums">{formatFuelEntryDate(item.fillUp.entryDate ?? item.fillUp.date)}</span> },
+                  { key: "station", header: "Station", width: "12%", render: (item) => <span className="line-clamp-2">{item.fillUp.station.name}</span> },
                   { key: "detected", header: "Detected at", width: "12%", render: (item) => <><span className="block">{getManilaDateKey(item.createdAt) ?? "Unavailable"}</span><span className="text-xs text-[var(--color-text-secondary)]">{new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", hour: "2-digit", minute: "2-digit" }).format(new Date(item.createdAt))}</span></> },
                   { key: "efficiency", header: "Fuel km/L", align: "right", width: "7%", render: (item) => <span className="tabular-nums">{item.efficiency.toFixed(1)}</span> },
                   { key: "baseline", header: "Rolling average", align: "right", width: "9%", render: (item) => <span className="tabular-nums">{item.rollingAverage.toFixed(1)}</span> },
                   { key: "drop", header: "Drop", align: "right", width: "7%", render: (item) => <span className="font-semibold tabular-nums text-amber-800">{fuelAnomalyDropPercent(item.efficiency, item.rollingAverage).toFixed(1)}%</span> },
-                  { key: "severity", header: "Severity", width: "8%", render: (item) => item.severity },
-                  { key: "status", header: "Status", width: "8%", render: (item) => <span className={`inline-flex rounded-full px-2 py-1 text-xs font-semibold ${item.status === "OPEN" ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-800"}`}>{item.status}</span> },
-                  { key: "note", header: "Note", width: "12%", render: (item) => <span className="line-clamp-2">{item.note || "No note"}</span> },
+                  { key: "severity", header: "Age escalation", width: "10%", render: (item) => {
+                    const escalation = getFuelAnomalyEscalation(item.severity, item.status);
+                    return escalation ? (
+                      <span title={`${escalation.label}: anomaly open for ${escalation.timing.toLowerCase()}`} className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ${escalation.styles}`}>
+                        {escalation.label}
+                      </span>
+                    ) : <span className="text-sm text-[var(--color-text-secondary)]" title="Resolved anomalies no longer have an active escalation level">—</span>;
+                  } },
+                  { key: "status", header: "Status", width: "8%", render: (item) => <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${item.status === "OPEN" ? "border-blue-200 bg-blue-50 text-blue-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>{item.status === "OPEN" ? "Open" : "Resolved"}</span> },
+                  { key: "note", header: "Note", width: "11%", render: (item) => <span className="line-clamp-2 break-words" title={item.note || "No note"}>{item.note || "No note"}</span> },
                   { key: "actions", header: "Action", width: "8%", render: () => <Link to="/fuel-management?view=anomaly-detection" className="font-semibold text-[var(--color-brand-primary)] underline-offset-2 hover:underline">Review</Link> },
                 ]}
               />
+              </div>
             </div>
           )}
         </div>

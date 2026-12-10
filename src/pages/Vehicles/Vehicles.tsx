@@ -1,5 +1,5 @@
 ﻿import { useState, useEffect, useCallback, useRef, type ChangeEvent, type MouseEvent } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowRight, ChevronDown, Eye, FileSpreadsheet, Gauge, Plus, Settings2, Truck } from "lucide-react";
 import {
   getVehicleRecords,
@@ -56,6 +56,9 @@ import {
   Pagination,
   FormSelect,
   FilterDropdown,
+  FilterSelect,
+  TableToolbar,
+  countActiveFilterGroups,
 } from "../../components/ui";
 import type { DataTableColumn } from "../../components/ui";
 import { Modal, FormInput } from "../../components/ui";
@@ -80,6 +83,7 @@ type VehicleStatusFilter =
   | "ALL"
   | VehicleRecord["status"]
   | "INACTIVE";
+type VehicleStatusOption = Exclude<VehicleStatusFilter, "ALL">;
 
 type VehicleDetailsSection = "overview" | "maintenance" | "workOrders" | "repairs" | "audit";
 
@@ -141,6 +145,7 @@ const keepsVehicleUnderMaintenance = (task: MaintenanceTask) => {
 
 export default function Vehicles() {
   const location = useLocation();
+  const navigate = useNavigate();
   const currentUser = useAuthStore((state) => state.currentUser);
   const canManage = canManageVehicles(currentUser);
   const isOperations = currentUser?.role === "OPERATIONS";
@@ -159,7 +164,7 @@ export default function Vehicles() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [garageFilter, setGarageFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState<VehicleStatusFilter>("ALL");
+  const [selectedVehicleStatuses, setSelectedVehicleStatuses] = useState<VehicleStatusOption[]>([]);
   const [vehicleSort, setVehicleSort] = useState<VehicleSortMode>("RECENT");
   const [showFilters, setShowFilters] = useState(false);
   const [showModal, setShowModal] = useState(false);
@@ -272,14 +277,10 @@ export default function Vehicles() {
   useEffect(() => {
     const queue = new URLSearchParams(location.search).get("queue");
     if (!["registration-requests", "retirement-requests", "odometer-review"].includes(queue ?? "")) return;
-
-    // Open the matching queue when a notification deep link selects it.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setRequestsAndReviewsExpanded(true);
-    setRegistrationRequestsOpen(queue === "registration-requests");
-    setRetirementRequestsOpen(queue === "retirement-requests");
-    setOdometerReviewsOpen(queue === "odometer-review");
-  }, [location.search]);
+    const target = queue === "odometer-review" ? "odometer-evidence" : "vehicle-requests";
+    const timer = window.setTimeout(() => navigate(`/requests-reviews?queue=${target}`, { replace: true }), 0);
+    return () => window.clearTimeout(timer);
+  }, [location.search, navigate]);
   const [odometerReviewDecision, setOdometerReviewDecision] = useState<{
     review: PendingVrmsOdometerReview;
     decision: "CONFIRM" | "DISMISS";
@@ -487,12 +488,9 @@ export default function Vehicles() {
 
   usePageRefresh(async () => {
     const requestId = ++loadSequenceRef.current;
-    const [vehicleResult, garageResult, odometerResult, retirementResult, registrationResult] = await Promise.allSettled([
+    const [vehicleResult, garageResult] = await Promise.allSettled([
       getVehicleRecords(),
       getGarageRecords(),
-      isOperations ? getPendingVrmsOdometerReviews() : Promise.resolve(null),
-      isOperations ? getPendingVrmsRetirementRequests() : Promise.resolve(null),
-      isOperations ? getPendingVrmsVehicleRegisterRequests() : Promise.resolve(null),
     ]);
     return () => {
       if (requestId !== loadSequenceRef.current) return;
@@ -516,34 +514,6 @@ export default function Vehicles() {
       }
       setLoadError(errors.join(" "));
 
-      if (odometerResult.status === "fulfilled") {
-        if (odometerResult.value) {
-          setPendingOdometerReviews(odometerResult.value.items);
-          setPendingOdometerReviewCursor(odometerResult.value.nextCursor);
-        }
-        setPendingOdometerReviewsError(false);
-        setPendingOdometerReviewsFailedCursor(null);
-      } else {
-        setPendingOdometerReviewsError(true);
-        setPendingOdometerReviewsFailedCursor(null);
-      }
-      if (retirementResult.status === "fulfilled") {
-        if (retirementResult.value) {
-          setPendingRetirementRequests(retirementResult.value.items);
-          setPendingRetirementRequestCursor(retirementResult.value.nextCursor);
-        }
-        setPendingRetirementRequestsError("");
-        setPendingRetirementRequestsFailedCursor(null);
-      } else {
-        setPendingRetirementRequestsError("Pending VRMS retirement requests could not be refreshed.");
-        setPendingRetirementRequestsFailedCursor(null);
-      }
-      if (registrationResult.status === "fulfilled") {
-        if (registrationResult.value) setPendingVehicleRegisterRequests(registrationResult.value);
-        setVehicleRegisterRequestsError("");
-      } else {
-        setVehicleRegisterRequestsError("Vehicle registration requests could not be refreshed.");
-      }
     };
   }, {
     ready: !loading,
@@ -554,22 +524,6 @@ export default function Vehicles() {
     const initialLoad = window.setTimeout(() => void load(), 0);
     return () => window.clearTimeout(initialLoad);
   }, [load]);
-
-  useEffect(() => {
-    const initialLoad = window.setTimeout(
-      () => void loadPendingOdometerReviews(),
-      0,
-    );
-    return () => window.clearTimeout(initialLoad);
-  }, [loadPendingOdometerReviews]);
-
-  useEffect(() => {
-    const initialLoad = window.setTimeout(
-      () => void loadPendingRetirementRequests(),
-      0,
-    );
-    return () => window.clearTimeout(initialLoad);
-  }, [loadPendingRetirementRequests]);
 
   useEffect(() => {
     const initialLoad = window.setTimeout(() => void loadPendingVehicleRegisterRequests(), 0);
@@ -613,6 +567,18 @@ export default function Vehicles() {
   };
 
   const activeMaintenanceWorkOrders = maintenanceWorkOrders.filter(keepsVehicleUnderMaintenance);
+  const hasUnknownMaintenanceReturn = activeMaintenanceWorkOrders.some(
+    (schedule) => !schedule.expectedReturnDate,
+  );
+  const knownMaintenanceReturns = activeMaintenanceWorkOrders
+    .map((schedule) => schedule.expectedReturnDate)
+    .filter((date): date is string => Boolean(date));
+  const latestMaintenanceReturn = hasUnknownMaintenanceReturn || knownMaintenanceReturns.length !== activeMaintenanceWorkOrders.length
+    ? null
+    : knownMaintenanceReturns.sort((a, b) => b.localeCompare(a))[0] ?? null;
+  const returnWorkOrders = latestMaintenanceReturn
+    ? activeMaintenanceWorkOrders.filter((schedule) => schedule.expectedReturnDate === latestMaintenanceReturn)
+    : activeMaintenanceWorkOrders;
   const vehicleDetailsStatus =
     vehicleDetails?.status === "AVAILABLE" && activeMaintenanceWorkOrders.length > 0
       ? "UNDER_MAINTENANCE"
@@ -848,7 +814,7 @@ export default function Vehicles() {
     };
   }, [fleetToolsOpen]);
 
-  const openCreate = () => {
+  const openCreate = useCallback(() => {
     if (!canManage || loading || vehicleRecordsStale || garageFiltersStale) return;
     setForm(emptyForm());
     setFormError("");
@@ -856,7 +822,22 @@ export default function Vehicles() {
     setSelectedId(null);
     setInitialEditForm(null);
     setShowModal(true);
-  };
+  }, [canManage, garageFiltersStale, loading, vehicleRecordsStale]);
+
+  const handledRegistrationRequestRef = useRef<string | null>(null);
+  useEffect(() => {
+    const requestId = new URLSearchParams(location.search).get("registerRequestId");
+    if (!requestId || !canManage || loading || vehicleRecordsStale || garageFiltersStale || vehicleRegisterRequestsLoading || handledRegistrationRequestRef.current === requestId) return;
+    const request = pendingVehicleRegisterRequests.find((entry) => entry.requestId === requestId);
+    if (!request) return;
+    const timer = window.setTimeout(() => {
+      handledRegistrationRequestRef.current = requestId;
+      openCreate();
+      setForm({ ...emptyForm(), plateNumber: request.plateNumber, model: request.model });
+      navigate("/vehicles", { replace: true });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [canManage, garageFiltersStale, loading, location.search, navigate, openCreate, pendingVehicleRegisterRequests, vehicleRecordsStale, vehicleRegisterRequestsLoading]);
 
   const openEdit = (v: VehicleRecord) => {
     if (!canManage || loading || vehicleRecordsStale || garageFiltersStale) return;
@@ -1556,10 +1537,13 @@ export default function Vehicles() {
   };
 
   const query = search.trim().toLowerCase();
+  const vehicleStatusOptions = vehicleStatusFilters.filter((filter) => filter.value !== "ALL");
   const filtered = filterAndSortVehiclesByBranch(
     vehicles.filter(
       (v) =>
-        vehicleStatusFilters.find((filter) => filter.value === statusFilter)?.matches(v) &&
+        (selectedVehicleStatuses.length === 0 || selectedVehicleStatuses.length === vehicleStatusOptions.length || selectedVehicleStatuses.some((status) =>
+          vehicleStatusOptions.find((filter) => filter.value === status)?.matches(v),
+        )) &&
         (v.plateNumber.toLowerCase().includes(query) ||
           (v.make ?? "").toLowerCase().includes(query) ||
           v.model.toLowerCase().includes(query) ||
@@ -1579,8 +1563,16 @@ export default function Vehicles() {
   const pendingReviewQueuesLoading = vehicleRegisterRequestsLoading ||
     pendingRetirementRequestsLoading ||
     pendingOdometerReviewsLoading;
-  const activeVehicleFilterCount =
-    Number(statusFilter !== "ALL") + Number(garageFilter !== "all") + Number(vehicleSort !== "RECENT");
+  const activeVehicleFilterCount = countActiveFilterGroups([
+    { value: selectedVehicleStatuses, allValues: vehicleStatusOptions.map((filter) => filter.value) },
+    { value: garageFilter, defaultValue: "all" },
+    { value: vehicleSort, defaultValue: "RECENT" },
+  ]);
+  const vehicleStatusCounts = Object.fromEntries(vehicleStatusOptions.map((filter) => [
+    filter.value,
+    vehicles.filter(filter.matches).length,
+  ]));
+  const vehicleStatusLabels = Object.fromEntries(vehicleStatusOptions.map((filter) => [filter.value, filter.label]));
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const pageVehicles = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -1846,7 +1838,7 @@ export default function Vehicles() {
         </div>
       )}
 
-      {isOperations && (
+      {isOperations && requestsAndReviewsExpanded && (
         <div className="mb-3 mt-5">
           <button
             type="button"
@@ -2362,7 +2354,15 @@ export default function Vehicles() {
                 </tr></thead>
                 <tbody className="divide-y divide-[#dde4ef]">{importRows.map((row, index) => {
                   const cellClass = "w-full min-w-24 rounded border border-[#c8ced8] px-2 py-1.5 text-xs";
-                  const textCell = (field: keyof Omit<VehicleImportRow, "row" | "errors">, type = "text") => <input aria-label={`Row ${row.row} ${field}`} className={cellClass} type={type} value={row[field]} onChange={(event) => updateImportRow(index, field, event.target.value)} />;
+                  const textCell = (field: keyof Omit<VehicleImportRow, "row" | "errors">, type = "text") => {
+                    const lettersOnly = field === "make";
+                    const pattern = type === "number" ? undefined : field === "plateNumber"
+                      ? "[\\p{L}\\p{M}\\p{N} #,/._-]+"
+                      : lettersOnly
+                      ? "[\\p{L}\\p{M} .\\u2019'\\-]+"
+                      : "[\\p{L}\\p{M}\\p{N} #,/.:_()&+\\u2019'\\-]+";
+                    return <input aria-label={`Row ${row.row} ${field}`} className={cellClass} type={type} inputMode={type === "number" ? "numeric" : "text"} pattern={pattern} title={pattern ? "Use letters and numbers with common separators." : undefined} value={row[field]} onChange={(event) => updateImportRow(index, field, event.target.value)} />;
+                  };
                   const garageIsRegistered = garages.some((garage) => garage.name.toLowerCase() === row.garageBranch.toLowerCase());
                   return <tr key={`${row.row}-${index}`}>
                     <td className="p-2 font-semibold">{row.row}</td>
@@ -2385,93 +2385,77 @@ export default function Vehicles() {
           </section>
         )}
         <div className="border-b border-[#dde4ef] p-5">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <SearchInput
+          <TableToolbar
+            className="!mb-0"
+            search={<SearchInput
               placeholder="Search by plate, make, model, or branch..."
               aria-label="Search vehicles by plate, make, model, or branch"
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(1); }}
               className="w-full max-w-[30rem]"
-            />
-            <div className="flex gap-3">
-              <FilterDropdown
+            />}
+            actions={<FilterDropdown
                 open={showFilters}
                 onToggle={() => { setOpenMenuId(null); setShowFilters((current) => !current); }}
-                statuses={[]}
-                selectedStatuses={[]}
-                onStatusChange={() => {}}
+                statuses={vehicleStatusOptions.map((filter) => filter.value)}
+                statusCounts={vehicleStatusCounts}
+                statusLabels={vehicleStatusLabels}
+                selectedStatuses={selectedVehicleStatuses}
+                onStatusChange={(statuses) => {
+                  setSelectedVehicleStatuses(statuses as VehicleStatusOption[]);
+                  setPage(1);
+                }}
                 dateFrom=""
                 dateTo=""
                 onDateFromChange={() => {}}
                 onDateToChange={() => {}}
                 onClear={() => {
                   setGarageFilter("all");
-                  setStatusFilter("ALL");
+                  setSelectedVehicleStatuses([]);
                   setVehicleSort("RECENT");
                   setPage(1);
                   setShowFilters(false);
                 }}
                 title="Filters & sort"
                 activeCount={activeVehicleFilterCount}
-                showStatuses={false}
                 showDateRange={false}
                 notifyOnChange={false}
               >
                 <div className="grid gap-3 sm:grid-cols-2">
-                      <label className="grid gap-1 text-xs font-semibold text-[#344158]">
-                        Status
-                        <select
-                          aria-label="Filter vehicles by status"
-                          value={statusFilter}
-                          onChange={(event) => {
-                            setStatusFilter(event.target.value as VehicleStatusFilter);
-                            setPage(1);
-                          }}
-                          className="h-10 min-w-0 w-full rounded-lg border border-[#c8ced8] bg-white px-3 text-sm"
-                        >
-                          {vehicleStatusFilters.map((filter) => (
-                            <option key={filter.value} value={filter.value}>
-                              {filter.label} ({vehicles.filter(filter.matches).length})
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="grid gap-1 text-xs font-semibold text-[#344158]">
-                        Branch
-                        <select
-                          aria-label="Filter vehicles by garage branch"
-                          disabled={garageFiltersStale}
-                          value={garageFilter}
-                          onChange={(event) => { setGarageFilter(event.target.value); setPage(1); showToast("Vehicle filter updated."); }}
-                          className="h-10 min-w-0 w-full rounded-lg border border-[#c8ced8] bg-white px-3 text-sm"
-                        >
-                          <option value="all">{garageFiltersStale ? "All branches (unavailable)" : "All branches"}</option>
-                          {garages.map((garage) => <option key={garage.id} value={garage.id}>{garage.name}</option>)}
-                        </select>
-                      </label>
-                      <label className="grid gap-1 text-xs font-semibold text-[#344158]">
-                        Sort by
-                        <select
-                          aria-label="Sort vehicles"
-                          value={vehicleSort}
-                          onChange={(event) => {
-                            const nextSort = event.target.value;
-                            if (nextSort !== "RECENT" && nextSort !== "BRANCH_ASC" && nextSort !== "BRANCH_DESC") return;
-                            setVehicleSort(nextSort);
-                            setPage(1);
-                            showToast("Vehicle sort updated.");
-                          }}
-                          className="h-10 min-w-0 w-full rounded-lg border border-[#c8ced8] bg-white px-3 text-sm"
-                        >
-                          <option value="RECENT">Recent to old</option>
-                          <option value="BRANCH_ASC">Branch A to Z</option>
-                          <option value="BRANCH_DESC">Branch Z to A</option>
-                        </select>
-                      </label>
+                  <FilterSelect
+                    label="Branch"
+                    ariaLabel="Filter vehicles by garage branch"
+                    disabled={garageFiltersStale}
+                    value={garageFilter}
+                    onChange={(value) => { setGarageFilter(value); setPage(1); showToast("Vehicle filter updated."); }}
+                    options={[
+                      { value: "all", label: garageFiltersStale ? "All branches (unavailable)" : "All branches", count: vehicles.length },
+                      ...garages.map((garage) => ({
+                        value: garage.id,
+                        label: garage.name,
+                        count: vehicles.filter((vehicle) => vehicle.garageId === garage.id).length,
+                      })),
+                    ]}
+                  />
+                  <FilterSelect
+                    label="Sort by"
+                    ariaLabel="Sort vehicles"
+                    value={vehicleSort}
+                    onChange={(nextSort) => {
+                      if (nextSort !== "RECENT" && nextSort !== "BRANCH_ASC" && nextSort !== "BRANCH_DESC") return;
+                      setVehicleSort(nextSort);
+                      setPage(1);
+                      showToast("Vehicle sort updated.");
+                    }}
+                    options={[
+                      { value: "RECENT", label: "Recent to old" },
+                      { value: "BRANCH_ASC", label: "Branch A to Z" },
+                      { value: "BRANCH_DESC", label: "Branch Z to A" },
+                    ]}
+                  />
                 </div>
-              </FilterDropdown>
-            </div>
-          </div>
+              </FilterDropdown>}
+          />
         </div>
 
         <DataTable<VehicleRecord>
@@ -2481,7 +2465,7 @@ export default function Vehicles() {
           loading={loading}
           emptyMessage={loadError.includes("Vehicles could not be")
             ? "Vehicle list could not be loaded."
-            : query || statusFilter !== "ALL" || garageFilter !== "all"
+            : query || activeVehicleFilterCount > 0
               ? "No vehicles match the current search and filters."
               : "No vehicles found."}
         />
@@ -2514,6 +2498,7 @@ export default function Vehicles() {
           <FormInput
             id="vehicle-plate"
             label="Plate Number"
+            validationType="plate"
             required
             value={form.plateNumber}
             onChange={(e) => setForm({ ...form, plateNumber: e.target.value })}
@@ -2523,6 +2508,7 @@ export default function Vehicles() {
           <FormInput
             id="vehicle-make"
             label="Make"
+            validationType="letters"
             required
             value={form.make}
             onChange={(e) => setForm({ ...form, make: e.target.value })}
@@ -2532,6 +2518,7 @@ export default function Vehicles() {
           <FormInput
             id="vehicle-model"
             label="Model"
+            validationType="alphanumeric"
             required
             value={form.model}
             onChange={(e) => setForm({ ...form, model: e.target.value })}
@@ -2562,6 +2549,7 @@ export default function Vehicles() {
           <FormInput
             id="vehicle-engine-type"
             label="Engine Type"
+            validationType="alphanumeric"
             required
             value={form.engineType}
             onChange={(e) => setForm({ ...form, engineType: e.target.value })}
@@ -2571,6 +2559,7 @@ export default function Vehicles() {
           <FormInput
             id="vehicle-size-category"
             label="Truck Size/Category"
+            validationType="alphanumeric"
             required
             value={form.truckSizeCategory}
             onChange={(e) => setForm({ ...form, truckSizeCategory: e.target.value })}
@@ -3068,6 +3057,24 @@ export default function Vehicles() {
                       ? <span className="text-sm font-medium text-amber-800">Could not verify active work orders</span>
                       : <StatusBadge status={(vehicleDetailsStatus ?? vehicleDetails.status).replace(/_/g, " ")} />,
                 },
+                ...(activeMaintenanceWorkOrders.length > 0
+                  ? [{
+                      label: vehicleDetailsStatus === "UNDER_REPAIR" ? "Maintenance estimate" : "Expected return",
+                      value: <span>
+                        <span className="block">{latestMaintenanceReturn ? formatRepairDate(latestMaintenanceReturn) : "Not estimated"}</span>
+                        <span className="mt-0.5 block text-xs font-normal text-[#64748b]">
+                          {vehicleDetailsStatus === "UNDER_REPAIR"
+                            ? "Vehicle availability remains governed by the active VRMS repair."
+                            : latestMaintenanceReturn
+                              ? "Vehicle expected to remain unavailable through this date."
+                              : "Active work order estimate is missing."}
+                        </span>
+                        {returnWorkOrders.map((schedule) => schedule.workOrderNumber && (
+                          <span key={schedule.id} className="mt-0.5 block text-xs font-normal text-[#64748b]">{schedule.workOrderNumber}</span>
+                        ))}
+                      </span>,
+                    }]
+                  : []),
                 { label: "Fleet Status", value: <StatusBadge status={vehicleDetails.isActive ? "Active" : "Inactive"} /> },
               ].map(({ label, value }) => (
                 <div key={label} className="border-b border-[#edf1f6] py-3">
@@ -3244,7 +3251,7 @@ export default function Vehicles() {
                         const blockers = activeMaintenanceWorkOrders;
                         const blocker = blockers[0];
                         const dueDetail = workOrder.triggerType === "ODOMETER"
-                          ? workOrder.dueOdometer != null ? `Due at ${workOrder.dueOdometer.toLocaleString()} km` : null
+                          ? null
                           : workOrder.dueDate || workOrder.targetDueDate
                             ? `Due by ${formatRepairDate(workOrder.dueDate ?? workOrder.targetDueDate ?? "")}`
                             : null;

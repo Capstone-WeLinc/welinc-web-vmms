@@ -1,7 +1,7 @@
 ﻿import { useEffect, useState } from "react";
 import { getVmmsDashboardData, type VmmsDashboardData } from "../../lib/api/dashboardService";
 import { getFuelAnomalies, type FuelAnomalyRecord } from "../../lib/api/fuelService";
-import { getMaintenancePredictions, getPendingVrmsOdometerReviewCountSummary, getPendingVrmsRetirementRequestCountSummary, getPendingVrmsVehicleRegisterRequests, type PendingQueueCountSummary } from "../../lib/api/vmmsApi";
+import { getBmsOperationalHandoffs, getMaintenancePredictions, getPendingVrmsOdometerReviewCountSummary, getPendingVrmsRetirementRequestCountSummary, getPendingVrmsVehicleRegisterRequests, getVehicles, type PendingQueueCountSummary } from "../../lib/api/vmmsApi";
 
 type Resource<T> = { data: T | null; error: string | null; updatedAt: Date | null; loading: boolean };
 function useDashboardResource<T>(scope: string, load: (signal: AbortSignal) => Promise<T>, enabled: boolean, attempt: number, label: string) {
@@ -59,7 +59,13 @@ function useDashboardResource<T>(scope: string, load: (signal: AbortSignal) => P
   return { ...(current ?? { data: null, error: null, updatedAt: null, loading: enabled }), refreshing };
 }
 
-const loadFleet = (signal: AbortSignal) => getVmmsDashboardData(signal);
+const loadFleet = async (signal: AbortSignal): Promise<VmmsDashboardData> => {
+  const [dashboardData, scheduleStatusVehicles] = await Promise.all([
+    getVmmsDashboardData(signal),
+    getVehicles(false, signal),
+  ]);
+  return { ...dashboardData, scheduleStatusVehicles };
+};
 const loadFuel = (signal: AbortSignal) => getFuelAnomalies(undefined, undefined, signal);
 const loadPredictions = (signal: AbortSignal) => getMaintenancePredictions(signal);
 const loadRegistration = async (signal: AbortSignal): Promise<PendingQueueCountSummary> => ({
@@ -68,6 +74,14 @@ const loadRegistration = async (signal: AbortSignal): Promise<PendingQueueCountS
 });
 const loadRetirement = (signal: AbortSignal) => getPendingVrmsRetirementRequestCountSummary(signal);
 const loadOdometer = (signal: AbortSignal) => getPendingVrmsOdometerReviewCountSummary(signal);
+type BmsQueueCounts = { odometerEvidence: PendingQueueCountSummary; handoffs: PendingQueueCountSummary };
+const loadBmsHandoffs = async (): Promise<BmsQueueCounts> => {
+  const items = await getBmsOperationalHandoffs();
+  return {
+    odometerEvidence: { count: items.filter((item) => item.handoffType === "TRIP_ODOMETER").length, hasMore: false },
+    handoffs: { count: items.filter((item) => item.handoffType !== "TRIP_ODOMETER").length, hasMore: false },
+  };
+};
 
 export function useDashboardData(scope: string, fuelEnabled: boolean, predictionsEnabled: boolean, requestsEnabled: boolean) {
   const [attempt, setAttempt] = useState(0);
@@ -77,12 +91,13 @@ export function useDashboardData(scope: string, fuelEnabled: boolean, prediction
   const registration = useDashboardResource<PendingQueueCountSummary>(scope, loadRegistration, requestsEnabled, attempt, "Truck registration");
   const retirement = useDashboardResource<PendingQueueCountSummary>(scope, loadRetirement, requestsEnabled, attempt, "VRMS retirement");
   const odometer = useDashboardResource<PendingQueueCountSummary>(scope, loadOdometer, requestsEnabled, attempt, "Odometer review");
-  const requestErrors = [[registration.error, "Truck registration"], [retirement.error, "VRMS retirement"], [odometer.error, "Odometer review"]].flatMap(([message, label]) => message ? [label] : []);
-  const requests: Resource<{ registration: PendingQueueCountSummary | null; retirement: PendingQueueCountSummary | null; odometer: PendingQueueCountSummary | null }> = {
-    data: requestsEnabled ? { registration: registration.data, retirement: retirement.data, odometer: odometer.data } : null,
+  const bmsHandoffs = useDashboardResource<BmsQueueCounts>(scope, loadBmsHandoffs, requestsEnabled, attempt, "BMS handoffs");
+  const requestErrors = [[registration.error, "Truck registration"], [retirement.error, "VRMS retirement"], [odometer.error, "Odometer review"], [bmsHandoffs.error, "BMS handoffs"]].flatMap(([message, label]) => message ? [label] : []);
+  const requests: Resource<{ registration: PendingQueueCountSummary | null; retirement: PendingQueueCountSummary | null; odometer: PendingQueueCountSummary | null; bmsHandoffs: BmsQueueCounts | null }> = {
+    data: requestsEnabled ? { registration: registration.data, retirement: retirement.data, odometer: odometer.data, bmsHandoffs: bmsHandoffs.data } : null,
     error: requestErrors.length ? `These review counts could not be updated: ${requestErrors.join(", ")}.` : null,
-    updatedAt: [registration.updatedAt, retirement.updatedAt, odometer.updatedAt].filter((value): value is Date => Boolean(value)).sort((a,b) => b.getTime()-a.getTime())[0] ?? null,
-    loading: requestsEnabled && (registration.loading || retirement.loading || odometer.loading),
+    updatedAt: [registration.updatedAt, retirement.updatedAt, odometer.updatedAt, bmsHandoffs.updatedAt].filter((value): value is Date => Boolean(value)).sort((a,b) => b.getTime()-a.getTime())[0] ?? null,
+    loading: requestsEnabled && (registration.loading || retirement.loading || odometer.loading || bmsHandoffs.loading),
   };
   return { snapshot: { fleet, fuel, predictions, requests }, loading: fleet.loading, refreshing: fleet.refreshing, refresh: () => setAttempt((value) => value + 1) };
 }

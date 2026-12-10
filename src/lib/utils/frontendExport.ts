@@ -1,4 +1,5 @@
 import { showUiNotice } from './uiNotice';
+import { standaloneTypographyStyles } from './standaloneTypography';
 
 export type ExportCellValue = string | number | boolean | null | undefined;
 
@@ -119,7 +120,8 @@ export function printRowsAsPdf(
     <meta charset="utf-8" />
     <title>${escapeHtml(title)}</title>
     <style>
-      body { font-family: Arial, sans-serif; color: #111827; margin: 24px; }
+      ${standaloneTypographyStyles}
+      body { color: #111827; margin: 24px; }
       h1 { margin-bottom: 16px; font-size: 20px; text-transform: uppercase; color: #070b45; }
       table { border-collapse: collapse; width: 100%; margin-top: 12px; }
       th { background-color: #070b45; color: #ffffff; padding: 10px; text-align: left; font-size: 12px; text-transform: uppercase; }
@@ -148,16 +150,19 @@ export function printRowsAsPdf(
     printWindow.focus();
     printWindow.print();
   };
+  const printWhenFontsReady = () => {
+    void printWindow.document.fonts.ready.then(runPrint);
+  };
   const renderDocument = () => {
     if (onAfterPrint) {
       printWindow.addEventListener("afterprint", onAfterPrint, { once: true });
     }
-    printWindow.addEventListener("load", runPrint, { once: true });
+    printWindow.addEventListener("load", printWhenFontsReady, { once: true });
     printWindow.document.open();
     printWindow.document.write(html);
     printWindow.document.close();
     if (printWindow.document.readyState === "complete") {
-      window.setTimeout(runPrint, 0);
+      window.setTimeout(printWhenFontsReady, 0);
     }
   };
   if (beforePrint) {

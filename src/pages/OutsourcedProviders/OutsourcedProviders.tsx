@@ -11,6 +11,9 @@ import {
   StatusBadge,
   Pagination,
   FilterDropdown,
+  FilterSelect,
+  TableToolbar,
+  countActiveFilterGroups,
 } from "../../components/ui";
 import type { DataTableColumn } from "../../components/ui";
 import PageHeader from "../../components/PageHeader/PageHeader";
@@ -216,6 +219,19 @@ export default function OutsourcedProviders() {
   const totalPages = Math.max(1, Math.ceil(filteredProviders.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const pageProviders = filteredProviders.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const statusCounts = {
+    Active: providers.filter((provider) => provider.isActive).length,
+    Inactive: providers.filter((provider) => !provider.isActive).length,
+  };
+  const usedProviderCount = providers.filter((provider) => provider.usageCount > 0).length;
+  const completeContactCount = providers.filter((provider) => Boolean(
+    provider.contactPerson?.trim() && provider.phone?.trim() && provider.address?.trim(),
+  )).length;
+  const activeFilterCount = countActiveFilterGroups([
+    { value: selectedStatuses, allValues: ["Active", "Inactive"] },
+    { value: scheduleFilter, defaultValue: "ALL" },
+    { value: contactFilter, defaultValue: "ALL" },
+  ]);
   const columns: DataTableColumn<OutsourcedProviderRecord>[] = [
     {
       key: "name",
@@ -375,18 +391,20 @@ export default function OutsourcedProviders() {
 
       <div className="min-w-0">
         <div className="border-b border-[#dde4ef] p-5">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <SearchInput
+          <TableToolbar
+            className="!mb-0"
+            search={<SearchInput
               placeholder="Search by provider, contact, phone, or address..."
               aria-label="Search providers by name, contact, phone, or address"
               value={search}
               onChange={(event) => { setSearch(event.target.value); setPage(1); }}
               className="w-full max-w-[30rem]"
-            />
-            <FilterDropdown
+            />}
+            actions={<FilterDropdown
               open={showFilters}
               onToggle={() => { setOpenMenuId(null); setShowFilters((current) => !current); }}
               statuses={["Active", "Inactive"]}
+              statusCounts={statusCounts}
               selectedStatuses={selectedStatuses}
               onStatusChange={(statuses) => { setSelectedStatuses(statuses); setPage(1); }}
               dateFrom=""
@@ -400,46 +418,36 @@ export default function OutsourcedProviders() {
                 setPage(1);
                 setShowFilters(false);
               }}
-              activeCount={selectedStatuses.length + Number(scheduleFilter !== "ALL") + Number(contactFilter !== "ALL")}
+              activeCount={activeFilterCount}
               showDateRange={false}
               notifyOnChange={false}
             >
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className="grid gap-1 text-xs font-semibold text-[#344158]">
-                  Schedule use
-                  <select
-                    aria-label="Filter providers by schedule use"
-                    value={scheduleFilter}
-                    onChange={(event) => {
-                      setScheduleFilter(event.target.value as typeof scheduleFilter);
-                      setPage(1);
-                    }}
-                    className="h-10 min-w-0 w-full rounded-lg border border-[#c8ced8] bg-white px-3 text-sm"
-                  >
-                    <option value="ALL">All providers</option>
-                    <option value="USED">Used in schedules</option>
-                    <option value="UNUSED">Not used in schedules</option>
-                  </select>
-                </label>
-                <label className="grid gap-1 text-xs font-semibold text-[#344158]">
-                  Contact details
-                  <select
-                    aria-label="Filter providers by contact detail completeness"
-                    value={contactFilter}
-                    onChange={(event) => {
-                      setContactFilter(event.target.value as typeof contactFilter);
-                      setPage(1);
-                    }}
-                    className="h-10 min-w-0 w-full rounded-lg border border-[#c8ced8] bg-white px-3 text-sm"
-                  >
-                    <option value="ALL">Any completeness</option>
-                    <option value="COMPLETE">Complete details</option>
-                    <option value="INCOMPLETE">Missing details</option>
-                  </select>
-                </label>
+                <FilterSelect
+                  label="Schedule use"
+                  ariaLabel="Filter providers by schedule use"
+                  value={scheduleFilter}
+                  onChange={(value) => { setScheduleFilter(value as typeof scheduleFilter); setPage(1); }}
+                  options={[
+                    { value: "ALL", label: "All providers", count: providers.length },
+                    { value: "USED", label: "Used in schedules", count: usedProviderCount },
+                    { value: "UNUSED", label: "Not used in schedules", count: providers.length - usedProviderCount },
+                  ]}
+                />
+                <FilterSelect
+                  label="Contact details"
+                  ariaLabel="Filter providers by contact detail completeness"
+                  value={contactFilter}
+                  onChange={(value) => { setContactFilter(value as typeof contactFilter); setPage(1); }}
+                  options={[
+                    { value: "ALL", label: "Any completeness", count: providers.length },
+                    { value: "COMPLETE", label: "Complete details", count: completeContactCount },
+                    { value: "INCOMPLETE", label: "Missing details", count: providers.length - completeContactCount },
+                  ]}
+                />
               </div>
-            </FilterDropdown>
-          </div>
+            </FilterDropdown>}
+          />
         </div>
         <DataTable<OutsourcedProviderRecord>
           columns={columns}
@@ -449,7 +457,7 @@ export default function OutsourcedProviders() {
           minWidth="1060px"
           emptyMessage={loadError && providers.length === 0
             ? "Provider list could not be loaded. Retry to load current records."
-            : query || selectedStatuses.length > 0 || scheduleFilter !== "ALL" || contactFilter !== "ALL"
+            : query || activeFilterCount > 0
               ? "No providers match the current search and filters."
               : "No providers registered yet."}
         />
@@ -482,6 +490,7 @@ export default function OutsourcedProviders() {
         <FormInput
           id="provider-name"
           label="Provider Name"
+          validationType="alphanumeric"
           required
           value={name}
           onChange={(event) => setName(event.target.value)}
@@ -494,6 +503,7 @@ export default function OutsourcedProviders() {
           <FormInput
             id="provider-contact-person"
             label="Contact person"
+            validationType="letters"
             value={contactPerson}
             onChange={(event) => setContactPerson(event.target.value)}
             placeholder="e.g. Maria Santos"
@@ -501,6 +511,7 @@ export default function OutsourcedProviders() {
           <FormInput
             id="provider-phone"
             label="Phone"
+            validationType="phone"
             value={phone}
             onChange={(event) => setPhone(event.target.value)}
             placeholder="e.g. +63 912 345 6789"
@@ -509,6 +520,7 @@ export default function OutsourcedProviders() {
             <FormInput
               id="provider-address"
               label="Address"
+              validationType="alphanumeric"
               value={address}
               onChange={(event) => setAddress(event.target.value)}
               placeholder="Shop street address"
