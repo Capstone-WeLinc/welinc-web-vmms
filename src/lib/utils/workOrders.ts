@@ -4,6 +4,7 @@ import {
   MaintenanceTriggerType,
   type MaintenanceTask,
 } from "../../types/maintenance.ts";
+import { philippineToday } from "./scheduleStartDate.ts";
 import { timeIntervalDueDate } from './timeInterval.ts';
 
 export const normalizeMaintenanceStatus = (status?: string | null) =>
@@ -201,16 +202,22 @@ export const getCalculatedMaintenanceStatus = (
     return MaintenanceStatus.OVERDUE;
   }
 
-  if (task.triggerType === MaintenanceTriggerType.TIME) {
-    const dueDate = parseLocalDate(task.targetDueDate) ?? parseLocalDate(task.dueDate) ?? getTimeBasedActivationDate(task);
+  if (
+    task.triggerType === MaintenanceTriggerType.TIME ||
+    task.triggerType === MaintenanceTriggerType.MANUAL
+  ) {
+    const dueDate =
+      parseLocalDate(task.targetDueDate) ??
+      parseLocalDate(task.dueDate) ??
+      (task.triggerType === MaintenanceTriggerType.TIME
+        ? getTimeBasedActivationDate(task)
+        : null);
     if (!dueDate) return fallbackStatus;
 
-    const today = new Date(currentDate);
-    today.setHours(0, 0, 0, 0);
-    dueDate.setHours(0, 0, 0, 0);
-
-    if (today.getTime() < dueDate.getTime()) return MaintenanceStatus.UPCOMING;
-    if (today.getTime() === dueDate.getTime()) return MaintenanceStatus.DUE;
+    const today = philippineToday(currentDate);
+    const dueDateText = formatLocalDate(dueDate);
+    if (today < dueDateText) return MaintenanceStatus.UPCOMING;
+    if (today === dueDateText) return MaintenanceStatus.DUE;
     return MaintenanceStatus.OVERDUE;
   }
 
