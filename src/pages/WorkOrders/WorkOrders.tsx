@@ -1741,7 +1741,6 @@ export default function WorkOrders() {
         <section className="overflow-visible">
           <div className="flex flex-col gap-4 border-b border-[var(--color-divider)] px-6 py-5 lg:flex-row lg:items-center lg:justify-between">
             <SearchInput
-              className="w-full max-w-xl"
                 placeholder="Search vehicle, task, or mechanic..."
                 value={searchQuery}
                 onChange={(e) => {

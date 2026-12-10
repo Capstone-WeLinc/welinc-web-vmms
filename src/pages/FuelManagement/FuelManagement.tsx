@@ -6,6 +6,7 @@ import { FormModal } from '../../components/ui';
 import DatePeriodFilter from '../../components/ui/DatePeriodFilter';
 import KpiCard from '../../components/ui/KpiCard';
 import { Pagination } from '../../components/ui/Pagination';
+import { FilterDropdown } from '../../components/ui/StandardTable';
 import PageHeader from '../../components/PageHeader/PageHeader';
 import FuelLog from './components/FuelLog';
 import EfficiencyTrendsWithFilters from './components/EfficiencyTrendsWithFilters';
@@ -17,7 +18,7 @@ import { getMaintenanceCostPeriod, type MaintenanceCostHalf, type MaintenanceCos
 import { getVehicles, retryWorkOrderRepairReferral } from '../../lib/api/vmmsApi';
 import { acknowledgeFuelAnomaly, createFuelEntry, createFuelStation, getFuelAnomalies, getFuelAnomalyAttachment, getFuelAnomalyThreshold, getFuelEntries, getFuelReceiptAttachment, getFuelStations, recordFuelReportExport, referFuelAnomalyForRepair, updateFuelAnomaly, updateFuelAnomalyThreshold, updateFuelStation, uploadFuelAnomalyAttachment, voidFuelEntry, type FuelAnomalyRecord, type FuelFillUpInput, type FuelReportExportFilters, type FuelStation, type FuelStationManagement, type FuelStationUpdate, type FuelVehicle } from '../../lib/api/fuelService';
 import type { FuelFillUp } from './types';
-import { excludeVoidedFuelFillUps, filterFuelFillUps, summarizeFuelEfficiency, type FuelLogFilters } from './fuelReportData';
+import { excludeVoidedFuelFillUps, filterFuelFillUps, formatFuelEntryDate, summarizeFuelEfficiency, type FuelLogFilters } from './fuelReportData';
 import {
   formatFuelAnomalyDetectedAt,
   getFuelAnomalyAgeDays,
@@ -80,6 +81,7 @@ export default function FuelManagement() {
   const [anomalyStatusFilter, setAnomalyStatusFilter] = useState<AnomalyStatusFilter>(() =>
     anomalyStatusFromSearch(fuelSearchParams.get('status')),
   );
+  const [showAnomalyFilters, setShowAnomalyFilters] = useState(false);
   const [anomalyPage, setAnomalyPage] = useState(1);
   const [anomalyPageSize, setAnomalyPageSize] = useState(5);
   const [showLogForm, setShowLogForm] = useState(false);
@@ -577,11 +579,13 @@ export default function FuelManagement() {
       />
       {pageError && <div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-700">{pageError}</div>}
       {loading && <div className="text-sm text-[var(--color-text-secondary)]">Loading fuel records...</div>}
-      <form onSubmit={handleSaveThreshold} className="flex flex-wrap items-end gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4">
-        <div><div className="text-sm font-semibold">Fuel anomaly threshold</div><p className="text-xs text-[var(--color-text-secondary)]">Flag efficiency when it falls this far below the truck's rolling average.</p></div>
-        {role === 'ADMIN' ? <label className="text-sm">Percent<input required type="number" min="1" max="99" step="0.01" value={thresholdDraft} onChange={(event) => setThresholdDraft(event.target.value)} className="ml-2 w-24 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-2 py-1.5" /></label> : <strong>{anomalyThreshold}%</strong>}
-        {role === 'ADMIN' && <button disabled={savingThreshold} className="rounded-lg bg-[var(--color-brand-primary)] px-3 py-2 text-sm text-white">{savingThreshold ? 'Saving...' : 'Save threshold'}</button>}
-      </form>
+      {role === 'ADMIN' && (
+        <form onSubmit={handleSaveThreshold} className="flex flex-wrap items-end gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4">
+          <div><div className="text-sm font-semibold">Fuel anomaly threshold</div><p className="text-xs text-[var(--color-text-secondary)]">Flag efficiency when it falls this far below the truck's rolling average.</p></div>
+          <label className="text-sm">Percent<input required type="number" min="1" max="99" step="0.01" value={thresholdDraft} onChange={(event) => setThresholdDraft(event.target.value)} className="ml-2 w-24 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-2 py-1.5" /></label>
+          <button disabled={savingThreshold} className="rounded-lg bg-[var(--color-brand-primary)] px-3 py-2 text-sm text-white">{savingThreshold ? 'Saving...' : 'Save threshold'}</button>
+        </form>
+      )}
       {/* KPI Cards */}
       <div className={kpiGridClasses}>
         <KpiCard
@@ -709,17 +713,12 @@ export default function FuelManagement() {
               <h2 className="font-semibold text-[var(--color-text-primary)]">Anomaly review</h2>
               <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Findings are matched by fuel entry date for {periodLabel.toLowerCase()}.</p>
             </div>
-            <div className="flex flex-wrap gap-2" aria-label="Filter anomalies by status">
-              {([
-                ['OPEN', `Open (${anomalies.filter((item) => item.status === 'OPEN').length})`],
-                ['RESOLVED', `Resolved (${anomalies.filter((item) => item.status === 'RESOLVED').length})`],
-                ['ALL', `All (${anomalies.length})`],
-              ] as const).map(([status, label]) => (
-                <button key={status} type="button" aria-pressed={anomalyStatusFilter === status} onClick={() => { setAnomalyStatusFilter(status); setAnomalyPage(1); }} className={`rounded-lg border px-3 py-2 text-sm font-medium ${anomalyStatusFilter === status ? 'border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)] text-white' : 'border-[var(--color-border)] bg-[var(--color-card-bg)] text-[var(--color-text-secondary)] hover:bg-[var(--color-card-bg-hover)]'}`}>
-                  {label}
-                </button>
-              ))}
-            </div>
+            <FilterDropdown open={showAnomalyFilters} onToggle={() => setShowAnomalyFilters((current) => !current)} statuses={[]} selectedStatuses={[]} onStatusChange={() => {}} dateFrom="" dateTo="" onDateFromChange={() => {}} onDateToChange={() => {}} onClear={() => { setAnomalyStatusFilter('ALL'); setAnomalyPage(1); setShowAnomalyFilters(false); }} showStatuses={false} showDateRange={false} activeCount={anomalyStatusFilter === 'ALL' ? 0 : 1}>
+              <label className="block text-sm font-semibold text-[#141827]" htmlFor="fuel-anomaly-status-filter">Status</label>
+              <select id="fuel-anomaly-status-filter" value={anomalyStatusFilter} onChange={(event) => { setAnomalyStatusFilter(event.target.value as AnomalyStatusFilter); setAnomalyPage(1); }} className="mt-2 h-11 w-full rounded-lg border border-[var(--color-border)] bg-white px-3 text-sm text-[var(--color-text-primary)]">
+                <option value="ALL">All ({anomalies.length})</option><option value="OPEN">Open ({anomalies.filter((item) => item.status === 'OPEN').length})</option><option value="RESOLVED">Resolved ({anomalies.filter((item) => item.status === 'RESOLVED').length})</option>
+              </select>
+            </FilterDropdown>
           </div>
           {visibleAnomalyCards.length === 0 ? <p className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5 text-sm text-[var(--color-text-secondary)]">No {anomalyStatusFilter === 'ALL' ? '' : `${anomalyStatusFilter.toLowerCase()} `}fuel anomalies in this period.</p> : <>{paginatedAnomalyCards.map((anomaly) => {
           const record = anomalies.find((item) => item.id === anomaly.id)!;
@@ -757,7 +756,7 @@ export default function FuelManagement() {
                 </div>
                 <div className="rounded-md bg-[var(--color-input-bg)] px-2.5 py-2">
                   <p className="text-[11px] font-medium text-[var(--color-text-secondary)]">Fuel entry date</p>
-                  <p className="mt-0.5 text-sm font-semibold text-[var(--color-text-primary)]">{record.fillUp.entryDate ? new Date(record.fillUp.entryDate).toLocaleDateString('en-PH', { timeZone: 'Asia/Manila', year: 'numeric', month: 'short', day: 'numeric' }) : 'Unavailable'}</p>
+                  <p className="mt-0.5 text-sm font-semibold text-[var(--color-text-primary)]">{formatFuelEntryDate(record.fillUp.entryDate)}</p>
                 </div>
                 <div className="rounded-md bg-[var(--color-input-bg)] px-2.5 py-2">
                   <p className="text-[11px] font-medium text-[var(--color-text-secondary)]">Detected on</p>

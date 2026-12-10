@@ -16,7 +16,6 @@ import {
   type SharedProfile,
 } from './profileApi';
 import { ActivityCard, DeleteAccountCard, PasswordCard, SessionsCard } from './ProfileSecurity';
-import NotificationPreferencesCard from './NotificationPreferencesCard';
 
 function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('') || 'U';
@@ -216,7 +215,6 @@ export default function Profile() {
       </Card>
 
       <PasswordCard />
-      <NotificationPreferencesCard userId={user?.id ?? ''} />
       <SessionsCard />
       <ActivityCard />
       {user?.role === 'ADMIN' && (

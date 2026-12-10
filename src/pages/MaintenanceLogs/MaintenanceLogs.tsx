@@ -46,7 +46,6 @@ type MaintenanceStatus = "Completed" | "Cancelled" | "Flagged";
 
 interface MaintenanceLog extends MaintenanceLogDetail {
   id: string;
-  completedAt: string | null;
   cancellations: NonNullable<MaintenanceTask["cancellations"]>;
   maintenanceLogUnlockRequests: NonNullable<MaintenanceTask["maintenanceLogUnlockRequests"]>;
 }
@@ -302,7 +301,6 @@ const mapScheduleToLog = (
     triggerType: task.triggerType || "MANUAL",
     intervalKm: task.intervalKm || "N/A",
     bufferDistanceKm: task.bufferDistanceKm || "N/A",
-    startReferenceDate: task.startReferenceDate || "N/A",
     odometerReading: serviceOdometerReading,
     laborCost: laborSubtotal,
     partsCost: partsSubtotal,
@@ -846,7 +844,6 @@ export default function MaintenanceLogs() {
       <section className="overflow-visible">
         <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <SearchInput
-            className="w-full max-w-xl"
             placeholder="Search by log #, plate, work order, or class..."
             value={searchQuery}
             onChange={(event) => {

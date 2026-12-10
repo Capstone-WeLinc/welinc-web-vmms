@@ -247,7 +247,7 @@ export const SearchInput = ({ className = "", onClear, value, onChange, onFocus,
   };
 
   return (
-    <div className={`relative ${className}`}>
+    <div className={`relative w-full min-w-0 sm:w-80 ${className}`}>
       <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9aa3b2]" />
       <input
         ref={inputRef}
@@ -432,7 +432,7 @@ export const FilterDropdown = ({
   onClear,
   className = "",
   children,
-  title = "Filter By",
+  title = "Filters & sort",
   label = "Filters",
   activeCount = 0,
   showStatuses = true,
@@ -660,6 +660,7 @@ interface DataTableProps<T> {
   getRowClassName?: (row: T) => string;
   emptyMessage?: ReactNode;
   minWidth?: string;
+  containerClassName?: string;
   onRowClick?: (row: T) => void;
   density?: "default" | "compact";
 }
@@ -672,6 +673,7 @@ export function DataTable<T>({
   getRowClassName,
   emptyMessage = "No records found.",
   minWidth = "760px",
+  containerClassName = tableShellClasses,
   onRowClick,
 }: DataTableProps<T>) {
   // Keep row spacing consistent even when a caller requests compact density.
@@ -680,7 +682,7 @@ export function DataTable<T>({
 
   return (
     <div
-      className={`${tableShellClasses} overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2`}
+      className={`${containerClassName} overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2`}
       role="region"
       aria-label="Scrollable results table"
       aria-busy={loading || undefined}

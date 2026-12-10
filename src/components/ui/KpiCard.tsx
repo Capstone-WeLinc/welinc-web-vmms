@@ -55,7 +55,7 @@ export default function KpiCard({
       <button
         type="button"
         onClick={onClick}
-        className={`${cardClassName} transition hover:-translate-y-0.5 hover:border-[var(--color-brand-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]`}
+        className={`${cardClassName} transition-colors hover:border-[var(--color-brand-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]`}
       >
         {contents}
       </button>

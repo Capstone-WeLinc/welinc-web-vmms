@@ -1823,11 +1823,6 @@ export default function Vehicles() {
         </div>
       )}
 
-      {isOperations && <section className="mb-3 mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#dde4ef] bg-white px-4 py-3">
-        <div><h2 className="text-sm font-bold text-[#141827]">Requests &amp; reviews</h2><p className="mt-0.5 text-sm text-[#64748b]">Review registration, retirement, and vehicle evidence in one Operations queue.</p></div>
-        <Link to="/requests-reviews?queue=vehicle-requests" className="inline-flex min-h-10 items-center rounded-lg bg-[#070b45] px-3 py-2 text-sm font-semibold text-white hover:bg-[#11175f]">Open vehicle requests</Link>
-      </section>}
-
       {isOperations && requestsAndReviewsExpanded && (
         <div className="mb-3 mt-5">
           <button

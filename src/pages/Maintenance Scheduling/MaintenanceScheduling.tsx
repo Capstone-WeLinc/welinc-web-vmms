@@ -1653,7 +1653,7 @@ const MaintenanceSchedulingCombined = () => {
           </div>
 
           <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-            <div className="flex-1">
+            <div className="min-w-0">
               <SearchInput
                 placeholder="Search tasks..."
                 value={displaySearchQuery}

@@ -391,7 +391,7 @@ export default function ConfigureFuelStations({
                     </form>
                   ) : (
                     <>
-                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <div className="flex min-w-0 items-start gap-2">
                           <MapPin
                             size={16}
@@ -413,7 +413,7 @@ export default function ConfigureFuelStations({
                             </span>
                           </div>
                         </div>
-                        <div className="flex flex-wrap gap-2 sm:justify-end">
+                        <div className="flex w-full flex-nowrap justify-end gap-2 sm:w-auto sm:shrink-0">
                           <Button
                             type="button"
                             variant="secondary"
@@ -421,7 +421,7 @@ export default function ConfigureFuelStations({
                             icon={<Pencil size={14} aria-hidden="true" />}
                             disabled={saving}
                             onClick={() => beginEdit(station)}
-                            className="min-h-10"
+                            className="min-h-10 shrink-0 whitespace-nowrap"
                           >
                             Edit
                           </Button>
@@ -438,7 +438,7 @@ export default function ConfigureFuelStations({
                                 setEditingStationId(null);
                                 setDeactivationCandidate(station);
                               }}
-                              className="min-h-10"
+                              className="min-h-10 shrink-0 whitespace-nowrap"
                             >
                               Deactivate
                             </Button>
@@ -450,7 +450,7 @@ export default function ConfigureFuelStations({
                               icon={<RotateCcw size={14} aria-hidden="true" />}
                               disabled={saving}
                               onClick={() => void updateStatus(station, true)}
-                              className="min-h-10"
+                              className="min-h-10 shrink-0 whitespace-nowrap"
                             >
                               Reactivate
                             </Button>

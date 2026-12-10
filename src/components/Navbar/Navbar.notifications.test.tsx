@@ -58,7 +58,7 @@ describe("Navbar notifications inbox", () => {
   });
 
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     authState.userId = "notification-user";
     vi.mocked(fetchJSON).mockResolvedValue(inbox);
   });
@@ -75,7 +75,8 @@ describe("Navbar notifications inbox", () => {
     expect(await screen.findByRole("button", { name: "Notifications, 2 unread" })).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Notifications, 2 unread" }));
-    expect(await screen.findByText("2 unread · 34 total")).toBeTruthy();
+    expect(await screen.findByRole("group", { name: "Notification view" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Unread" }).getAttribute("aria-pressed")).toBe("true");
     await user.click(screen.getByRole("button", { name: "Mark all read" }));
     expect(fetchJSON).toHaveBeenCalledWith("/notifications/inbox/read-all", {
       method: "PATCH",
@@ -106,6 +107,7 @@ describe("Navbar notifications inbox", () => {
 
     await user.click(await screen.findByRole("button", { name: "Notifications, 2 unread" }));
     await user.click(screen.getByRole("button", { name: "Load older notifications" }));
+    await user.click(await screen.findByRole("button", { name: "Show 2 notification updates" }));
     await screen.findByText("Older notice");
     await user.click(screen.getByRole("button", { name: "Load older notifications" }));
 
@@ -146,6 +148,7 @@ describe("Navbar notifications inbox", () => {
     await waitFor(() => expect(fetchJSON).toHaveBeenCalledTimes(1));
     await user.click(screen.getByRole("button", { name: "Notifications, 2 unread" }));
     await user.click(screen.getByRole("button", { name: "Load older notifications" }));
+    await user.click(await screen.findByRole("button", { name: "Show 2 notification updates" }));
     expect(await screen.findByText("Older retained alert")).toBeTruthy();
     const pollNotifications = intervalCallbacks.find((callback) => callback.toString().includes("loadNotifications"));
     expect(pollNotifications).toBeTypeOf("function");
@@ -162,13 +165,13 @@ describe("Navbar notifications inbox", () => {
     expect(screen.getAllByText("Fuel efficiency anomaly")).toHaveLength(1);
   });
 
-  it("applies category and read filters without carrying forward a page cursor", async () => {
+  it("switches between unread and all notifications without carrying forward a page cursor", async () => {
     const user = userEvent.setup();
     render(<Navbar />);
 
     await user.click(await screen.findByRole("button", { name: "Notifications, 2 unread" }));
-    await user.selectOptions(screen.getByLabelText("Filter by category"), "FUEL");
-    await user.selectOptions(screen.getByLabelText("Filter by read state"), "UNREAD");
+    await user.click(screen.getByRole("button", { name: "All" }));
+    await user.click(screen.getByRole("button", { name: "Unread" }));
 
     await waitFor(() => {
       const requestUrls = vi.mocked(fetchJSON).mock.calls
@@ -176,7 +179,7 @@ describe("Navbar notifications inbox", () => {
         .filter((url): url is string => typeof url === "string");
       const filteredRequest = requestUrls.find((url) => {
         const params = new URLSearchParams(url.split("?")[1]);
-        return params.get("category") === "FUEL" && params.get("readState") === "UNREAD";
+        return params.get("readState") === "UNREAD";
       });
 
       expect(filteredRequest).toBeTruthy();
@@ -184,7 +187,7 @@ describe("Navbar notifications inbox", () => {
     });
   });
 
-  it("ignores an older response after notification filters change", async () => {
+  it("ignores an older response after switching notification views", async () => {
     const user = userEvent.setup();
     const previousFilter = deferred<typeof inbox>();
     vi.mocked(fetchJSON)
@@ -196,8 +199,8 @@ describe("Navbar notifications inbox", () => {
     render(<Navbar />);
 
     await user.click(screen.getByRole("button", { name: "Notifications" }));
-    await user.selectOptions(screen.getByLabelText("Filter by category"), "FUEL");
-    await user.selectOptions(screen.getByLabelText("Filter by read state"), "UNREAD");
+    await user.click(screen.getByRole("button", { name: "All" }));
+    await user.click(screen.getByRole("button", { name: "Unread" }));
     expect(await screen.findByText("Filtered notice")).toBeTruthy();
 
     await act(async () => previousFilter.resolve({
@@ -221,7 +224,7 @@ describe("Navbar notifications inbox", () => {
     await user.click(await screen.findByRole("button", { name: "Notifications, 2 unread" }));
     await user.click(await screen.findByRole("button", { name: /Fuel efficiency anomaly.*Mark as read/ }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Notifications, 1 unread" })).toBeTruthy());
-    expect(screen.getByText("1 unread · 34 total")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "All" })).toBeTruthy();
   });
 
   it("removes a notification immediately when it is read inside the unread filter", async () => {
@@ -236,12 +239,12 @@ describe("Navbar notifications inbox", () => {
     render(<Navbar />);
 
     await user.click(await screen.findByRole("button", { name: "Notifications, 2 unread" }));
-    await user.selectOptions(screen.getByLabelText("Filter by read state"), "UNREAD");
+    expect(screen.getByRole("button", { name: "Unread" }).getAttribute("aria-pressed")).toBe("true");
     const notification = await screen.findByRole("button", { name: /Fuel efficiency anomaly.*Mark as read/ });
     await user.click(notification);
 
     await waitFor(() => expect(screen.queryByText("Fuel efficiency anomaly")).toBeNull());
-    expect(screen.getByText("1 unread · 34 total")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "All" })).toBeTruthy();
   });
 
   it("hides the previous account inbox while the new account is loading", async () => {

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ScrollText } from "lucide-react";
 import PageHeader from "../../components/PageHeader/PageHeader";
-import { SearchInput } from "../../components/ui/StandardTable";
+import { FilterDropdown, SearchInput } from "../../components/ui/StandardTable";
 import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
 import { getAuditLogs, type AuditLogRecord } from "../../lib/api/vmmsApi";
 
@@ -12,6 +12,7 @@ const dateTime = (value: string) => new Date(value).toLocaleString("en-PH", {
 export default function AuditLogs() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
+  const [showFilters, setShowFilters] = useState(false);
   const [records, setRecords] = useState<AuditLogRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -58,9 +59,8 @@ export default function AuditLogs() {
 
       <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
         <div className="flex flex-col gap-3 border-b border-[var(--color-border)] p-4 md:flex-row md:items-center md:justify-between">
-          <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <SearchInput
-              className="min-w-0 sm:w-80"
               id="audit-search"
               aria-label="Search audit logs"
               value={search}
@@ -68,20 +68,31 @@ export default function AuditLogs() {
               onClear={() => setSearch("")}
               placeholder="Search actor, action, or record..."
             />
-            <label className="sr-only" htmlFor="audit-category">Filter audit category</label>
-            <select
-              id="audit-category"
-              value={category}
-              onChange={(event) => setCategory(event.target.value)}
-              className="min-h-10 rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 text-sm text-[var(--color-text-primary)]"
-            >
+          </div>
+          <FilterDropdown
+            open={showFilters}
+            onToggle={() => setShowFilters((current) => !current)}
+            statuses={[]}
+            selectedStatuses={[]}
+            onStatusChange={() => {}}
+            dateFrom=""
+            dateTo=""
+            onDateFromChange={() => {}}
+            onDateToChange={() => {}}
+            onClear={() => setCategory("all")}
+            showStatuses={false}
+            showDateRange={false}
+            activeCount={category === "all" ? 0 : 1}
+          >
+            <label className="block text-sm font-semibold text-[#141827]" htmlFor="audit-category">Category</label>
+            <select id="audit-category" value={category} onChange={(event) => setCategory(event.target.value)} className="mt-2 h-11 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 text-sm text-[var(--color-text-primary)]">
               <option value="all">All categories</option>
               <option value="vehicle">Vehicles</option>
               <option value="fuel">Fuel</option>
               <option value="maintenance_schedule">Maintenance schedule</option>
               <option value="maintenance_costing">Maintenance costing</option>
             </select>
-          </div>
+          </FilterDropdown>
         </div>
 
         {error ? (

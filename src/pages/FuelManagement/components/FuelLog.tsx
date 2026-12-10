@@ -7,7 +7,7 @@ import ViewFuelLogModal from './ViewFuelLogModal';
 import ImportFuelStatement from './ImportFuelStatement';
 import type { FuelStation, FuelVehicle } from '../../../lib/api/fuelService';
 import type { FuelReportExportFilters } from '../../../lib/api/fuelService';
-import { buildFuelLogExportRows, filterFuelFillUps, formatFuelExportDate, fuelLogExportHeaders, type FuelLogFilters } from '../fuelReportData';
+import { buildFuelLogExportRows, filterFuelFillUps, formatFuelEntryDate, formatFuelExportDate, fuelLogExportHeaders, type FuelLogFilters } from '../fuelReportData';
 import {
   ActionMenu,
   ConfirmationModal,
@@ -256,7 +256,7 @@ export default function FuelLog({ fillUps = [], loading = false, onDelete, onDow
     <div className={containerClasses}>
       {/* Search + Actions Row */}
       <div className={searchRowClasses}>
-        <div className="flex-1">
+        <div className="min-w-0">
           <SearchInput
             placeholder="Search by vehicle name, plate, or station..."
             value={search}
@@ -267,6 +267,39 @@ export default function FuelLog({ fillUps = [], loading = false, onDelete, onDow
           />
         </div>
         <div className={actionsGroupClasses}>
+          {onLogFillUp && (
+            <button type="button" onClick={onLogFillUp} className={successActionButton}>
+              <Droplet size={16} strokeWidth={1.8} />
+              Log Fill-up
+            </button>
+          )}
+          {onImportComplete && (
+            <button type="button" onClick={() => setShowImport(true)} className={actionButtonFilter}>
+              <FileSpreadsheet size={16} strokeWidth={1.8} />
+              Import Statement
+            </button>
+          )}
+          <ExportButton
+            disabled={exportDisabled || selectableFillUps.length === 0}
+            open={isExportMenuOpen}
+            onDismiss={() => setIsExportMenuOpen(false)}
+            onToggle={(event) => {
+                event.stopPropagation();
+                setIsExportMenuOpen((current) => !current);
+              }}
+            onPdf={() => {
+              setIsExportMenuOpen(false);
+              handleExportPDF();
+            }}
+            onExcel={() => {
+              setIsExportMenuOpen(false);
+              void handleExportXLSX();
+            }}
+            onCsv={() => {
+              setIsExportMenuOpen(false);
+              void handleExportCsv();
+            }}
+          />
           <FilterDropdown
             open={showFilters}
             onToggle={() => setShowFilters((current) => !current)}
@@ -312,39 +345,6 @@ export default function FuelLog({ fillUps = [], loading = false, onDelete, onDow
               />
             </div>
           </FilterDropdown>
-          <ExportButton
-            disabled={exportDisabled || selectableFillUps.length === 0}
-            open={isExportMenuOpen}
-            onDismiss={() => setIsExportMenuOpen(false)}
-            onToggle={(event) => {
-                event.stopPropagation();
-                setIsExportMenuOpen((current) => !current);
-              }}
-            onPdf={() => {
-              setIsExportMenuOpen(false);
-              handleExportPDF();
-            }}
-            onExcel={() => {
-              setIsExportMenuOpen(false);
-              void handleExportXLSX();
-            }}
-            onCsv={() => {
-              setIsExportMenuOpen(false);
-              void handleExportCsv();
-            }}
-          />
-          {onLogFillUp && (
-            <button type="button" onClick={onLogFillUp} className={successActionButton}>
-              <Droplet size={16} strokeWidth={1.8} />
-              Log Fill-up
-            </button>
-          )}
-          {onImportComplete && (
-            <button type="button" onClick={() => setShowImport(true)} className={actionButtonFilter}>
-              <FileSpreadsheet size={16} strokeWidth={1.8} />
-              Import Statement
-            </button>
-          )}
         </div>
       </div>
 
@@ -447,7 +447,7 @@ export default function FuelLog({ fillUps = [], loading = false, onDelete, onDow
                 );
               },
             },
-            { key: 'date', header: 'Date / Status', width: '15%', render: (fillUp) => <span>{fillUp.date}{fillUp.isVoided && <strong className="ml-2 text-red-600">VOID</strong>}<small className="block text-xs">{fillUp.isFullTank ? 'Full tank' : 'Partial'} · {fillUp.isVoided ? 'Excluded' : fillUp.fuelClassification}</small></span> },
+            { key: 'date', header: 'Date / Status', width: '15%', render: (fillUp) => <span>{formatFuelEntryDate(fillUp.date)}{fillUp.isVoided && <strong className="ml-2 text-red-600">VOID</strong>}<small className="block text-xs">{fillUp.isFullTank ? 'Full tank' : 'Partial'} · {fillUp.isVoided ? 'Excluded' : fillUp.fuelClassification}</small></span> },
             { key: 'liters', header: 'Liters', width: '8%', render: (fillUp) => <span className="font-sans tabular-nums">{fillUp.liters}L</span> },
             { key: 'price', header: 'Price/L', width: '8%', render: (fillUp) => <span className="font-sans tabular-nums">₱{fillUp.pricePerLiter?.toFixed(2)}</span> },
             { key: 'total', header: 'Total Cost', width: '10%', render: (fillUp) => <span className="font-bold font-sans tabular-nums">₱{fillUp.totalCost?.toLocaleString()}</span> },

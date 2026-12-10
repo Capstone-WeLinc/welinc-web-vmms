@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Pagination } from '../../../components/ui/Pagination';
-import { SearchInput } from '../../../components/ui/StandardTable';
+import { FilterDropdown, SearchInput } from '../../../components/ui/StandardTable';
 import type { FuelFillUp, VehicleEfficiency } from '../types';
 import { summarizeFuelEfficiency } from '../fuelReportData';
 
@@ -78,11 +78,65 @@ function buildEfficiencyBuckets(fillUps: FuelFillUp[]): EfficiencyBucket[] {
 export default function EfficiencyTrendsWithFilters({ vehicles, fillUps, fleetAvg, periodLabel }: EfficiencyTrendsWithFiltersProps) {
   const [search, setSearch] = useState('');
   const [trendFilter, setTrendFilter] = useState<'all' | 'above' | 'below'>('all');
-  const [bucketPage, setBucketPage] = useState(1);
-  const [bucketPageSize, setBucketPageSize] = useState(12);
+  const [showTrendFilters, setShowTrendFilters] = useState(false);
   const [vehiclePage, setVehiclePage] = useState(1);
   const [vehiclePageSize, setVehiclePageSize] = useState(10);
   const buckets = useMemo(() => buildEfficiencyBuckets(fillUps), [fillUps]);
+  const chart = useMemo(() => {
+    const observed = buckets.flatMap((bucket) => bucket.efficiency === null ? [] : [bucket.efficiency]);
+    if (fleetAvg !== null) observed.push(fleetAvg);
+    if (!observed.length) return null;
+
+    const observedMin = Math.min(...observed);
+    const observedMax = Math.max(...observed);
+    const padding = Math.max((observedMax - observedMin) * 0.25, 0.25);
+    const yMin = Math.max(0, Math.floor((observedMin - padding) * 10) / 10);
+    let yMax = Math.ceil((observedMax + padding) * 10) / 10;
+    if (yMax <= yMin) yMax = yMin + 0.5;
+
+    const width = Math.max(760, buckets.length * 82);
+    const height = 310;
+    const margins = { top: 22, right: 24, bottom: 68, left: 56 };
+    const plotWidth = width - margins.left - margins.right;
+    const plotHeight = height - margins.top - margins.bottom;
+    const yFor = (value: number) => margins.top + ((yMax - value) / (yMax - yMin)) * plotHeight;
+    const points = buckets.map((bucket, index) => ({
+      ...bucket,
+      x: margins.left + (buckets.length <= 1 ? plotWidth / 2 : (index / (buckets.length - 1)) * plotWidth),
+      y: bucket.efficiency === null ? null : yFor(bucket.efficiency),
+    }));
+    const segments: string[] = [];
+    let segment: string[] = [];
+    for (const point of points) {
+      if (point.y === null) {
+        if (segment.length) segments.push(segment.join(' '));
+        segment = [];
+      } else {
+        segment.push(`${segment.length ? 'L' : 'M'} ${point.x.toFixed(1)} ${point.y.toFixed(1)}`);
+      }
+    }
+    if (segment.length) segments.push(segment.join(' '));
+
+    return {
+      width,
+      height,
+      margins,
+      plotWidth,
+      plotHeight,
+      yMin,
+      yMax,
+      points,
+      segments,
+      ticks: Array.from({ length: 5 }, (_, index) => yMin + ((yMax - yMin) * index) / 4),
+      fleetY: fleetAvg === null ? null : yFor(fleetAvg),
+    };
+  }, [buckets, fleetAvg]);
+  const validCycleTotal = buckets.reduce((total, bucket) => total + bucket.cycles, 0);
+  const hasTrendData = buckets.some((bucket) => bucket.efficiency !== null);
+  const maxVehicleDelta = Math.max(
+    0.1,
+    Math.ceil(Math.max(0, ...vehicles.flatMap((vehicle) => vehicle.avgEfficiency === null || fleetAvg === null ? [] : [Math.abs(vehicle.avgEfficiency - fleetAvg)])) * 10) / 10,
+  );
   const filteredVehicles = useMemo(() => vehicles.filter((vehicle) => {
     const searchText = search.trim().toLowerCase();
     const matchesSearch = !searchText || [vehicle.vehicleName, vehicle.vehicleId, vehicle.model]
@@ -90,11 +144,12 @@ export default function EfficiencyTrendsWithFilters({ vehicles, fillUps, fleetAv
     const matchesTrend = trendFilter === 'all' || (vehicle.avgEfficiency !== null && fleetAvg !== null &&
       (trendFilter === 'above' ? vehicle.avgEfficiency >= fleetAvg : vehicle.avgEfficiency < fleetAvg));
     return matchesSearch && matchesTrend;
+  }).sort((left, right) => {
+    if (left.avgEfficiency === null) return right.avgEfficiency === null ? 0 : 1;
+    if (right.avgEfficiency === null) return -1;
+    if (fleetAvg === null) return 0;
+    return (right.avgEfficiency - fleetAvg) - (left.avgEfficiency - fleetAvg);
   }), [vehicles, search, trendFilter, fleetAvg]);
-  const maxEfficiency = Math.max(1, ...buckets.map((bucket) => bucket.efficiency ?? 0), fleetAvg ?? 0);
-  const bucketTotalPages = Math.max(1, Math.ceil(buckets.length / bucketPageSize));
-  const currentBucketPage = Math.min(bucketPage, bucketTotalPages);
-  const visibleBuckets = buckets.slice((currentBucketPage - 1) * bucketPageSize, currentBucketPage * bucketPageSize);
   const vehicleTotalPages = Math.max(1, Math.ceil(filteredVehicles.length / vehiclePageSize));
   const currentVehiclePage = Math.min(vehiclePage, vehicleTotalPages);
   const visibleVehicles = filteredVehicles.slice((currentVehiclePage - 1) * vehiclePageSize, currentVehiclePage * vehiclePageSize);
@@ -105,41 +160,58 @@ export default function EfficiencyTrendsWithFilters({ vehicles, fillUps, fleetAv
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 id="efficiency-period-title" className="text-lg font-semibold text-[var(--color-text-primary)]">Efficiency over time</h2>
-            <p className="mt-1 text-sm text-[var(--color-text-secondary)]">{periodLabel} · valid full-tank cycles · weighted km/L</p>
+            <p className="mt-1 text-sm text-[var(--color-text-secondary)]">{periodLabel} · valid full-tank cycles · distance ÷ fuel used</p>
           </div>
-          {fleetAvg !== null && <p className="text-sm text-[var(--color-text-secondary)]">Period average <strong className="tabular-nums text-[var(--color-text-primary)]">{fleetAvg.toFixed(1)} km/L</strong></p>}
+          <div className="text-right text-sm text-[var(--color-text-secondary)]">
+            {fleetAvg !== null ? <p>Period fleet average <strong className="tabular-nums text-[var(--color-text-primary)]">{fleetAvg.toFixed(2)} km/L</strong></p> : <p>Fleet average unavailable</p>}
+            <p>{validCycleTotal.toLocaleString()} valid cycles</p>
+          </div>
         </div>
-        {buckets.length === 0 ? (
+        {!buckets.length ? (
           <p role="status" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5 text-sm text-[var(--color-text-secondary)]">No fuel records are available for this period.</p>
+        ) : !hasTrendData || !chart ? (
+          <p role="status" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5 text-sm text-[var(--color-text-secondary)]">No valid full-tank cycles are available to calculate an efficiency trend.</p>
         ) : (
           <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4 sm:p-5">
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(76px,1fr))] items-end gap-3" role="list" aria-label="Fuel efficiency by time period">
-              {visibleBuckets.map((bucket) => {
-                const height = bucket.efficiency === null ? 0 : Math.max(8, (bucket.efficiency / maxEfficiency) * 132);
-                return (
-                  <div key={bucket.key} role="listitem" className="min-w-0 text-center">
-                    <div className="mb-2 h-5 text-xs font-semibold tabular-nums text-[var(--color-text-primary)]">
-                      {bucket.efficiency === null ? '—' : `${bucket.efficiency.toFixed(1)}`}
-                    </div>
-                    <div className="flex h-36 items-end justify-center rounded-md bg-[var(--color-page-bg)] px-2">
-                      {bucket.efficiency !== null && <div className="w-full max-w-10 rounded-t-md bg-[var(--color-brand-primary)]" style={{ height }} title={`${bucket.efficiency.toFixed(1)} km/L across ${bucket.cycles} valid cycles`} />}
-                    </div>
-                    <p className="mt-2 truncate text-xs font-medium text-[var(--color-text-secondary)]" title={bucket.label}>{bucket.label}</p>
-                    <p className="mt-0.5 text-[11px] tabular-nums text-[var(--color-text-secondary)]">{bucket.cycles} {bucket.cycles === 1 ? 'cycle' : 'cycles'}</p>
-                  </div>
-                );
-              })}
+            <div className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-[var(--color-text-secondary)]">
+              <span className="inline-flex items-center gap-2"><span className="h-0.5 w-5 bg-[var(--color-brand-primary)]" />Weighted efficiency</span>
+              {fleetAvg !== null && <span className="inline-flex items-center gap-2"><span className="w-5 border-t-2 border-dashed border-amber-500" />Period fleet average</span>}
+              <span className="ml-auto">Y-axis is zoomed to show small changes; read its tick labels.</span>
             </div>
-            <Pagination
-              page={currentBucketPage}
-              totalPages={bucketTotalPages}
-              totalItems={buckets.length}
-              pageSize={bucketPageSize}
-              pageSizeOptions={[6, 12, 24]}
-              onPageChange={setBucketPage}
-              onPageSizeChange={(size) => { setBucketPageSize(size); setBucketPage(1); }}
-            />
-            <p className="mt-4 text-xs text-[var(--color-text-secondary)]">Empty periods have no valid cycle, so they are left blank rather than counted as zero efficiency.</p>
+            <div className="overflow-x-auto">
+              <svg
+                role="img"
+                aria-labelledby="efficiency-trend-chart-title efficiency-trend-chart-description"
+                viewBox={`0 0 ${chart.width} ${chart.height}`}
+                className="h-[310px] w-full"
+                style={{ minWidth: `${chart.width}px` }}
+              >
+                <title id="efficiency-trend-chart-title">Weighted fuel efficiency over time</title>
+                <desc id="efficiency-trend-chart-description">Each point is the distance-weighted km per liter from valid full-tank cycles in that period. The dashed line is the weighted fleet average. Periods without valid cycles are left as gaps. The vertical scale is zoomed and its values are labeled.</desc>
+                {chart.ticks.map((tick) => {
+                  const y = chart.margins.top + ((chart.yMax - tick) / (chart.yMax - chart.yMin)) * chart.plotHeight;
+                  return <g key={tick}>
+                    <line x1={chart.margins.left} x2={chart.width - chart.margins.right} y1={y} y2={y} stroke="#e3e8f0" strokeWidth="1" />
+                    <text x={chart.margins.left - 10} y={y + 4} textAnchor="end" fill="#64748b" fontSize="11">{tick.toFixed(2)}</text>
+                  </g>;
+                })}
+                <line x1={chart.margins.left} x2={chart.margins.left} y1={chart.margins.top} y2={chart.height - chart.margins.bottom} stroke="#94a3b8" strokeWidth="1" />
+                <line x1={chart.margins.left} x2={chart.width - chart.margins.right} y1={chart.height - chart.margins.bottom} y2={chart.height - chart.margins.bottom} stroke="#94a3b8" strokeWidth="1" />
+                <text transform={`translate(14 ${chart.height / 2}) rotate(-90)`} textAnchor="middle" fill="#64748b" fontSize="11">km/L</text>
+                {chart.fleetY !== null && <line x1={chart.margins.left} x2={chart.width - chart.margins.right} y1={chart.fleetY} y2={chart.fleetY} stroke="#f59e0b" strokeWidth="2" strokeDasharray="6 5" />}
+                {chart.segments.map((path, index) => <path key={index} d={path} fill="none" stroke="#1a1f6e" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />)}
+                {chart.points.map((point) => (
+                  <g key={point.key}>
+                    {point.y !== null ? <circle cx={point.x} cy={point.y} r="5" fill="#1a1f6e" stroke="white" strokeWidth="2">
+                      <title>{`${point.label}: ${point.efficiency?.toFixed(2)} km/L; ${point.cycles} valid cycles${fleetAvg === null ? '' : `; period average ${fleetAvg.toFixed(2)} km/L`}`}</title>
+                    </circle> : null}
+                    <text x={point.x} y={chart.height - chart.margins.bottom + 20} textAnchor="middle" fill="#475569" fontSize="11">{point.label}</text>
+                    <text x={point.x} y={chart.height - 12} textAnchor="middle" fill="#64748b" fontSize="10">{point.cycles} cycles</text>
+                  </g>
+                ))}
+              </svg>
+            </div>
+            <p className="mt-3 text-xs text-[var(--color-text-secondary)]">Each period is weighted by liters, so valid cycles contribute according to fuel used. Missing periods are gaps, not zero efficiency; cycle counts show the sample size.</p>
           </div>
         )}
       </section>
@@ -147,59 +219,91 @@ export default function EfficiencyTrendsWithFilters({ vehicles, fillUps, fleetAv
       <section aria-labelledby="efficiency-vehicle-title" className="space-y-4">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 id="efficiency-vehicle-title" className="text-lg font-semibold text-[var(--color-text-primary)]">By vehicle</h2>
-            <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Compare each vehicle with the fleet average for the same period.</p>
+            <h2 id="efficiency-vehicle-title" className="text-lg font-semibold text-[var(--color-text-primary)]">Vehicle efficiency vs fleet</h2>
+            <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Bars show each vehicle&apos;s difference from the same-period, liters-weighted fleet average.</p>
           </div>
-          <div className="flex flex-wrap gap-2" aria-label="Efficiency comparison filter">
-            {([
-              ['all', 'All vehicles'], ['above', 'At or above average'], ['below', 'Below average'],
-            ] as const).map(([value, label]) => (
-              <button key={value} type="button" aria-pressed={trendFilter === value} onClick={() => { setTrendFilter(value); setVehiclePage(1); }} className={`rounded-lg border px-3 py-2 text-sm ${trendFilter === value ? 'border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)] text-white' : 'border-[var(--color-border)] bg-[var(--color-card-bg)] text-[var(--color-text-secondary)] hover:bg-[var(--color-card-bg-hover)]'}`}>
-                {label}
-              </button>
-            ))}
-          </div>
+          <FilterDropdown open={showTrendFilters} onToggle={() => setShowTrendFilters((current) => !current)} statuses={[]} selectedStatuses={[]} onStatusChange={() => {}} dateFrom="" dateTo="" onDateFromChange={() => {}} onDateToChange={() => {}} onClear={() => { setTrendFilter('all'); setShowTrendFilters(false); }} showStatuses={false} showDateRange={false} activeCount={trendFilter === 'all' ? 0 : 1}>
+            <label className="block text-sm font-semibold text-[#141827]" htmlFor="fuel-efficiency-trend-filter">Compare with fleet average</label>
+            <select id="fuel-efficiency-trend-filter" value={trendFilter} onChange={(event) => { setTrendFilter(event.target.value as typeof trendFilter); setVehiclePage(1); }} className="mt-2 h-11 w-full rounded-lg border border-[var(--color-border)] bg-white px-3 text-sm text-[var(--color-text-primary)]">
+              <option value="all">All vehicles</option><option value="above">At or above average</option><option value="below">Below average</option>
+            </select>
+          </FilterDropdown>
         </div>
         <SearchInput
-          className="w-full max-w-lg"
           aria-label="Search vehicles"
           value={search}
           onChange={(event) => { setSearch(event.target.value); setVehiclePage(1); }}
           onClear={() => { setSearch(''); setVehiclePage(1); }}
           placeholder="Search by name, plate, or model"
         />
-        {filteredVehicles.length === 0 ? (
+        {!filteredVehicles.length ? (
           <p role="status" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5 text-sm text-[var(--color-text-secondary)]">No vehicles match this comparison.</p>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
-            {visibleVehicles.map((vehicle, index) => {
-              const ratio = vehicle.avgEfficiency === null ? 0 : Math.min(100, (vehicle.avgEfficiency / maxEfficiency) * 100);
-              const above = fleetAvg !== null && vehicle.avgEfficiency !== null && vehicle.avgEfficiency >= fleetAvg;
-              return (
-                <div key={vehicle.vehicleId} className={`grid gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_minmax(180px,1fr)_auto] sm:items-center ${index > 0 ? 'border-t border-[var(--color-divider)]' : ''}`}>
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold text-[var(--color-text-primary)]">{vehicle.vehicleName}</p>
-                    <p className="truncate text-xs text-[var(--color-text-secondary)]">{vehicle.model || 'Model unavailable'}</p>
-                  </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-[var(--color-page-bg)]" aria-label={`${vehicle.vehicleName} efficiency relative to the chart scale`}>
-                    {vehicle.avgEfficiency !== null && <div className={`h-full rounded-full ${above ? 'bg-[var(--color-brand-success)]' : 'bg-[var(--color-brand-warning)]'}`} style={{ width: `${ratio}%` }} />}
-                  </div>
-                  <p className="text-sm font-semibold tabular-nums text-[var(--color-text-primary)] sm:text-right">{vehicle.avgEfficiency === null ? 'Insufficient data' : `${vehicle.avgEfficiency.toFixed(1)} km/L`} <span className="font-normal text-[var(--color-text-secondary)]">· {vehicle.fillUps} cycles</span></p>
+          <figure className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
+            <figcaption className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-divider)] px-4 py-3 text-sm">
+              {fleetAvg !== null ? <span className="text-[var(--color-text-secondary)]">Fleet reference <strong className="text-[var(--color-text-primary)]">{fleetAvg.toFixed(2)} km/L</strong></span> : <span className="text-[var(--color-text-secondary)]">Fleet reference unavailable</span>}
+              <span className="text-xs text-[var(--color-text-secondary)]">Sorted from highest to lowest relative efficiency</span>
+            </figcaption>
+            {fleetAvg === null ? (
+              <p className="px-4 py-6 text-sm text-[var(--color-text-secondary)]">A fleet average is needed to compare vehicle performance.</p>
+            ) : (
+              <>
+                <div className="flex flex-wrap gap-x-5 gap-y-2 px-4 pt-3 text-xs text-[var(--color-text-secondary)]" aria-label="Chart legend">
+                  <span className="inline-flex items-center gap-2"><span className="h-2 w-5 rounded-full bg-emerald-600" />Above fleet average</span>
+                  <span className="inline-flex items-center gap-2"><span className="h-2 w-5 rounded-full bg-amber-500" />Below fleet average</span>
+                  <span className="inline-flex items-center gap-2"><span className="h-4 w-px bg-slate-500" />Fleet average reference</span>
                 </div>
-              );
-            })}
-            <div className="border-t border-[var(--color-divider)] px-4">
-              <Pagination
-                page={currentVehiclePage}
-                totalPages={vehicleTotalPages}
-                totalItems={filteredVehicles.length}
-                pageSize={vehiclePageSize}
-                pageSizeOptions={[5, 10, 20]}
-                onPageChange={setVehiclePage}
-                onPageSizeChange={(size) => { setVehiclePageSize(size); setVehiclePage(1); }}
-              />
-            </div>
-          </div>
+                <div className="grid grid-cols-[minmax(0,1fr)_minmax(160px,1.5fr)_auto] items-end gap-3 px-4 pb-2 pt-4 text-[11px] text-[var(--color-text-secondary)] max-sm:hidden">
+                  <span>Vehicle</span>
+                  <div className="grid grid-cols-3 text-center tabular-nums">
+                    <span>−{maxVehicleDelta.toFixed(1)}</span><span>Fleet average</span><span>+{maxVehicleDelta.toFixed(1)} km/L</span>
+                  </div>
+                  <span className="text-right">Observed / difference</span>
+                </div>
+                <div role="list" aria-label="Vehicle fuel efficiency differences from fleet average">
+                  {visibleVehicles.map((vehicle, index) => {
+                    const delta = vehicle.avgEfficiency === null ? null : vehicle.avgEfficiency - fleetAvg;
+                    const barWidth = delta === null ? 0 : Math.min(50, (Math.abs(delta) / maxVehicleDelta) * 50);
+                    const direction = delta === null ? 'unknown' : delta >= 0 ? 'above' : 'below';
+                    const percentDifference = delta === null || fleetAvg === 0 ? null : (delta / fleetAvg) * 100;
+                    return (
+                      <div key={vehicle.vehicleId} role="listitem" className={`grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(160px,1.5fr)_auto] sm:items-center ${index > 0 ? 'border-t border-[var(--color-divider)]' : ''}`}>
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold text-[var(--color-text-primary)]">{vehicle.vehicleName}</p>
+                          <p className="truncate text-xs text-[var(--color-text-secondary)]">{vehicle.model || 'Model unavailable'} · {vehicle.fillUps} valid cycles</p>
+                        </div>
+                        <div className="relative h-5 rounded bg-[var(--color-page-bg)]" aria-label={`${vehicle.vehicleName}: ${delta === null ? 'insufficient valid cycles' : `${Math.abs(delta).toFixed(2)} km/L ${direction} fleet average`}`}>
+                          <span aria-hidden="true" className="absolute inset-y-0 left-1/2 z-10 w-px bg-slate-500" />
+                          {delta !== null && delta !== 0 && <span aria-hidden="true" className={`absolute top-1/2 h-2.5 -translate-y-1/2 rounded-full ${delta > 0 ? 'bg-emerald-600' : 'bg-amber-500'}`} style={{ left: delta > 0 ? '50%' : `${50 - barWidth}%`, width: `${barWidth}%` }} />}
+                          {delta === 0 && <span aria-hidden="true" className="absolute left-1/2 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--color-brand-primary)]" />}
+                        </div>
+                        <div className="text-sm sm:text-right">
+                          {vehicle.avgEfficiency === null ? <p className="font-semibold text-[var(--color-text-secondary)]">Insufficient valid cycles</p> : <>
+                            <p className="font-semibold tabular-nums text-[var(--color-text-primary)]">{vehicle.avgEfficiency.toFixed(2)} km/L</p>
+                            <p className={`text-xs font-medium tabular-nums ${delta !== null && delta > 0 ? 'text-emerald-700' : delta !== null && delta < 0 ? 'text-amber-700' : 'text-[var(--color-text-secondary)]'}`}>
+                              {delta === 0 ? 'At fleet average' : `${delta !== null && delta > 0 ? '+' : ''}${delta?.toFixed(2)} km/L${percentDifference === null ? '' : ` (${percentDifference > 0 ? '+' : ''}${percentDifference.toFixed(1)}%)`}`}
+                            </p>
+                          </>}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="border-t border-[var(--color-divider)] px-4">
+                  <Pagination
+                    page={currentVehiclePage}
+                    totalPages={vehicleTotalPages}
+                    totalItems={filteredVehicles.length}
+                    pageSize={vehiclePageSize}
+                    pageSizeOptions={[5, 10, 20]}
+                    onPageChange={setVehiclePage}
+                    onPageSizeChange={(size) => { setVehiclePageSize(size); setVehiclePage(1); }}
+                  />
+                </div>
+                <p className="px-4 pb-4 pt-2 text-xs text-[var(--color-text-secondary)]">Cycle counts make sample size visible. This comparison is descriptive; it does not adjust for truck model, route, load, or driver.</p>
+              </>
+            )}
+          </figure>
         )}
       </section>
     </div>

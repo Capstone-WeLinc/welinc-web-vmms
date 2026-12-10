@@ -1,6 +1,7 @@
 import type { FuelFillUp } from '../types';
 import { Calendar, Gauge, Navigation, User, DollarSign } from 'lucide-react';
 import { Modal } from '../../../components/ui';
+import { formatFuelEntryDate } from '../fuelReportData';
 
 interface ViewFuelLogModalProps {
   isOpen: boolean;
@@ -105,7 +106,7 @@ export default function ViewFuelLogModal({ isOpen, onClose, fillUp }: ViewFuelLo
               </div>
               <div>
                 <div className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">Date Logged</div>
-                <div className="mt-0.5 text-sm font-medium text-[var(--color-text-primary)]">{fillUp.date}</div>
+                <div className="mt-0.5 text-sm font-medium text-[var(--color-text-primary)]">{formatFuelEntryDate(fillUp.date)}</div>
               </div>
             </div>
 

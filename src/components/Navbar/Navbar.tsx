@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
+  ArrowLeft,
   ArrowLeftRight,
   Bell,
   CalendarCheck,
+  CheckCheck,
+  ChevronDown,
   ChevronRight,
   FileText,
   Fuel,
@@ -12,6 +15,7 @@ import {
   LogOut,
   Menu,
   ShieldCheck,
+  Settings,
   Truck,
   UserRound,
   Wrench,
@@ -32,6 +36,8 @@ import {
   type SystemCatalog,
 } from "../../lib/session/switchSystem";
 import { getProfilePictureUrl } from "../../lib/utils/profilePicture";
+import { showDesktopNotification } from "../../lib/notifications/desktopPopups";
+import NotificationPreferencesPanel from "./NotificationPreferencesPanel";
 
 interface NotificationRecord {
   id: string;
@@ -50,6 +56,11 @@ interface NotificationInboxResponse {
   items: NotificationRecord[];
   nextCursor: string | null;
   counts: { total: number; unread: number };
+}
+
+interface NotificationGroup {
+  key: string;
+  items: NotificationRecord[];
 }
 
 const categoryMeta: Record<
@@ -101,8 +112,19 @@ function mergeNotifications(...groups: NotificationRecord[][]): NotificationReco
   );
 }
 
-function matchesNotificationFilters(notification: NotificationRecord, category: string, readState: string) {
-  if (category !== "ALL" && notification.category !== category) return false;
+function groupNotifications(items: NotificationRecord[]): NotificationGroup[] {
+  const groups = new Map<string, NotificationRecord[]>();
+  for (const item of items) {
+    const target = item.actionTarget;
+    const key = target?.id ? `${target.type}:${target.id}` : `${item.source}:${item.id}`;
+    const current = groups.get(key) ?? [];
+    current.push(item);
+    groups.set(key, current);
+  }
+  return Array.from(groups, ([key, groupedItems]) => ({ key, items: groupedItems }));
+}
+
+function matchesNotificationFilters(notification: NotificationRecord, readState: string) {
   if (readState === "UNREAD" && notification.isRead) return false;
   if (readState === "READ" && !notification.isRead) return false;
   return true;
@@ -119,6 +141,7 @@ const routeMeta: Record<string, { group: string; label: string }> = {
   "/checklist-templates": { group: "Operations", label: "Checklists" },
   "/maintenance-logs": { group: "Operations", label: "Service Logs" },
   "/reports": { group: "Operations", label: "Reports" },
+  "/requests-reviews": { group: "Operations", label: "Requests & reviews" },
   "/fuel-management": { group: "Finance", label: "Fuel Management" },
   "/maintenance-costing": { group: "Finance", label: "Maintenance Costing" },
   "/audit-logs": { group: "Administration", label: "Audit Logs" },
@@ -152,13 +175,14 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
   const { group: currentGroup, label: currentLabel } = breadcrumbForPath(pathname);
 
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [notificationView, setNotificationView] = useState<"inbox" | "settings">("inbox");
   const [notifications, setNotifications] = useState<NotificationRecord[]>([]);
   const [isLoadingNotifications, setIsLoadingNotifications] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [isMarkingAllRead, setIsMarkingAllRead] = useState(false);
   const [notificationError, setNotificationError] = useState<string | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [counts, setCounts] = useState({ total: 0, unread: 0 });
+  const [unreadCount, setUnreadCount] = useState(0);
   const [notificationUserId, setNotificationUserId] = useState(userId);
   const [actionToast, setActionToast] = useState("");
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
@@ -166,19 +190,33 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
   const [systemCatalog, setSystemCatalog] = useState<SystemCatalog[]>([]);
   const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
   const [isSignOutErrorOpen, setIsSignOutErrorOpen] = useState(false);
+  const [isNarrowNotificationView, setIsNarrowNotificationView] = useState(() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 639px)").matches);
   const [isSigningOut, setIsSigningOut] = useState(false);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
   const systemSwitcherRef = useRef<HTMLDivElement | null>(null);
   const systemCatalogRequestedRef = useRef(false);
   const accountMenuButtonRef = useRef<HTMLButtonElement | null>(null);
   const systemSwitcherButtonRef = useRef<HTMLButtonElement | null>(null);
-  const [categoryFilter, setCategoryFilter] = useState("ALL");
   const [readFilter, setReadFilter] = useState("UNREAD");
+  const [expandedNotificationGroups, setExpandedNotificationGroups] = useState<Set<string>>(() => new Set());
   const requestUserId = useRef(userId);
-  const queryKey = JSON.stringify([userId, categoryFilter, readFilter]);
+  const touchedNotificationIdsRef = useRef(new Set<string>());
+  const seenNotificationIdsRef = useRef(new Set<string>());
+  const notificationInitialLoadUserIdRef = useRef<string | null>(null);
+  const openNotificationRef = useRef<(notification: NotificationRecord) => void>(() => undefined);
+  const queryKey = JSON.stringify([userId, readFilter]);
   const notificationQueryRef = useRef(queryKey);
   const notificationRevisionRef = useRef(0);
   const loadMoreInFlightRef = useRef(false);
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== "function") return;
+    const media = window.matchMedia("(max-width: 639px)");
+    const update = () => setIsNarrowNotificationView(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
 
   useEffect(() => {
     if (!isSystemSwitcherOpen || systemCatalogRequestedRef.current) return;
@@ -192,16 +230,21 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
       });
   }, [isSystemSwitcherOpen]);
 
-  const loadNotifications = useCallback(async (cursor?: string, append = false, preserveLoadedPages = false) => {
+  const loadNotifications = useCallback(async (
+    cursor?: string,
+    append = false,
+    preserveLoadedPages = false,
+    query = { readState: readFilter },
+  ) => {
     if (!userId) {
       setNotifications([]);
-      setCounts({ total: 0, unread: 0 });
+      setUnreadCount(0);
       setNextCursor(null);
       return;
     }
     if (append && loadMoreInFlightRef.current) return;
     if (append) loadMoreInFlightRef.current = true;
-    const requestQuery = JSON.stringify([userId, categoryFilter, readFilter]);
+    const requestQuery = JSON.stringify([userId, query.readState]);
     const requestRevision = notificationRevisionRef.current;
     const isCurrentRequest = () => requestUserId.current === userId
       && notificationQueryRef.current === requestQuery
@@ -211,8 +254,7 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
       if (append) setIsLoadingMore(true);
       else setIsLoadingNotifications(true);
       setNotificationError(null);
-      const params = new URLSearchParams({ limit: "30", readState: readFilter });
-      if (categoryFilter !== "ALL") params.set("category", categoryFilter);
+      const params = new URLSearchParams({ limit: "30", readState: query.readState });
       if (cursor) params.set("cursor", cursor);
       const response = await fetchJSON<NotificationInboxResponse>(`/notifications/inbox?${params.toString()}`);
       if (!response || !Array.isArray(response.items) || !response.counts
@@ -220,14 +262,31 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
         throw new Error("The notification service returned an invalid inbox response.");
       }
       if (!isCurrentRequest()) return;
+      if (!append && document.visibilityState === "hidden" && notificationInitialLoadUserIdRef.current === userId) {
+        response.items.forEach((item) => {
+          const key = `${item.source}:${item.id}`;
+          if (!item.isRead && !seenNotificationIdsRef.current.has(key)) {
+            showDesktopNotification(item, () => openNotificationRef.current(item));
+          }
+        });
+      }
+      response.items.forEach((item) => {
+        seenNotificationIdsRef.current.add(`${item.source}:${item.id}`);
+        if (seenNotificationIdsRef.current.size > 500) {
+          const oldest = seenNotificationIdsRef.current.values().next().value;
+          if (oldest) seenNotificationIdsRef.current.delete(oldest);
+        }
+      });
+      if (!append) notificationInitialLoadUserIdRef.current = userId;
       setNotifications((current) => {
         if (append || preserveLoadedPages) {
-          const retained = current.filter((item) => matchesNotificationFilters(item, categoryFilter, readFilter));
+          const retained = current.filter((item) => matchesNotificationFilters(item, query.readState)
+            || (query.readState === "UNREAD" && touchedNotificationIdsRef.current.has(`${item.source}:${item.id}`)));
           return mergeNotifications(retained, response.items);
         }
         return response.items;
       });
-      setCounts(response.counts);
+      setUnreadCount(response.counts.unread);
       if (!preserveLoadedPages) setNextCursor(response.nextCursor);
       else setNextCursor((current) => current ?? response.nextCursor);
     } catch (error) {
@@ -241,16 +300,19 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
         setIsLoadingMore(false);
       }
     }
-  }, [categoryFilter, readFilter, userId]);
+  }, [readFilter, userId]);
 
   useEffect(() => {
     const userChanged = requestUserId.current !== userId;
     requestUserId.current = userId;
     notificationQueryRef.current = queryKey;
     if (userChanged) {
+      touchedNotificationIdsRef.current.clear();
+      seenNotificationIdsRef.current.clear();
+      notificationInitialLoadUserIdRef.current = null;
       setNotificationUserId(userId);
       setNotifications([]);
-      setCounts({ total: 0, unread: 0 });
+      setUnreadCount(0);
       setNextCursor(null);
       setNotificationError(null);
     }
@@ -271,7 +333,7 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
     };
   }, [userId, loadNotifications, queryKey]);
 
-  const markNotificationAsRead = async (notification: NotificationRecord) => {
+  const markNotificationAsRead = useCallback(async (notification: NotificationRecord) => {
     notificationRevisionRef.current += 1;
     try {
       const result = await fetchJSON<{ updated: number }>(
@@ -284,11 +346,11 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
       setNotificationError(null);
       setNotifications((current) => current.flatMap((item) => {
         if (item.id !== notification.id || item.source !== notification.source) return [item];
-        if (readFilter === "UNREAD") return [];
+        if (readFilter === "UNREAD" && !touchedNotificationIdsRef.current.has(`${item.source}:${item.id}`)) return [];
         return [{ ...item, isRead: true }];
       }));
       if (!notification.isRead && result.updated > 0) {
-        setCounts((current) => ({ ...current, unread: Math.max(0, current.unread - 1) }));
+        setUnreadCount((current) => Math.max(0, current - 1));
       }
       void loadNotifications(undefined, false, true);
     } catch (error) {
@@ -296,20 +358,41 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
         setNotificationError(error instanceof Error ? error.message : "Unable to mark the notification as read.");
       }
     }
+  }, [loadNotifications, readFilter, userId]);
+
+  const markNotificationAsUnread = async (notification: NotificationRecord) => {
+    notificationRevisionRef.current += 1;
+    try {
+      const result = await fetchJSON<{ updated: number; counts: { unread: number } }>(
+        `/notifications/inbox/${notification.source}/${notification.id}/unread`,
+        { method: "PATCH" },
+      );
+      if (requestUserId.current !== userId) return;
+      touchedNotificationIdsRef.current.add(`${notification.source}:${notification.id}`);
+      setNotificationError(null);
+      setNotifications((current) => current.map((item) => item.id === notification.id && item.source === notification.source
+        ? { ...item, isRead: false }
+        : item));
+      setUnreadCount(result.counts.unread);
+      void loadNotifications(undefined, false, true);
+    } catch {
+      if (requestUserId.current === userId) {
+        setNotificationError("Could not update this notification. Try again.");
+      }
+    }
   };
 
   const markAllNotificationsAsRead = async () => {
-    if (!userId || isMarkingAllRead || visibleCounts.unread === 0) return;
+    if (!userId || isMarkingAllRead || visibleUnreadCount === 0) return;
 
     notificationRevisionRef.current += 1;
     setIsMarkingAllRead(true);
     try {
       await fetchJSON<{ updated: number }>("/notifications/inbox/read-all", { method: "PATCH" });
       if (requestUserId.current !== userId) return;
-      setNotifications((current) => readFilter === "UNREAD"
-        ? []
-        : current.map((notification) => ({ ...notification, isRead: true })));
-      setCounts((current) => ({ ...current, unread: 0 }));
+      notifications.forEach((notification) => touchedNotificationIdsRef.current.add(`${notification.source}:${notification.id}`));
+      setNotifications((current) => current.map((notification) => ({ ...notification, isRead: true })));
+      setUnreadCount(0);
       setNotificationError(null);
       void loadNotifications(undefined, false, true);
     } catch (error) {
@@ -323,10 +406,24 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
 
   const hasCurrentUserData = notificationUserId === userId;
   const visibleNotifications = hasCurrentUserData ? notifications : [];
-  const visibleCounts = hasCurrentUserData ? counts : { total: 0, unread: 0 };
+  const visibleUnreadCount = hasCurrentUserData ? unreadCount : 0;
   const visibleNextCursor = hasCurrentUserData ? nextCursor : null;
   const visibleError = hasCurrentUserData ? notificationError : null;
-  const hasActiveFilters = categoryFilter !== "ALL" || readFilter !== "UNREAD";
+  const visibleNotificationGroups = groupNotifications(visibleNotifications);
+
+  const rememberGroup = (group: NotificationGroup) => {
+    group.items.forEach((item) => touchedNotificationIdsRef.current.add(`${item.source}:${item.id}`));
+  };
+
+  const toggleNotificationGroup = (group: NotificationGroup) => {
+    rememberGroup(group);
+    setExpandedNotificationGroups((current) => {
+      const next = new Set(current);
+      if (next.has(group.key)) next.delete(group.key);
+      else next.add(group.key);
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!isAccountMenuOpen && !isSystemSwitcherOpen) return;
@@ -390,10 +487,10 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
     return () => window.clearTimeout(timeout);
   }, [actionToast]);
 
-  const openNotification = (notification: NotificationRecord) => {
+  const openNotification = useCallback((notification: NotificationRecord, markRead = true) => {
     const target = notification.actionTarget;
     const searchTerm = getNotificationSearchTerm(notification);
-    if (!notification.isRead) {
+    if (markRead && !notification.isRead) {
       void markNotificationAsRead(notification);
       if (!hasKnownAction(target)) setActionToast("Notification marked as read.");
     }
@@ -432,6 +529,15 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
       setActionToast("Opening the BMS review item.");
       navigate(`/requests-reviews?queue=bms-handoffs&handoff=${encodeURIComponent(target.id)}`);
     }
+  }, [markNotificationAsRead, navigate]);
+
+  useEffect(() => {
+    openNotificationRef.current = (notification) => openNotification(notification);
+  }, [openNotification]);
+
+  const closeNotifications = () => {
+    setIsNotificationsOpen(false);
+    setNotificationView("inbox");
   };
 
   return (
@@ -463,15 +569,21 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
 
         <button
           type="button"
-          onClick={() => setIsNotificationsOpen(true)}
+          onClick={() => {
+            touchedNotificationIdsRef.current.clear();
+            setReadFilter("UNREAD");
+            setExpandedNotificationGroups(new Set());
+            setNotificationView("inbox");
+            setIsNotificationsOpen(true);
+          }}
           title="Notifications"
-          aria-label={`Notifications${visibleCounts.unread ? `, ${visibleCounts.unread} unread` : ""}`}
+          aria-label={`Notifications${visibleUnreadCount ? `, ${visibleUnreadCount} unread` : ""}`}
           className="relative inline-flex size-10 items-center justify-center rounded-full text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-card-bg-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a1f6e]/30"
         >
           <Bell size={18} strokeWidth={1.8} aria-hidden="true" />
-          {visibleCounts.unread > 0 && (
-            <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#e8b800] px-1 text-[9px] font-bold text-[#0f1445]">
-              {visibleCounts.unread > 99 ? "99+" : visibleCounts.unread}
+          {visibleUnreadCount > 0 && (
+            <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--color-brand-primary)] px-1 text-xs font-semibold tabular-nums text-white ring-2 ring-white">
+              {visibleUnreadCount > 99 ? "99+" : visibleUnreadCount}
             </span>
           )}
         </button>
@@ -645,90 +757,49 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
       <Modal
         isOpen={isNotificationsOpen}
         title={
-          <span className="flex items-center gap-3">
-            Notifications
-            <span className="rounded-full bg-[#eef0fa] px-2.5 py-1 text-xs font-semibold text-[#1a1f6e]">
-              {visibleCounts.unread} unread
+          notificationView === "settings" ? (
+            <span className="flex min-w-0 items-center gap-2">
+              <button type="button" onClick={() => setNotificationView("inbox")} aria-label="Back to notifications" className="-ml-2 inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-[var(--color-text-secondary)] hover:bg-[var(--color-input-bg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#070b45]"><ArrowLeft className="size-5" aria-hidden="true" /></button>
+              <span>Notification settings</span>
             </span>
-          </span>
+          ) : (
+            <span>Notifications</span>
+          )
         }
-        onClose={() => setIsNotificationsOpen(false)}
+        onClose={closeNotifications}
         size="lg"
-        presentation="slide-over"
-        className="!max-w-xl !p-0 flex flex-col overflow-hidden"
-        footer={
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <button
-              type="button"
-              onClick={() => void markAllNotificationsAsRead()}
-              disabled={visibleCounts.unread === 0 || isMarkingAllRead}
-              className="inline-flex min-h-10 w-full items-center justify-center rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm font-semibold text-[var(--color-brand-primary)] transition-colors hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed sm:w-auto"
-            >
-              {isMarkingAllRead ? "Marking notifications read..." : "Mark all read"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsNotificationsOpen(false)}
-              className="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-[var(--color-brand-primary)] px-5 text-sm font-semibold text-white transition-colors hover:bg-[var(--color-brand-dark)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] sm:w-auto"
-            >
-              Close
-            </button>
-          </div>
-        }
+        presentation={isNarrowNotificationView ? "slide-over" : "dialog"}
+        slideOverFrom="right"
+        bodyClassName={notificationView === "inbox" ? "!p-0 !overflow-hidden flex min-h-0" : "!p-0 !overflow-y-auto"}
+        overlayClassName={isNarrowNotificationView ? "!items-stretch !justify-end !p-0" : "!items-start !justify-end !bg-transparent !p-0"}
+        className={isNarrowNotificationView
+          ? "!h-full !max-h-full !w-full !max-w-none !rounded-none !p-0 flex flex-col overflow-hidden"
+          : "!fixed !right-4 !top-[72px] !m-0 !h-[min(620px,calc(100dvh-88px))] !max-h-[calc(100dvh-88px)] !w-[400px] !max-w-[calc(100vw-2rem)] !rounded-xl !p-0 flex flex-col overflow-hidden"}
       >
-        <div className="space-y-4 pb-1">
-          <div className="flex flex-col gap-3 border-b border-[var(--color-divider)] pb-4 sm:flex-row sm:items-end sm:justify-between">
-            <p aria-live="polite" className="text-sm font-medium text-[var(--color-text-secondary)]">
-              {visibleCounts.unread} unread &middot; {visibleCounts.total} total
-            </p>
-            <div className="grid w-full gap-3 sm:max-w-md sm:grid-cols-2">
-              <label
-                className="grid min-w-0 gap-1 text-xs font-semibold text-[var(--color-text-secondary)]"
-                htmlFor="notification-category-filter"
-              >
-                Category
-                <select
-                  aria-label="Filter by category"
-                  id="notification-category-filter"
-                  value={categoryFilter}
-                  onChange={(event) => {
-                    const nextCategory = event.target.value;
-                    notificationQueryRef.current = JSON.stringify([userId, nextCategory, readFilter]);
-                    setCategoryFilter(nextCategory);
-                  }}
-                  className="min-h-10 w-full rounded-lg border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-3 text-sm font-normal text-[var(--color-text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
-                >
-                  <option value="ALL">All categories</option>
-                  <option value="MAINTENANCE">Maintenance</option>
-                  <option value="FUEL">Fuel</option>
-                  <option value="REPORT">Reports</option>
-                  <option value="INTEGRATION">Event notifications</option>
-                  <option value="GENERAL">General</option>
-                </select>
-              </label>
-              <label
-                className="grid min-w-0 gap-1 text-xs font-semibold text-[var(--color-text-secondary)]"
-                htmlFor="notification-read-filter"
-              >
-                Read state
-                <select
-                  aria-label="Filter by read state"
-                  id="notification-read-filter"
-                  value={readFilter}
-                  onChange={(event) => {
-                    const nextReadState = event.target.value;
-                    notificationQueryRef.current = JSON.stringify([userId, categoryFilter, nextReadState]);
-                    setReadFilter(nextReadState);
-                  }}
-                  className="min-h-10 w-full rounded-lg border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-3 text-sm font-normal text-[var(--color-text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
-                >
-                  <option value="ALL">All states</option>
-                  <option value="UNREAD">Unread</option>
-                  <option value="READ">Read</option>
-                </select>
-              </label>
+        {notificationView === "settings" ? <div className="px-5 py-4"><NotificationPreferencesPanel userId={userId ?? ""} /></div> : <div className="flex min-h-0 flex-1 flex-col">
+          <div className="shrink-0 space-y-3 border-b border-[var(--color-divider)] px-5 py-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="mr-auto" />
+              <button type="button" onClick={() => void markAllNotificationsAsRead()} disabled={visibleUnreadCount === 0 || isMarkingAllRead} className="inline-flex min-h-9 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-[var(--color-brand-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50">
+                <CheckCheck className="size-4" aria-hidden="true" />
+                {isMarkingAllRead ? "Marking read..." : "Mark all read"}
+              </button>
+              <button type="button" onClick={() => setNotificationView("settings")} aria-label="Notification settings" title="Notification settings" className="inline-flex size-9 items-center justify-center rounded-lg text-[var(--color-text-secondary)] transition hover:bg-[var(--color-card-bg-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]">
+                <Settings className="size-4" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="inline-flex rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] p-1" role="group" aria-label="Notification view">
+                {([['UNREAD', 'Unread'], ['ALL', 'All']] as const).map(([value, label]) => (
+                  <button key={value} type="button" aria-pressed={readFilter === value} onClick={() => { notificationRevisionRef.current += 1; touchedNotificationIdsRef.current.clear(); setExpandedNotificationGroups(new Set()); notificationQueryRef.current = JSON.stringify([userId, value]); setReadFilter(value); }} className={`min-h-9 rounded-md px-4 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-brand-primary)] ${readFilter === value ? "bg-[var(--color-brand-primary)] text-white" : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"}`}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+
             </div>
           </div>
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
           {isLoadingNotifications && visibleNotifications.length > 0 ? (
             <p role="status" className="text-xs text-[var(--color-text-secondary)]">
               Updating notifications...
@@ -750,43 +821,34 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
             <div role="status" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-5 py-10 text-center">
               <Bell className="mx-auto size-6 text-[var(--color-text-secondary)]" aria-hidden="true" />
               <p className="mt-3 text-sm font-semibold text-[var(--color-text-primary)]">
-                {hasActiveFilters ? "No notifications match these filters" : "You're all caught up"}
+                {readFilter === "UNREAD" ? "You're all caught up" : "No notifications yet"}
               </p>
-              <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-                {hasActiveFilters
-                  ? "Clear the filters to see more notifications."
-                  : "Updates from maintenance, fuel, reports, and other VMMS activity appear here."}
-              </p>
-              {hasActiveFilters ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    notificationQueryRef.current = JSON.stringify([userId, "ALL", "ALL"]);
-                    setCategoryFilter("ALL");
-                    setReadFilter("ALL");
-                  }}
-                  className="mt-4 rounded-lg px-3 py-2 text-sm font-semibold text-[var(--color-brand-primary)] hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
-                >
-                  Clear filters
-                </button>
-              ) : null}
+              <p className="mt-1 text-sm text-[var(--color-text-secondary)]">{readFilter === "UNREAD" ? "New maintenance, fuel, review, and report alerts appear here." : "When VMMS has an update for you, it appears here."}</p>
+
             </div>
           ) : (
             <ul className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
-              {visibleNotifications.map((notification) => {
+              {visibleNotificationGroups.map((group) => {
+                const notification = group.items[0];
                 const critical = notification.severity.toUpperCase() === "CRITICAL";
                 const actionable = hasKnownAction(notification.actionTarget);
                 const category = categoryMeta[notification.category];
                 const CategoryIcon = category.icon;
+                const unreadCount = group.items.filter((item) => !item.isRead).length;
+                const expanded = expandedNotificationGroups.has(group.key);
                 return (
-                  <li key={`${notification.source}-${notification.id}`} className="border-b border-[var(--color-divider)] last:border-b-0">
+                  <li key={group.key} className="border-b border-[var(--color-divider)] last:border-b-0">
+                    <div className="flex items-start gap-1 pr-2">
                     <button
                       type="button"
-                      onClick={() => openNotification(notification)}
+                      onClick={() => {
+                        group.items.filter((item) => !item.isRead).forEach((item) => void markNotificationAsRead(item));
+                        openNotification(notification, false);
+                      }}
                       disabled={notification.isRead && !actionable}
-                      aria-label={`${critical ? "Critical alert. " : ""}${notification.title}. ${notification.message}. ${notification.isRead ? "Read." : "Unread."}${actionable ? " Open related item." : notification.isRead ? "" : " Mark as read."}`}
-                      className={`group flex w-full items-start gap-3 px-4 py-4 text-left transition-colors hover:bg-[var(--color-card-bg-hover)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-default disabled:opacity-100 ${
-                        notification.isRead ? "" : "bg-[#fffaf0] hover:bg-[#fff6df]"
+                      aria-label={`${critical ? "Critical alert. " : ""}${notification.title}. ${notification.message}. ${unreadCount ? `${unreadCount} unread notification${unreadCount === 1 ? "" : "s"} in this group. ` : "Read."}${actionable ? " Open related item." : unreadCount ? " Mark as read." : ""}`}
+                      className={`group flex min-w-0 flex-1 items-start gap-3 px-4 py-4 text-left transition-colors hover:bg-[var(--color-card-bg-hover)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-default disabled:opacity-100 ${
+                        unreadCount ? "bg-[#fffaf0] hover:bg-[#fff6df]" : ""
                       }`}
                     >
                       <span className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full ${category.className}`}>
@@ -794,7 +856,7 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-2">
-                          <span className={`break-words text-sm font-semibold ${critical ? "text-red-900" : "text-[var(--color-text-primary)]"}`}>
+                          <span className={`break-words text-sm ${unreadCount ? "font-semibold" : "font-medium"} ${critical ? "text-red-900" : "text-[var(--color-text-primary)]"}`}>
                             {notification.title}
                           </span>
                           <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${category.className}`}>
@@ -816,15 +878,35 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
                           </time>
                           {actionable ? (
                             <span className="font-semibold text-[var(--color-brand-primary)]">Open related item</span>
-                          ) : !notification.isRead ? (
+                          ) : unreadCount ? (
                             <span className="font-semibold text-[var(--color-brand-primary)]">Mark as read</span>
                           ) : null}
+                          {group.items.length > 1 ? <span className="font-medium text-[var(--color-text-secondary)]">{group.items.length} updates</span> : null}
                         </span>
                       </span>
-                      {!notification.isRead ? (
+                      {unreadCount ? (
                         <span className="mt-1.5 size-2 shrink-0 rounded-full bg-[#d7a900]" aria-hidden="true" />
                       ) : null}
                     </button>
+                    {notification.isRead ? <button type="button" onClick={() => void markNotificationAsUnread(notification)} aria-label="Mark newest notification as unread" className="mt-2 inline-flex min-h-9 shrink-0 items-center rounded-lg px-2 text-xs font-semibold text-[var(--color-brand-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)]">Mark unread</button> : null}
+                    {group.items.length > 1 ? <button type="button" aria-expanded={expanded} aria-controls={`notification-group-${group.key}`} aria-label={expanded ? "Hide notification updates" : `Show ${group.items.length} notification updates`} onClick={() => toggleNotificationGroup(group)} className="mt-2 flex size-9 shrink-0 items-center justify-center rounded-lg text-[var(--color-text-secondary)] transition hover:bg-[var(--color-card-bg-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)]"><ChevronDown className={`size-4 transition-transform ${expanded ? "rotate-180" : ""}`} aria-hidden="true" /></button> : null}
+                    </div>
+                    {expanded && group.items.length > 1 ? <ul id={`notification-group-${group.key}`} className="border-t border-[var(--color-divider)] bg-[var(--color-page-bg)]/50 pl-5">
+                      {group.items.slice(1).map((item) => {
+                        const itemCategory = categoryMeta[item.category];
+                        const ItemIcon = itemCategory.icon;
+                        return <li key={`${item.source}-${item.id}`} className="border-b border-[var(--color-divider)] last:border-b-0">
+                          <div className="flex items-start gap-2 px-4 py-3">
+                            <button type="button" onClick={() => openNotification(item)} className={`flex min-w-0 flex-1 items-start gap-3 rounded-lg text-left transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)] ${item.isRead ? "" : "bg-[#fffaf0]"}`}>
+                              <span className={`mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full ${itemCategory.className}`}><ItemIcon size={14} aria-hidden="true" /></span>
+                              <span className="min-w-0 flex-1"><span className={`block text-sm ${item.isRead ? "font-normal" : "font-semibold"} text-[var(--color-text-primary)]`}>{item.title}</span><span className="mt-0.5 block break-words text-sm text-[var(--color-text-secondary)]">{item.message}</span><time dateTime={item.createdAt} className="mt-1 block text-xs text-[var(--color-text-secondary)]">{formatNotificationDate(item.createdAt)}</time></span>
+                              {!item.isRead ? <span className="mt-1.5 size-2 shrink-0 rounded-full bg-[#d7a900]" aria-label="Unread" /> : null}
+                            </button>
+                            {item.isRead ? <button type="button" onClick={() => void markNotificationAsUnread(item)} className="min-h-9 shrink-0 rounded-lg px-2 text-xs font-semibold text-[var(--color-brand-primary)] hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)]">Mark unread</button> : null}
+                          </div>
+                        </li>;
+                      })}
+                    </ul> : null}
                   </li>
                 );
               })}
@@ -840,7 +922,8 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
               {isLoadingMore ? "Loading..." : "Load older notifications"}
             </button>
           ) : null}
-        </div>
+          </div>
+        </div>}
       </Modal>
     </>
   );

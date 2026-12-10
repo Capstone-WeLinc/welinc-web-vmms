@@ -82,12 +82,12 @@ const navGroups: NavGroup[] = [
     category: "Operations",
     icon: CalendarClock,
     items: [
+      { label: "Requests & reviews", icon: ClipboardCheck, path: "/requests-reviews" },
       { label: "Scheduling", icon: CalendarClock, path: "/maintenance-scheduling" },
       { label: "Work Orders", icon: Wrench, path: "/work-orders" },
       { label: "Checklists", icon: ClipboardCheck, path: "/checklist-templates" },
       { label: "Service Logs", icon: ClipboardList, path: "/maintenance-logs" },
       { label: "Reports", icon: FileBarChart2, path: "/reports" },
-      { label: "Requests & reviews", icon: ClipboardCheck, path: "/requests-reviews" },
     ],
   },
   {

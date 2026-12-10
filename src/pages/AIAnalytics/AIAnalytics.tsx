@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import PageHeader from "../../components/PageHeader/PageHeader";
 import { Card, Button, Badge, ExportButton, KpiCard } from "../../components/ui";
-import { SearchInput } from "../../components/ui/StandardTable";
+import { FilterDropdown, SearchInput } from "../../components/ui/StandardTable";
 import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
 import { standaloneTypographyStyles } from "../../lib/utils/standaloneTypography";
 import {
@@ -510,8 +510,10 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
   const [error, setError] = useState<string | null>(null);
   const [refreshingInsights, setRefreshingInsights] = useState(false);
   const [vehicleRiskFilter, setVehicleRiskFilter] = useState<"ALL" | "HIGH" | "MEDIUM" | "LOW">("ALL");
+  const [showVehicleRiskFilters, setShowVehicleRiskFilters] = useState(false);
   const [vehicleSearch, setVehicleSearch] = useState("");
   const [alertSeverityFilter, setAlertSeverityFilter] = useState<"ALL" | "HIGH" | "MEDIUM" | "LOW">("ALL");
+  const [showAlertFilters, setShowAlertFilters] = useState(false);
 
   const initialLoadStarted = useRef(false);
   const fetchData = useCallback(async (visibleRepairCount = 1, background = false) => {
@@ -1054,24 +1056,22 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <PageHeader
-          icon={BrainCircuit}
-          title="AI / ANALYTICS"
-          subtitle="Real-time operational analytics, predictive maintenance forecasts, and risk assessment"
-          action={hasLoaded ? (
-            <button
-              type="button"
-              onClick={handleRefreshAnalytics}
-              disabled={loading}
-              className="min-h-11 rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm font-semibold disabled:opacity-50"
-            >
-              {loading ? "Retry loading" : "Refresh"}
-            </button>
-          ) : undefined}
-        />
-
-      </div>
+      <PageHeader
+        icon={BrainCircuit}
+        title="AI / ANALYTICS"
+        subtitle="Real-time operational analytics, predictive maintenance forecasts, and risk assessment"
+        action={hasLoaded ? (
+          <button
+            type="button"
+            onClick={handleRefreshAnalytics}
+            disabled={loading}
+            className="inline-flex min-h-11 min-w-32 items-center justify-center gap-2 rounded-lg bg-[var(--color-brand-primary)] px-5 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[var(--color-brand-dark)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
+            {loading ? "Refreshing..." : "Refresh"}
+          </button>
+        ) : undefined}
+      />
 
       {dataHealth && (
         <section
@@ -1249,7 +1249,6 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                 <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">Search maintenance schedules by title, vehicle plate, mechanic, or status.</p>
               </div>
               <SearchInput
-                className="w-full max-w-sm flex-shrink-0"
                 aria-label="Search maintenance schedules"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
@@ -1734,39 +1733,18 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
               {/* Filters */}
               <div className="flex flex-wrap items-center gap-3">
                 <SearchInput
-                  className="w-full max-w-xs"
                   aria-label="Search vehicles by plate or model"
                   value={vehicleSearch}
                   onChange={(event) => setVehicleSearch(event.target.value)}
                   onClear={() => setVehicleSearch("")}
                   placeholder="Search plate or model..."
                 />
-                <div className="flex items-center gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] p-1 text-xs font-medium">
-                  <button
-                    onClick={() => setVehicleRiskFilter("ALL")}
-                    className={`rounded-lg px-2.5 py-1 ${vehicleRiskFilter === "ALL" ? "bg-[var(--color-brand-primary)] text-white" : "text-[var(--color-text-secondary)]"}`}
-                  >
-                    All
-                  </button>
-                  <button
-                    onClick={() => setVehicleRiskFilter("HIGH")}
-                    className={`rounded-lg px-2.5 py-1 ${vehicleRiskFilter === "HIGH" ? "bg-rose-500 text-white" : "text-[var(--color-text-secondary)]"}`}
-                  >
-                    High Risk
-                  </button>
-                  <button
-                    onClick={() => setVehicleRiskFilter("MEDIUM")}
-                    className={`rounded-lg px-2.5 py-1 ${vehicleRiskFilter === "MEDIUM" ? "bg-amber-500 text-white" : "text-[var(--color-text-secondary)]"}`}
-                  >
-                    Medium Risk
-                  </button>
-                  <button
-                    onClick={() => setVehicleRiskFilter("LOW")}
-                    className={`rounded-lg px-2.5 py-1 ${vehicleRiskFilter === "LOW" ? "bg-emerald-500 text-white" : "text-[var(--color-text-secondary)]"}`}
-                  >
-                    Low Risk
-                  </button>
-                </div>
+                <FilterDropdown open={showVehicleRiskFilters} onToggle={() => setShowVehicleRiskFilters((current) => !current)} statuses={[]} selectedStatuses={[]} onStatusChange={() => {}} dateFrom="" dateTo="" onDateFromChange={() => {}} onDateToChange={() => {}} onClear={() => { setVehicleRiskFilter("ALL"); setShowVehicleRiskFilters(false); }} showStatuses={false} showDateRange={false} activeCount={vehicleRiskFilter === "ALL" ? 0 : 1}>
+                  <label className="block text-sm font-semibold text-[#141827]" htmlFor="analytics-vehicle-risk-filter">Risk level</label>
+                  <select id="analytics-vehicle-risk-filter" value={vehicleRiskFilter} onChange={(event) => setVehicleRiskFilter(event.target.value as typeof vehicleRiskFilter)} className="mt-2 h-11 w-full rounded-lg border border-[var(--color-border)] bg-white px-3 text-sm text-[var(--color-text-primary)]">
+                    <option value="ALL">All risk levels</option><option value="HIGH">High risk</option><option value="MEDIUM">Medium risk</option><option value="LOW">Low risk</option>
+                  </select>
+                </FilterDropdown>
               </div>
             </div>
 
@@ -1853,32 +1831,12 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
               </div>
 
               {/* Severity Filter Pills */}
-              <div className="flex items-center gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] p-1 text-xs font-medium">
-                <button
-                  onClick={() => setAlertSeverityFilter("ALL")}
-                  className={`rounded-lg px-3 py-1 ${alertSeverityFilter === "ALL" ? "bg-[var(--color-brand-primary)] text-white" : "text-[var(--color-text-secondary)]"}`}
-                >
-                  All ({alerts?.alerts?.length ?? 0})
-                </button>
-                <button
-                  onClick={() => setAlertSeverityFilter("HIGH")}
-                  className={`rounded-lg px-3 py-1 ${alertSeverityFilter === "HIGH" ? "bg-rose-500 text-white" : "text-[var(--color-text-secondary)]"}`}
-                >
-                  High
-                </button>
-                <button
-                  onClick={() => setAlertSeverityFilter("MEDIUM")}
-                  className={`rounded-lg px-3 py-1 ${alertSeverityFilter === "MEDIUM" ? "bg-amber-500 text-white" : "text-[var(--color-text-secondary)]"}`}
-                >
-                  Medium
-                </button>
-                <button
-                  onClick={() => setAlertSeverityFilter("LOW")}
-                  className={`rounded-lg px-3 py-1 ${alertSeverityFilter === "LOW" ? "bg-emerald-500 text-white" : "text-[var(--color-text-secondary)]"}`}
-                >
-                  Low
-                </button>
-              </div>
+              <FilterDropdown open={showAlertFilters} onToggle={() => setShowAlertFilters((current) => !current)} statuses={[]} selectedStatuses={[]} onStatusChange={() => {}} dateFrom="" dateTo="" onDateFromChange={() => {}} onDateToChange={() => {}} onClear={() => { setAlertSeverityFilter("ALL"); setShowAlertFilters(false); }} showStatuses={false} showDateRange={false} activeCount={alertSeverityFilter === "ALL" ? 0 : 1}>
+                <label className="block text-sm font-semibold text-[#141827]" htmlFor="analytics-alert-severity-filter">Severity</label>
+                <select id="analytics-alert-severity-filter" value={alertSeverityFilter} onChange={(event) => setAlertSeverityFilter(event.target.value as typeof alertSeverityFilter)} className="mt-2 h-11 w-full rounded-lg border border-[var(--color-border)] bg-white px-3 text-sm text-[var(--color-text-primary)]">
+                  <option value="ALL">All severities ({alerts?.alerts?.length ?? 0})</option><option value="HIGH">High</option><option value="MEDIUM">Medium</option><option value="LOW">Low</option>
+                </select>
+              </FilterDropdown>
             </div>
 
             <div className="mt-6 space-y-3">

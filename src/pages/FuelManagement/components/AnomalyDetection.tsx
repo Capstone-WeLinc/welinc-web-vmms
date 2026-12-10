@@ -69,7 +69,6 @@ export default function AnomalyDetection({ anomalies }: AnomalyDetectionProps) {
 
       <div className={searchRowClasses}>
         <SearchInput
-          className="flex-1"
           aria-label="Search fuel anomalies"
           placeholder="Search by name, plate, or model..."
           value={searchQuery}

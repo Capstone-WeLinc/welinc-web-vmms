@@ -572,7 +572,6 @@ export default function ChecklistTemplates() {
       <section className="min-w-0 space-y-5">
         <div className="flex flex-col gap-3">
           <SearchInput
-            className="w-full"
             value={searchTerm}
             onChange={(event) => {
               setSearchTerm(event.target.value);
@@ -845,7 +844,6 @@ export default function ChecklistTemplates() {
 
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <SearchInput
-            className="w-full max-w-xl"
             value={itemFilter}
             onChange={(event) => {
               setItemFilter(event.target.value);

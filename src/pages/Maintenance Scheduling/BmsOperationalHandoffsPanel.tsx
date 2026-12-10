@@ -1,5 +1,4 @@
 import { useCallback, useState } from "react";
-import { Link } from "react-router-dom";
 import { AlertTriangle, Check, RefreshCw, X } from "lucide-react";
 import { ActionButton, ConfirmationModal } from "../../components/ui";
 import {
@@ -133,17 +132,20 @@ export default function BmsOperationalHandoffsPanel() {
 
   return (
     <>
-      <div className="order-2">
-        <ActionButton variant={issuesOpen ? "secondary" : "primary"} onClick={() => { setIssuesOpen((current) => !current); if (!issuesOpen) void load(); }}>
-          {issuesOpen ? "Hide BMS sync issues" : `BMS sync issues${issues.length ? ` (${issues.length})` : ""}`}
+      <div className="order-2 flex flex-wrap items-center gap-3">
+        <ActionButton variant={issuesOpen ? "secondary" : "primary"} aria-expanded={issuesOpen} onClick={() => { setIssuesOpen((current) => !current); if (!issuesOpen) void load(); }}>
+          {issuesOpen ? "Hide BMS maintenance sync issues" : `BMS maintenance sync issues${issues.length ? ` (${issues.length})` : ""}`}
         </ActionButton>
+        <p className="max-w-2xl text-sm text-[var(--color-text-secondary)]">
+          Failed VMMS-to-BMS maintenance schedule deliveries and expired holds that need retry or conflict review.
+        </p>
       </div>
       {issuesOpen && (
         <section className="order-2 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
           <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
             <div>
-              <h2 className="text-base font-bold text-[var(--color-text-primary)]">BMS maintenance sync</h2>
-              <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Failed deliveries and expired holds that need Operations review.</p>
+              <h2 className="text-base font-bold text-[var(--color-text-primary)]">Failed maintenance schedule syncs</h2>
+              <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Review VMMS schedules that did not reach BMS. Retry failed deliveries, or acknowledge and retry after reviewing expired holds and booking conflicts.</p>
             </div>
             <span className="rounded-full bg-[var(--color-card-bg-hover)] px-2.5 py-1 text-xs font-semibold tabular-nums text-[var(--color-text-secondary)]">{issues.length} needs attention</span>
           </div>
@@ -178,9 +180,6 @@ export default function BmsOperationalHandoffsPanel() {
           </ul>}
         </section>
       )}
-      <div className="order-2">
-        <Link to="/requests-reviews?queue=bms-handoffs" className="inline-flex min-h-10 items-center rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 py-2 text-sm font-semibold text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)]">Review BMS handoffs in Requests &amp; reviews</Link>
-      </div>
       {utilizationPanelOpen && (
       <section className="order-2 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">

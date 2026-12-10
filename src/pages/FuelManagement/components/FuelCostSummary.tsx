@@ -1,27 +1,30 @@
 import type { FuelFillUp } from '../types';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { printRowsAsPdf, exportRowsToCsv } from '../../../lib/utils/frontendExport';
 import { exportRowsAsXlsx } from '../../../lib/utils/excelExport';
 import { excludeVoidedFuelFillUps, formatFuelExportDate, summarizeFuelFillUps } from '../fuelReportData';
 import type { FuelReportExportFilters } from '../../../lib/api/fuelService';
-import { DataTable, ExportButton, SearchInput } from '../../../components/ui/StandardTable';
+import { DataTable, FilterDropdown, Pagination, SearchInput } from '../../../components/ui/StandardTable';
 import FormSelect from '../../../components/ui/FormSelect';
+import type { RegisterFuelReportExportActions } from '../../FuelReports/fuelReportExport';
+
+const exportHeaders = ['Vehicle', 'Model', 'Total Fill-Ups', 'Total Liters', 'Average Price per Liter (PHP)', 'Total Fuel Cost (PHP)', 'Valid Cycles', 'Average Efficiency (km/L)'];
 
 interface FuelCostSummaryProps {
   fillUps: FuelFillUp[];
   loading?: boolean;
   onExport?: (format: 'csv' | 'excel' | 'pdf' | 'print', filters: FuelReportExportFilters) => Promise<boolean>;
   exportDisabled?: boolean;
+  onExportActionsChange: RegisterFuelReportExportActions;
 }
 
-export default function FuelCostSummary({ fillUps = [], loading = false, onExport, exportDisabled = false }: FuelCostSummaryProps) {
+export default function FuelCostSummary({ fillUps = [], loading = false, onExport, exportDisabled = false, onExportActionsChange }: FuelCostSummaryProps) {
   const [selectedVehicle, setSelectedVehicle] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
-  const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
 
   const [currentPage, setCurrentPage] = useState(1);
-  const itemsPerPage = 5;
+  const [itemsPerPage, setItemsPerPage] = useState(5);
 
   const activeFillUps = useMemo(() => excludeVoidedFuelFillUps(fillUps), [fillUps]);
   const uniqueVehicles = useMemo(() => {
@@ -46,25 +49,24 @@ export default function FuelCostSummary({ fillUps = [], loading = false, onExpor
 
   const summaryData = useMemo(() => summarizeFuelFillUps(filteredFillUps), [filteredFillUps]);
 
-  const totalPages = Math.ceil(summaryData.length / itemsPerPage);
+  const totalPages = Math.max(1, Math.ceil(summaryData.length / itemsPerPage));
 
-  const exportFilters: FuelReportExportFilters = {
+  const exportFilters = useMemo<FuelReportExportFilters>(() => ({
     ...(selectedVehicle !== 'All' ? { vehicleId: selectedVehicle } : {}),
     searchApplied: Boolean(searchQuery.trim()),
-  };
-  const exportHeaders = ['Vehicle', 'Model', 'Total Fill-Ups', 'Total Liters', 'Average Price per Liter (PHP)', 'Total Fuel Cost (PHP)', 'Valid Cycles', 'Average Efficiency (km/L)'];
-  const exportRows = summaryData.map((item) => [
+  }), [searchQuery, selectedVehicle]);
+  const exportRows = useMemo(() => summaryData.map((item) => [
       item.vehicleName, item.model, item.fillUpsCount, item.totalLiters,
       item.totalLiters > 0 ? `₱${(item.totalCost / item.totalLiters).toFixed(2)}` : '₱0.00',
       `₱${item.totalCost.toLocaleString('en-PH', { minimumFractionDigits: 2 })}`,
       item.efficiencyCount,
       item.averageEfficiency == null ? 'Insufficient Data' : `${item.averageEfficiency.toFixed(1)} km/L`,
-    ]);
-  const handleExportPDF = () => {
+    ]), [summaryData]);
+  const handleExportPDF = useCallback(() => {
     if (!summaryData.length) return;
     printRowsAsPdf('Fuel Cost Summary', exportHeaders, exportRows, undefined, () => onExport?.('pdf', exportFilters) ?? Promise.resolve(true));
-  };
-  const handleExportExcel = async () => {
+  }, [exportFilters, exportRows, onExport, summaryData.length]);
+  const handleExportExcel = useCallback(async () => {
     if (summaryData.length === 0 || !(await (onExport?.('excel', exportFilters) ?? Promise.resolve(true)))) return;
     exportRowsAsXlsx(`fuel_cost_summary_${formatFuelExportDate(new Date())}.xlsx`, 'Fuel Cost Summary', [exportHeaders, ...summaryData.map((item) => [
       item.vehicleName || item.vehicleId,
@@ -76,15 +78,18 @@ export default function FuelCostSummary({ fillUps = [], loading = false, onExpor
       item.efficiencyCount,
       item.averageEfficiency ?? 'Insufficient Data',
     ])]);
-  };
-  const handleExportCsv = async () => {
+  }, [exportFilters, onExport, summaryData]);
+  const handleExportCsv = useCallback(async () => {
     if (summaryData.length === 0 || !(await (onExport?.('csv', exportFilters) ?? Promise.resolve(true)))) return;
     exportRowsToCsv(`fuel_cost_summary_${formatFuelExportDate(new Date())}.csv`, exportHeaders, exportRows);
-  };
-  const startIndex = (currentPage - 1) * itemsPerPage;
+  }, [exportFilters, exportRows, onExport, summaryData.length]);
+  useEffect(() => {
+    onExportActionsChange({ disabled: exportDisabled || !summaryData.length, onPdf: handleExportPDF, onExcel: handleExportExcel, onCsv: handleExportCsv });
+  }, [exportDisabled, handleExportCsv, handleExportExcel, handleExportPDF, onExportActionsChange, summaryData.length]);
+  const startIndex = (Math.min(currentPage, totalPages) - 1) * itemsPerPage;
   const paginatedSummaryData = useMemo(() => {
     return summaryData.slice(startIndex, startIndex + itemsPerPage);
-  }, [summaryData, startIndex]);
+  }, [itemsPerPage, summaryData, startIndex]);
 
   // Calculate fleet-wide totals based on filtered dataset
   const fleetTotals = useMemo(() => {
@@ -115,7 +120,6 @@ export default function FuelCostSummary({ fillUps = [], loading = false, onExpor
         <div className="flex flex-wrap items-center gap-3">
 
           <SearchInput
-            className="w-full sm:w-60"
             aria-label="Search vehicle or model"
             value={searchQuery}
             onChange={(event) => {
@@ -126,33 +130,20 @@ export default function FuelCostSummary({ fillUps = [], loading = false, onExpor
             placeholder="Search vehicle or model..."
           />
 
-          <FormSelect
-            id="fuel-cost-vehicle-filter"
-            ariaLabel="Filter by vehicle"
-            value={selectedVehicle}
-            onChange={(nextVehicle) => {
-              setSelectedVehicle(nextVehicle);
-              setCurrentPage(1);
-            }}
-            placeholder="Filter by vehicle"
-            options={uniqueVehicles.map((vehicle) => ({ value: vehicle.id, label: vehicle.label }))}
-            className="h-11 min-w-[13rem] sm:w-auto"
-          />
+          <FilterDropdown open={showFilters} onToggle={() => setShowFilters((current) => !current)} statuses={[]} selectedStatuses={[]} onStatusChange={() => {}} dateFrom="" dateTo="" onDateFromChange={() => {}} onDateToChange={() => {}} onClear={() => { setSelectedVehicle('All'); setShowFilters(false); }} showStatuses={false} showDateRange={false} activeCount={selectedVehicle === 'All' ? 0 : 1}>
+            <label className="block text-sm font-semibold text-[#141827]" htmlFor="fuel-cost-vehicle-filter">Vehicle</label>
+            <FormSelect
+              id="fuel-cost-vehicle-filter"
+              ariaLabel="Filter by vehicle"
+              value={selectedVehicle}
+              onChange={(nextVehicle) => { setSelectedVehicle(nextVehicle); setCurrentPage(1); }}
+              placeholder="All vehicles"
+              options={uniqueVehicles.map((vehicle) => ({ value: vehicle.id, label: vehicle.label }))}
+              className="mt-2 w-full"
+            />
+          </FilterDropdown>
 
         </div>
-        <ExportButton
-          disabled={exportDisabled || !summaryData.length}
-          open={isExportMenuOpen}
-          onDismiss={() => setIsExportMenuOpen(false)}
-          onToggle={(event) => {
-            event.stopPropagation();
-            setIsExportMenuOpen((current) => !current);
-          }}
-          onPdf={handleExportPDF}
-          onExcel={() => void handleExportExcel()}
-          onCsv={() => void handleExportCsv()}
-        />
-
       </div>
 
       <div id="fuel-cost-summary-table" className="min-w-0 max-w-full overflow-hidden rounded-xl border border-[#dde4ef] bg-white shadow-sm">
@@ -160,7 +151,8 @@ export default function FuelCostSummary({ fillUps = [], loading = false, onExpor
           data={paginatedSummaryData}
           getRowKey={(item) => item.vehicleId}
           loading={loading}
-          minWidth="1100px"
+          minWidth="1000px"
+          containerClassName="rounded-none border-0 bg-transparent shadow-none"
           emptyMessage="No fuel records match this period and filters."
           columns={[
             { key: 'vehicle', header: 'Vehicle', width: '16%', render: (item) => <span className="font-semibold">{item.vehicleName || 'Vehicle unavailable'}</span> },
@@ -174,49 +166,33 @@ export default function FuelCostSummary({ fillUps = [], loading = false, onExpor
           ]}
         />
         {!loading && summaryData.length > 0 && (
-          <div className="grid min-w-0 grid-cols-2 gap-3 border-t border-[var(--color-divider)] bg-[var(--color-input-bg)] px-4 py-3 text-xs text-[var(--color-text-secondary)] sm:grid-cols-4 xl:grid-cols-8">
-            <strong className="text-sm text-[var(--color-text-primary)]">Fleet total</strong>
-            <span>{fleetTotals.fillUps.toLocaleString()} fill-ups</span>
-            <span>{fleetTotals.liters.toLocaleString()} L</span>
-            <span>₱{fleetTotals.avgPricePerLiter.toFixed(2)} / L</span>
-            <span className="font-semibold text-[var(--color-text-primary)]">₱{fleetTotals.totalCost.toLocaleString()}</span>
-            <span>{fleetTotals.efficiencyCount.toLocaleString()} cycles</span>
-            <span className="font-semibold text-[var(--color-brand-primary)]">{fleetTotals.avgEfficiency === null ? 'Insufficient data' : `${fleetTotals.avgEfficiency.toFixed(1)} km/L`}</span>
-            <span>{summaryData.length} vehicles</span>
+          <div className="grid min-w-0 grid-cols-2 gap-4 border-t border-[var(--color-divider)] bg-[var(--color-input-bg)] px-4 py-4 sm:grid-cols-3 xl:grid-cols-6">
+            {[
+              ['Fleet fill-ups', fleetTotals.fillUps.toLocaleString()],
+              ['Fuel volume', `${fleetTotals.liters.toLocaleString()} L`],
+              ['Average price / L', `₱${fleetTotals.avgPricePerLiter.toFixed(2)}`],
+              ['Total fuel cost', `₱${fleetTotals.totalCost.toLocaleString()}`],
+              ['Valid cycles', fleetTotals.efficiencyCount.toLocaleString()],
+              ['Fleet efficiency', fleetTotals.avgEfficiency === null ? 'Insufficient data' : `${fleetTotals.avgEfficiency.toFixed(1)} km/L`],
+            ].map(([label, value]) => (
+              <div key={label} className="min-w-0">
+                <div className="text-xs text-[var(--color-text-secondary)]">{label}</div>
+                <div className="mt-1 break-words text-sm font-semibold tabular-nums text-[var(--color-text-primary)]">{value}</div>
+              </div>
+            ))}
           </div>
         )}
       </div>
 
-      <div className="pt-2 flex items-center justify-between text-sm text-[var(--color-text-secondary)]">
-        <div>
-          Showing <span className="text-[var(--color-text-primary)] font-semibold">{paginatedSummaryData.length}</span> of{' '}
-          <span className="text-[var(--color-text-primary)] font-semibold">{summaryData.length}</span> matching entries
-        </div>
-
-        <div className="flex items-center gap-4">
-          <button
-            onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
-            disabled={currentPage === 1}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] disabled:opacity-20 transition cursor-pointer disabled:cursor-not-allowed"
-            aria-label="Previous Page"
-          >
-            <ChevronLeft size={16} />
-          </button>
-
-          <span className="text-xs text-[var(--color-text-secondary)] select-none font-medium">
-            Page {currentPage} of {totalPages || 1}
-          </span>
-
-          <button
-            onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
-            disabled={currentPage === totalPages || totalPages === 0}
-            className="flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)] disabled:opacity-20 transition cursor-pointer disabled:cursor-not-allowed"
-            aria-label="Next Page"
-          >
-            <ChevronRight size={16} />
-          </button>
-        </div>
-      </div>
+      <Pagination
+        page={Math.min(currentPage, totalPages)}
+        totalPages={totalPages}
+        totalItems={summaryData.length}
+        pageSize={itemsPerPage}
+        pageSizeOptions={[5, 10, 20]}
+        onPageChange={setCurrentPage}
+        onPageSizeChange={(pageSize) => { setItemsPerPage(pageSize); setCurrentPage(1); }}
+      />
     </div>
   );
 }
