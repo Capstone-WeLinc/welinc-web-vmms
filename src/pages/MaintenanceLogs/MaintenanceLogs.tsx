@@ -367,8 +367,15 @@ export default function MaintenanceLogs() {
   const [logVehicles, setLogVehicles] = useState<VehicleOption[]>([]);
   const [currentUser, setCurrentUser] = useState<UserRecord | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState(preservedListState?.searchQuery ?? "");
-  const [selectedStatuses, setSelectedStatuses] = useState<string[]>(preservedListState?.selectedStatuses ?? []);
+  const [searchQuery, setSearchQuery] = useState(() =>
+    new URLSearchParams(location.search).get("search") ?? preservedListState?.searchQuery ?? "",
+  );
+  const [selectedStatuses, setSelectedStatuses] = useState<string[]>(() => {
+    const requestedStatus = new URLSearchParams(location.search).get("status");
+    return requestedStatus && statusOptions.includes(requestedStatus as MaintenanceStatus)
+      ? [requestedStatus]
+      : preservedListState?.selectedStatuses ?? [];
+  });
   const [dateFrom, setDateFrom] = useState(preservedListState?.dateFrom ?? "");
   const [dateTo, setDateTo] = useState(preservedListState?.dateTo ?? "");
   const [editingLog, setEditingLog] = useState<MaintenanceLog | null>(null);
@@ -386,6 +393,20 @@ export default function MaintenanceLogs() {
   const [itemsPerPage, setItemsPerPage] = useState(preservedListState?.itemsPerPage ?? 10);
   const [reviewFilter, setReviewFilter] = useState<PendingReviewFilter>(preservedListState?.reviewFilter ?? null);
   const [selectedLogIds, setSelectedLogIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (!params.has("search") && !params.has("status")) return;
+    const requestedStatus = params.get("status");
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSearchQuery(params.get("search") ?? "");
+    setSelectedStatuses(
+      requestedStatus && statusOptions.includes(requestedStatus as MaintenanceStatus)
+        ? [requestedStatus]
+        : [],
+    );
+    setCurrentPage(1);
+  }, [location.search]);
 
   useEffect(() => {
     // Logs are a view model derived from schedules and their garage/vehicle labels.

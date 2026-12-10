@@ -475,11 +475,22 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
     if (!target) {
       return;
     }
-    if (target.type === "MAINTENANCE_SCHEDULE") {
+    if (target.type === "FUEL_MANAGEMENT" || notification.eventCode === "FUEL_ESCALATION") {
+      const params = new URLSearchParams();
+      params.set("period", "all");
+      if (target.id) params.set("record", target.id);
+      setActionToast(target.id ? "Opening the related fuel record." : "Opening all fuel records.");
+      setIsNotificationsOpen(false);
+      navigate(`/fuel-management?${params.toString()}`);
+    } else if (target.type === "MAINTENANCE_SCHEDULE") {
       const params = new URLSearchParams();
       if (searchTerm) params.set("search", searchTerm);
       setIsNotificationsOpen(false);
-      if (/^schedule extension requested$/i.test(notification.title)) {
+      if (/^(assigned work order cancelled|schedule cancellation approved|maintenance log void approved)$/i.test(notification.title)) {
+        params.set("status", "Cancelled");
+        setActionToast(searchTerm ? `Opening the cancelled work order ${searchTerm} in Maintenance Logs.` : "Opening cancelled work orders in Maintenance Logs.");
+        navigate(`/maintenance-logs?${params.toString()}`);
+      } else if (/^schedule extension requested$/i.test(notification.title)) {
         params.set("queue", "extensions");
         setActionToast("Opening pending schedule extension requests.");
         navigate(`/maintenance-scheduling?${params.toString()}`);
@@ -491,13 +502,6 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
         setActionToast(searchTerm ? `Searching schedules for ${searchTerm}.` : "Opening Maintenance Scheduling.");
         navigate(`/maintenance-scheduling${params.size ? `?${params.toString()}` : ""}`);
       }
-    } else if (target.type === "FUEL_MANAGEMENT") {
-      const params = new URLSearchParams();
-      params.set("period", "all");
-      if (target.id) params.set("record", target.id);
-      setActionToast(target.id ? "Opening the related fuel record." : "Opening all fuel records.");
-      setIsNotificationsOpen(false);
-      navigate(`/fuel-management?${params.toString()}`);
     } else if (target.type === "REPORTS") {
       setIsNotificationsOpen(false);
       setActionToast("Opening Maintenance Reports.");

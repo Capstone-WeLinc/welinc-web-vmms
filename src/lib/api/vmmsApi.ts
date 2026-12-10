@@ -734,13 +734,7 @@ export async function saveChecklistTemplates(
   );
 }
 
-export interface BmsMaintenanceScheduleOptions {
-  bmsScheduleId?: string;
-  bmsHoldRequestId?: string;
-  bmsConflictAcknowledgement?: string;
-}
-
-export type CreateMaintenanceScheduleInput = Omit<MaintenanceTask, "id"> & BmsMaintenanceScheduleOptions;
+export type CreateMaintenanceScheduleInput = Omit<MaintenanceTask, "id">;
 
 export interface BmsOperationalHandoff {
   id: string;
@@ -758,59 +752,6 @@ export interface BmsOperationalHandoff {
 export async function getBmsOperationalHandoffs(): Promise<BmsOperationalHandoff[]> {
   if (!useMaintenanceScheduleBackend) return [];
   return fetchJSON<BmsOperationalHandoff[]>("/bms-operational-handoffs/pending");
-}
-
-export interface BmsMaintenanceConflict {
-  bookingNumber: string | null;
-  jobOrderNumber: string | null;
-  serviceDate: string;
-  dispatchTime: string | null;
-  status: string;
-}
-
-export interface BmsMaintenancePreview {
-  startDate: string;
-  endDate: string;
-  schedule: { items: Record<string, unknown>[] };
-  dateCheck: { conflict: boolean; conflicts: BmsMaintenanceConflict[] };
-}
-
-export interface BmsMaintenanceIssue {
-  id: string;
-  eventId: string;
-  eventType: "CONFIRM_HOLD" | "RELEASE_HOLD" | "CANCELLED" | "ACQUIRE_HOLD";
-  status: "PENDING" | "FAILED" | "NEEDS_REVIEW";
-  lastErrorCode: string | null;
-  createdAt: string;
-  payload: Record<string, unknown>;
-  hold?: { conflicts: unknown } | null;
-  schedule: { id: string; workOrderNumber: string; title: string; vehicleId: string } | null;
-}
-
-export async function releaseBmsMaintenanceHold(requestId: string): Promise<{ released: boolean; queued?: boolean }> {
-  if (!useMaintenanceScheduleBackend) throw new Error("BMS maintenance holds require the connected backend.");
-  return fetchJSON<{ released: boolean; queued?: boolean }>(`/bms-maintenance/holds/${encodeURIComponent(requestId)}/release`, { method: "POST" });
-}
-
-export async function getBmsMaintenanceIssues(): Promise<BmsMaintenanceIssue[]> {
-  if (!useMaintenanceScheduleBackend) return [];
-  return fetchJSON<BmsMaintenanceIssue[]>("/bms-maintenance/issues");
-}
-
-export async function getBmsMaintenancePreview(vehicleId: string, startDate: string, endDate: string): Promise<BmsMaintenancePreview> {
-  if (!useMaintenanceScheduleBackend) throw new Error("BMS maintenance preview requires the connected backend.");
-  const query = new URLSearchParams({ vehicleId, startDate, endDate });
-  return fetchJSON<BmsMaintenancePreview>(`/bms-maintenance/preview?${query.toString()}`);
-}
-
-export async function retryBmsMaintenanceEvent(eventId: string): Promise<void> {
-  if (!useMaintenanceScheduleBackend) throw new Error("BMS maintenance event retry requires the connected backend.");
-  await fetchJSON<{ eventId: string; status: string }>(`/bms-maintenance/events/${encodeURIComponent(eventId)}/retry`, { method: "POST" });
-}
-
-export async function confirmBmsMaintenanceConflicts(eventId: string): Promise<void> {
-  if (!useMaintenanceScheduleBackend) throw new Error("BMS maintenance conflict review requires the connected backend.");
-  await fetchJSON<{ eventId: string; status: string }>(`/bms-maintenance/events/${encodeURIComponent(eventId)}/confirm-conflicts`, { method: "POST" });
 }
 
 export async function decideBmsOperationalHandoff(
@@ -992,9 +933,6 @@ export async function createMaintenanceSchedule(
     startingReferenceReadingKm: schedule.startingReferenceReadingKm,
     intervalType: schedule.intervalType,
     startReferenceDate: schedule.startReferenceDate,
-    bmsScheduleId: schedule.bmsScheduleId,
-    bmsHoldRequestId: schedule.bmsHoldRequestId,
-    bmsConflictAcknowledgement: schedule.bmsConflictAcknowledgement,
   };
 
   return fetchJSON<MaintenanceTask>("/maintenance-schedules", {
@@ -1043,9 +981,6 @@ export async function updateMaintenanceSchedule(schedule: MaintenanceTask) {
     startingReferenceReadingKm: schedule.startingReferenceReadingKm,
     intervalType: schedule.intervalType,
     startReferenceDate: schedule.startReferenceDate,
-    bmsScheduleId: (schedule as MaintenanceTask & BmsMaintenanceScheduleOptions).bmsScheduleId,
-    bmsHoldRequestId: (schedule as MaintenanceTask & BmsMaintenanceScheduleOptions).bmsHoldRequestId,
-    bmsConflictAcknowledgement: (schedule as MaintenanceTask & BmsMaintenanceScheduleOptions).bmsConflictAcknowledgement,
   };
 
   return fetchJSON<MaintenanceTask>(
@@ -1627,11 +1562,33 @@ export type PendingQueueCountSummary = {
   hasMore: boolean;
 };
 
+async function countPendingPages<T>(
+  loadPage: (
+    cursor?: string,
+    signal?: AbortSignal,
+  ) => Promise<{ items: T[]; nextCursor: string | null }>,
+  signal?: AbortSignal,
+): Promise<PendingQueueCountSummary> {
+  let cursor: string | undefined;
+  let count = 0;
+  const seenCursors = new Set<string>();
+
+  do {
+    const page = await loadPage(cursor, signal);
+    count += page.items.length;
+    if (!page.nextCursor) return { count, hasMore: false };
+    if (seenCursors.has(page.nextCursor)) return { count, hasMore: true };
+    seenCursors.add(page.nextCursor);
+    cursor = page.nextCursor;
+  } while (cursor);
+
+  return { count, hasMore: false };
+}
+
 export async function getPendingVrmsOdometerReviewCountSummary(
   signal?: AbortSignal,
 ): Promise<PendingQueueCountSummary> {
-  const page = await getPendingVrmsOdometerReviews(undefined, signal);
-  return { count: page.items.length, hasMore: Boolean(page.nextCursor) };
+  return countPendingPages(getPendingVrmsOdometerReviews, signal);
 }
 
 export async function getPendingVrmsRetirementRequests(
@@ -1651,8 +1608,7 @@ export async function getPendingVrmsRetirementRequests(
 export async function getPendingVrmsRetirementRequestCountSummary(
   signal?: AbortSignal,
 ): Promise<PendingQueueCountSummary> {
-  const page = await getPendingVrmsRetirementRequests(undefined, signal);
-  return { count: page.items.length, hasMore: Boolean(page.nextCursor) };
+  return countPendingPages(getPendingVrmsRetirementRequests, signal);
 }
 
 export async function getPendingVrmsVehicleRegisterRequests(signal?: AbortSignal): Promise<PendingVrmsVehicleRegisterRequest[]> {

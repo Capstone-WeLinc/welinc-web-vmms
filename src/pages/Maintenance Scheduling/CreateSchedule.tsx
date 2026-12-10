@@ -25,16 +25,10 @@ import {
 import {
   getOutsourcedProviders,
   getUsers,
-  getBmsMaintenancePreview,
   previewMaintenanceSchedulePrediction,
-  releaseBmsMaintenanceHold,
   type OutsourcedProviderRecord,
   type UserRecord,
-  type BmsMaintenanceScheduleOptions,
-  type BmsMaintenanceConflict,
-  type BmsMaintenancePreview,
 } from "../../lib/api/vmmsApi";
-import { ApiError } from "../../lib/api/httpClient";
 import {
   getGarages,
 } from "../../lib/api/locationService";
@@ -73,13 +67,6 @@ const ACCOUNT_TYPE_OPTIONS = [
   AccountType.IN_HOUSE,
   AccountType.OUTSOURCED,
 ] as const;
-type BmsConflictReview = BmsMaintenanceScheduleOptions & {
-  bmsScheduleId?: string;
-  bmsHoldRequestId?: string;
-  bmsConflictAcknowledgement?: string;
-  conflicts: BmsMaintenanceConflict[];
-};
-type BmsPreviewReview = BmsMaintenancePreview & { key: string };
 const getTodayDateText = () => {
   const today = new Date();
   const year = today.getFullYear();
@@ -161,14 +148,6 @@ export default function CreateScheduleModal({
   } | null>(null);
   const [duplicateSchedule, setDuplicateSchedule] =
     useState<MaintenanceTask | null>(null);
-  const [bmsConflictReview, setBmsConflictReview] = useState<BmsConflictReview | null>(null);
-  const [bmsPreviewReview, setBmsPreviewReview] = useState<BmsPreviewReview | null>(null);
-  const [bmsUnavailableReview, setBmsUnavailableReview] = useState<{
-    message: string;
-    options: BmsMaintenanceScheduleOptions;
-  } | null>(null);
-  const [bmsOperationOptions, setBmsOperationOptions] = useState<BmsMaintenanceScheduleOptions | null>(null);
-  const [bmsOperationKey, setBmsOperationKey] = useState("");
 
   useEffect(() => {
     getOutsourcedProviders().then(setOutsourcedProviders).catch(() => setOutsourcedProviders([]));
@@ -455,7 +434,6 @@ export default function CreateScheduleModal({
         "No default is configured. Choose Custom and enter an interval and buffer."
       : "";
   const internalStartDate = editingTask?.startDate || philippineToday();
-  const bmsHoldStartDate = expectedReturnDate || internalStartDate;
   const requiredFieldValues = [
     vehicleId,
     odometerReading,
@@ -562,7 +540,7 @@ export default function CreateScheduleModal({
         : []),
     ].every((value) => NON_NEGATIVE_NUMBER_PATTERN.test(value.trim()));
 
-  const saveSchedule = async (bmsOptions?: BmsMaintenanceScheduleOptions) => {
+  const saveSchedule = async () => {
     if (!canSchedule) return;
     if (
       triggerType === MaintenanceTriggerType.ODOMETER &&
@@ -651,7 +629,6 @@ export default function CreateScheduleModal({
           bufferDistanceKm: submittedBufferDistanceKm,
           startingReferenceReadingKm: submittedStartingReferenceReadingKm,
           ...timeConfig,
-          ...bmsOptions,
         };
         const saved = await updateMaintenanceSchedule(updated);
         await onSaved?.(saved);
@@ -687,7 +664,6 @@ export default function CreateScheduleModal({
           bufferDistanceKm: submittedBufferDistanceKm,
           startingReferenceReadingKm: submittedStartingReferenceReadingKm,
           ...timeConfig,
-          ...bmsOptions,
         });
         await onSaved?.(task);
       }
@@ -712,44 +688,17 @@ export default function CreateScheduleModal({
       setTimeIntervalValue('3');
       setTimeIntervalUnit('MONTHS');
       setDuplicateSchedule(null);
-      setBmsConflictReview(null);
-      setBmsPreviewReview(null);
-      setBmsOperationOptions(null);
-      setBmsOperationKey("");
 
       onClose();
     } catch (error) {
       console.error("Failed to save schedule", error);
-      if (error instanceof ApiError && typeof error.data === "object" && error.data !== null) {
-        const response = error.data as Partial<BmsConflictReview> & { code?: string };
-        if (
-          response.code === "BMS_CONFLICT_REVIEW_REQUIRED" &&
-          response.bmsScheduleId && response.bmsHoldRequestId && response.bmsConflictAcknowledgement &&
-          Array.isArray(response.conflicts)
-        ) {
-          setBmsConflictReview({
-            bmsScheduleId: response.bmsScheduleId,
-            bmsHoldRequestId: response.bmsHoldRequestId,
-            bmsConflictAcknowledgement: response.bmsConflictAcknowledgement,
-            conflicts: response.conflicts,
-          });
-          return;
-        }
-        if (
-          response.code === "MAINTENANCE_CONFLICT" &&
-          Array.isArray(response.conflicts)
-        ) {
-          setBmsConflictReview({ conflicts: response.conflicts });
-          return;
-        }
-      }
       setToast({ type: "error", message: error instanceof Error ? error.message : "Schedule was not saved. Refresh and try again." });
     } finally {
       setIsSaving(false);
     }
   };
 
-  const handleSaveSchedule = async (bmsOptions?: BmsMaintenanceScheduleOptions, previewReviewed = false) => {
+  const handleSaveSchedule = async () => {
     if (!isFormComplete) return;
 
     // The server also checks persisted Upcoming status (display status may be
@@ -771,51 +720,7 @@ export default function CreateScheduleModal({
       return;
     }
 
-    const dateKey = `${vehicleId}|${bmsHoldStartDate}|${bmsHoldStartDate}`;
-    let operationOptions = bmsOptions ?? bmsOperationOptions;
-    if (!operationOptions || bmsOperationKey !== dateKey) {
-      operationOptions = {
-        bmsScheduleId: editingTask?.id ?? crypto.randomUUID(),
-        bmsHoldRequestId: crypto.randomUUID(),
-      };
-      setBmsOperationOptions(operationOptions);
-      setBmsOperationKey(dateKey);
-    }
-
-    if (!previewReviewed && bmsPreviewReview?.key !== dateKey) {
-      const selectedVehicle = vehicles.find((vehicle) => vehicle.value === vehicleId);
-      if (!selectedVehicle?.id) {
-        setToast({ type: "error", message: "BMS maintenance planning requires the selected vehicle record." });
-        return;
-      }
-      setIsSaving(true);
-      try {
-        const preview = await getBmsMaintenancePreview(
-          selectedVehicle.id,
-          bmsHoldStartDate,
-          bmsHoldStartDate,
-        );
-        setBmsPreviewReview({ ...preview, key: dateKey });
-      } catch (error) {
-        if (error instanceof ApiError && error.status < 500) {
-          setToast({
-            type: "error",
-            message: error.message || "Could not check BMS bookings for these dates.",
-          });
-          return;
-        }
-        setBmsUnavailableReview({
-          message: error instanceof Error ? error.message : "Could not check BMS bookings for these dates.",
-          options: operationOptions,
-        });
-      } finally {
-        setIsSaving(false);
-      }
-      return;
-    }
-
-    setBmsPreviewReview(null);
-    await saveSchedule(operationOptions);
+    await saveSchedule();
   };
 
   const availableVehicles = vehicles.filter(
@@ -1644,171 +1549,6 @@ export default function CreateScheduleModal({
         </div>
 
         {/* Footer */}
-      </Modal>
-
-      <Modal
-        isOpen={bmsUnavailableReview !== null}
-        title="BMS booking check unavailable"
-        message="VMMS can still save this schedule. It will be marked as awaiting BMS confirmation, and VMMS will retry the hold automatically."
-        onClose={() => !isSaving && setBmsUnavailableReview(null)}
-        size="sm"
-        busy={isSaving}
-        closeDisabled={isSaving}
-        closeOnOverlay={!isSaving}
-        footer={(
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button type="button" variant="secondary" disabled={isSaving} onClick={() => setBmsUnavailableReview(null)}>Keep editing</Button>
-            <Button
-              type="button"
-              disabled={isSaving || !bmsUnavailableReview}
-              loading={isSaving}
-              onClick={() => {
-                const review = bmsUnavailableReview;
-                if (!review) return;
-                setBmsUnavailableReview(null);
-                void saveSchedule(review.options);
-              }}
-            >
-              Save schedule and retry BMS
-            </Button>
-          </div>
-        )}
-      >
-        {bmsUnavailableReview && (
-          <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950" role="status">
-            {bmsUnavailableReview.message}
-          </p>
-        )}
-      </Modal>
-
-      <Modal
-        isOpen={bmsPreviewReview !== null}
-        title="Check BMS bookings before scheduling"
-        message="This read-only check shows the truck's bookings. Maintenance takes priority; BMS handles affected bookings after the maintenance dates are confirmed."
-        onClose={() => setBmsPreviewReview(null)}
-        size="md"
-        closeOnOverlay={false}
-        footer={(
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setBmsPreviewReview(null)} disabled={isSaving}>Back to schedule</Button>
-            <Button type="button" disabled={isSaving || !isFormComplete} loading={isSaving} onClick={() => void handleSaveSchedule(undefined, true)}>
-              Reserve dates and save
-            </Button>
-          </div>
-        )}
-      >
-        {bmsPreviewReview && (
-          <div className="space-y-4">
-            <p className="text-sm text-[var(--color-text-secondary)]">
-              <span className="font-semibold text-[var(--color-text-primary)]">{vehicleId}</span> · {bmsPreviewReview.startDate} through {bmsPreviewReview.endDate}
-            </p>
-            <div className="rounded-lg border border-[var(--color-border)] px-3 py-2.5">
-              <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">Upcoming BMS schedule</h3>
-              {bmsPreviewReview.schedule.items.length === 0 ? (
-                <p className="mt-1 text-sm text-[var(--color-text-secondary)]">No upcoming BMS assignments were returned.</p>
-              ) : (
-                <ul className="mt-2 divide-y divide-[var(--color-divider)] text-sm">
-                  {bmsPreviewReview.schedule.items.slice(0, 10).map((item, index) => (
-                    <li key={`${String(item.bookingNumber ?? item.jobOrderNumber ?? "assignment")}-${index}`} className="py-2 text-[var(--color-text-secondary)]">
-                      <span className="font-medium text-[var(--color-text-primary)]">{String(item.bookingNumber ? `Booking ${item.bookingNumber}` : item.jobOrderNumber ? `Job ${item.jobOrderNumber}` : "BMS assignment")}</span>
-                      {item.serviceDate ? ` · ${String(item.serviceDate)}` : ""}{item.dispatchTime ? ` ${String(item.dispatchTime)}` : ""}{item.status ? ` · ${String(item.status)}` : ""}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {bmsPreviewReview.schedule.items.length > 10 && <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Showing the first 10 of {bmsPreviewReview.schedule.items.length} assignments.</p>}
-            </div>
-            <div className="rounded-lg border border-[var(--color-border)] px-3 py-2.5">
-              <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">Bookings in the selected dates</h3>
-              {bmsPreviewReview.dateCheck.conflicts.length === 0 ? (
-                <p className="mt-1 text-sm text-[var(--color-text-secondary)]">No bookings or maintenance blocks were returned for this date range.</p>
-              ) : (
-                <ul className="mt-2 divide-y divide-[var(--color-divider)] text-sm">
-                  {bmsPreviewReview.dateCheck.conflicts.map((conflict, index) => (
-                    <li key={`${conflict.bookingNumber ?? conflict.jobOrderNumber ?? "conflict"}-${index}`} className="py-2">
-                      <span className="font-medium text-[var(--color-text-primary)]">{conflict.bookingNumber ? `Booking ${conflict.bookingNumber}` : conflict.jobOrderNumber ? `Job ${conflict.jobOrderNumber}` : "Maintenance block"}</span>
-                      <span className="text-[var(--color-text-secondary)]"> · {conflict.serviceDate}{conflict.dispatchTime ? ` ${conflict.dispatchTime}` : ""} · {conflict.status}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-            <p className="text-xs text-[var(--color-text-secondary)]">
-              Bookings do not block this VMMS schedule. BMS reserves the maintenance dates first and flags affected bookings for rescheduling after VMMS confirms the maintenance. This preview does not change bookings.
-            </p>
-          </div>
-        )}
-      </Modal>
-
-      <Modal
-        isOpen={bmsConflictReview !== null}
-        title="Bookings overlap this maintenance window"
-        message="BMS found bookings or maintenance blocks inside the selected dates. Review them before continuing."
-        onClose={() => undefined}
-        size="md"
-        closeOnOverlay={false}
-        closeOnEscape={false}
-        closeDisabled
-        footer={(
-          <div className="flex flex-wrap justify-end gap-2">
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={isSaving}
-              onClick={() => {
-                const review = bmsConflictReview;
-                if (!review) return;
-                if (!review.bmsHoldRequestId) {
-                  setBmsConflictReview(null);
-                  return;
-                }
-                setIsSaving(true);
-                void releaseBmsMaintenanceHold(review.bmsHoldRequestId)
-                  .then(() => {
-                    setBmsConflictReview(null);
-                    setToast({ type: "info", message: "BMS booking hold release was queued. Review the dates before saving again." });
-                  })
-                  .catch((error: unknown) => setToast({ type: "error", message: error instanceof Error ? error.message : "Could not release the BMS hold." }))
-                  .finally(() => setIsSaving(false));
-              }}
-            >Change dates</Button>
-            {bmsConflictReview?.bmsHoldRequestId && bmsConflictReview.bmsScheduleId && bmsConflictReview.bmsConflictAcknowledgement && (
-              <Button
-                type="button"
-                disabled={isSaving || !isFormComplete}
-                loading={isSaving}
-                onClick={() => {
-                  if (!bmsConflictReview) return;
-                  void handleSaveSchedule({
-                    bmsScheduleId: bmsConflictReview.bmsScheduleId,
-                    bmsHoldRequestId: bmsConflictReview.bmsHoldRequestId,
-                    bmsConflictAcknowledgement: bmsConflictReview.bmsConflictAcknowledgement,
-                  });
-                }}
-              >Review and continue</Button>
-            )}
-          </div>
-        )}
-      >
-        {bmsConflictReview && (
-          <div className="space-y-3">
-            <p className="text-sm text-[var(--color-text-secondary)]">
-              Continuing confirms the maintenance block. BMS flags affected bookings for rescheduling; Operations should coordinate replacement dates with dispatch. Bookings are not cancelled.
-            </p>
-            <ul className="divide-y divide-[var(--color-divider)] rounded-lg border border-[var(--color-border)]">
-              {bmsConflictReview.conflicts.map((conflict, index) => (
-                <li key={`${conflict.bookingNumber ?? conflict.jobOrderNumber ?? "booking"}-${index}`} className="grid gap-1 px-3 py-2 text-sm sm:grid-cols-2">
-                  <span className="font-medium text-[var(--color-text-primary)]">
-                    {conflict.bookingNumber ? `Booking ${conflict.bookingNumber}` : conflict.jobOrderNumber ? `Job ${conflict.jobOrderNumber}` : "BMS booking"}
-                  </span>
-                  <span className="text-[var(--color-text-secondary)]">
-                    {conflict.serviceDate}{conflict.dispatchTime ? ` · ${conflict.dispatchTime}` : ""} · {conflict.status}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
       </Modal>
 
       <Modal

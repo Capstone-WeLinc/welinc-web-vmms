@@ -14,11 +14,6 @@ export {
   getMaintenanceSchedules,
   getMaintenancePredictions,
   getBmsOperationalHandoffs,
-  releaseBmsMaintenanceHold,
-  getBmsMaintenanceIssues,
-  getBmsMaintenancePreview,
-  retryBmsMaintenanceEvent,
-  confirmBmsMaintenanceConflicts,
   decideBmsOperationalHandoff,
   getMaintenanceScheduleExtensionHistory,
   getPendingMaintenanceScheduleExtensions,
@@ -45,10 +40,6 @@ export type {
   MaintenanceScheduleExtensionReviewResult,
   PendingMaintenanceScheduleExtension,
   BmsOperationalHandoff,
-  BmsMaintenanceConflict,
-  BmsMaintenanceScheduleOptions,
-  BmsMaintenanceIssue,
-  BmsMaintenancePreview,
   VehicleOption,
 } from "./vmmsApi";
 
