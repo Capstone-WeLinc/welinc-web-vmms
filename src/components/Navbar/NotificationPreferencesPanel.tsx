@@ -1,4 +1,4 @@
-import { RotateCcw } from 'lucide-react';
+import { ArrowLeft, RotateCcw, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import {
   getVmmsNotificationPreferences,
@@ -62,7 +62,11 @@ function PreferenceSwitch({ checked, disabled, label, onChange }: {
   );
 }
 
-export default function NotificationPreferencesPanel({ userId }: { userId: string }) {
+export default function NotificationPreferencesPanel({ userId, onBack, onClose }: {
+  userId: string;
+  onBack: () => void;
+  onClose: () => void;
+}) {
   const [preferences, setPreferences] = useState<VmmsNotificationPreferences | null>(null);
   const [saving, setSaving] = useState<OptionalNotificationPreferenceKey | 'reset' | null>(null);
   const [error, setError] = useState('');
@@ -131,44 +135,44 @@ export default function NotificationPreferencesPanel({ userId }: { userId: strin
 
   const emailAvailable = currentPreferences?.delivery.emailAvailable ?? false;
   const pushDeviceRegistered = currentPreferences?.delivery.pushDeviceRegistered ?? false;
+  const channelColumns = pushDeviceRegistered
+    ? 'grid-cols-[minmax(0,1fr)_repeat(3,2.75rem)]'
+    : 'grid-cols-[minmax(0,1fr)_repeat(2,2.75rem)]';
 
   const content = (
     <>
       {visibleError && <p className="mb-3 text-sm text-[var(--color-brand-danger)]" role="alert">{visibleError} <button type="button" className="font-semibold underline" onClick={() => retrySave ? retrySave() : setReloadVersion((value) => value + 1)}>{retrySave ? 'Retry save' : 'Try again'}</button></p>}
       <div className="space-y-4">
-        <p className="text-sm text-[var(--color-text-secondary)]">Choose how optional VMMS alerts reach you. Required maintenance, fuel, and review alerts stay enabled.</p>
-        {!emailAvailable && currentPreferences && <p className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg-hover)] px-3 py-2 text-xs text-[var(--color-text-secondary)]">Email is not configured for this VMMS environment.</p>}
-        {!pushDeviceRegistered && currentPreferences && <p className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg-hover)] px-3 py-2 text-xs text-[var(--color-text-secondary)]">Register a phone in the VMMS mobile app to use push alerts.</p>}
-        {notificationGroups.map(({ group, rows }) => <section key={group} role="group" aria-label={group} className="min-w-0">
-          <div className="flex items-end gap-3 px-4 pt-4 pb-1">
-            <h3 className="min-w-0 flex-1 text-xs font-semibold text-[var(--color-text-secondary)]">{group}</h3>
-            <span aria-hidden="true" className="w-12 shrink-0 text-center text-xs text-[var(--color-text-secondary)]">Bell</span>
-            <span aria-hidden="true" className="w-12 shrink-0 text-center text-xs text-[var(--color-text-secondary)]">Email</span>
-            {pushDeviceRegistered && <span aria-hidden="true" className="w-12 shrink-0 text-center text-xs text-[var(--color-text-secondary)]">Push</span>}
+        {!emailAvailable && currentPreferences && <p className="mx-4 mt-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg-hover)] px-3 py-3 text-sm text-[var(--color-text-secondary)]">Email isn&apos;t set up on this server, so notifications reach your bell only.</p>}
+        {notificationGroups.map(({ group, rows }) => <section key={group} role="group" aria-label={group} className="min-w-0 max-w-full">
+          <div className={`grid ${channelColumns} items-end gap-x-2 px-4 pt-4 pb-1`}>
+            <h3 className="min-w-0 text-xs font-semibold text-[var(--color-text-secondary)]">{group}</h3>
+            <span aria-hidden="true" className="text-center text-xs text-[var(--color-text-secondary)]">Bell</span>
+            <span aria-hidden="true" className="text-center text-xs text-[var(--color-text-secondary)]">Email</span>
+            {pushDeviceRegistered && <span aria-hidden="true" className="text-center text-xs text-[var(--color-text-secondary)]">Push</span>}
           </div>
           <ul className="flex min-w-0 flex-col">
             {rows.map((row) => {
               const optionalRow = row.kind === 'optional';
               const value = optionalRow ? currentPreferences?.optional[row.preference] : null;
-              return <li key={row.label} className="flex min-w-0 items-start gap-3 border-b border-[var(--color-divider)] px-4 py-3 last:border-b-0">
-                <div className="min-w-0 flex-1">
-                  <p className="break-words text-sm text-[var(--color-text-primary)]">{row.label}</p>
-                  <p className="mt-0.5 break-words text-xs leading-5 text-[var(--color-text-secondary)]">{row.description}</p>
+              return <li key={row.label} className={`grid min-w-0 ${channelColumns} items-start gap-x-2 border-b border-[var(--color-divider)] px-4 py-3 last:border-b-0`}>
+                <div className="min-w-0">
+                  <p title={row.description} className="break-words text-sm text-[var(--color-text-primary)]">{row.label}</p>
                 </div>
-                <span className="flex w-12 shrink-0 justify-center pt-0.5 text-center text-[10px] font-semibold leading-4 text-emerald-800">Always on</span>
+                <span className="flex justify-center pt-0.5"><PreferenceSwitch label={`Inbox for ${row.label.toLowerCase()}`} checked disabled={true} onChange={() => undefined} /></span>
                 {optionalRow ? <>
-                  <span className="flex w-12 shrink-0 justify-center pt-0.5"><PreferenceSwitch label={`Email for ${row.label.toLowerCase()}`} checked={value?.email ?? false} disabled={loading || saving !== null || !currentPreferences || !emailAvailable} onChange={(enabled) => void change(row.emailKey, enabled)} /></span>
-                  {pushDeviceRegistered && <span className="flex w-12 shrink-0 justify-center pt-0.5"><PreferenceSwitch label={`Push for ${row.label.toLowerCase()}`} checked={value?.push ?? false} disabled={loading || saving !== null || !currentPreferences} onChange={(enabled) => void change(row.pushKey, enabled)} /></span>}
+                  <span className="flex justify-center pt-0.5"><PreferenceSwitch label={`Email for ${row.label.toLowerCase()}`} checked={value?.email ?? false} disabled={loading || saving !== null || !currentPreferences || !emailAvailable} onChange={(enabled) => void change(row.emailKey, enabled)} /></span>
+                  {pushDeviceRegistered && <span className="flex justify-center pt-0.5"><PreferenceSwitch label={`Push for ${row.label.toLowerCase()}`} checked={value?.push ?? false} disabled={loading || saving !== null || !currentPreferences} onChange={(enabled) => void change(row.pushKey, enabled)} /></span>}
                 </> : <>
-                  <span className="flex w-12 shrink-0 justify-center pt-1 text-center text-[10px] font-semibold leading-4 text-[var(--color-text-secondary)]">{emailAvailable ? 'Required' : 'Unavailable'}</span>
-                  {pushDeviceRegistered && <span className="flex w-12 shrink-0 justify-center pt-1 text-center text-[10px] font-semibold leading-4 text-[var(--color-text-secondary)]">Required</span>}
+                  <span className="flex justify-center pt-0.5"><PreferenceSwitch label={`Email for ${row.label.toLowerCase()}`} checked={emailAvailable} disabled onChange={() => undefined} /></span>
+                  {pushDeviceRegistered && <span className="flex justify-center pt-0.5"><PreferenceSwitch label={`Push for ${row.label.toLowerCase()}`} checked disabled onChange={() => undefined} /></span>}
                 </>}
               </li>;
             })}
           </ul>
         </section>)}
         <NotificationDesktopPopupsRow />
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="-mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-divider)] px-4 pt-3">
           {loading && <p role="status" className="text-sm text-[var(--color-text-secondary)]">Loading notification settings...</p>}
           {isLoadedForCurrentRequest && savedMessage && <p role="status" className="text-sm text-[var(--color-brand-success)]">{savedMessage}</p>}
           <button type="button" disabled={loading || saving !== null || !currentPreferences || !currentPreferences.optional.scheduledReport.email && !currentPreferences.optional.scheduledReport.push} onClick={() => void reset()} className="inline-flex min-h-9 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-[var(--color-brand-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50"><RotateCcw className="size-4" aria-hidden="true" />Reset to defaults</button>
@@ -177,5 +181,18 @@ export default function NotificationPreferencesPanel({ userId }: { userId: strin
     </>
   );
 
-  return <div>{content}</div>;
+  return (
+    <section aria-label="Notification settings" className="flex min-h-0 flex-1 flex-col">
+      <header className="flex shrink-0 items-center gap-2 border-b border-[var(--color-divider)] px-3 py-3 pr-12 sm:pr-4">
+        <button type="button" onClick={onBack} aria-label="Back to notifications" className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-[var(--color-text-secondary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)]">
+          <ArrowLeft className="size-5" aria-hidden="true" />
+        </button>
+        <h2 className="min-w-0 flex-1 text-lg font-semibold text-[var(--color-text-primary)]">Notification settings</h2>
+        <button type="button" onClick={onClose} aria-label="Close notification settings" className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-[var(--color-text-secondary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)]">
+          <X className="size-5" aria-hidden="true" />
+        </button>
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">{content}</div>
+    </section>
+  );
 }

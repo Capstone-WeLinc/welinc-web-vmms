@@ -1,15 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
-  ArrowLeft,
-  ArrowLeftRight,
   Bell,
   CalendarCheck,
   CheckCheck,
   ChevronDown,
   ChevronRight,
-  FileText,
-  Fuel,
   Grip,
   LayoutGrid,
   LogOut,
@@ -19,7 +15,7 @@ import {
   Truck,
   UserRound,
   Wrench,
-  type LucideIcon,
+  X,
 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Button, ConfirmationModal, Modal, ToastNotification } from "../ui";
@@ -63,17 +59,6 @@ interface NotificationGroup {
   items: NotificationRecord[];
 }
 
-const categoryMeta: Record<
-  NotificationRecord["category"],
-  { label: string; className: string; icon: LucideIcon }
-> = {
-  MAINTENANCE: { label: "Maintenance", className: "bg-indigo-50 text-indigo-800", icon: Wrench },
-  FUEL: { label: "Fuel", className: "bg-amber-50 text-amber-900", icon: Fuel },
-  REPORT: { label: "Report", className: "bg-blue-50 text-blue-800", icon: FileText },
-  INTEGRATION: { label: "Event", className: "bg-violet-50 text-violet-800", icon: ArrowLeftRight },
-  GENERAL: { label: "General", className: "bg-slate-100 text-slate-700", icon: Bell },
-};
-
 function hasKnownAction(target: NotificationRecord["actionTarget"]): boolean {
   if (!target) return false;
   return target.type === "MAINTENANCE_SCHEDULE" || target.type === "FUEL_MANAGEMENT" || target.type === "REPORTS" || target.type === "BMS_HANDOFF";
@@ -88,16 +73,17 @@ function getNotificationSearchTerm(notification: NotificationRecord): string {
   return notification.message.trim() || notification.title.trim();
 }
 
-function formatNotificationDate(value: string): string {
+function formatNotificationTime(value: string): string {
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Date unavailable";
-  return date.toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  if (Number.isNaN(date.getTime())) return "";
+  const minutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60_000));
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days} day${days === 1 ? "" : "s"} ago`;
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
 }
 
 function mergeNotifications(...groups: NotificationRecord[][]): NotificationRecord[] {
@@ -289,9 +275,9 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
       setUnreadCount(response.counts.unread);
       if (!preserveLoadedPages) setNextCursor(response.nextCursor);
       else setNextCursor((current) => current ?? response.nextCursor);
-    } catch (error) {
+    } catch {
       if (isCurrentRequest()) {
-        setNotificationError(error instanceof Error ? error.message : "Unable to load notifications.");
+        setNotificationError("Couldn't load your notifications.");
       }
     } finally {
       if (append) loadMoreInFlightRef.current = false;
@@ -353,34 +339,12 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
         setUnreadCount((current) => Math.max(0, current - 1));
       }
       void loadNotifications(undefined, false, true);
-    } catch (error) {
+    } catch {
       if (requestUserId.current === userId) {
-        setNotificationError(error instanceof Error ? error.message : "Unable to mark the notification as read.");
+        setNotificationError("Couldn't update this notification. Try again.");
       }
     }
   }, [loadNotifications, readFilter, userId]);
-
-  const markNotificationAsUnread = async (notification: NotificationRecord) => {
-    notificationRevisionRef.current += 1;
-    try {
-      const result = await fetchJSON<{ updated: number; counts: { unread: number } }>(
-        `/notifications/inbox/${notification.source}/${notification.id}/unread`,
-        { method: "PATCH" },
-      );
-      if (requestUserId.current !== userId) return;
-      touchedNotificationIdsRef.current.add(`${notification.source}:${notification.id}`);
-      setNotificationError(null);
-      setNotifications((current) => current.map((item) => item.id === notification.id && item.source === notification.source
-        ? { ...item, isRead: false }
-        : item));
-      setUnreadCount(result.counts.unread);
-      void loadNotifications(undefined, false, true);
-    } catch {
-      if (requestUserId.current === userId) {
-        setNotificationError("Could not update this notification. Try again.");
-      }
-    }
-  };
 
   const markAllNotificationsAsRead = async () => {
     if (!userId || isMarkingAllRead || visibleUnreadCount === 0) return;
@@ -395,9 +359,9 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
       setUnreadCount(0);
       setNotificationError(null);
       void loadNotifications(undefined, false, true);
-    } catch (error) {
+    } catch {
       if (requestUserId.current === userId) {
-        setNotificationError(error instanceof Error ? error.message : "Unable to mark notifications as read.");
+        setNotificationError("Couldn't mark notifications as read. Try again.");
       }
     } finally {
       setIsMarkingAllRead(false);
@@ -756,30 +720,22 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
 
       <Modal
         isOpen={isNotificationsOpen}
-        title={
-          notificationView === "settings" ? (
-            <span className="flex min-w-0 items-center gap-2">
-              <button type="button" onClick={() => setNotificationView("inbox")} aria-label="Back to notifications" className="-ml-2 inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-[var(--color-text-secondary)] hover:bg-[var(--color-input-bg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#070b45]"><ArrowLeft className="size-5" aria-hidden="true" /></button>
-              <span>Notification settings</span>
-            </span>
-          ) : (
-            <span>Notifications</span>
-          )
-        }
+        ariaLabel={notificationView === "settings" ? "Notification settings" : "Notifications"}
+        showCloseButton={false}
         onClose={closeNotifications}
         size="lg"
         presentation={isNarrowNotificationView ? "slide-over" : "dialog"}
         slideOverFrom="right"
-        bodyClassName={notificationView === "inbox" ? "!p-0 !overflow-hidden flex min-h-0" : "!p-0 !overflow-y-auto"}
+        bodyClassName="!p-0 !overflow-hidden flex min-h-0 flex-1"
         overlayClassName={isNarrowNotificationView ? "!items-stretch !justify-end !p-0" : "!items-start !justify-end !bg-transparent !p-0"}
         className={isNarrowNotificationView
           ? "!h-full !max-h-full !w-full !max-w-none !rounded-none !p-0 flex flex-col overflow-hidden"
-          : "!fixed !right-4 !top-[72px] !m-0 !h-[min(620px,calc(100dvh-88px))] !max-h-[calc(100dvh-88px)] !w-[400px] !max-w-[calc(100vw-2rem)] !rounded-xl !p-0 flex flex-col overflow-hidden"}
+          : "!fixed !right-4 !top-[72px] !m-0 !h-[min(560px,calc(100dvh-88px))] !max-h-[calc(100dvh-88px)] !w-[400px] !max-w-[calc(100vw-2rem)] !rounded-xl !border !border-[#e2e8f0] !p-0 !shadow-[0_0_0_1px_rgba(15,20,69,0.08),0_12px_32px_rgba(15,20,69,0.18)] flex flex-col overflow-hidden"}
       >
-        {notificationView === "settings" ? <div className="px-5 py-4"><NotificationPreferencesPanel userId={userId ?? ""} /></div> : <div className="flex min-h-0 flex-1 flex-col">
-          <div className="shrink-0 space-y-3 border-b border-[var(--color-divider)] px-5 py-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="mr-auto" />
+        {notificationView === "settings" ? <NotificationPreferencesPanel userId={userId ?? ""} onBack={() => setNotificationView("inbox")} onClose={closeNotifications} /> : <div className="relative flex min-h-0 flex-1 flex-col text-left">
+          <div className="shrink-0 space-y-3 border-b border-[var(--color-divider)] px-4 pt-4 pb-3">
+            <div className="flex items-center gap-2 pr-12 sm:pr-0">
+              <h2 className="min-w-0 flex-1 text-lg font-semibold leading-[1.35] text-[var(--color-text-primary)]">Notifications</h2>
               <button type="button" onClick={() => void markAllNotificationsAsRead()} disabled={visibleUnreadCount === 0 || isMarkingAllRead} className="inline-flex min-h-9 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-[var(--color-brand-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50">
                 <CheckCheck className="size-4" aria-hidden="true" />
                 {isMarkingAllRead ? "Marking read..." : "Mark all read"}
@@ -787,53 +743,49 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
               <button type="button" onClick={() => setNotificationView("settings")} aria-label="Notification settings" title="Notification settings" className="inline-flex size-9 items-center justify-center rounded-lg text-[var(--color-text-secondary)] transition hover:bg-[var(--color-card-bg-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]">
                 <Settings className="size-4" aria-hidden="true" />
               </button>
+              {isNarrowNotificationView && <button type="button" onClick={closeNotifications} aria-label="Close notifications" className="absolute right-2 top-2 inline-flex size-10 items-center justify-center rounded-lg text-[var(--color-text-secondary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)]"><X className="size-5" aria-hidden="true" /></button>}
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] p-1" role="group" aria-label="Notification view">
+            <div className="inline-flex h-10 max-w-full shrink-0 items-center gap-0.5 self-start rounded-lg bg-[#e6e9f2] p-[3px]" role="group" aria-label="Show">
                 {([['UNREAD', 'Unread'], ['ALL', 'All']] as const).map(([value, label]) => (
-                  <button key={value} type="button" aria-pressed={readFilter === value} onClick={() => { notificationRevisionRef.current += 1; touchedNotificationIdsRef.current.clear(); setExpandedNotificationGroups(new Set()); notificationQueryRef.current = JSON.stringify([userId, value]); setReadFilter(value); }} className={`min-h-9 rounded-md px-4 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-brand-primary)] ${readFilter === value ? "bg-[var(--color-brand-primary)] text-white" : "text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"}`}>
+                  <button key={value} type="button" aria-pressed={readFilter === value} onClick={() => { notificationRevisionRef.current += 1; touchedNotificationIdsRef.current.clear(); setExpandedNotificationGroups(new Set()); notificationQueryRef.current = JSON.stringify([userId, value]); setReadFilter(value); }} className={`inline-flex h-full items-center justify-center whitespace-nowrap rounded-md px-3 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[#e6e9f2] ${readFilter === value ? "bg-white font-semibold text-[#1a1f6e] shadow-[0_0_0_1px_rgba(15,20,69,0.12),0_1px_2px_rgba(15,20,69,0.1)]" : "font-medium text-[#475569] hover:text-[#0f172a]"}`}>
                     {label}
                   </button>
                 ))}
-              </div>
-
             </div>
           </div>
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {isLoadingNotifications && visibleNotifications.length > 0 ? (
-            <p role="status" className="text-xs text-[var(--color-text-secondary)]">
+            <p role="status" className="px-4 pt-3 text-xs text-[var(--color-text-secondary)]">
               Updating notifications...
             </p>
           ) : null}
           {visibleError ? (
-            <div role="alert" className="flex flex-col gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-900 sm:flex-row sm:items-center sm:justify-between">
-              <span className="break-words">{visibleError}</span>
-              <button type="button" onClick={() => void loadNotifications()} className="shrink-0 self-start font-semibold underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-800 sm:self-auto">
+            <div role="alert" className="flex items-center gap-3 border-b border-[var(--color-divider)] px-4 py-3 text-sm text-[var(--color-text-primary)]">
+              <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-red-50 text-red-700"><AlertTriangle className="size-4" /></span>
+              <span className="min-w-0 flex-1">{visibleError}</span>
+              <button type="button" onClick={() => void loadNotifications()} className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg border border-[var(--color-border)] bg-white px-3 text-sm font-semibold text-[var(--color-text-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)]">
                 Retry
               </button>
             </div>
           ) : null}
           {isLoadingNotifications && visibleNotifications.length === 0 ? (
-            <p role="status" aria-live="polite" className="py-8 text-center text-sm text-[var(--color-text-secondary)]">
-              Loading notifications...
-            </p>
+            <ul aria-label="Loading notifications" className="flex flex-col">
+              {[0, 1, 2].map((row) => <li key={row} className="flex gap-3 border-b border-[var(--color-divider)] px-4 py-3 last:border-b-0"><span className="mt-2 size-2 animate-pulse rounded-full bg-slate-100" /><span className="flex min-w-0 flex-1 flex-col gap-2"><span className="h-5 w-40 animate-pulse rounded bg-slate-100" /><span className="h-4 w-full animate-pulse rounded bg-slate-100" /><span className="h-4 w-3/4 animate-pulse rounded bg-slate-100" /></span></li>)}
+            </ul>
           ) : visibleError && visibleNotifications.length === 0 ? null : visibleNotifications.length === 0 ? (
-            <div role="status" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-5 py-10 text-center">
-              <Bell className="mx-auto size-6 text-[var(--color-text-secondary)]" aria-hidden="true" />
-              <p className="mt-3 text-sm font-semibold text-[var(--color-text-primary)]">
+            <div role="status" className="flex flex-col items-center gap-3 px-6 py-10 text-center">
+              <span aria-hidden="true" className="flex size-10 items-center justify-center rounded-xl bg-[#eef0f8] text-[#1a1f6e]"><Bell className="size-5" /></span>
+              <p className="text-sm font-semibold text-[var(--color-text-primary)]">
                 {readFilter === "UNREAD" ? "You're all caught up" : "No notifications yet"}
               </p>
-              <p className="mt-1 text-sm text-[var(--color-text-secondary)]">{readFilter === "UNREAD" ? "New maintenance, fuel, review, and report alerts appear here." : "When VMMS has an update for you, it appears here."}</p>
-
+              <p className="text-[13px] leading-[1.45] text-[#5b6779]">{readFilter === "UNREAD" ? "New assignments, maintenance, fuel, and review updates appear here." : "When VMMS has an update for you, it appears here."}</p>
             </div>
           ) : (
-            <ul className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
+            <ul className="flex flex-col">
               {visibleNotificationGroups.map((group) => {
                 const notification = group.items[0];
                 const critical = notification.severity.toUpperCase() === "CRITICAL";
                 const actionable = hasKnownAction(notification.actionTarget);
-                const category = categoryMeta[notification.category];
-                const CategoryIcon = category.icon;
                 const unreadCount = group.items.filter((item) => !item.isRead).length;
                 const expanded = expandedNotificationGroups.has(group.key);
                 return (
@@ -847,62 +799,35 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
                       }}
                       disabled={notification.isRead && !actionable}
                       aria-label={`${critical ? "Critical alert. " : ""}${notification.title}. ${notification.message}. ${unreadCount ? `${unreadCount} unread notification${unreadCount === 1 ? "" : "s"} in this group. ` : "Read."}${actionable ? " Open related item." : unreadCount ? " Mark as read." : ""}`}
-                      className={`group flex min-w-0 flex-1 items-start gap-3 px-4 py-4 text-left transition-colors hover:bg-[var(--color-card-bg-hover)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-default disabled:opacity-100 ${
-                        unreadCount ? "bg-[#fffaf0] hover:bg-[#fff6df]" : ""
-                      }`}
+                      className="group flex min-w-0 flex-1 items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--color-card-bg-hover)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-default disabled:opacity-100"
                     >
-                      <span className={`mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full ${category.className}`}>
-                        <CategoryIcon size={15} strokeWidth={1.8} aria-hidden="true" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex flex-wrap items-center gap-2">
-                          <span className={`break-words text-sm ${unreadCount ? "font-semibold" : "font-medium"} ${critical ? "text-red-900" : "text-[var(--color-text-primary)]"}`}>
+                      <span aria-hidden="true" className={`mt-2 size-2 shrink-0 rounded-full ${unreadCount ? "bg-[#1a1f6e]" : "bg-transparent"}`} />
+                      <span className="flex min-w-0 flex-1 flex-col gap-1">
+                          <span className={`break-words text-sm leading-normal ${unreadCount ? "font-semibold" : "font-medium"} ${critical ? "text-red-900" : "text-[var(--color-text-primary)]"}`}>
                             {notification.title}
                           </span>
-                          <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${category.className}`}>
-                            {category.label}
-                          </span>
-                          {critical ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-xs font-bold text-red-900">
-                              <AlertTriangle size={12} aria-hidden="true" />
-                              Critical
-                            </span>
-                          ) : null}
-                        </span>
-                        <span className="mt-1 block break-words text-sm leading-5 text-[var(--color-text-secondary)]">
+                        <span className="line-clamp-2 break-words text-[13px] leading-[1.45] text-[#5b6779]">
                           {notification.message}
                         </span>
-                        <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--color-text-secondary)]">
+                        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs leading-[1.4] text-[#5b6779]">
                           <time dateTime={notification.createdAt} title={notification.createdAt}>
-                            {formatNotificationDate(notification.createdAt)}
+                            {formatNotificationTime(notification.createdAt)}
                           </time>
-                          {actionable ? (
-                            <span className="font-semibold text-[var(--color-brand-primary)]">Open related item</span>
-                          ) : unreadCount ? (
-                            <span className="font-semibold text-[var(--color-brand-primary)]">Mark as read</span>
-                          ) : null}
+                          {actionable ? <span className="font-medium text-[#475569]">Open related item</span> : null}
                           {group.items.length > 1 ? <span className="font-medium text-[var(--color-text-secondary)]">{group.items.length} updates</span> : null}
                         </span>
                       </span>
-                      {unreadCount ? (
-                        <span className="mt-1.5 size-2 shrink-0 rounded-full bg-[#d7a900]" aria-hidden="true" />
-                      ) : null}
                     </button>
-                    {notification.isRead ? <button type="button" onClick={() => void markNotificationAsUnread(notification)} aria-label="Mark newest notification as unread" className="mt-2 inline-flex min-h-9 shrink-0 items-center rounded-lg px-2 text-xs font-semibold text-[var(--color-brand-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)]">Mark unread</button> : null}
-                    {group.items.length > 1 ? <button type="button" aria-expanded={expanded} aria-controls={`notification-group-${group.key}`} aria-label={expanded ? "Hide notification updates" : `Show ${group.items.length} notification updates`} onClick={() => toggleNotificationGroup(group)} className="mt-2 flex size-9 shrink-0 items-center justify-center rounded-lg text-[var(--color-text-secondary)] transition hover:bg-[var(--color-card-bg-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)]"><ChevronDown className={`size-4 transition-transform ${expanded ? "rotate-180" : ""}`} aria-hidden="true" /></button> : null}
+                    {group.items.length > 1 ? <button type="button" aria-expanded={expanded} aria-controls={`notification-group-${group.key}`} aria-label={expanded ? "Hide notification updates" : `Show ${group.items.length} notification updates`} onClick={() => toggleNotificationGroup(group)} className="mt-1 flex size-9 shrink-0 items-center justify-center rounded-lg text-[var(--color-text-secondary)] transition hover:bg-[var(--color-card-bg-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)]"><ChevronDown className={`size-4 transition-transform ${expanded ? "rotate-180" : ""}`} aria-hidden="true" /></button> : null}
                     </div>
-                    {expanded && group.items.length > 1 ? <ul id={`notification-group-${group.key}`} className="border-t border-[var(--color-divider)] bg-[var(--color-page-bg)]/50 pl-5">
+                    {expanded && group.items.length > 1 ? <ul id={`notification-group-${group.key}`} className="border-t border-[var(--color-divider)] bg-[#f8fafc] pl-5">
                       {group.items.slice(1).map((item) => {
-                        const itemCategory = categoryMeta[item.category];
-                        const ItemIcon = itemCategory.icon;
                         return <li key={`${item.source}-${item.id}`} className="border-b border-[var(--color-divider)] last:border-b-0">
                           <div className="flex items-start gap-2 px-4 py-3">
-                            <button type="button" onClick={() => openNotification(item)} className={`flex min-w-0 flex-1 items-start gap-3 rounded-lg text-left transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)] ${item.isRead ? "" : "bg-[#fffaf0]"}`}>
-                              <span className={`mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full ${itemCategory.className}`}><ItemIcon size={14} aria-hidden="true" /></span>
-                              <span className="min-w-0 flex-1"><span className={`block text-sm ${item.isRead ? "font-normal" : "font-semibold"} text-[var(--color-text-primary)]`}>{item.title}</span><span className="mt-0.5 block break-words text-sm text-[var(--color-text-secondary)]">{item.message}</span><time dateTime={item.createdAt} className="mt-1 block text-xs text-[var(--color-text-secondary)]">{formatNotificationDate(item.createdAt)}</time></span>
-                              {!item.isRead ? <span className="mt-1.5 size-2 shrink-0 rounded-full bg-[#d7a900]" aria-label="Unread" /> : null}
+                            <button type="button" onClick={() => openNotification(item)} className="flex min-w-0 flex-1 items-start gap-3 rounded-lg px-1 py-1 text-left transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)]">
+                              <span aria-hidden="true" className={`mt-2 size-2 shrink-0 rounded-full ${item.isRead ? "bg-transparent" : "bg-[#1a1f6e]"}`} />
+                              <span className="min-w-0 flex-1"><span className={`block text-sm ${item.isRead ? "font-medium" : "font-semibold"} text-[var(--color-text-primary)]`}>{item.title}</span><span className="mt-1 block line-clamp-2 break-words text-[13px] leading-[1.45] text-[#5b6779]">{item.message}</span><time dateTime={item.createdAt} className="mt-1 block text-xs text-[#5b6779]">{formatNotificationTime(item.createdAt)}</time></span>
                             </button>
-                            {item.isRead ? <button type="button" onClick={() => void markNotificationAsUnread(item)} className="min-h-9 shrink-0 rounded-lg px-2 text-xs font-semibold text-[var(--color-brand-primary)] hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)]">Mark unread</button> : null}
                           </div>
                         </li>;
                       })}
