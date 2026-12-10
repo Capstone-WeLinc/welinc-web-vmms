@@ -295,6 +295,7 @@ const MaintenanceSchedulingCombined = () => {
   const currentUser = useAuthStore((state) => state.currentUser);
   const canSchedule = canManageSchedules(currentUser);
   const isAdmin = currentUser?.role === "ADMIN";
+  const canReviewCancellations = isAdmin;
   const canReviewExtensions = canSchedule;
   const canEditPriority = canEditWorkOrderPriority(currentUser);
   const location = useLocation();
@@ -1379,7 +1380,7 @@ const MaintenanceSchedulingCombined = () => {
 
       {(canSchedule || isAdmin) && <BmsOperationalHandoffsPanel />}
 
-      {canReviewExtensions && (
+      {(canReviewCancellations || canReviewExtensions) && (
         <section aria-labelledby="schedule-review-heading" className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-divider)] px-5 py-3">
             <div className="flex items-center gap-3">
@@ -1388,12 +1389,18 @@ const MaintenanceSchedulingCombined = () => {
               </span>
               <div>
                 <h2 id="schedule-review-heading" className="font-semibold text-[var(--color-text-primary)]">Schedule requests</h2>
-                <p className="text-sm text-[var(--color-text-secondary)]">Review cancellations and due-date extension requests.</p>
+                <p className="text-sm text-[var(--color-text-secondary)]">
+                  {canReviewCancellations && canReviewExtensions
+                    ? "Review cancellation and due-date extension requests."
+                    : canReviewCancellations
+                      ? "Review cancellation requests submitted by Operations."
+                      : "Review due-date extension requests from Mechanics and set the new date."}
+                </p>
               </div>
             </div>
           </div>
-          <div className="grid divide-y divide-[var(--color-divider)] sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-            <button
+          <div className={`grid divide-[var(--color-divider)] ${canReviewCancellations && canReviewExtensions ? "divide-y sm:grid-cols-2 sm:divide-x sm:divide-y-0" : "grid-cols-1"}`}>
+            {canReviewCancellations && <button
               type="button"
               aria-expanded={cancellationQueueOpen}
               onClick={() => setCancellationQueueOpen((open) => !open)}
@@ -1407,8 +1414,8 @@ const MaintenanceSchedulingCombined = () => {
                 <span className="font-semibold tabular-nums text-[var(--color-text-primary)]">{schedulesLoading ? "—" : pendingCancellationReviewCount}</span>
                 <span className="text-sm font-semibold text-[var(--color-brand-primary)]">{cancellationQueueOpen ? "Hide" : "Review"}</span>
               </span>
-            </button>
-            <button
+            </button>}
+            {canReviewExtensions && <button
               type="button"
               aria-expanded={extensionQueueOpen || isExtensionQueueRoute}
               onClick={() => {
@@ -1433,7 +1440,7 @@ const MaintenanceSchedulingCombined = () => {
                 <span className="font-semibold tabular-nums text-[var(--color-text-primary)]">{pendingExtensionCount ?? "Checking"}</span>
                 <span className="text-sm font-semibold text-[var(--color-brand-primary)]">{extensionQueueOpen || isExtensionQueueRoute ? "Hide" : "Review"}</span>
               </span>
-            </button>
+            </button>}
           </div>
         </section>
       )}
