@@ -5,9 +5,11 @@ import { useFilterPanelPosition } from "./filterPanelPosition";
 import { moveTabOutOfPopover } from "./dropdownFocus";
 
 interface DatePickerProps {
+  id?: string;
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;
+  minDate?: string;
   placeholder?: string;
   className?: string;
 }
@@ -23,9 +25,11 @@ const getInitialMonth = (value: string) =>
   value ? new Date(value.replace(/-/g, "/")) : new Date();
 
 export default function DatePicker({
+  id,
   value,
   onChange,
   disabled = false,
+  minDate,
   placeholder = "MM / DD / YYYY",
   className = "",
 }: DatePickerProps) {
@@ -50,7 +54,7 @@ export default function DatePicker({
   }, [value]);
 
   useEffect(() => {
-    if (open) calendarRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    if (open) calendarRef.current?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
   }, [open]);
 
   useEffect(() => {
@@ -105,6 +109,7 @@ export default function DatePicker({
     <div ref={wrapperRef} className={`relative ${className}`}>
       <button
         ref={triggerRef}
+        id={id}
         type="button"
         disabled={disabled}
         aria-expanded={open}
@@ -145,6 +150,7 @@ export default function DatePicker({
       {open && typeof document !== "undefined" ? createPortal(
         <div
           ref={calendarRef}
+          data-modal-portal
           id={calendarId}
           role="dialog"
           aria-label={`Choose date, ${label}`}
@@ -199,11 +205,12 @@ export default function DatePicker({
                   key={day}
                   type="button"
                   onClick={() => selectDay(day)}
+                  disabled={Boolean(minDate && dateValue < minDate)}
                   className={`mx-auto flex h-9 w-9 items-center justify-center rounded-full transition ${
                     selected
                       ? "bg-[#070b45] font-bold text-white"
                       : "hover:bg-[#eef2ff] hover:text-[#070b45]"
-                  }`}
+                  } disabled:cursor-not-allowed disabled:text-[#cbd5e1] disabled:hover:bg-transparent disabled:hover:text-[#cbd5e1]`}
                 >
                   {day}
                 </button>

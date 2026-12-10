@@ -54,7 +54,7 @@ export default function FormSelect({
 
   useEffect(() => {
     if (!open || options.length === 0) return;
-    if (initialFocusIndex >= 0) optionRefs.current[initialFocusIndex]?.focus();
+    if (initialFocusIndex >= 0) optionRefs.current[initialFocusIndex]?.focus({ preventScroll: true });
   }, [initialFocusIndex, open, options.length]);
 
   useLayoutEffect(() => {
@@ -157,6 +157,7 @@ export default function FormSelect({
       {open && typeof document !== "undefined" && createPortal(
         <div
           ref={panelRef}
+          data-modal-portal
           id={listboxId}
           role="listbox"
           aria-labelledby={id}
