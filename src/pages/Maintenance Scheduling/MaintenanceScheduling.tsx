@@ -33,6 +33,7 @@ import {
   MaintenanceStatusBadge,
   MaintenanceStatusLegend,
   ToastNotification,
+  DatePicker,
 } from "../../components/ui";
 import KpiCard from "../../components/ui/KpiCard";
 import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
@@ -103,6 +104,14 @@ const formatExtensionDate = (value: string | null) => {
         timeZone: "Asia/Manila",
         dateStyle: "medium",
       });
+};
+
+const nextDateOnly = (value: string | null) => {
+  if (!value) return undefined;
+  const date = new Date(`${value.slice(0, 10)}T00:00:00.000Z`);
+  if (Number.isNaN(date.getTime())) return undefined;
+  date.setUTCDate(date.getUTCDate() + 1);
+  return date.toISOString().slice(0, 10);
 };
 
 const isDueWithinDashboardWindow = (task: MaintenanceTask) => {
@@ -286,6 +295,7 @@ const MaintenanceSchedulingCombined = () => {
   const currentUser = useAuthStore((state) => state.currentUser);
   const canSchedule = canManageSchedules(currentUser);
   const isAdmin = currentUser?.role === "ADMIN";
+  const canReviewExtensions = canSchedule;
   const canEditPriority = canEditWorkOrderPriority(currentUser);
   const location = useLocation();
   const navigate = useNavigate();
@@ -368,6 +378,7 @@ const MaintenanceSchedulingCombined = () => {
   const [extensionReviewReasons, setExtensionReviewReasons] = useState<
     Record<string, string>
   >({});
+  const [extensionNewDueDates, setExtensionNewDueDates] = useState<Record<string, string>>({});
   const [cancellationQueueOpen, setCancellationQueueOpen] = useState(false);
   const [extensionHistoryState, setExtensionHistoryState] = useState<{
     scheduleId: string;
@@ -470,7 +481,7 @@ const MaintenanceSchedulingCombined = () => {
   }, []);
 
   const refreshPendingExtensionCount = useCallback(async () => {
-    if (!isAdmin) {
+    if (!canReviewExtensions) {
       setPendingExtensionCount(0);
       return;
     }
@@ -489,7 +500,7 @@ const MaintenanceSchedulingCombined = () => {
     } catch {
       setPendingExtensionCount(null);
     }
-  }, [isAdmin, isExtensionQueueRoute, loadPendingExtensions]);
+  }, [canReviewExtensions, isExtensionQueueRoute, loadPendingExtensions]);
 
   usePageRefresh(async () => {
     const [rows, vehicleRows, garageRows, predictions] = await Promise.all([
@@ -509,26 +520,31 @@ const MaintenanceSchedulingCombined = () => {
     // Refresh the count on mount and keep the admin badge current.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void refreshPendingExtensionCount();
-    if (!isAdmin) return;
+    if (!canReviewExtensions) return;
     const interval = window.setInterval(() => void refreshPendingExtensionCount(), 30_000);
     return () => window.clearInterval(interval);
-  }, [isAdmin, refreshPendingExtensionCount]);
+  }, [canReviewExtensions, refreshPendingExtensionCount]);
 
   useEffect(() => {
-    if (isAdmin && isExtensionQueueRoute) {
-      // Opening the admin queue triggers its initial data request.
+    if (canReviewExtensions && isExtensionQueueRoute) {
+      // Opening the Operations review queue triggers its initial data request.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       void loadPendingExtensions();
     }
-  }, [isAdmin, isExtensionQueueRoute, loadPendingExtensions]);
+  }, [canReviewExtensions, isExtensionQueueRoute, loadPendingExtensions]);
 
   const reviewExtension = async (
     request: PendingMaintenanceScheduleExtension,
     decision: "APPROVE" | "REJECT",
   ) => {
     const reason = extensionReviewReasons[request.id]?.trim() ?? "";
+    const targetDueDate = extensionNewDueDates[request.id] ?? "";
     if (decision === "REJECT" && !reason) {
       setExtensionQueueError("Enter a reason before rejecting this request.");
+      return;
+    }
+    if (decision === "APPROVE" && (!targetDueDate || targetDueDate <= (request.schedule.targetDueDate ?? ""))) {
+      setExtensionQueueError("Choose a new due date later than the current due date.");
       return;
     }
 
@@ -540,6 +556,7 @@ const MaintenanceSchedulingCombined = () => {
         request.id,
         decision,
         reason,
+        targetDueDate || undefined,
       );
       const updateSchedule = (schedule: MaintenanceTask) =>
         schedule.id === result.scheduleId
@@ -557,6 +574,11 @@ const MaintenanceSchedulingCombined = () => {
       );
       setPendingExtensionCount((current) => current === null ? null : Math.max(0, current - 1));
       setExtensionReviewReasons((current) => {
+        const next = { ...current };
+        delete next[request.id];
+        return next;
+      });
+      setExtensionNewDueDates((current) => {
         const next = { ...current };
         delete next[request.id];
         return next;
@@ -1357,7 +1379,7 @@ const MaintenanceSchedulingCombined = () => {
 
       {(canSchedule || isAdmin) && <BmsOperationalHandoffsPanel />}
 
-      {isAdmin && (
+      {canReviewExtensions && (
         <section aria-labelledby="schedule-review-heading" className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-divider)] px-5 py-3">
             <div className="flex items-center gap-3">
@@ -1450,7 +1472,7 @@ const MaintenanceSchedulingCombined = () => {
         </section>
       )}
 
-      {isAdmin && (extensionQueueOpen || isExtensionQueueRoute) && (
+      {canReviewExtensions && (extensionQueueOpen || isExtensionQueueRoute) && (
         <section
           aria-labelledby="schedule-extension-queue-title"
           className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]"
@@ -1501,7 +1523,7 @@ const MaintenanceSchedulingCombined = () => {
                   <tr>
                     <th scope="col" className="px-3 py-2">Vehicle and schedule</th>
                     <th scope="col" className="px-3 py-2">Current due</th>
-                    <th scope="col" className="px-3 py-2">Requested due</th>
+                    <th scope="col" className="px-3 py-2">New due date (Operations)</th>
                     <th scope="col" className="px-3 py-2">Request details</th>
                     <th scope="col" className="px-3 py-2">Review</th>
                   </tr>
@@ -1515,7 +1537,10 @@ const MaintenanceSchedulingCombined = () => {
                         <p className="mt-1 text-xs text-[var(--color-text-secondary)]">{maintenanceStatusLabels[request.schedule.status]}</p>
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 text-[var(--color-text-secondary)]">{formatExtensionDate(request.schedule.targetDueDate)}</td>
-                      <td className="whitespace-nowrap px-3 py-2 font-semibold text-[var(--color-text-primary)]">{formatExtensionDate(request.requestedDueDate)}</td>
+                      <td className="min-w-52 px-3 py-2">
+                        <DatePicker id={`extension-new-date-${request.id}`} value={extensionNewDueDates[request.id] ?? ""} onChange={(value) => setExtensionNewDueDates((current) => ({ ...current, [request.id]: value }))} minDate={nextDateOnly(request.schedule.targetDueDate)} disabled={extensionReviewingId === request.id || !request.schedule.targetDueDate} placeholder="Choose new due date" />
+                        <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Must be later than the current due date.</p>
+                      </td>
                       <td className="min-w-64 px-3 py-2">
                         <p className="text-[var(--color-text-primary)]">Requested by {request.actorName}</p>
                         <p className="mt-1 text-xs text-[var(--color-text-secondary)]">{formatExtensionTimestamp(request.requestedAt)}</p>
@@ -1535,7 +1560,7 @@ const MaintenanceSchedulingCombined = () => {
                           className="mt-2 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] focus:border-[var(--color-brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)]/20 disabled:opacity-60"
                         />
                         <div className="mt-2 flex flex-wrap justify-end gap-2">
-                          <ActionButton disabled={extensionReviewingId === request.id} onClick={() => setPendingExtensionReview({ request, decision: "APPROVE" })}>Approve</ActionButton>
+                          <ActionButton disabled={extensionReviewingId === request.id || !extensionNewDueDates[request.id] || extensionNewDueDates[request.id] <= (request.schedule.targetDueDate ?? "")} onClick={() => setPendingExtensionReview({ request, decision: "APPROVE" })}>Approve</ActionButton>
                           <ActionButton variant="danger" disabled={extensionReviewingId === request.id || !(extensionReviewReasons[request.id] ?? "").trim()} onClick={() => setPendingExtensionReview({ request, decision: "REJECT" })}>Reject</ActionButton>
                         </div>
                       </td>
@@ -1563,13 +1588,15 @@ const MaintenanceSchedulingCombined = () => {
                       Requested by {request.actorName} on {formatExtensionTimestamp(request.requestedAt)}
                     </p>
                     <p className="text-sm text-[var(--color-text-primary)]">
-                      Current due date: {request.schedule.targetDueDate ?? "Not recorded"} · Requested: {request.requestedDueDate}
+                      Current due date: {formatExtensionDate(request.schedule.targetDueDate)}
                     </p>
                     <p className="whitespace-pre-wrap text-sm text-[var(--color-text-secondary)]">
                       {request.reason}
                     </p>
                   </div>
                   <div className="space-y-2 border-t border-[var(--color-divider)] pt-4">
+                    <label className="block text-xs font-semibold text-[var(--color-text-secondary)]" htmlFor={`extension-new-date-mobile-${request.id}`}>New due date (set by Operations)</label>
+                    <DatePicker id={`extension-new-date-mobile-${request.id}`} value={extensionNewDueDates[request.id] ?? ""} onChange={(value) => setExtensionNewDueDates((current) => ({ ...current, [request.id]: value }))} minDate={nextDateOnly(request.schedule.targetDueDate)} disabled={extensionReviewingId === request.id || !request.schedule.targetDueDate} placeholder="Choose new due date" />
                     <label
                       htmlFor={`extension-review-reason-${request.id}`}
                       className="block text-xs font-semibold text-[var(--color-text-secondary)]"
@@ -1592,7 +1619,7 @@ const MaintenanceSchedulingCombined = () => {
                     />
                     <div className="flex flex-wrap justify-end gap-2">
                       <ActionButton
-                        disabled={extensionReviewingId === request.id}
+                        disabled={extensionReviewingId === request.id || !extensionNewDueDates[request.id] || extensionNewDueDates[request.id] <= (request.schedule.targetDueDate ?? "")}
                         onClick={() => setPendingExtensionReview({ request, decision: "APPROVE" })}
                       >
                         Approve
@@ -2542,7 +2569,7 @@ const MaintenanceSchedulingCombined = () => {
                         </span>
                       </div>
                       <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-                        Requested by {request.actorName} · New due date {request.requestedDueDate}
+                        Requested by {request.actorName} · Operations sets the date when approving
                       </p>
                       <p className="mt-1 whitespace-pre-wrap text-sm text-[var(--color-text-primary)]">
                         {request.reason}
@@ -2707,14 +2734,16 @@ const MaintenanceSchedulingCombined = () => {
         title={pendingExtensionReview?.decision === "APPROVE" ? "Approve schedule extension?" : "Reject schedule extension?"}
         variant={pendingExtensionReview?.decision === "REJECT" ? "danger" : "primary"}
         confirmDisabled={Boolean(
-          pendingExtensionReview?.decision === "REJECT" &&
-          !(extensionReviewReasons[pendingExtensionReview.request.id] ?? "").trim(),
+          pendingExtensionReview && (
+            (pendingExtensionReview.decision === "REJECT" && !(extensionReviewReasons[pendingExtensionReview.request.id] ?? "").trim()) ||
+            (pendingExtensionReview.decision === "APPROVE" && (!extensionNewDueDates[pendingExtensionReview.request.id] || extensionNewDueDates[pendingExtensionReview.request.id] <= (pendingExtensionReview.request.schedule.targetDueDate ?? "")))
+          ),
         )}
         message={pendingExtensionReview ? (
           <div className="space-y-2 text-left">
             <p>
               {pendingExtensionReview.decision === "APPROVE"
-                ? "Approving changes the schedule's due date and may postpone the next required maintenance."
+                ? "Operations will set the schedule's new due date. This may postpone the next required maintenance."
                 : "Rejecting keeps the current due date. The rejection reason will be recorded in the request history."}
             </p>
             <p className="font-semibold">
@@ -2722,7 +2751,7 @@ const MaintenanceSchedulingCombined = () => {
               {" · "}{getVehiclePlateNumber(pendingExtensionReview.request.schedule.vehicleId)}
             </p>
             <p>Current due date: {formatExtensionDate(pendingExtensionReview.request.schedule.targetDueDate)}</p>
-            <p>Requested due date: {formatExtensionDate(pendingExtensionReview.request.requestedDueDate)}</p>
+            {pendingExtensionReview.decision === "APPROVE" && <p>New due date: {formatExtensionDate(extensionNewDueDates[pendingExtensionReview.request.id] ?? null)}</p>}
             {pendingExtensionReview.decision === "REJECT" && (
               <p>Reason: {extensionReviewReasons[pendingExtensionReview.request.id]?.trim() || "Required"}</p>
             )}

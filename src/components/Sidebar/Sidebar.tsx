@@ -31,7 +31,7 @@ import {
   getPendingVrmsRetirementRequestCountSummary,
   getPendingVrmsVehicleRegisterRequests,
 } from "../../lib/api/vmmsApi";
-import { canSeeVmmsNavigationPath } from "../../lib/utils/permissions";
+import { canManageSchedules, canSeeVmmsNavigationPath } from "../../lib/utils/permissions";
 import { MaintenanceStatus } from "../../types/maintenance";
 
 interface SidebarProps {
@@ -350,6 +350,7 @@ export default function Sidebar({
   }, [currentUser]);
   const userId = currentUser?.id ?? null;
   const canViewOperationsQueues = Boolean(currentUser && ["ADMIN", "OPERATIONS"].includes(currentUser.role));
+  const canReviewExtensions = canManageSchedules(currentUser);
   const canViewFuelQueue = Boolean(currentUser && ["ADMIN", "OPERATIONS", "CHIEF_MECHANIC"].includes(currentUser.role));
   const isAdmin = currentUser?.role === "ADMIN";
   const canViewVehicleQueue = canSeeVmmsNavigationPath("/requests-reviews", currentUser);
@@ -369,7 +370,7 @@ export default function Sidebar({
         canViewVehicleQueue ? getPendingVrmsVehicleRegisterRequests() : Promise.resolve(null),
         canViewVehicleQueue ? getPendingVrmsRetirementRequestCountSummary() : Promise.resolve(null),
         canViewVehicleQueue ? getPendingVrmsOdometerReviewCountSummary() : Promise.resolve(null),
-        isAdmin ? getPendingMaintenanceScheduleExtensionCount() : Promise.resolve(0),
+        canReviewExtensions ? getPendingMaintenanceScheduleExtensionCount() : Promise.resolve(0),
         canViewVehicleQueue ? getBmsOperationalHandoffs() : Promise.resolve(null),
       ]);
       if (!active) return;
@@ -393,7 +394,7 @@ export default function Sidebar({
               (task.maintenanceLogUnlockRequests ?? []).filter((request) => request.reviewStatus === "PENDING").length, 0)
             : 0;
           counts["/maintenance-scheduling"] = { count: pendingCancellationCount +
-            (isAdmin && extensionsResult.status === "fulfilled" ? extensionsResult.value : 0) };
+            (canReviewExtensions && extensionsResult.status === "fulfilled" ? extensionsResult.value : 0) };
           delete counts["/work-orders"];
           if (isAdmin) counts["/maintenance-logs"] = { count: pendingLogReviewCount };
         }
@@ -425,7 +426,7 @@ export default function Sidebar({
       active = false;
       window.clearInterval(interval);
     };
-  }, [canViewFuelQueue, canViewOperationsQueues, canViewVehicleQueue, isAdmin, userId]);
+  }, [canReviewExtensions, canViewFuelQueue, canViewOperationsQueues, canViewVehicleQueue, isAdmin, userId]);
 
   return (
     <>

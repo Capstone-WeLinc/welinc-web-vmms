@@ -828,9 +828,10 @@ export async function decideBmsOperationalHandoff(
 export interface MaintenanceScheduleExtensionRequest {
   id: string;
   actorName: string;
-  requestedDueDate: string;
+  requestedDueDate: string | null;
+  approvedDueDate: string | null;
   reason: string;
-  reviewStatus: "PENDING" | "APPROVED" | "REJECTED";
+  reviewStatus: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
   reviewedByName: string | null;
   reviewReason: string | null;
   requestedAt: string;
@@ -842,10 +843,11 @@ export interface MaintenanceScheduleExtensionHistory {
   requests: MaintenanceScheduleExtensionRequest[];
   extensionEvents: {
     extensionId: string;
-    eventType: "REQUESTED" | "APPROVED" | "REJECTED";
+    eventType: "REQUESTED" | "APPROVED" | "REJECTED" | "CANCELLED";
     actorName: string;
     previousDueDate: string | null;
-    requestedDueDate: string;
+    requestedDueDate: string | null;
+    approvedDueDate: string | null;
     reason: string | null;
     recordedAt: string;
   }[];
@@ -864,7 +866,8 @@ export interface PendingMaintenanceScheduleExtension {
   id: string;
   scheduleId: string;
   actorName: string;
-  requestedDueDate: string;
+  requestedDueDate: string | null;
+  approvedDueDate: string | null;
   reason: string;
   requestedAt: string;
   schedule: {
@@ -881,7 +884,8 @@ export interface MaintenanceScheduleExtensionReviewResult {
   id: string;
   scheduleId: string;
   reviewStatus: "APPROVED" | "REJECTED";
-  requestedDueDate: string;
+  requestedDueDate: string | null;
+  approvedDueDate: string | null;
   targetDueDate: string | null;
   status: MaintenanceStatus;
   reviewedByName: string;
@@ -1147,6 +1151,7 @@ export async function reviewMaintenanceScheduleExtension(
   requestId: string,
   decision: "APPROVE" | "REJECT",
   reason?: string,
+  targetDueDate?: string,
 ): Promise<MaintenanceScheduleExtensionReviewResult> {
   if (!useMaintenanceScheduleBackend) {
     throw new Error("Extension review requires the connected backend.");
@@ -1155,7 +1160,7 @@ export async function reviewMaintenanceScheduleExtension(
     `/maintenance-schedules/${encodeURIComponent(scheduleId)}/extensions/${encodeURIComponent(requestId)}/review`,
     {
       method: "POST",
-      body: JSON.stringify({ decision, reason: reason?.trim() }),
+      body: JSON.stringify({ decision, reason: reason?.trim(), targetDueDate }),
     },
   );
 }
