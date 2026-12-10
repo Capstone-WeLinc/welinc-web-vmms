@@ -134,7 +134,12 @@ const Modal: React.FC<ModalProps> = ({
       const target = event.target;
       const openDialogs = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"], [role="alertdialog"]'));
       if (openDialogs[openDialogs.length - 1] !== dialog) return;
-      if (!dialog || !(target instanceof Node) || dialog.contains(target)) return;
+      if (
+        !dialog ||
+        !(target instanceof Node) ||
+        dialog.contains(target) ||
+        (target instanceof Element && target.closest('[data-modal-portal]'))
+      ) return;
       const targetToFocus = dialog.querySelector<HTMLElement>('[data-autofocus]')
         ?? dialog.querySelector<HTMLElement>('button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])');
       (targetToFocus ?? dialog).focus();
