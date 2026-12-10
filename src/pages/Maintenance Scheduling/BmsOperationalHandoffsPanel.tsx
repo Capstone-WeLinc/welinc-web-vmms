@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Check, RefreshCw, X } from "lucide-react";
 import { ActionButton, ConfirmationModal } from "../../components/ui";
 import {
@@ -74,12 +74,31 @@ export default function BmsOperationalHandoffsPanel() {
   const [items, setItems] = useState<BmsOperationalHandoff[]>([]);
   const [issues, setIssues] = useState<BmsMaintenanceIssue[]>([]);
   const [loading, setLoading] = useState(false);
+  const [issuesLoading, setIssuesLoading] = useState(true);
+  const [issuesLoadError, setIssuesLoadError] = useState("");
   const [error, setError] = useState("");
   const [decision, setDecision] = useState<Decision | null>(null);
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
   const [vehicles, setVehicles] = useState<VehicleOption[]>([]);
   const [schedules, setSchedules] = useState<MaintenanceTask[]>([]);
+
+  const loadIssueSummary = useCallback(async () => {
+    setIssuesLoading(true);
+    try {
+      setIssues(await getBmsMaintenanceIssues());
+      setIssuesLoadError("");
+    } catch {
+      setIssuesLoadError("Sync status could not be loaded.");
+    } finally {
+      setIssuesLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => void loadIssueSummary(), 0);
+    return () => window.clearTimeout(timer);
+  }, [loadIssueSummary]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -132,22 +151,49 @@ export default function BmsOperationalHandoffsPanel() {
 
   return (
     <>
-      <div className="order-2 flex flex-wrap items-center gap-3">
-        <ActionButton variant={issuesOpen ? "secondary" : "primary"} aria-expanded={issuesOpen} onClick={() => { setIssuesOpen((current) => !current); if (!issuesOpen) void load(); }}>
-          {issuesOpen ? "Hide BMS maintenance sync issues" : `BMS maintenance sync issues${issues.length ? ` (${issues.length})` : ""}`}
-        </ActionButton>
-        <p className="max-w-2xl text-sm text-[var(--color-text-secondary)]">
-          Failed VMMS-to-BMS maintenance schedule deliveries and expired holds that need retry or conflict review.
-        </p>
-      </div>
+      <section aria-labelledby="bms-sync-issues-heading" className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
+        <div className="flex flex-col gap-4 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-800">
+              <AlertTriangle aria-hidden="true" className="size-5" />
+            </span>
+            <div className="min-w-0">
+              <h2 id="bms-sync-issues-heading" className="font-semibold text-[var(--color-text-primary)]">Failed maintenance schedule syncs</h2>
+              <p className="mt-1 max-w-3xl text-sm text-[var(--color-text-secondary)]">
+                VMMS schedules that BMS could not receive, plus expired holds with booking conflicts. Retry delivery or review conflicts before retrying.
+              </p>
+              {issuesLoadError && (
+                <p role="alert" className="mt-2 text-sm text-red-700">{issuesLoadError} Retry the check to see current delivery issues.</p>
+              )}
+            </div>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2 sm:justify-end">
+            <span className={`rounded-full px-3 py-1 text-sm font-semibold tabular-nums ${issuesLoading ? "bg-[var(--color-card-bg-hover)] text-[var(--color-text-secondary)]" : issues.length ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-800"}`} aria-live="polite">
+              {issuesLoading ? "Checking syncs…" : issuesLoadError ? "Status unavailable" : issues.length ? `${issues.length} need attention` : "All schedules synced"}
+            </span>
+            {issuesLoadError && <ActionButton variant="secondary" onClick={() => void loadIssueSummary()}>Retry check</ActionButton>}
+            <ActionButton
+              variant={issuesOpen ? "secondary" : issues.length ? "primary" : "secondary"}
+              aria-expanded={issuesOpen}
+              onClick={() => {
+                const nextOpen = !issuesOpen;
+                setIssuesOpen(nextOpen);
+                if (nextOpen) void load();
+              }}
+            >
+              {issuesOpen ? "Hide sync issues" : "Review sync issues"}
+            </ActionButton>
+          </div>
+        </div>
+      </section>
       {issuesOpen && (
-        <section className="order-2 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
+        <section className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
           <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
             <div>
-              <h2 className="text-base font-bold text-[var(--color-text-primary)]">Failed maintenance schedule syncs</h2>
-              <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Review VMMS schedules that did not reach BMS. Retry failed deliveries, or acknowledge and retry after reviewing expired holds and booking conflicts.</p>
+              <h3 className="text-base font-bold text-[var(--color-text-primary)]">Sync issue details</h3>
+              <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Failed deliveries can be retried. For expired holds, confirm the listed booking conflicts before the schedule is sent again.</p>
             </div>
-            <span className="rounded-full bg-[var(--color-card-bg-hover)] px-2.5 py-1 text-xs font-semibold tabular-nums text-[var(--color-text-secondary)]">{issues.length} needs attention</span>
+            <span className="rounded-full bg-amber-50 px-3 py-1 text-sm font-semibold tabular-nums text-amber-800">{issues.length} {issues.length === 1 ? "issue" : "issues"}</span>
           </div>
           {error && <p role="alert" className="mx-5 mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
           {loading && <p role="status" className="px-5 py-4 text-sm text-[var(--color-text-secondary)]">Loading BMS sync issues…</p>}

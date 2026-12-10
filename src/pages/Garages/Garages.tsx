@@ -19,6 +19,9 @@ import {
   ToastNotification,
   Pagination,
   FilterDropdown,
+  FilterSelect,
+  TableToolbar,
+  countActiveFilterGroups,
 } from "../../components/ui";
 import type { DataTableColumn } from "../../components/ui";
 import { Modal, FormInput } from "../../components/ui";
@@ -275,6 +278,16 @@ export default function Garages() {
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const pageRows = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const statusCounts = {
+    Active: garages.filter((garage) => garage.isActive).length,
+    Inactive: garages.filter((garage) => !garage.isActive).length,
+  };
+  const assignedGarageCount = garages.filter((garage) => (vehiclesByGarage?.get(garage.id)?.length ?? 0) > 0).length;
+  const unassignedGarageCount = garages.length - assignedGarageCount;
+  const activeFilterCount = countActiveFilterGroups([
+    { value: selectedStatuses, allValues: ["Active", "Inactive"] },
+    { value: assignmentFilter, defaultValue: "ALL" },
+  ]);
   const columns: DataTableColumn<GarageFullRecord>[] = [
     {
       key: "name",
@@ -387,18 +400,20 @@ export default function Garages() {
 
       <div className="min-w-0">
         <div className="border-b border-[#dde4ef] p-5">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <SearchInput
+          <TableToolbar
+            className="!mb-0"
+            search={<SearchInput
               placeholder="Search garages or vehicle plates..."
               aria-label="Search garages by name or assigned vehicle plate"
               value={search}
               onChange={(event) => { setSearch(event.target.value); setPage(1); }}
               className="w-full max-w-[30rem]"
-            />
-            <FilterDropdown
+            />}
+            actions={<FilterDropdown
               open={showFilters}
               onToggle={() => { setOpenMenuId(null); setShowFilters((current) => !current); }}
               statuses={["Active", "Inactive"]}
+              statusCounts={statusCounts}
               selectedStatuses={selectedStatuses}
               onStatusChange={(statuses) => { setSelectedStatuses(statuses); setPage(1); }}
               dateFrom=""
@@ -411,29 +426,27 @@ export default function Garages() {
                 setPage(1);
                 setShowFilters(false);
               }}
-              activeCount={selectedStatuses.length + Number(assignmentFilter !== "ALL")}
+              activeCount={activeFilterCount}
               showDateRange={false}
               notifyOnChange={false}
             >
-              <label className="grid gap-1 text-xs font-semibold text-[#344158]">
-                Vehicle assignments
-                <select
-                  aria-label="Filter garages by vehicle assignments"
-                  value={assignmentFilter}
-                  disabled={!vehicleAssignmentsAvailable}
-                  onChange={(event) => {
-                    setAssignmentFilter(event.target.value as typeof assignmentFilter);
-                    setPage(1);
-                  }}
-                  className="h-10 min-w-0 w-full rounded-lg border border-[#c8ced8] bg-white px-3 text-sm disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500"
-                >
-                  <option value="ALL">All garages</option>
-                  <option value="ASSIGNED">Has assigned vehicles</option>
-                  <option value="UNASSIGNED">No assigned vehicles</option>
-                </select>
-              </label>
-            </FilterDropdown>
-          </div>
+              <FilterSelect
+                label="Vehicle assignments"
+                ariaLabel="Filter garages by vehicle assignments"
+                value={assignmentFilter}
+                disabled={!vehicleAssignmentsAvailable}
+                onChange={(value) => {
+                  setAssignmentFilter(value as typeof assignmentFilter);
+                  setPage(1);
+                }}
+                options={[
+                  { value: "ALL", label: "All garages", count: garages.length },
+                  { value: "ASSIGNED", label: "Has assigned vehicles", count: vehicleAssignmentsAvailable ? assignedGarageCount : undefined },
+                  { value: "UNASSIGNED", label: "No assigned vehicles", count: vehicleAssignmentsAvailable ? unassignedGarageCount : undefined },
+                ]}
+              />
+            </FilterDropdown>}
+          />
         </div>
         <DataTable<GarageFullRecord>
           columns={columns}
@@ -443,7 +456,7 @@ export default function Garages() {
           minWidth="820px"
           emptyMessage={garageLoadError && garages.length === 0
             ? "Garage list could not be loaded. Retry to see current records."
-            : query || selectedStatuses.length > 0 || assignmentFilter !== "ALL"
+            : query || activeFilterCount > 0
               ? "No garages match the current search and filters."
               : "No garages registered yet."}
         />

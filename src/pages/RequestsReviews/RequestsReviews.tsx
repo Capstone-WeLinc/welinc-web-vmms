@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowRight, Check, ClipboardCheck, RefreshCw, Search, X } from "lucide-react";
+import { ArrowRight, Check, ClipboardCheck, Search, X } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
-import PageHeader from "../../components/PageHeader/PageHeader";
+import PageHeader, { PageHeaderRefreshButton } from "../../components/PageHeader/PageHeader";
 import Button from "../../components/ui/Button";
 import { ConfirmationModal } from "../../components/ui/StandardTable";
 import {
@@ -191,7 +191,7 @@ export default function RequestsReviews() {
   ) : null;
 
   return <div className="space-y-5">
-    <PageHeader icon={ClipboardCheck} title="Requests & reviews" subtitle="One Operations queue for vehicle requests and evidence submitted by VRMS and BMS." action={<Button variant="secondary" disabled={refreshing} onClick={() => void load(true)}><RefreshCw className={`mr-2 size-4 ${refreshing ? "animate-spin" : ""}`} />Refresh</Button>} />
+    <PageHeader icon={ClipboardCheck} title="Requests & reviews" subtitle="One Operations queue for vehicle requests and evidence submitted by VRMS and BMS." action={<PageHeaderRefreshButton aria-label="Refresh requests and reviews" refreshing={refreshing} onClick={() => void load(true)} />} />
     {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--color-status-error)]/30 bg-[var(--color-status-error)]/5 p-3 text-sm text-[var(--color-status-error)]"><span>{error}</span><button type="button" className="font-semibold underline" onClick={() => void load(true)}>Retry</button></div>}
     <nav aria-label="Request and review filters" className="flex flex-wrap gap-2 border-b border-[var(--color-border)] pb-3">
       {groups.map((group) => <button key={group.id} type="button" aria-pressed={selectedGroup === group.id} onClick={() => { const next = new URLSearchParams(searchParams); if (group.id === "all") next.delete("queue"); else next.set("queue", group.id); setSearchParams(next, { replace: true }); }} className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45] ${selectedGroup === group.id ? "border-[#1a1f6e] bg-[#1a1f6e] text-white" : "border-[var(--color-border)] bg-[var(--color-card-bg)] text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)]"}`}>

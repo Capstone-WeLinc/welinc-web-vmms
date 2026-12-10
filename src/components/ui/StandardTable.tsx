@@ -397,6 +397,45 @@ export const TableToolbar = ({
   </div>
 );
 
+export interface FilterSelectOption {
+  value: string;
+  label: string;
+  count?: number;
+}
+
+export interface FilterSelectProps {
+  label: string;
+  ariaLabel: string;
+  value: string;
+  options: FilterSelectOption[];
+  onChange: (value: string) => void;
+  disabled?: boolean;
+}
+
+/** Shared labeled select used for page-specific controls inside the filter popover. */
+export function FilterSelect({ label, ariaLabel, value, options, onChange, disabled = false }: FilterSelectProps) {
+  const id = useId();
+  return (
+    <label htmlFor={id} className="grid min-w-0 gap-1 text-xs font-semibold text-[#344158]">
+      {label}
+      <select
+        id={id}
+        aria-label={ariaLabel}
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+        className="h-10 min-w-0 w-full rounded-lg border border-[#c8ced8] bg-white px-3 text-sm disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500"
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}{option.count === undefined ? "" : ` (${option.count})`}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 interface FilterPanelProps {
   open: boolean;
   onToggle: () => void;
@@ -417,6 +456,8 @@ interface FilterPanelProps {
   showStatuses?: boolean;
   showDateRange?: boolean;
   notifyOnChange?: boolean;
+  statusCounts?: Record<string, number>;
+  statusLabels?: Record<string, string>;
 }
 
 export const FilterDropdown = ({
@@ -438,6 +479,8 @@ export const FilterDropdown = ({
   showStatuses = true,
   showDateRange = true,
   notifyOnChange = true,
+  statusCounts,
+  statusLabels,
 }: FilterPanelProps) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
@@ -577,7 +620,8 @@ export const FilterDropdown = ({
                       checked={checked}
                       onChange={() => toggleStatus(status)}
                     />
-                    {filterStatusLabels[status] ?? status.replace(/_/g, " ")}
+                    {statusLabels?.[status] ?? filterStatusLabels[status] ?? status.replace(/_/g, " ")}
+                    {statusCounts && ` (${statusCounts[status] ?? 0})`}
                   </label>
                 );
               })}

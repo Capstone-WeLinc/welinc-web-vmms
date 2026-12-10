@@ -16,7 +16,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useBackend } from '../../lib/api/httpClient';
 import { getMaintenanceCostPeriod, type MaintenanceCostHalf, type MaintenanceCostPeriodType } from '../../lib/utils/maintenanceCostingPeriod';
 import { getVehicles, retryWorkOrderRepairReferral } from '../../lib/api/vmmsApi';
-import { acknowledgeFuelAnomaly, createFuelEntry, createFuelStation, getFuelAnomalies, getFuelAnomalyAttachment, getFuelAnomalyThreshold, getFuelEntries, getFuelReceiptAttachment, getFuelStations, recordFuelReportExport, referFuelAnomalyForRepair, updateFuelAnomaly, updateFuelAnomalyThreshold, updateFuelStation, uploadFuelAnomalyAttachment, voidFuelEntry, type FuelAnomalyRecord, type FuelFillUpInput, type FuelReportExportFilters, type FuelStation, type FuelStationManagement, type FuelStationUpdate, type FuelVehicle } from '../../lib/api/fuelService';
+import { acknowledgeFuelAnomaly, createFuelEntry, createFuelStation, getFuelAnomalies, getFuelAnomalyAttachment, getFuelEntries, getFuelReceiptAttachment, getFuelStations, recordFuelReportExport, referFuelAnomalyForRepair, updateFuelAnomaly, updateFuelStation, uploadFuelAnomalyAttachment, voidFuelEntry, type FuelAnomalyRecord, type FuelFillUpInput, type FuelReportExportFilters, type FuelStation, type FuelStationManagement, type FuelStationUpdate, type FuelVehicle } from '../../lib/api/fuelService';
 import type { FuelFillUp } from './types';
 import { excludeVoidedFuelFillUps, filterFuelFillUps, formatFuelEntryDate, summarizeFuelEfficiency, type FuelLogFilters } from './fuelReportData';
 import {
@@ -91,9 +91,6 @@ export default function FuelManagement() {
   const [vehicles, setVehicles] = useState<FuelVehicle[]>([]);
   const [anomalies, setAnomalies] = useState<FuelAnomalyRecord[]>([]);
   const [fuelLogFilters, setFuelLogFilters] = useState<FuelLogFilters>({ vehicleId: 'All' });
-  const [anomalyThreshold, setAnomalyThreshold] = useState(20);
-  const [thresholdDraft, setThresholdDraft] = useState('20');
-  const [savingThreshold, setSavingThreshold] = useState(false);
   const [pageError, setPageError] = useState('');
   const [loading, setLoading] = useState(canView);
   const [fuelExporting, setFuelExporting] = useState(false);
@@ -169,7 +166,7 @@ export default function FuelManagement() {
         : undefined;
       const useAllRecords = (period.from === '' && period.to === '') ||
         Boolean(targetRecordId && shouldApplyTargetFilter);
-      const [entries, stationRows, vehicleRows, threshold] = await Promise.all([
+      const [entries, stationRows, vehicleRows] = await Promise.all([
         filterDate
           ? getFuelEntries(filterDate, filterDate)
           : useAllRecords
@@ -177,10 +174,9 @@ export default function FuelManagement() {
             : getFuelEntries(period.from || undefined, period.to || undefined),
         getFuelStations(),
         getVehicles(),
-        getFuelAnomalyThreshold(),
       ]);
       if (requestSequence !== loadRequestSequence.current) return;
-      setFillUps(entries); setStations(stationRows); setVehicles(vehicleRows as FuelVehicle[]); setAnomalies(anomalyRows); setAnomalyThreshold(threshold.thresholdPercent); setThresholdDraft(String(threshold.thresholdPercent));
+      setFillUps(entries); setStations(stationRows); setVehicles(vehicleRows as FuelVehicle[]); setAnomalies(anomalyRows);
       setPageError('');
       if (filterDate && shouldApplyTargetFilter) {
         const targetPeriod = { from: filterDate, to: filterDate };
@@ -231,17 +227,16 @@ export default function FuelManagement() {
       isChiefMechanic || targetRecordId ? undefined : appliedTo || undefined,
     );
     if (isChiefMechanic) return () => setAnomalies(anomalyRows);
-    const [entries, stationRows, vehicleRows, threshold] = await Promise.all([
-      getFuelEntries(appliedFrom || undefined, appliedTo || undefined), getFuelStations(), getVehicles(), getFuelAnomalyThreshold(),
+    const [entries, stationRows, vehicleRows] = await Promise.all([
+      getFuelEntries(appliedFrom || undefined, appliedTo || undefined), getFuelStations(), getVehicles(),
     ]);
     return () => {
       setFillUps(entries); setStations(stationRows); setVehicles(vehicleRows as FuelVehicle[]);
-      setAnomalies(anomalyRows); setAnomalyThreshold(threshold.thresholdPercent);
-      setThresholdDraft(String(threshold.thresholdPercent));
+      setAnomalies(anomalyRows);
     };
   }, {
     ready: canView && !loading && !pageError && Boolean(initialPeriod),
-    paused: Boolean(showLogForm || showStationConfig || anomalyFormTarget || fuelExporting || savingThreshold || referringAnomalyId || retryingReferralId || savingAnomalyForm) || thresholdDraft !== String(anomalyThreshold),
+    paused: Boolean(showLogForm || showStationConfig || anomalyFormTarget || fuelExporting || referringAnomalyId || retryingReferralId || savingAnomalyForm),
     pageKey: JSON.stringify([initialPeriod, appliedPeriod, targetFilterKey]),
   });
 
@@ -330,16 +325,6 @@ export default function FuelManagement() {
     } catch (error) {
       setPageError(error instanceof Error ? error.message : 'Unable to download receipt.');
     }
-  };
-
-  const handleSaveThreshold = async (event: React.FormEvent) => {
-    event.preventDefault();
-    const parsed = Number(thresholdDraft);
-    if (!Number.isFinite(parsed) || parsed < 1 || parsed > 99) { setPageError('Choose a threshold from 1% to 99%.'); return; }
-    setSavingThreshold(true); setPageError('');
-    try { const saved = await updateFuelAnomalyThreshold(parsed); setAnomalyThreshold(saved.thresholdPercent); setThresholdDraft(String(saved.thresholdPercent)); }
-    catch (error) { setPageError(error instanceof Error ? error.message : 'Only Admin can change the anomaly threshold.'); }
-    finally { setSavingThreshold(false); }
   };
 
   const handleAnomalyReportUpload = async (anomalyId: string, file: File) => {
@@ -579,13 +564,6 @@ export default function FuelManagement() {
       />
       {pageError && <div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-700">{pageError}</div>}
       {loading && <div className="text-sm text-[var(--color-text-secondary)]">Loading fuel records...</div>}
-      {role === 'ADMIN' && (
-        <form onSubmit={handleSaveThreshold} className="flex flex-wrap items-end gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4">
-          <div><div className="text-sm font-semibold">Fuel anomaly threshold</div><p className="text-xs text-[var(--color-text-secondary)]">Flag efficiency when it falls this far below the truck's rolling average.</p></div>
-          <label className="text-sm">Percent<input required type="number" min="1" max="99" step="0.01" value={thresholdDraft} onChange={(event) => setThresholdDraft(event.target.value)} className="ml-2 w-24 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-2 py-1.5" /></label>
-          <button disabled={savingThreshold} className="rounded-lg bg-[var(--color-brand-primary)] px-3 py-2 text-sm text-white">{savingThreshold ? 'Saving...' : 'Save threshold'}</button>
-        </form>
-      )}
       {/* KPI Cards */}
       <div className={kpiGridClasses}>
         <KpiCard

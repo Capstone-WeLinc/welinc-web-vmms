@@ -12,8 +12,10 @@ export { default as DatePeriodFilter } from './DatePeriodFilter';
 export { default as KpiCard } from './KpiCard';
 export { default as MaintenanceStatusBadge } from './MaintenanceStatusBadge';
 export { default as MaintenanceStatusLegend } from './MaintenanceStatusLegend';
+export { default as ChartTooltip } from './ChartTooltip';
 export { default as SearchableSelect } from './SearchableSelect';
 export * from './StandardTable';
+export * from './filterUtils';
 export * from './DetailSection';
 
 // Re-export types if needed

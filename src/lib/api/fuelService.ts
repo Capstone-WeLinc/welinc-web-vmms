@@ -251,8 +251,23 @@ export const getFuelReport = (from?: string, to?: string) => {
     throw error;
   });
 };
-export const recordFuelReportExport = (input: FuelReportExportRequest) =>
-  fetchJSON<void>('/fuel/report/export', {
+const normalizeFuelReportExportDate = (value?: string) => {
+  const trimmed = value?.trim();
+  if (!trimmed) return undefined;
+  return /^(\d{4}-\d{2}-\d{2})(?:$|T)/.exec(trimmed)?.[1] ?? trimmed;
+};
+
+export const recordFuelReportExport = (input: FuelReportExportRequest) => {
+  const { from, to, ...request } = input;
+  const normalizedFrom = normalizeFuelReportExportDate(from);
+  const normalizedTo = normalizeFuelReportExportDate(to);
+
+  return fetchJSON<void>('/fuel/report/export', {
     method: 'POST',
-    body: JSON.stringify(input),
+    body: JSON.stringify({
+      ...request,
+      ...(normalizedFrom ? { from: normalizedFrom } : {}),
+      ...(normalizedTo ? { to: normalizedTo } : {}),
+    }),
   });
+};

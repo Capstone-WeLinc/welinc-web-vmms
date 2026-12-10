@@ -47,12 +47,7 @@ interface NavItem {
   icon: LucideIcon;
   path: string;
   externalHref?: string;
-}
-
-interface NavGroup {
-  category: string;
-  icon: LucideIcon;
-  items: NavItem[];
+  children?: NavItem[];
 }
 
 type AttentionCount = { count: number; hasMore?: boolean };
@@ -60,49 +55,43 @@ type AttentionCount = { count: number; hasMore?: boolean };
 const formatAttentionCount = ({ count, hasMore = false }: AttentionCount) =>
   count > 99 ? "99+" : `${count}${hasMore ? "+" : ""}`;
 
-const navGroups: NavGroup[] = [
+const navItems: NavItem[] = [
+  { label: "Dashboard", icon: LayoutDashboard, path: "/dashboard" },
   {
-    category: "Overview",
-    icon: LayoutDashboard,
-    items: [
-      { label: "Dashboard", icon: LayoutDashboard, path: "/dashboard" },
-      { label: "Analytics", icon: BrainCircuit, path: "/ai-analytics" },
-    ],
-  },
-  {
-    category: "Assets",
-    icon: Building2,
-    items: [
-      { label: "Fleet Vehicles", icon: Truck, path: "/vehicles" },
-      { label: "Service Garages", icon: Warehouse, path: "/garages" },
+    label: "Vehicles",
+    icon: Truck,
+    path: "/vehicles",
+    children: [
+      { label: "Garages", icon: Warehouse, path: "/garages" },
       { label: "Outsourced Providers", icon: Building2, path: "/outsourced-providers" },
     ],
   },
   {
-    category: "Operations",
+    label: "Scheduling",
     icon: CalendarClock,
-    items: [
+    path: "/maintenance-scheduling",
+    children: [
       { label: "Requests & reviews", icon: ClipboardCheck, path: "/requests-reviews" },
-      { label: "Scheduling", icon: CalendarClock, path: "/maintenance-scheduling" },
       { label: "Work Orders", icon: Wrench, path: "/work-orders" },
       { label: "Checklists", icon: ClipboardCheck, path: "/checklist-templates" },
       { label: "Service Logs", icon: ClipboardList, path: "/maintenance-logs" },
-      { label: "Reports", icon: FileBarChart2, path: "/reports" },
+    ],
+  },
+  { label: "Fuel Management", icon: Fuel, path: "/fuel-management" },
+  { label: "Maintenance Costing", icon: CircleDollarSign, path: "/maintenance-costing" },
+  {
+    label: "Reports",
+    icon: FileBarChart2,
+    path: "/reports",
+    children: [
+      { label: "Analytics", icon: BrainCircuit, path: "/ai-analytics" },
     ],
   },
   {
-    category: "Finance",
-    icon: CircleDollarSign,
-    items: [
-      { label: "Fuel Management", icon: Fuel, path: "/fuel-management" },
-      { label: "Maintenance Costing", icon: CircleDollarSign, path: "/maintenance-costing" },
-    ],
-  },
-  {
-    category: "Administration",
+    label: "Settings",
     icon: Settings2,
-    items: [
-      { label: "Settings", icon: Settings2, path: "/settings" },
+    path: "/settings",
+    children: [
       {
         label: "Manage people",
         icon: Users,
@@ -164,124 +153,134 @@ function SidebarIdentity({ user, collapsed }: { user?: UserRecord | null; collap
 }
 
 function SidebarNavigation({
-  groups,
+  items,
   collapsed,
   onNavigate,
   attentionCounts,
-  onExpandForGroup,
+  onExpandForItem,
 }: {
-  groups: NavGroup[];
+  items: NavItem[];
   collapsed: boolean;
   onNavigate?: () => void;
   attentionCounts: Record<string, AttentionCount>;
-  onExpandForGroup?: () => void;
+  onExpandForItem?: (item: NavItem) => void;
 }) {
   const { pathname } = useLocation();
-  const [manualOpen, setManualOpen] = useState<string[] | null>(null);
-  const activeCategory = groups.find((group) =>
-    group.items.some((item) => {
-      const itemPath = item.path.split("?")[0];
-      return pathname === itemPath || pathname.startsWith(`${itemPath}/`);
-    }),
-  )?.category;
-  const openCategories = manualOpen ??
-    [activeCategory ?? groups[0]?.category].filter((category): category is string => Boolean(category));
-  const groupId = (category: string) => `sidebar-group-${category.toLowerCase().replace(/\s+/g, "-")}`;
+  const [openOverrides, setOpenOverrides] = useState<Record<string, boolean>>({});
+  const matchesPath = (path: string) => {
+    const basePath = path.split("?")[0];
+    return pathname === basePath || pathname.startsWith(`${basePath}/`);
+  };
+  const itemId = (path: string) => `sidebar-subnav-${path.split("?")[0].replace(/[^a-z0-9]+/gi, "-")}`;
 
   return (
     <nav aria-label="Main" className="flex flex-col gap-0.5">
-      {groups.map((group, groupIndex) => {
-        const GroupIcon = group.icon;
-        const groupAttention = group.items.reduce<AttentionCount>((total, item) => {
-          const current = attentionCounts[item.path] ?? { count: 0 };
+      {items.map((item) => {
+        const Icon = item.icon;
+        const children = item.children ?? [];
+        const isExpanded = openOverrides[item.path] ?? true;
+        const attentionCount = [...children, item].reduce<AttentionCount>((total, entry) => {
+          const current = attentionCounts[entry.path] ?? { count: 0 };
           return { count: total.count + current.count, hasMore: total.hasMore || current.hasMore };
         }, { count: 0 });
-        const groupAttentionText = formatAttentionCount(groupAttention);
-        return (
-        <section key={group.category}>
-          {collapsed ? (
-            <button
-              type="button"
-              title={group.category}
-              aria-label={groupAttention.count > 0 ? `${group.category}, ${groupAttentionText} items need action` : group.category}
-              onClick={() => {
-                setManualOpen([...new Set([...openCategories, group.category])]);
-                onExpandForGroup?.();
-              }}
-              className={`relative flex size-10 w-full items-center justify-center rounded-lg outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/70 ${activeCategory === group.category ? "bg-white/[0.13] text-white" : "text-white/[0.72] hover:bg-white/[0.08] hover:text-white"} ${groupIndex > 0 ? "mt-1" : ""}`}
-            >
-              <GroupIcon aria-hidden="true" className="size-5" strokeWidth={1.9} />
-              {groupAttention.count > 0 && (
-                <span aria-hidden="true" className="absolute -right-1 -top-1 inline-flex min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 py-0.5 text-[9px] font-bold leading-none text-white">
-                  {groupAttentionText}
+        const attentionCountText = formatAttentionCount(attentionCount);
+        const isActive = matchesPath(item.path) && !children.some((child) => matchesPath(child.path));
+        const className = `relative ${linkClasses(false)} ${isActive ? "bg-white/[0.13] font-semibold text-white" : "text-white/[0.72] hover:bg-white/[0.08] hover:text-white"}`;
+        const content = (
+          <>
+            <Icon aria-hidden="true" className="size-4.5 shrink-0" strokeWidth={1.9} />
+            {!collapsed && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
+            {!collapsed && attentionCount.count > 0 && (
+              <>
+                <span aria-hidden="true" className="ml-auto inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                  {attentionCountText}
                 </span>
-              )}
-            </button>
-          ) : (
-            <button
-              type="button"
-              aria-expanded={openCategories.includes(group.category)}
-              aria-controls={groupId(group.category)}
-              onClick={() => {
-                const nextOpenCategories = openCategories.includes(group.category)
-                  ? openCategories.filter((category) => category !== group.category)
-                  : [...openCategories, group.category];
-                setManualOpen(nextOpenCategories);
-              }}
-              className={`flex min-h-10 w-full items-center justify-between rounded-md px-2.5 text-left text-[10px] font-semibold uppercase tracking-wider text-white/65 outline-none transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:ring-2 focus-visible:ring-white/70 ${groupIndex > 0 ? "mt-1" : ""}`}
-            >
-              {group.category}
-              <ChevronDown
-                aria-hidden="true"
-                className={`size-3.5 transition-transform ${openCategories.includes(group.category) ? "rotate-180" : ""}`}
-              />
-            </button>
-          )}
-          <ul
-            id={groupId(group.category)}
-            hidden={collapsed || !openCategories.includes(group.category)}
-            style={{ display: !collapsed && openCategories.includes(group.category) ? "flex" : "none" }}
-            className="m-0 list-none flex-col gap-0.5 p-0"
+                <span className="sr-only">{attentionCountText} items need action</span>
+              </>
+            )}
+            {collapsed && <span className="sr-only">{item.label}</span>}
+          </>
+        );
+        const topLink = item.externalHref ? (
+          <a href={item.externalHref} target="_blank" rel="noreferrer" title={item.label} onClick={onNavigate} className={`${className} ${collapsed ? "justify-center px-0" : "justify-start gap-3 px-2.5"}`}>
+            {content}
+          </a>
+        ) : collapsed && children.length > 0 ? (
+          <button
+            type="button"
+            title={item.label}
+            aria-label={attentionCount.count > 0 ? `${item.label}, ${attentionCountText} items need action` : item.label}
+            aria-expanded={isExpanded}
+            aria-controls={itemId(item.path)}
+            onClick={() => {
+              setOpenOverrides((current) => ({ ...current, [item.path]: true }));
+              onExpandForItem?.(item);
+            }}
+            className={`${className} justify-center px-0`}
           >
-            {group.items.map((item) => {
-              const Icon = item.icon;
-              const attentionCount = attentionCounts[item.path] ?? { count: 0 };
-              const attentionCountText = formatAttentionCount(attentionCount);
-              const className = ({ isActive }: { isActive: boolean }) =>
-                `${linkClasses(collapsed)} ${isActive ? "bg-white/[0.13] font-semibold text-white" : "text-white/[0.72] hover:bg-white/[0.08] hover:text-white"}`;
-              const content = (
-                <>
-                  <Icon aria-hidden="true" className="size-4.5 shrink-0" strokeWidth={1.9} />
-                  {!collapsed && (
-                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                  )}
-                  {!collapsed && attentionCount.count > 0 && (
-                    <>
-                      <span aria-hidden="true" className="ml-auto inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
-                        {attentionCountText}
-                      </span>
-                      <span className="sr-only">{attentionCountText} items need action</span>
-                    </>
-                  )}
-                  {collapsed && <span className="sr-only">{item.label}</span>}
-                </>
-              );
-              return (
-                <li key={item.path}>
-                  {item.externalHref ? (
-                    <a href={item.externalHref} target="_blank" rel="noreferrer" title={item.label} onClick={onNavigate} className={`${linkClasses(collapsed)} text-white/[0.72] hover:bg-white/[0.08] hover:text-white`}>
-                      {content}
-                    </a>
-                  ) : (
-                    <NavLink to={item.path} end={item.path === "/dashboard"} title={collapsed ? item.label : undefined} onClick={onNavigate} className={className}>
-                      {content}
-                    </NavLink>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </section>
+            {content}
+          </button>
+        ) : (
+          <NavLink to={item.path} end={children.length === 0} title={collapsed ? item.label : undefined} onClick={onNavigate} className={({ isActive: routeActive }) => `${linkClasses(collapsed)} ${routeActive ? "bg-white/[0.13] font-semibold text-white" : "text-white/[0.72] hover:bg-white/[0.08] hover:text-white"}`}>
+            {content}
+          </NavLink>
+        );
+
+        return (
+          <section key={item.path} className="min-w-0">
+            <div className="relative flex items-center">
+              <div className="min-w-0 flex-1">{topLink}</div>
+              {!collapsed && children.length > 0 && (
+                <button
+                  type="button"
+                  aria-label={`${isExpanded ? "Collapse" : "Expand"} ${item.label}`}
+                  aria-expanded={isExpanded}
+                  aria-controls={itemId(item.path)}
+                  onClick={() => setOpenOverrides((current) => ({ ...current, [item.path]: !isExpanded }))}
+                  className="mr-1 flex size-8 shrink-0 items-center justify-center rounded-md text-white/65 outline-none transition-colors hover:bg-white/[0.08] hover:text-white focus-visible:ring-2 focus-visible:ring-white/70"
+                >
+                  <ChevronDown aria-hidden="true" className={`size-4 transition-transform ${isExpanded ? "rotate-180" : ""}`} />
+                </button>
+              )}
+            </div>
+            <ul
+              id={itemId(item.path)}
+              hidden={collapsed || !isExpanded}
+              style={{ display: !collapsed && isExpanded ? "flex" : "none" }}
+              className="m-0 ml-5 list-none flex-col gap-0.5 border-l border-white/[0.16] py-1 pl-2"
+            >
+              {children.map((child) => {
+                const ChildIcon = child.icon;
+                const childAttention = attentionCounts[child.path] ?? { count: 0 };
+                const childLabel = child.path.split("?")[0];
+                const childContent = (
+                  <>
+                    <ChildIcon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.9} />
+                    <span className="min-w-0 flex-1 truncate">{child.label}</span>
+                    {childAttention.count > 0 && (
+                      <>
+                        <span aria-hidden="true" className="ml-auto inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">{formatAttentionCount(childAttention)}</span>
+                        <span className="sr-only">{formatAttentionCount(childAttention)} items need action</span>
+                      </>
+                    )}
+                  </>
+                );
+                return (
+                  <li key={child.path}>
+                    {child.externalHref ? (
+                      <a href={child.externalHref} target="_blank" rel="noreferrer" onClick={onNavigate} className={`${linkClasses(false)} ${matchesPath(childLabel) ? "bg-white/[0.13] font-semibold text-white" : "text-white/[0.72] hover:bg-white/[0.08] hover:text-white"}`}>
+                        {childContent}
+                      </a>
+                    ) : (
+                      <NavLink to={child.path} className={({ isActive: childActive }) => `${linkClasses(false)} ${childActive ? "bg-white/[0.13] font-semibold text-white" : "text-white/[0.72] hover:bg-white/[0.08] hover:text-white"}`} onClick={onNavigate}>
+                        {childContent}
+                      </NavLink>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
         );
       })}
     </nav>
@@ -338,16 +337,17 @@ export default function Sidebar({
   mobileOpen = false,
   onMobileClose,
 }: SidebarProps) {
-  const visibleGroups = useMemo(
-    () =>
-      navGroups
-        .map((group) => ({
-          ...group,
-          items: group.items.filter((item) => canSeeVmmsNavigationPath(item.path, currentUser)),
-        }))
-        .filter((group) => group.items.length > 0),
-    [currentUser],
-  );
+  const visibleItems = useMemo(() => {
+    const filterItem = (item: NavItem): NavItem[] => {
+      const children = (item.children ?? []).flatMap(filterItem);
+      if (canSeeVmmsNavigationPath(item.path, currentUser)) {
+        return [{ ...item, children: children.length ? children : undefined }];
+      }
+      // If a parent page is not available to this role, keep any permitted subpages reachable.
+      return children;
+    };
+    return navItems.flatMap(filterItem);
+  }, [currentUser]);
   const userId = currentUser?.id ?? null;
   const canViewOperationsQueues = Boolean(currentUser && ["ADMIN", "OPERATIONS"].includes(currentUser.role));
   const canViewFuelQueue = Boolean(currentUser && ["ADMIN", "OPERATIONS", "CHIEF_MECHANIC"].includes(currentUser.role));
@@ -436,10 +436,11 @@ export default function Sidebar({
         </div>
         <div className={`sidebar-scrollbar-hidden flex-1 overflow-x-hidden overflow-y-auto py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${collapsed ? "px-2" : "px-3"}`}>
           <SidebarNavigation
-            groups={visibleGroups}
+            key={`desktop-${userId ?? "anonymous"}`}
+            items={visibleItems}
             collapsed={collapsed}
             attentionCounts={attentionCounts}
-            onExpandForGroup={() => onToggleCollapsed()}
+            onExpandForItem={() => onToggleCollapsed()}
           />
         </div>
         <SidebarFooter collapsed={collapsed} onToggle={onToggleCollapsed} />
@@ -465,7 +466,7 @@ export default function Sidebar({
             </div>
             <hr aria-hidden="true" className="mx-3.5 mt-3.5 border-white/[0.12]" />
             <div className="flex-1 overflow-y-auto px-3 py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              <SidebarNavigation groups={visibleGroups} collapsed={false} onNavigate={onMobileClose} attentionCounts={attentionCounts} />
+              <SidebarNavigation key={`mobile-${userId ?? "anonymous"}`} items={visibleItems} collapsed={false} onNavigate={onMobileClose} attentionCounts={attentionCounts} />
             </div>
         <SidebarFooter collapsed={false} showToggle={false} />
           </aside>

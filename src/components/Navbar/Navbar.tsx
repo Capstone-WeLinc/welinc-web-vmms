@@ -116,40 +116,54 @@ function matchesNotificationFilters(notification: NotificationRecord, readState:
   return true;
 }
 
-const routeMeta: Record<string, { group: string; label: string }> = {
-  "/dashboard": { group: "Overview", label: "Dashboard" },
-  "/ai-analytics": { group: "Overview", label: "Analytics" },
-  "/vehicles": { group: "Assets", label: "Fleet Vehicles" },
-  "/garages": { group: "Assets", label: "Service Garages" },
-  "/outsourced-providers": { group: "Assets", label: "Outsourced Providers" },
-  "/maintenance-scheduling": { group: "Operations", label: "Scheduling" },
-  "/work-orders": { group: "Operations", label: "Work Orders" },
-  "/checklist-templates": { group: "Operations", label: "Checklists" },
-  "/maintenance-logs": { group: "Operations", label: "Service Logs" },
-  "/reports": { group: "Operations", label: "Reports" },
-  "/requests-reviews": { group: "Operations", label: "Requests & reviews" },
-  "/fuel-management": { group: "Finance", label: "Fuel Management" },
-  "/maintenance-costing": { group: "Finance", label: "Maintenance Costing" },
-  "/audit-logs": { group: "Administration", label: "Audit Logs" },
-  "/settings": { group: "Administration", label: "Settings" },
-  "/profile": { group: "Account", label: "Profile" },
+interface BreadcrumbItem {
+  label: string;
+  to?: string;
+}
+
+const operationsCrumb: BreadcrumbItem = { label: "Operations", to: "/dashboard" };
+
+const routeBreadcrumbs: Record<string, BreadcrumbItem[]> = {
+  "/": [operationsCrumb, { label: "Dashboard" }],
+  "/login": [operationsCrumb, { label: "Dashboard" }],
+  "/dashboard": [operationsCrumb, { label: "Dashboard" }],
+  "/ai-analytics": [operationsCrumb, { label: "Reports", to: "/reports" }, { label: "Analytics" }],
+  "/vehicles": [operationsCrumb, { label: "Vehicles" }],
+  "/garages": [operationsCrumb, { label: "Vehicles", to: "/vehicles" }, { label: "Garages" }],
+  "/outsourced-providers": [operationsCrumb, { label: "Vehicles", to: "/vehicles" }, { label: "Outsourced Providers" }],
+  "/maintenance-scheduling": [operationsCrumb, { label: "Scheduling" }],
+  "/work-orders": [operationsCrumb, { label: "Scheduling", to: "/maintenance-scheduling" }, { label: "Work Orders" }],
+  "/checklist-templates": [operationsCrumb, { label: "Scheduling", to: "/maintenance-scheduling" }, { label: "Checklists" }],
+  "/inspection-checklists": [operationsCrumb, { label: "Scheduling", to: "/maintenance-scheduling" }, { label: "Checklists" }],
+  "/maintenance-logs": [operationsCrumb, { label: "Scheduling", to: "/maintenance-scheduling" }, { label: "Service Logs" }],
+  "/reports": [operationsCrumb, { label: "Reports" }],
+  "/maintenance-reports": [operationsCrumb, { label: "Reports" }],
+  "/requests-reviews": [operationsCrumb, { label: "Scheduling", to: "/maintenance-scheduling" }, { label: "Requests & reviews" }],
+  "/bms-handoffs": [operationsCrumb, { label: "Scheduling", to: "/maintenance-scheduling" }, { label: "Requests & reviews" }],
+  "/fuel-management": [operationsCrumb, { label: "Fuel Management" }],
+  "/maintenance-costing": [operationsCrumb, { label: "Maintenance Costing" }],
+  "/audit-logs": [operationsCrumb, { label: "Settings", to: "/settings" }, { label: "Audit Logs" }],
+  "/settings": [operationsCrumb, { label: "Settings" }],
+  "/profile": [operationsCrumb, { label: "Profile" }],
+  "/admin/people": [operationsCrumb, { label: "Settings", to: "/settings" }, { label: "Manage people" }],
 };
 
-function breadcrumbForPath(pathname: string): { group: string; label: string } {
-  const exact = routeMeta[pathname];
+function breadcrumbForPath(pathname: string): BreadcrumbItem[] {
+  const normalizedPath = pathname.replace(/\/+$/, "") || "/";
+  const exact = routeBreadcrumbs[normalizedPath];
   if (exact) return exact;
 
-  const parentRoute = Object.entries(routeMeta)
-    .filter(([route]) => pathname.startsWith(`${route}/`))
+  const parentRoute = Object.entries(routeBreadcrumbs)
+    .filter(([route]) => route !== "/" && normalizedPath.startsWith(`${route}/`))
     .sort(([left], [right]) => right.length - left.length)[0]?.[1];
   if (parentRoute) return parentRoute;
 
-  const segment = pathname.split("/").filter(Boolean).pop() ?? "dashboard";
+  const segment = normalizedPath.split("/").filter(Boolean).pop() ?? "dashboard";
   const label = segment
     .split("-")
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(" ");
-  return { group: "VMMS", label: label || "Dashboard" };
+  return [operationsCrumb, { label: label || "Dashboard" }];
 }
 
 export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
@@ -158,7 +172,7 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
   const currentUser = useAuthStore((state) => state.currentUser);
   const otherSystems = otherSystemDestinations(currentUser);
   const userId = currentUser?.id ?? null;
-  const { group: currentGroup, label: currentLabel } = breadcrumbForPath(pathname);
+  const breadcrumbs = breadcrumbForPath(pathname);
 
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [notificationView, setNotificationView] = useState<"inbox" | "settings">("inbox");
@@ -517,17 +531,27 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
           <Menu aria-hidden="true" className="size-5" />
         </button>
         <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
-          <ol className="flex items-center gap-1.5 text-sm">
-            <li className="text-[var(--color-text-secondary)] max-sm:hidden">{currentGroup}</li>
-            <li aria-hidden="true" className="text-[var(--color-text-secondary)] max-sm:hidden">
-              <ChevronRight className="size-4" />
-            </li>
-            <li
-              aria-current="page"
-              className="truncate font-medium text-[var(--color-text-primary)]"
-            >
-              {currentLabel}
-            </li>
+          <ol className="flex min-w-0 items-center gap-1.5 text-sm">
+            {breadcrumbs.map((breadcrumb, index) => (
+              <li key={`${breadcrumb.label}-${index}`} className={`flex min-w-0 items-center gap-1.5 ${index === breadcrumbs.length - 1 ? "" : "shrink-0 max-sm:hidden"}`}>
+                {index > 0 && <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-[var(--color-text-secondary)]" />}
+                {breadcrumb.to && index < breadcrumbs.length - 1 ? (
+                  <Link
+                    to={breadcrumb.to}
+                    className="truncate rounded-sm text-[var(--color-text-secondary)] outline-none transition-colors hover:text-[var(--color-text-primary)] hover:underline focus-visible:ring-2 focus-visible:ring-[#1a1f6e]/30"
+                  >
+                    {breadcrumb.label}
+                  </Link>
+                ) : (
+                  <span
+                    aria-current={index === breadcrumbs.length - 1 ? "page" : undefined}
+                    className={`min-w-0 truncate ${index === breadcrumbs.length - 1 ? "font-medium text-[var(--color-text-primary)]" : "text-[var(--color-text-secondary)]"}`}
+                  >
+                    {breadcrumb.label}
+                  </span>
+                )}
+              </li>
+            ))}
           </ol>
         </nav>
 

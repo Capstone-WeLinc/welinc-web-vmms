@@ -10,7 +10,8 @@ import {
   Truck,
   Wrench,
 } from "lucide-react";
-import PageHeader from "../../components/PageHeader/PageHeader";
+import PageHeader, { PageHeaderRefreshButton } from "../../components/PageHeader/PageHeader";
+import { ChartTooltip } from "../../components/ui";
 import MaintenanceStatusBadge from "../../components/ui/MaintenanceStatusBadge";
 import KpiCard from "../../components/ui/KpiCard";
 import DatePeriodFilter from "../../components/ui/DatePeriodFilter";
@@ -353,7 +354,7 @@ export default function Dashboard() {
         icon={LayoutDashboard}
         title="DASHBOARD"
         subtitle={isMechanic ? "Your assigned maintenance workload" : "Vehicle maintenance operations overview"}
-        action={<button type="button" disabled={refreshing && !loading} onClick={refresh} className="min-h-11 rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm font-semibold disabled:opacity-50">{loading ? "Retry loading" : refreshing ? "Refreshing..." : "Refresh"}</button>}
+        action={<PageHeaderRefreshButton aria-label="Refresh dashboard" refreshing={refreshing && !loading} onClick={refresh} />}
       />
 
       {error ? (
@@ -522,7 +523,7 @@ export default function Dashboard() {
       ) : null}
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <Panel loading={loading} unavailable={unavailable} title="Maintenance status breakdown" subtitle="Current visible work orders by status">
+        <Panel loading={loading} unavailable={unavailable} title="Maintenance status breakdown" subtitle="Current status of visible, non-cancelled work orders. The date filter applies to period activity, not this status snapshot.">
           <div className="space-y-4 p-5">
             {(() => {
               const total = model.statusBreakdown.reduce((acc, item) => acc + item.count, 0);
@@ -533,6 +534,7 @@ export default function Dashboard() {
                     <span>Work orders by status</span>
                     <span className="font-bold text-[var(--color-text-primary)]">{total} total</span>
                   </div>
+                  <p className="text-xs text-[var(--color-text-secondary)]">Percentages show each status&apos;s share of the total; bar lengths compare counts to the largest status.</p>
                   {total === 0 ? (
                     <div className="rounded-xl border border-dashed border-[var(--color-border)] bg-[var(--color-input-bg)] px-4 py-8 text-center text-sm text-[var(--color-text-secondary)]">
                       No work orders in the current view.
@@ -557,13 +559,19 @@ export default function Dashboard() {
                                 <span className="ml-1.5 text-xs text-[var(--color-text-secondary)]">({pctOfTotal}%)</span>
                               </div>
                             </div>
-                            <div className="h-3 w-full overflow-hidden rounded-full bg-[var(--color-input-bg)]">
-                              <div
-                                className="h-full rounded-full transition-all duration-300"
-                                style={{ width: `${barPct}%`, backgroundColor: color }}
-                                title={`${maintenanceStatusLabels[status]}: ${count} (${pctOfTotal}%)`}
-                              />
-                            </div>
+                            <ChartTooltip
+                              title={maintenanceStatusLabels[status]}
+                              detail={`${count} of ${total} non-cancelled visible work orders (${pctOfTotal}%). Bar length is relative to the largest status count (${maxCount}).`}
+                              className="block h-3 w-full"
+                            >
+                              <div className="h-full w-full overflow-hidden rounded-full bg-[var(--color-input-bg)]">
+                                <div
+                                  aria-hidden="true"
+                                  className="h-full rounded-full transition-all duration-300"
+                                  style={{ width: `${barPct}%`, backgroundColor: color }}
+                                />
+                              </div>
+                            </ChartTooltip>
                           </div>
                         );
                       })}

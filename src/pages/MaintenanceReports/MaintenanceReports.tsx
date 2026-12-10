@@ -12,6 +12,7 @@ import {
 import PageHeader from "../../components/PageHeader/PageHeader";
 import FuelReports from "../FuelReports/FuelReports";
 import {
+  ChartTooltip,
   DataTable,
   DropdownSelect,
   ExportButton,
@@ -25,11 +26,13 @@ import {
   TableToolbar,
 } from "../../components/ui";
 import { getVmmsDashboardData, type VmmsDashboardData } from "../../lib/api/dashboardService";
+import { getVehicles } from "../../lib/api/vmmsApi";
 import { getScheduledFleetReports, type ScheduledFleetReport } from "../../lib/api/scheduledReportsService";
 import { exportRowsAsXlsx } from "../../lib/utils/excelExport";
 import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
 import { exportRowsToCsv, printRowsAsPdf } from "../../lib/utils/frontendExport";
 import { isInProgressWorkOrder } from "../../lib/utils/workOrders";
+import { getEffectiveMaintenanceStatus } from "../../lib/utils/maintenanceStatusCounts";
 import {
   getManilaDateKey,
   getManilaReportDateRange,
@@ -55,21 +58,43 @@ type UpcomingSort =
 
 function StatusDonut({ rows }: { rows: { label: string; count: number; color: string }[] }) {
   const total = rows.reduce((sum, row) => sum + row.count, 0);
-  let offset = 0;
-  const gradient = total
-    ? rows
-        .map((row) => {
-          const start = offset;
-          const end = offset + (row.count / total) * 100;
-          offset = end;
-          return `${row.color} ${start}% ${end}%`;
-        })
-        .join(", ")
-    : "#e2e8f0 0% 100%";
+  const radius = 74;
+  const circumference = 2 * Math.PI * radius;
+  const segments = rows.reduce<{ rows: { row: (typeof rows)[number]; length: number; offset: number }[]; offset: number }>(
+    (result, row) => {
+      const length = total > 0 ? (row.count / total) * circumference : 0;
+      return {
+        rows: [...result.rows, { row, length, offset: result.offset }],
+        offset: result.offset + length,
+      };
+    },
+    { rows: [], offset: 0 },
+  ).rows;
 
   return (
     <div className="grid gap-5 p-5 md:grid-cols-[12rem_1fr] md:items-center">
-      <div className="relative mx-auto h-44 w-44 rounded-full" style={{ background: `conic-gradient(${gradient})` }}>
+      <div className="relative mx-auto h-44 w-44">
+        <svg viewBox="0 0 192 192" className="h-full w-full" role="group" aria-label="Work order counts by current status">
+          <circle cx="96" cy="96" r={radius} fill="none" stroke="#e2e8f0" strokeWidth="30" />
+          {segments.map(({ row, length, offset: segmentOffset }) => total > 0 && row.count > 0 ? (
+            <circle
+              key={row.label}
+              cx="96"
+              cy="96"
+              r={radius}
+              fill="none"
+              stroke={row.color}
+              strokeWidth="30"
+              strokeDasharray={`${length} ${circumference - length}`}
+              strokeDashoffset={-segmentOffset}
+              transform="rotate(-90 96 96)"
+              tabIndex={0}
+              aria-label={`${row.label}: ${row.count} of ${total} work orders (${((row.count / total) * 100).toFixed(1)}%)`}
+            >
+              <title>{`${row.label}: ${row.count} of ${total} work orders (${((row.count / total) * 100).toFixed(1)}%)`}</title>
+            </circle>
+          ) : null)}
+        </svg>
         <div className="absolute inset-6 flex flex-col items-center justify-center rounded-full bg-white text-center">
           <span className="text-3xl font-bold text-slate-950">{total}</span>
           <span className="text-xs font-bold uppercase text-slate-500">Orders</span>
@@ -77,13 +102,18 @@ function StatusDonut({ rows }: { rows: { label: string; count: number; color: st
       </div>
       <div className="space-y-3">
         {rows.map((row) => (
-          <div key={row.label} className="flex items-center justify-between text-sm">
+          <ChartTooltip
+            key={row.label}
+            title={row.label}
+            detail={`${row.count} of ${total} work orders in the selected report period (${total ? ((row.count / total) * 100).toFixed(1) : "0.0"}%).`}
+            className="flex w-full items-center justify-between rounded-md text-sm"
+          >
             <span className="flex items-center gap-2 font-semibold text-slate-700">
               <span className="h-3 w-3 rounded-full" style={{ backgroundColor: row.color }} />
               {row.label}
             </span>
             <span className="font-bold text-slate-950">{row.count}</span>
-          </div>
+          </ChartTooltip>
         ))}
       </div>
     </div>
@@ -145,8 +175,16 @@ export default function MaintenanceReports() {
     : timeFilterOptions.find((option) => option.value === timeFilter)?.label ?? "All Time";
 
   usePageRefresh(async () => {
-    const [dashboard, reports] = await Promise.all([getVmmsDashboardData(), getScheduledFleetReports()]);
-    return () => { setData(dashboard); setScheduledReports(reports); setScheduledReportsError(null); };
+    const [dashboard, scheduleStatusVehicles, reports] = await Promise.all([
+      getVmmsDashboardData(),
+      getVehicles(false),
+      getScheduledFleetReports(),
+    ]);
+    return () => {
+      setData({ ...dashboard, scheduleStatusVehicles });
+      setScheduledReports(reports);
+      setScheduledReportsError(null);
+    };
   }, {
     ready: !loading && !dashboardError && !scheduledReportsLoading && !invalidCustomPeriod,
     pageKey: JSON.stringify([selectedDateRange, dashboardReload]),
@@ -156,7 +194,11 @@ export default function MaintenanceReports() {
     if (!background) setLoading(true);
     setDashboardError(null);
     try {
-      setData(await getVmmsDashboardData());
+      const [dashboard, scheduleStatusVehicles] = await Promise.all([
+        getVmmsDashboardData(),
+        getVehicles(false),
+      ]);
+      setData({ ...dashboard, scheduleStatusVehicles });
     } catch {
       setDashboardError("Unable to load maintenance schedules, vehicles, and garages. Retry to load the report.");
     } finally {
@@ -200,6 +242,17 @@ export default function MaintenanceReports() {
       ),
     [data.vehicles],
   );
+
+  const scheduleStatusOdometerByVehicle = useMemo(() => {
+    const vehicles = data.scheduleStatusVehicles ?? data.vehicles;
+    const odometers = new Map<string, number | undefined>();
+    for (const vehicle of vehicles) {
+      for (const identifier of [vehicle.id, vehicle.value, vehicle.plateNumber]) {
+        if (identifier) odometers.set(identifier.trim().toUpperCase(), vehicle.odometer);
+      }
+    }
+    return odometers;
+  }, [data.scheduleStatusVehicles, data.vehicles]);
 
   const filteredReportSchedules = useMemo(
     () => {
@@ -286,17 +339,24 @@ export default function MaintenanceReports() {
     const maintenanceAvailability = data.vehicles.length
       ? Math.round(((data.vehicles.length - unavailableVehicleIds.size) / data.vehicles.length) * 100)
       : null;
-    const maxStatusCount = Math.max(
-      ...Object.values(MaintenanceStatus).map(
-        (status) => filteredReportSchedules.filter((task) => task.status === status).length,
+    const currentStatusSchedules = filteredReportSchedules.map((task) => ({
+      ...task,
+      status: getEffectiveMaintenanceStatus(
+        task,
+        scheduleStatusOdometerByVehicle.get(task.vehicleId.trim().toUpperCase()),
       ),
-      1,
-    );
-    const statusBreakdown = Object.values(MaintenanceStatus).map((status) => ({
-      status,
-      count: filteredReportSchedules.filter((task) => task.status === status).length,
-      width: (filteredReportSchedules.filter((task) => task.status === status).length / maxStatusCount) * 100,
     }));
+    const countsByStatus = new Map<MaintenanceStatus, number>(
+      Object.values(MaintenanceStatus).map((status) => [
+        status,
+        currentStatusSchedules.filter((task) => task.status === status).length,
+      ]),
+    );
+    const maxStatusCount = Math.max(...countsByStatus.values(), 1);
+    const statusBreakdown = Object.values(MaintenanceStatus).map((status) => {
+      const count = countsByStatus.get(status) ?? 0;
+      return { status, count, width: (count / maxStatusCount) * 100 };
+    });
     const upcomingThisWeek = upcoming.filter((task) => {
       const due = getManilaDateKey(task.startReferenceDate || task.date);
       return Boolean(today && nextSevenDaysKey && due && due >= today && due <= nextSevenDaysKey);
@@ -311,7 +371,7 @@ export default function MaintenanceReports() {
       maintenanceAvailability,
       statusBreakdown,
     };
-  }, [completedServices.length, data.schedules, data.vehicles, filteredReportSchedules]);
+  }, [completedServices.length, data.schedules, data.vehicles, filteredReportSchedules, scheduleStatusOdometerByVehicle]);
 
   const filteredUpcoming = useMemo(() => {
     const query = upcomingSearch.trim().toLowerCase();
@@ -741,7 +801,7 @@ export default function MaintenanceReports() {
             <div className="flex items-center justify-between gap-4">
               <div>
                 <h2 className="text-base font-bold text-[var(--color-text-primary)]">Work Order Status Summary</h2>
-                <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Pending, in-progress, overdue, completed, and cancelled work</p>
+                <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Current status of work orders recorded in the selected period, including cancelled.</p>
               </div>
               <PieChart className="h-5 w-5 text-[#1a1f6e]" />
             </div>
@@ -910,7 +970,7 @@ export default function MaintenanceReports() {
         </>
       )}
       </div>
-      ) : <div id="report-panel-fuel" role="tabpanel" aria-labelledby="report-tab-fuel"><FuelReports onHeaderActionsChange={setFuelReportHeaderActions} /></div>}
+      ) : <div id="report-panel-fuel" role="tabpanel" aria-labelledby="report-tab-fuel" className="min-w-0 max-w-full"><FuelReports onHeaderActionsChange={setFuelReportHeaderActions} /></div>}
 
     </div>
   );

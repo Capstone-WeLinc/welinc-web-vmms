@@ -12,6 +12,7 @@ import {
 import {
   getEffectiveMaintenanceStatus,
   getMaintenanceStatusCounts,
+  maintenanceStatusCountOrder,
 } from "../../lib/utils/maintenanceStatusCounts";
 import { getManilaReportDateRange, isValidTimeFilter } from "../../lib/utils/reportDateRange";
 
@@ -298,16 +299,19 @@ export function buildModel(args: {
   const data = args.data;
   const statusVehicles = data.scheduleStatusVehicles ?? data.vehicles;
   const vehicleOdometerByIdentifier = new Map<string, number | undefined>();
+  const normalizeVehicleIdentifier = (value: string | number | null | undefined) =>
+    String(value ?? "").trim().toUpperCase();
   for (const vehicle of statusVehicles) {
-    vehicleOdometerByIdentifier.set(vehicle.value, vehicle.odometer);
-    if (vehicle.id) vehicleOdometerByIdentifier.set(vehicle.id, vehicle.odometer);
-    if (vehicle.plateNumber) vehicleOdometerByIdentifier.set(vehicle.plateNumber, vehicle.odometer);
+    for (const identifier of [vehicle.value, vehicle.id, vehicle.plateNumber]) {
+      const normalizedIdentifier = normalizeVehicleIdentifier(identifier);
+      if (normalizedIdentifier) vehicleOdometerByIdentifier.set(normalizedIdentifier, vehicle.odometer);
+    }
   }
   const schedules = args.schedules.map((task) => ({
     ...task,
     status: getEffectiveMaintenanceStatus(
       task,
-      vehicleOdometerByIdentifier.get(task.vehicleId),
+      vehicleOdometerByIdentifier.get(normalizeVehicleIdentifier(task.vehicleId)),
     ),
   }));
   const statusCounts = getMaintenanceStatusCounts(schedules);
@@ -420,14 +424,7 @@ export function buildModel(args: {
   }
   const garageWorkload = [...workloadMap.values()].sort((a, b) => b.active - a.active);
 
-  const statusBreakdown: DashboardViewModel["statusBreakdown"] = [
-    MaintenanceStatus.UPCOMING,
-    MaintenanceStatus.DUE,
-    MaintenanceStatus.IN_PROGRESS,
-    MaintenanceStatus.DONE,
-    MaintenanceStatus.COMPLETED,
-    MaintenanceStatus.OVERDUE,
-  ].map((status) => ({
+  const statusBreakdown: DashboardViewModel["statusBreakdown"] = maintenanceStatusCountOrder.map((status) => ({
     status,
     label: status,
     count: statusCounts[status],

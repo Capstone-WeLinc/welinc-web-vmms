@@ -520,7 +520,7 @@ describe('Fuel Management period and log filters', () => {
     render(<FuelManagement />);
     await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('3'));
 
-    expect(screen.getByRole('button', { name: 'Save threshold' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save threshold' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Configure fuel stations' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Log Fill-up' })).toBeNull();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Anomaly Detection' }));

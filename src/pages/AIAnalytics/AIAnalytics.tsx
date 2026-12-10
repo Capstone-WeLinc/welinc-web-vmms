@@ -17,8 +17,8 @@ import {
   Wrench,
   CheckCircle2,
 } from "lucide-react";
-import PageHeader from "../../components/PageHeader/PageHeader";
-import { Card, Button, Badge, ExportButton, KpiCard } from "../../components/ui";
+import PageHeader, { PageHeaderRefreshButton } from "../../components/PageHeader/PageHeader";
+import { Card, Button, Badge, ChartTooltip, ExportButton, KpiCard } from "../../components/ui";
 import { FilterDropdown, SearchInput } from "../../components/ui/StandardTable";
 import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
 import { standaloneTypographyStyles } from "../../lib/utils/standaloneTypography";
@@ -57,6 +57,7 @@ import {
 import { useAuthStore } from "../../store/authStore";
 import { showUiNotice } from "../../lib/utils/uiNotice";
 import { canManageSchedules } from "../../lib/utils/permissions";
+import { maintenanceStatusColors } from "../../lib/utils/maintenanceStatusPresentation";
 import {
   MaintenanceStatus,
   maintenanceStatusLabels,
@@ -290,18 +291,20 @@ function StatusBars({ items }: { items: Array<{ status: string; label?: string; 
   const totalCount = normalizedItems.reduce((sum, item) => sum + (item.scheduleCount || 0), 0);
 
   const itemsWithPct = normalizedItems.map((item) => {
-    const calcPct = totalCount > 0 ? Math.round((item.scheduleCount / totalCount) * 100) : item.percentage;
+    const sharePercentage = totalCount > 0 ? (item.scheduleCount / totalCount) * 100 : item.percentage;
     return {
       ...item,
-      displayPercentage: Math.min(100, Math.max(0, calcPct)),
+      sharePercentage: Math.min(100, Math.max(0, sharePercentage)),
+      displayPercentage: Math.round(Math.min(100, Math.max(0, sharePercentage))),
     };
   });
 
   const getStatusConfig = (status: string) => {
     const key = status.toUpperCase();
+    const color = maintenanceStatusColors[key as MaintenanceStatus] ?? maintenanceStatusColors[MaintenanceStatus.CANCELLED];
     if (key === "PENDING") {
       return {
-        bg: "bg-slate-500",
+        color: "#64748b",
         text: "text-slate-600",
         lightBg: "bg-slate-500/10 border-slate-500/20",
         icon: Layers,
@@ -309,7 +312,7 @@ function StatusBars({ items }: { items: Array<{ status: string; label?: string; 
     }
     if (key === "DUE") {
       return {
-        bg: "bg-amber-500",
+        color,
         text: "text-amber-600",
         lightBg: "bg-amber-500/10 border-amber-500/20",
         icon: Clock,
@@ -317,7 +320,7 @@ function StatusBars({ items }: { items: Array<{ status: string; label?: string; 
     }
     if (key === "COMPLETED") {
       return {
-        bg: "bg-emerald-500",
+        color,
         text: "text-emerald-500",
         lightBg: "bg-emerald-500/10 border-emerald-500/20",
         icon: CheckCircle2,
@@ -325,7 +328,7 @@ function StatusBars({ items }: { items: Array<{ status: string; label?: string; 
     }
     if (key === "OVERDUE") {
       return {
-        bg: "bg-rose-500",
+        color,
         text: "text-rose-500",
         lightBg: "bg-rose-500/10 border-rose-500/20",
         icon: AlertTriangle,
@@ -333,16 +336,16 @@ function StatusBars({ items }: { items: Array<{ status: string; label?: string; 
     }
     if (key === "IN_PROGRESS" || key === "IN PROGRESS" || key === "DONE") {
       return {
-        bg: "bg-blue-600",
+        color,
         text: "text-blue-600",
         lightBg: "bg-blue-600/10 border-blue-600/20",
         icon: Clock,
       };
     }
     return {
-      bg: "bg-[var(--color-brand-primary)]",
-      text: "text-[var(--color-brand-primary)]",
-      lightBg: "bg-[var(--color-brand-primary)]/10 border-[var(--color-brand-primary)]/20",
+      color,
+      text: "text-slate-600",
+      lightBg: "bg-slate-500/10 border-slate-500/20",
       icon: Layers,
     };
   };
@@ -362,11 +365,12 @@ function StatusBars({ items }: { items: Array<{ status: string; label?: string; 
             if (item.displayPercentage === 0) return null;
             const config = getStatusConfig(item.status);
             return (
-              <div
+              <ChartTooltip
                 key={item.status}
-                className={`h-full transition-all duration-300 ${config.bg} first:rounded-l-full last:rounded-r-full`}
-                style={{ width: `${item.displayPercentage}%` }}
-                title={`${item.label}: ${item.scheduleCount} (${item.displayPercentage}%)`}
+                title={item.label}
+                detail={`${item.scheduleCount} schedules (${item.sharePercentage.toFixed(1)}% of ${totalCount} non-cancelled schedules).`}
+                className="h-full shrink-0 transition-all duration-300 first:rounded-l-full last:rounded-r-full"
+                style={{ width: `${item.sharePercentage}%`, backgroundColor: config.color }}
               />
             );
           })
@@ -382,8 +386,10 @@ function StatusBars({ items }: { items: Array<{ status: string; label?: string; 
           const Icon = config.icon;
 
           return (
-            <div
+            <ChartTooltip
               key={item.status}
+              title={item.label}
+              detail={`${item.scheduleCount} schedules (${item.sharePercentage.toFixed(1)}% of ${totalCount} non-cancelled schedules).`}
               className={`flex items-center justify-between rounded-xl border p-3 ${config.lightBg}`}
             >
               <div className="flex items-center gap-2.5">
@@ -401,7 +407,7 @@ function StatusBars({ items }: { items: Array<{ status: string; label?: string; 
                 </span>
                 <p className="mt-0.5 text-[10px] font-medium text-[var(--color-text-secondary)]">fleet share</p>
               </div>
-            </div>
+            </ChartTooltip>
           );
         })}
       </div>
@@ -434,27 +440,35 @@ function TrendBars({ items }: { items: Array<{ monthKey: string; scheduledCount?
         return (
           <div key={item.monthKey} className="min-w-[75px] flex-1 text-center">
             <div className="flex h-32 items-end justify-center gap-1.5 rounded-xl border border-[var(--color-border)]/50 bg-[var(--color-input-bg)] p-2">
-              <div className="group relative flex w-full flex-col items-center justify-end h-full">
+              <ChartTooltip
+                title={`Scheduled in ${item.monthKey}`}
+                detail={`${scheduled} scheduled · ${completed} completed · ${item.activeCount} in progress · ${item.overdueCount} overdue`}
+                className="group relative flex h-full w-full flex-col items-center justify-end"
+              >
                 <span className="mb-1 text-[10px] font-bold text-[var(--color-brand-primary)] transition-opacity group-hover:opacity-100 sm:opacity-80">
                   {scheduled}
                 </span>
                 <div
+                  aria-hidden="true"
                   className="w-full rounded-t-md bg-[var(--color-brand-primary)] transition-all duration-300 hover:brightness-110"
                   style={{ height: `${scheduledHeight}%` }}
-                  title={`Scheduled: ${scheduled}`}
                 />
-              </div>
+              </ChartTooltip>
 
-              <div className="group relative flex w-full flex-col items-center justify-end h-full">
+              <ChartTooltip
+                title={`Completed in ${item.monthKey}`}
+                detail={`${completed} completed · ${scheduled} scheduled · ${item.activeCount} in progress · ${item.overdueCount} overdue`}
+                className="group relative flex h-full w-full flex-col items-center justify-end"
+              >
                 <span className="mb-1 text-[10px] font-bold text-emerald-500 transition-opacity group-hover:opacity-100 sm:opacity-80">
                   {completed}
                 </span>
                 <div
+                  aria-hidden="true"
                   className="w-full rounded-t-md bg-emerald-500 transition-all duration-300 hover:brightness-110"
                   style={{ height: `${completedHeight}%` }}
-                  title={`Completed: ${completed}`}
                 />
-              </div>
+              </ChartTooltip>
             </div>
             <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]">
               {item.monthKey.slice(5)}
@@ -1060,17 +1074,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
         icon={BrainCircuit}
         title="AI / ANALYTICS"
         subtitle="Real-time operational analytics, predictive maintenance forecasts, and risk assessment"
-        action={hasLoaded ? (
-          <button
-            type="button"
-            onClick={handleRefreshAnalytics}
-            disabled={loading}
-            className="inline-flex min-h-11 min-w-32 items-center justify-center gap-2 rounded-lg bg-[var(--color-brand-primary)] px-5 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[var(--color-brand-dark)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
-            {loading ? "Refreshing..." : "Refresh"}
-          </button>
-        ) : undefined}
+        action={<PageHeaderRefreshButton aria-label="Refresh analytics" onClick={handleRefreshAnalytics} refreshing={loading} />}
       />
 
       {dataHealth && (

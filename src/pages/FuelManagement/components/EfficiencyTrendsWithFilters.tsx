@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { ChartTooltip } from '../../../components/ui';
 import { Pagination } from '../../../components/ui/Pagination';
 import { FilterDropdown, SearchInput } from '../../../components/ui/StandardTable';
 import type { FuelFillUp, VehicleEfficiency } from '../types';
@@ -202,7 +203,7 @@ export default function EfficiencyTrendsWithFilters({ vehicles, fillUps, fleetAv
                 {chart.segments.map((path, index) => <path key={index} d={path} fill="none" stroke="#1a1f6e" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />)}
                 {chart.points.map((point) => (
                   <g key={point.key}>
-                    {point.y !== null ? <circle cx={point.x} cy={point.y} r="5" fill="#1a1f6e" stroke="white" strokeWidth="2">
+                    {point.y !== null ? <circle cx={point.x} cy={point.y} r="6" fill="#1a1f6e" stroke="white" strokeWidth="2" tabIndex={0} aria-label={`${point.label}: ${point.efficiency?.toFixed(2)} km/L from ${point.cycles} valid cycles`}>
                       <title>{`${point.label}: ${point.efficiency?.toFixed(2)} km/L; ${point.cycles} valid cycles${fleetAvg === null ? '' : `; period average ${fleetAvg.toFixed(2)} km/L`}`}</title>
                     </circle> : null}
                     <text x={point.x} y={chart.height - chart.margins.bottom + 20} textAnchor="middle" fill="#475569" fontSize="11">{point.label}</text>
@@ -264,7 +265,6 @@ export default function EfficiencyTrendsWithFilters({ vehicles, fillUps, fleetAv
                   {visibleVehicles.map((vehicle, index) => {
                     const delta = vehicle.avgEfficiency === null ? null : vehicle.avgEfficiency - fleetAvg;
                     const barWidth = delta === null ? 0 : Math.min(50, (Math.abs(delta) / maxVehicleDelta) * 50);
-                    const direction = delta === null ? 'unknown' : delta >= 0 ? 'above' : 'below';
                     const percentDifference = delta === null || fleetAvg === 0 ? null : (delta / fleetAvg) * 100;
                     return (
                       <div key={vehicle.vehicleId} role="listitem" className={`grid gap-3 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(160px,1.5fr)_auto] sm:items-center ${index > 0 ? 'border-t border-[var(--color-divider)]' : ''}`}>
@@ -272,11 +272,17 @@ export default function EfficiencyTrendsWithFilters({ vehicles, fillUps, fleetAv
                           <p className="truncate font-semibold text-[var(--color-text-primary)]">{vehicle.vehicleName}</p>
                           <p className="truncate text-xs text-[var(--color-text-secondary)]">{vehicle.model || 'Model unavailable'} · {vehicle.fillUps} valid cycles</p>
                         </div>
-                        <div className="relative h-5 rounded bg-[var(--color-page-bg)]" aria-label={`${vehicle.vehicleName}: ${delta === null ? 'insufficient valid cycles' : `${Math.abs(delta).toFixed(2)} km/L ${direction} fleet average`}`}>
+                        <ChartTooltip
+                          title={vehicle.vehicleName}
+                          detail={delta === null
+                            ? `Insufficient valid cycles for comparison. ${vehicle.fillUps} valid cycles recorded.`
+                            : `${vehicle.avgEfficiency?.toFixed(2)} km/L vs fleet average ${fleetAvg.toFixed(2)} km/L (${delta > 0 ? '+' : ''}${delta.toFixed(2)} km/L; ${percentDifference === null ? 'percentage unavailable' : `${percentDifference > 0 ? '+' : ''}${percentDifference.toFixed(1)}%`}). Based on ${vehicle.fillUps} valid cycles.`}
+                          className="relative h-5 rounded bg-[var(--color-page-bg)]"
+                        >
                           <span aria-hidden="true" className="absolute inset-y-0 left-1/2 z-10 w-px bg-slate-500" />
                           {delta !== null && delta !== 0 && <span aria-hidden="true" className={`absolute top-1/2 h-2.5 -translate-y-1/2 rounded-full ${delta > 0 ? 'bg-emerald-600' : 'bg-amber-500'}`} style={{ left: delta > 0 ? '50%' : `${50 - barWidth}%`, width: `${barWidth}%` }} />}
                           {delta === 0 && <span aria-hidden="true" className="absolute left-1/2 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--color-brand-primary)]" />}
-                        </div>
+                        </ChartTooltip>
                         <div className="text-sm sm:text-right">
                           {vehicle.avgEfficiency === null ? <p className="font-semibold text-[var(--color-text-secondary)]">Insufficient valid cycles</p> : <>
                             <p className="font-semibold tabular-nums text-[var(--color-text-primary)]">{vehicle.avgEfficiency.toFixed(2)} km/L</p>

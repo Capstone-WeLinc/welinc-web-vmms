@@ -56,6 +56,9 @@ import {
   Pagination,
   FormSelect,
   FilterDropdown,
+  FilterSelect,
+  TableToolbar,
+  countActiveFilterGroups,
 } from "../../components/ui";
 import type { DataTableColumn } from "../../components/ui";
 import { Modal, FormInput } from "../../components/ui";
@@ -80,6 +83,7 @@ type VehicleStatusFilter =
   | "ALL"
   | VehicleRecord["status"]
   | "INACTIVE";
+type VehicleStatusOption = Exclude<VehicleStatusFilter, "ALL">;
 
 type VehicleDetailsSection = "overview" | "maintenance" | "workOrders" | "repairs" | "audit";
 
@@ -160,7 +164,7 @@ export default function Vehicles() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [garageFilter, setGarageFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState<VehicleStatusFilter>("ALL");
+  const [selectedVehicleStatuses, setSelectedVehicleStatuses] = useState<VehicleStatusOption[]>([]);
   const [vehicleSort, setVehicleSort] = useState<VehicleSortMode>("RECENT");
   const [showFilters, setShowFilters] = useState(false);
   const [showModal, setShowModal] = useState(false);
@@ -1533,10 +1537,13 @@ export default function Vehicles() {
   };
 
   const query = search.trim().toLowerCase();
+  const vehicleStatusOptions = vehicleStatusFilters.filter((filter) => filter.value !== "ALL");
   const filtered = filterAndSortVehiclesByBranch(
     vehicles.filter(
       (v) =>
-        vehicleStatusFilters.find((filter) => filter.value === statusFilter)?.matches(v) &&
+        (selectedVehicleStatuses.length === 0 || selectedVehicleStatuses.length === vehicleStatusOptions.length || selectedVehicleStatuses.some((status) =>
+          vehicleStatusOptions.find((filter) => filter.value === status)?.matches(v),
+        )) &&
         (v.plateNumber.toLowerCase().includes(query) ||
           (v.make ?? "").toLowerCase().includes(query) ||
           v.model.toLowerCase().includes(query) ||
@@ -1556,8 +1563,16 @@ export default function Vehicles() {
   const pendingReviewQueuesLoading = vehicleRegisterRequestsLoading ||
     pendingRetirementRequestsLoading ||
     pendingOdometerReviewsLoading;
-  const activeVehicleFilterCount =
-    Number(statusFilter !== "ALL") + Number(garageFilter !== "all") + Number(vehicleSort !== "RECENT");
+  const activeVehicleFilterCount = countActiveFilterGroups([
+    { value: selectedVehicleStatuses, allValues: vehicleStatusOptions.map((filter) => filter.value) },
+    { value: garageFilter, defaultValue: "all" },
+    { value: vehicleSort, defaultValue: "RECENT" },
+  ]);
+  const vehicleStatusCounts = Object.fromEntries(vehicleStatusOptions.map((filter) => [
+    filter.value,
+    vehicles.filter(filter.matches).length,
+  ]));
+  const vehicleStatusLabels = Object.fromEntries(vehicleStatusOptions.map((filter) => [filter.value, filter.label]));
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
   const pageVehicles = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
@@ -2370,93 +2385,77 @@ export default function Vehicles() {
           </section>
         )}
         <div className="border-b border-[#dde4ef] p-5">
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <SearchInput
+          <TableToolbar
+            className="!mb-0"
+            search={<SearchInput
               placeholder="Search by plate, make, model, or branch..."
               aria-label="Search vehicles by plate, make, model, or branch"
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(1); }}
               className="w-full max-w-[30rem]"
-            />
-            <div className="flex gap-3">
-              <FilterDropdown
+            />}
+            actions={<FilterDropdown
                 open={showFilters}
                 onToggle={() => { setOpenMenuId(null); setShowFilters((current) => !current); }}
-                statuses={[]}
-                selectedStatuses={[]}
-                onStatusChange={() => {}}
+                statuses={vehicleStatusOptions.map((filter) => filter.value)}
+                statusCounts={vehicleStatusCounts}
+                statusLabels={vehicleStatusLabels}
+                selectedStatuses={selectedVehicleStatuses}
+                onStatusChange={(statuses) => {
+                  setSelectedVehicleStatuses(statuses as VehicleStatusOption[]);
+                  setPage(1);
+                }}
                 dateFrom=""
                 dateTo=""
                 onDateFromChange={() => {}}
                 onDateToChange={() => {}}
                 onClear={() => {
                   setGarageFilter("all");
-                  setStatusFilter("ALL");
+                  setSelectedVehicleStatuses([]);
                   setVehicleSort("RECENT");
                   setPage(1);
                   setShowFilters(false);
                 }}
                 title="Filters & sort"
                 activeCount={activeVehicleFilterCount}
-                showStatuses={false}
                 showDateRange={false}
                 notifyOnChange={false}
               >
                 <div className="grid gap-3 sm:grid-cols-2">
-                      <label className="grid gap-1 text-xs font-semibold text-[#344158]">
-                        Status
-                        <select
-                          aria-label="Filter vehicles by status"
-                          value={statusFilter}
-                          onChange={(event) => {
-                            setStatusFilter(event.target.value as VehicleStatusFilter);
-                            setPage(1);
-                          }}
-                          className="h-10 min-w-0 w-full rounded-lg border border-[#c8ced8] bg-white px-3 text-sm"
-                        >
-                          {vehicleStatusFilters.map((filter) => (
-                            <option key={filter.value} value={filter.value}>
-                              {filter.label} ({vehicles.filter(filter.matches).length})
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      <label className="grid gap-1 text-xs font-semibold text-[#344158]">
-                        Branch
-                        <select
-                          aria-label="Filter vehicles by garage branch"
-                          disabled={garageFiltersStale}
-                          value={garageFilter}
-                          onChange={(event) => { setGarageFilter(event.target.value); setPage(1); showToast("Vehicle filter updated."); }}
-                          className="h-10 min-w-0 w-full rounded-lg border border-[#c8ced8] bg-white px-3 text-sm"
-                        >
-                          <option value="all">{garageFiltersStale ? "All branches (unavailable)" : "All branches"}</option>
-                          {garages.map((garage) => <option key={garage.id} value={garage.id}>{garage.name}</option>)}
-                        </select>
-                      </label>
-                      <label className="grid gap-1 text-xs font-semibold text-[#344158]">
-                        Sort by
-                        <select
-                          aria-label="Sort vehicles"
-                          value={vehicleSort}
-                          onChange={(event) => {
-                            const nextSort = event.target.value;
-                            if (nextSort !== "RECENT" && nextSort !== "BRANCH_ASC" && nextSort !== "BRANCH_DESC") return;
-                            setVehicleSort(nextSort);
-                            setPage(1);
-                            showToast("Vehicle sort updated.");
-                          }}
-                          className="h-10 min-w-0 w-full rounded-lg border border-[#c8ced8] bg-white px-3 text-sm"
-                        >
-                          <option value="RECENT">Recent to old</option>
-                          <option value="BRANCH_ASC">Branch A to Z</option>
-                          <option value="BRANCH_DESC">Branch Z to A</option>
-                        </select>
-                      </label>
+                  <FilterSelect
+                    label="Branch"
+                    ariaLabel="Filter vehicles by garage branch"
+                    disabled={garageFiltersStale}
+                    value={garageFilter}
+                    onChange={(value) => { setGarageFilter(value); setPage(1); showToast("Vehicle filter updated."); }}
+                    options={[
+                      { value: "all", label: garageFiltersStale ? "All branches (unavailable)" : "All branches", count: vehicles.length },
+                      ...garages.map((garage) => ({
+                        value: garage.id,
+                        label: garage.name,
+                        count: vehicles.filter((vehicle) => vehicle.garageId === garage.id).length,
+                      })),
+                    ]}
+                  />
+                  <FilterSelect
+                    label="Sort by"
+                    ariaLabel="Sort vehicles"
+                    value={vehicleSort}
+                    onChange={(nextSort) => {
+                      if (nextSort !== "RECENT" && nextSort !== "BRANCH_ASC" && nextSort !== "BRANCH_DESC") return;
+                      setVehicleSort(nextSort);
+                      setPage(1);
+                      showToast("Vehicle sort updated.");
+                    }}
+                    options={[
+                      { value: "RECENT", label: "Recent to old" },
+                      { value: "BRANCH_ASC", label: "Branch A to Z" },
+                      { value: "BRANCH_DESC", label: "Branch Z to A" },
+                    ]}
+                  />
                 </div>
-              </FilterDropdown>
-            </div>
-          </div>
+              </FilterDropdown>}
+          />
         </div>
 
         <DataTable<VehicleRecord>
@@ -2466,7 +2465,7 @@ export default function Vehicles() {
           loading={loading}
           emptyMessage={loadError.includes("Vehicles could not be")
             ? "Vehicle list could not be loaded."
-            : query || statusFilter !== "ALL" || garageFilter !== "all"
+            : query || activeVehicleFilterCount > 0
               ? "No vehicles match the current search and filters."
               : "No vehicles found."}
         />

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Droplet, PhilippinePeso, TrendingUp, Truck } from "lucide-react";
-import { DataTable, DatePeriodFilter, ExportButton, KpiCard } from "../../components/ui";
+import { ChartTooltip, DataTable, DatePeriodFilter, ExportButton, KpiCard } from "../../components/ui";
 import FleetWideFuelReport from "../FuelManagement/components/FleetWideFuelReport";
 import FuelCostSummary from "../FuelManagement/components/FuelCostSummary";
 import {
@@ -63,6 +63,7 @@ export default function FuelReports({ onHeaderActionsChange }: { onHeaderActions
     `vmms-date-period:${currentUser?.id ?? currentUser?.email ?? "guest"}:fuel-reports`,
     timeFilterOptions.map((option) => option.value),
   );
+  const saveDatePeriodDefault = datePeriodDefault.saveDefault;
   const [timeFilter, setTimeFilter] = useState<TimeFilterValue>(
     () => (datePeriodDefault.savedDefault?.value as TimeFilterValue | undefined) ?? "all",
   );
@@ -246,9 +247,9 @@ export default function FuelReports({ onHeaderActionsChange }: { onHeaderActions
         onChange={(value: string) => {
           const next = value as TimeFilterValue;
           setTimeFilter(next);
-          if (next !== "custom") datePeriodDefault.saveDefault({ value: next });
+          if (next !== "custom") saveDatePeriodDefault({ value: next });
           else if (customDateFrom && customDateTo && customDateFrom <= customDateTo) {
-            datePeriodDefault.saveDefault({ value: next, from: customDateFrom, to: customDateTo });
+            saveDatePeriodDefault({ value: next, from: customDateFrom, to: customDateTo });
           }
         }}
         options={timeFilterOptions}
@@ -260,13 +261,13 @@ export default function FuelReports({ onHeaderActionsChange }: { onHeaderActions
           onFromChange: (value) => {
             setCustomDateFrom(value);
             if (timeFilter === "custom" && value && customDateTo && value <= customDateTo) {
-              datePeriodDefault.saveDefault({ value: timeFilter, from: value, to: customDateTo });
+              saveDatePeriodDefault({ value: timeFilter, from: value, to: customDateTo });
             }
           },
           onToChange: (value) => {
             setCustomDateTo(value);
             if (timeFilter === "custom" && customDateFrom && value && customDateFrom <= value) {
-              datePeriodDefault.saveDefault({ value: timeFilter, from: customDateFrom, to: value });
+              saveDatePeriodDefault({ value: timeFilter, from: customDateFrom, to: value });
             }
           },
         }}
@@ -284,13 +285,13 @@ export default function FuelReports({ onHeaderActionsChange }: { onHeaderActions
         onCsv={() => activeFuelExportActions?.onCsv()}
       />
     </div>
-  ), [activeFuelExportActions, customDateFrom, customDateTo, datePeriodDefault.saveDefault, fuelExporting, isFuelExportMenuOpen, timeFilter]);
+  ), [activeFuelExportActions, customDateFrom, customDateTo, fuelExporting, isFuelExportMenuOpen, saveDatePeriodDefault, timeFilter]);
   useEffect(() => {
     onHeaderActionsChange(headerActions);
   }, [headerActions, onHeaderActionsChange]);
 
   return (
-    <div className="space-y-6 pt-6">
+    <div className="min-w-0 max-w-full space-y-6 overflow-x-clip pt-6">
       {invalidCustomPeriod && (
         <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           Choose a valid custom date range. Both dates are required, and the start must not be after the end.
@@ -335,9 +336,15 @@ export default function FuelReports({ onHeaderActionsChange }: { onHeaderActions
                 <span className="font-medium text-[var(--color-text-secondary)]">
                   {new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", month: "short", year: "numeric" }).format(new Date(`${month.month}-01T00:00:00.000Z`))}
                 </span>
-                <div className="h-3 overflow-hidden rounded-full bg-[var(--color-card-bg-hover)]" aria-label={`${formatCurrency(month.cost)}, ${month.fillUps} fill-ups, ${Math.round(month.liters).toLocaleString()} liters`}>
-                  <div className="h-full rounded-full bg-[var(--color-brand-primary)]" style={{ width: `${Math.max(2, (month.cost / monthlyFuelSpendMax) * 100)}%` }} />
-                </div>
+                <ChartTooltip
+                  title={new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", month: "long", year: "numeric" }).format(new Date(`${month.month}-01T00:00:00.000Z`))}
+                  detail={`${formatCurrency(month.cost)} across ${month.fillUps} fill-ups and ${Math.round(month.liters).toLocaleString()} L. Bar length compares spend to the highest month (${formatCurrency(monthlyFuelSpendMax)}).`}
+                  className="block h-3 min-w-0"
+                >
+                  <div aria-hidden="true" className="h-full w-full overflow-hidden rounded-full bg-[var(--color-card-bg-hover)]">
+                    <div className="h-full rounded-full bg-[var(--color-brand-primary)]" style={{ width: `${Math.max(2, (month.cost / monthlyFuelSpendMax) * 100)}%` }} />
+                  </div>
+                </ChartTooltip>
                 <span className="min-w-28 text-right font-semibold tabular-nums text-[var(--color-text-primary)]">{formatCurrency(month.cost)}</span>
               </div>
             ))}
@@ -383,7 +390,7 @@ export default function FuelReports({ onHeaderActionsChange }: { onHeaderActions
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h3 className="text-base font-bold text-[var(--color-text-primary)]">Fuel anomaly log</h3>
               </div>
-              <div className="min-w-0 max-w-full">
+              <div className="w-full min-w-0 max-w-full">
               <DataTable
                 data={fuelAnomalies}
                 loading={fuelLoading}

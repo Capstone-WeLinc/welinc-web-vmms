@@ -1,4 +1,35 @@
-import type { LucideIcon } from "lucide-react";
+import { RefreshCw, type LucideIcon } from "lucide-react";
+import type { ButtonHTMLAttributes } from "react";
+
+export function PageHeaderButton({ className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button
+      type="button"
+      className={`min-h-11 rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm font-semibold text-[var(--color-text-primary)] transition-colors hover:bg-[var(--color-input-bg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+      {...props}
+    />
+  );
+}
+
+interface PageHeaderRefreshButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
+  refreshing?: boolean;
+}
+
+export function PageHeaderRefreshButton({ refreshing = false, disabled, "aria-label": ariaLabel, ...props }: PageHeaderRefreshButtonProps) {
+  return (
+    <PageHeaderButton
+      {...props}
+      disabled={disabled || refreshing}
+      aria-label={ariaLabel ?? (refreshing ? "Refreshing" : "Refresh")}
+      aria-busy={refreshing}
+    >
+      <span className="inline-flex items-center gap-2">
+        <RefreshCw aria-hidden="true" className={`size-4 ${refreshing ? "animate-spin" : ""}`} />
+        {refreshing ? "Refreshing…" : "Refresh"}
+      </span>
+    </PageHeaderButton>
+  );
+}
 
 interface PageHeaderProps {
   title: string;

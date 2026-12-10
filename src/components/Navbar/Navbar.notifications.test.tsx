@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import Navbar from "./Navbar";
 import { fetchJSON } from "../../lib/api/httpClient";
 
@@ -10,7 +11,8 @@ const { navigateMock, authState } = vi.hoisted(() => ({
   authState: { userId: "notification-user" as string | null },
 }));
 
-vi.mock("react-router-dom", () => ({
+vi.mock("react-router-dom", async (importOriginal) => ({
+  ...await importOriginal<typeof import("react-router-dom")>(),
   useLocation: () => ({ pathname: "/dashboard" }),
   useNavigate: () => navigateMock,
 }));
@@ -42,6 +44,7 @@ const inbox = {
   counts: { total: 34, unread: 2 },
 };
 
+
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((resolvePromise) => {
@@ -65,7 +68,7 @@ describe("Navbar notifications inbox", () => {
 
   it("uses server unread counts and supports mark-all-read and pagination", async () => {
     const user = userEvent.setup();
-    render(<Navbar />);
+    render(<MemoryRouter><Navbar /></MemoryRouter>);
 
     await waitFor(() => {
       expect(fetchJSON).toHaveBeenCalledWith(
@@ -75,7 +78,7 @@ describe("Navbar notifications inbox", () => {
     expect(await screen.findByRole("button", { name: "Notifications, 2 unread" })).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Notifications, 2 unread" }));
-    expect(await screen.findByRole("group", { name: "Notification view" })).toBeTruthy();
+    expect(await screen.findByRole("group", { name: "Show" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Unread" }).getAttribute("aria-pressed")).toBe("true");
     await user.click(screen.getByRole("button", { name: "Mark all read" }));
     expect(fetchJSON).toHaveBeenCalledWith("/notifications/inbox/read-all", {
@@ -103,7 +106,7 @@ describe("Navbar notifications inbox", () => {
     vi.mocked(fetchJSON)
       .mockResolvedValueOnce(inbox)
       .mockResolvedValue(repeatedPage);
-    render(<Navbar />);
+    render(<MemoryRouter><Navbar /></MemoryRouter>);
 
     await user.click(await screen.findByRole("button", { name: "Notifications, 2 unread" }));
     await user.click(screen.getByRole("button", { name: "Load older notifications" }));
@@ -142,7 +145,7 @@ describe("Navbar notifications inbox", () => {
         items: [{ ...inbox.items[0], title: "Older retained alert", id: "notification-retained", createdAt: "2026-11-27T01:00:00.000Z" }],
         nextCursor: null,
       });
-    render(<Navbar />);
+    render(<MemoryRouter><Navbar /></MemoryRouter>);
 
     const user = userEvent.setup();
     await waitFor(() => expect(fetchJSON).toHaveBeenCalledTimes(1));
@@ -167,7 +170,7 @@ describe("Navbar notifications inbox", () => {
 
   it("switches between unread and all notifications without carrying forward a page cursor", async () => {
     const user = userEvent.setup();
-    render(<Navbar />);
+    render(<MemoryRouter><Navbar /></MemoryRouter>);
 
     await user.click(await screen.findByRole("button", { name: "Notifications, 2 unread" }));
     await user.click(screen.getByRole("button", { name: "All" }));
@@ -196,7 +199,7 @@ describe("Navbar notifications inbox", () => {
         ...inbox,
         items: [{ ...inbox.items[0], title: "Filtered notice", id: "filtered-notice" }],
       });
-    render(<Navbar />);
+    render(<MemoryRouter><Navbar /></MemoryRouter>);
 
     await user.click(screen.getByRole("button", { name: "Notifications" }));
     await user.click(screen.getByRole("button", { name: "All" }));
@@ -219,7 +222,7 @@ describe("Navbar notifications inbox", () => {
       .mockResolvedValueOnce(unread)
       .mockResolvedValueOnce({ updated: 0 })
       .mockResolvedValueOnce(read);
-    render(<Navbar />);
+    render(<MemoryRouter><Navbar /></MemoryRouter>);
 
     await user.click(await screen.findByRole("button", { name: "Notifications, 2 unread" }));
     await user.click(await screen.findByRole("button", { name: /Fuel efficiency anomaly.*Mark as read/ }));
@@ -236,7 +239,7 @@ describe("Navbar notifications inbox", () => {
       .mockResolvedValueOnce(unread)
       .mockResolvedValueOnce({ updated: 1 })
       .mockResolvedValueOnce(afterRead);
-    render(<Navbar />);
+    render(<MemoryRouter><Navbar /></MemoryRouter>);
 
     await user.click(await screen.findByRole("button", { name: "Notifications, 2 unread" }));
     expect(screen.getByRole("button", { name: "Unread" }).getAttribute("aria-pressed")).toBe("true");
@@ -256,13 +259,13 @@ describe("Navbar notifications inbox", () => {
     vi.mocked(fetchJSON)
       .mockResolvedValueOnce(inbox)
       .mockReturnValueOnce(secondPage);
-    const view = render(<Navbar />);
+    const view = render(<MemoryRouter><Navbar /></MemoryRouter>);
 
     await user.click(await screen.findByRole("button", { name: "Notifications, 2 unread" }));
     expect(await screen.findByText("Fuel efficiency anomaly")).toBeTruthy();
 
     authState.userId = "another-user";
-    view.rerender(<Navbar />);
+    view.rerender(<MemoryRouter><Navbar /></MemoryRouter>);
     expect(screen.queryByText("Fuel efficiency anomaly")).toBeNull();
     await waitFor(() => expect(fetchJSON).toHaveBeenCalledTimes(2));
 
@@ -274,7 +277,7 @@ describe("Navbar notifications inbox", () => {
     });
     expect(await screen.findByText("Another account notice")).toBeTruthy();
     authState.userId = null;
-    view.rerender(<Navbar />);
+    view.rerender(<MemoryRouter><Navbar /></MemoryRouter>);
     expect(screen.queryByText("Another account notice")).toBeNull();
     expect(screen.getByRole("button", { name: "Notifications" })).toBeTruthy();
   });
@@ -286,11 +289,11 @@ describe("Navbar notifications inbox", () => {
     vi.mocked(fetchJSON)
       .mockReturnValueOnce(firstPage.promise)
       .mockReturnValueOnce(secondPage.promise);
-    const view = render(<Navbar />);
+    const view = render(<MemoryRouter><Navbar /></MemoryRouter>);
 
     await user.click(await screen.findByRole("button", { name: "Notifications" }));
     authState.userId = "another-user";
-    view.rerender(<Navbar />);
+    view.rerender(<MemoryRouter><Navbar /></MemoryRouter>);
     await waitFor(() => expect(fetchJSON).toHaveBeenCalledTimes(2));
 
     await act(async () => firstPage.resolve(inbox));
@@ -312,10 +315,10 @@ describe("Navbar notifications inbox", () => {
       .mockResolvedValueOnce(inbox)
       .mockResolvedValueOnce({ updated: 1 })
       .mockResolvedValue(inbox);
-    render(<Navbar />);
+    render(<MemoryRouter><Navbar /></MemoryRouter>);
 
     await user.click(screen.getByRole("button", { name: "Notifications" }));
-    expect((await screen.findByRole("alert")).textContent).toContain("Inbox unavailable");
+    expect((await screen.findByRole("alert")).textContent).toContain("Couldn't load your notifications.");
     await user.click(screen.getByRole("button", { name: "Retry" }));
     await user.click(await screen.findByRole("button", { name: /Fuel efficiency anomaly/ }));
 
@@ -338,7 +341,7 @@ describe("Navbar notifications inbox", () => {
         actionTarget: { type: "MAINTENANCE_SCHEDULE", id: "schedule-1" },
       }],
     });
-    render(<Navbar />);
+    render(<MemoryRouter><Navbar /></MemoryRouter>);
 
     await user.click(await screen.findByRole("button", { name: "Notifications, 2 unread" }));
     await user.click(await screen.findByRole("button", { name: /Schedule extension requested/ }));
@@ -360,7 +363,7 @@ describe("Navbar notifications inbox", () => {
         actionTarget: { type: "MAINTENANCE_SCHEDULE", id: "schedule-1" },
       }],
     });
-    render(<Navbar />);
+    render(<MemoryRouter><Navbar /></MemoryRouter>);
 
     await user.click(await screen.findByRole("button", { name: "Notifications, 2 unread" }));
     await user.click(await screen.findByRole("button", { name: /Schedule extension approved/ }));
@@ -381,7 +384,7 @@ describe("Navbar notifications inbox", () => {
       .mockRejectedValueOnce(new Error("Read update failed"))
       .mockResolvedValueOnce({ updated: 1 })
       .mockResolvedValueOnce(noActionInbox);
-    render(<Navbar />);
+    render(<MemoryRouter><Navbar /></MemoryRouter>);
 
     await user.click(await screen.findByRole("button", { name: "Notifications, 2 unread" }));
     const item = await screen.findByRole("button", {
@@ -403,7 +406,7 @@ describe("Navbar notifications inbox", () => {
         { ...inbox.items[0], id: "unknown-action", title: "Unknown action", actionTarget: { type: "UNSUPPORTED", id: "target-1" } },
       ],
     });
-    render(<Navbar />);
+    render(<MemoryRouter><Navbar /></MemoryRouter>);
 
     await user.click(await screen.findByRole("button", { name: "Notifications, 2 unread" }));
     await user.click(await screen.findByRole("button", { name: /Daily fleet report/ }));
@@ -425,7 +428,7 @@ describe("Navbar notifications inbox", () => {
         severity: "critical",
       }],
     });
-    render(<Navbar />);
+    render(<MemoryRouter><Navbar /></MemoryRouter>);
 
     await user.click(await screen.findByRole("button", { name: "Notifications, 2 unread" }));
     const alert = await screen.findByRole("button", { name: /Critical alert\. Critical fuel anomaly/ });

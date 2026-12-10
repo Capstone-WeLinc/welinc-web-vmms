@@ -28,7 +28,6 @@ import {
   exportMaintenanceCostingXlsx,
   getMaintenanceCostingDashboard,
   getAllMaintenanceCostingDashboard,
-  updateMaintenanceCostThreshold,
   type MaintenanceCostingDashboard,
 } from '../../lib/api/costingService';
 import { getScheduledFleetReports, type ScheduledFleetReport } from '../../lib/api/scheduledReportsService';
@@ -132,7 +131,6 @@ export default function MaintenanceCosting() {
     `vmms-date-period:${currentUser?.id ?? currentUser?.email ?? 'guest'}:maintenance-costing`,
     COST_PERIOD_OPTIONS.map((option) => option.value),
   );
-  const isAdmin = currentUser?.role === 'ADMIN';
   const initialPeriod = useMemo(() => currentMonthPeriod(), []);
   const [from, setFrom] = useState(() => datePeriodDefault.savedDefault?.from ?? initialPeriod.from);
   const [to, setTo] = useState(() => datePeriodDefault.savedDefault?.to ?? initialPeriod.to);
@@ -161,18 +159,15 @@ export default function MaintenanceCosting() {
   const [truckSort, setTruckSort] = useState('default');
   const [recordPage, setRecordPage] = useState(1);
   const [recordPageSize, setRecordPageSize] = useState(10);
-  const [thresholdInput, setThresholdInput] = useState('');
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [stale, setStale] = useState(false);
   const [lastSuccessfulRefresh, setLastSuccessfulRefresh] = useState<Date | null>(null);
-  const [savingThreshold, setSavingThreshold] = useState(false);
   const [exportingXlsx, setExportingXlsx] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
   const [dashboardError, setDashboardError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [scheduledCostSnapshots, setScheduledCostSnapshots] = useState<ScheduledFleetReport[]>([]);
   const [scheduledSnapshotsOpen, setScheduledSnapshotsOpen] = useState(false);
   const [scheduledSnapshotsLoading, setScheduledSnapshotsLoading] = useState(false);
@@ -204,7 +199,6 @@ export default function MaintenanceCosting() {
       ]);
       setData(result);
       setComparisonData(comparison);
-      setThresholdInput(result.threshold == null ? '' : String(result.threshold));
       setAppliedPeriod(type === 'all-time' ? result.period : period);
       setAppliedPeriodType(type);
       setLastSuccessfulRefresh(new Date());
@@ -253,12 +247,11 @@ export default function MaintenanceCosting() {
     ]);
     return () => {
       setData(result); setComparisonData(comparison);
-      setThresholdInput(result.threshold == null ? '' : String(result.threshold));
       setLastSuccessfulRefresh(new Date()); setStale(false); setDashboardError(null);
     };
   }, {
     ready: !loading && Boolean(data) && !error,
-    paused: savingThreshold || exportingXlsx || exportingPdf || refreshing || thresholdInput !== (data?.threshold == null ? '' : String(data.threshold)),
+    paused: exportingXlsx || exportingPdf || refreshing,
     pageKey: JSON.stringify([periodType, periodYear, periodMonth, periodHalf, from, to, twoMonthBlock]),
   });
 
@@ -340,27 +333,6 @@ export default function MaintenanceCosting() {
   const recordTotalPages = Math.max(1, Math.ceil((selectedTruck?.records.length ?? 0) / recordPageSize));
   const currentRecordPage = Math.min(recordPage, recordTotalPages);
   const pageRecords = (selectedTruck?.records ?? []).slice((currentRecordPage - 1) * recordPageSize, currentRecordPage * recordPageSize);
-
-  const saveThreshold = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const parsed = Number(thresholdInput);
-    if (!Number.isFinite(parsed) || parsed <= 0 || Math.abs(parsed * 100 - Math.round(parsed * 100)) > 1e-8) {
-      setError('Enter a positive threshold amount.');
-      return;
-    }
-    setSavingThreshold(true);
-    setError(null);
-    setNotice(null);
-    try {
-      await updateMaintenanceCostThreshold(parsed);
-      setNotice('High-cost threshold saved.');
-      await load(appliedPeriod, appliedPeriodType);
-    } catch {
-      setError('Unable to save the threshold. Admin access and a positive amount are required.');
-    } finally {
-      setSavingThreshold(false);
-    }
-  };
 
   const exportPdf = () => {
     if (!data || stale || refreshing || appliedPeriodType === 'all-time') return;
@@ -534,29 +506,6 @@ export default function MaintenanceCosting() {
         {exportingXlsx && <span role="status" className="text-sm text-[var(--color-text-secondary)]">Preparing Excel export…</span>}
       </div>}
 
-      {isAdmin && (
-        <form onSubmit={saveThreshold} className="flex flex-wrap items-end gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4">
-          <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">
-            High-cost threshold (PHP)
-            <input
-              aria-label="High-cost threshold in Philippine pesos"
-              type="number"
-              min="0.01"
-              step="0.01"
-              required
-              value={thresholdInput}
-              onChange={(event) => setThresholdInput(event.target.value)}
-              placeholder="Enter threshold"
-              className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]"
-            />
-          </label>
-          <button disabled={savingThreshold} type="submit" className="rounded-lg bg-[#070b45] px-4 py-2 text-sm font-bold text-white disabled:opacity-50">
-            {savingThreshold ? 'Saving…' : 'Save Threshold'}
-          </button>
-          <p className="text-xs text-[var(--color-text-secondary)]">Only Admin can change this threshold. Current: {data?.threshold == null ? 'Not configured' : formatCurrency(data.threshold)}.</p>
-        </form>
-      )}
-
       {dashboardError && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">
           <span>{dashboardError}</span>
@@ -571,8 +520,6 @@ export default function MaintenanceCosting() {
         </div>
       )}
       {error && <div role="alert" className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
-      {notice && <div role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{notice}</div>}
-
       {loading && <p role="status" className="text-sm text-[var(--color-text-secondary)]">Loading maintenance costs…</p>}
       {data && lastSuccessfulRefresh && (
         <section aria-label="Applied report context" className="space-y-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-3 text-sm text-[var(--color-text-secondary)]">
@@ -638,14 +585,20 @@ export default function MaintenanceCosting() {
             <CostBreakdownTable title="Cost by Current Garage Assignment" rows={garageBreakdown} />
           </div>
 
-          {data.threshold == null && (
-            <p className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">High-cost flags are inactive until Admin configures a positive threshold.</p>
+          {data.trucks.some((truck) => (truck.effectiveThreshold ?? data.threshold) == null) && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+              <p>No fleet default is configured. Vehicle-specific thresholds still apply; other vehicles have no high-cost threshold. Thresholds are managed in Admin Settings.</p>
+            </div>
           )}
 
           <section className="space-y-4" aria-labelledby="maintenance-costs-by-truck-title">
             <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-5 py-4">
-              <h2 id="maintenance-costs-by-truck-title" className="text-base font-bold text-[var(--color-text-primary)]">Maintenance Costs by Truck</h2>
-              <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Only completed records approved by the Chief Mechanic are included.</p>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 id="maintenance-costs-by-truck-title" className="text-base font-bold text-[var(--color-text-primary)]">Maintenance Costs by Truck</h2>
+                  <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Only Chief Mechanic-approved completed records are included. Each truck uses its override when set, otherwise the fleet default.</p>
+                </div>
+              </div>
             </div>
             <TableToolbar
               search={
@@ -699,25 +652,38 @@ export default function MaintenanceCosting() {
               data={pageTrucks}
               getRowKey={(truck) => truck.vehicleId}
               getRowClassName={(truck) => truck.flagged || truck.recurringHighCost ? 'bg-amber-50/70' : ''}
-              minWidth="900px"
+              minWidth="1040px"
               emptyMessage={data.trucks.length === 0 ? 'No vehicles found.' : 'No trucks match your search and filters.'}
               columns={[
                 {
                   key: 'plateNumber',
                   header: 'Truck Plate',
-                  width: '14%',
+                  width: '12%',
                   render: (truck) => <>
                     <button type="button" onClick={() => { setSelectedTruckId(truck.vehicleId); setRecordPage(1); }} className="font-bold text-[var(--color-brand-primary)] underline-offset-2 hover:underline">{truck.plateNumber}</button>
                     {!truck.isActive && <span className="ml-2 text-xs text-[var(--color-text-secondary)]">Inactive</span>}
                   </>,
                 },
-                { key: 'makeModel', header: 'Make / Model', width: '28%', render: (truck) => <span className="text-[var(--color-text-primary)]">{[truck.make, truck.model].filter(Boolean).join(' ') || '—'}</span> },
-                { key: 'garage', header: 'Garage', width: '16%', render: (truck) => <span className="text-[var(--color-text-primary)]">{truck.garageName ?? '—'}</span> },
-                { key: 'completedCost', header: 'Completed Cost', width: '18%', render: (truck) => <span className="font-semibold text-[var(--color-text-primary)]">{formatCurrency(truck.totalCost)}</span> },
+                { key: 'makeModel', header: 'Make / Model', width: '23%', render: (truck) => <span className="text-[var(--color-text-primary)]">{[truck.make, truck.model].filter(Boolean).join(' ') || '—'}</span> },
+                { key: 'garage', header: 'Garage', width: '14%', render: (truck) => <span className="text-[var(--color-text-primary)]">{truck.garageName ?? '—'}</span> },
+                { key: 'completedCost', header: 'Completed Cost', width: '16%', render: (truck) => <span className="font-semibold text-[var(--color-text-primary)]">{formatCurrency(truck.totalCost)}</span> },
+                {
+                  key: 'threshold',
+                  header: 'High-Cost Threshold',
+                  width: '17%',
+                  render: (truck) => {
+                    const threshold = truck.effectiveThreshold ?? data.threshold;
+                    const hasOverride = truck.thresholdSource === 'VEHICLE_OVERRIDE' || truck.overrideThreshold != null;
+                    return <div>
+                      <span className="font-semibold text-[var(--color-text-primary)]">{threshold == null ? 'Not set' : formatCurrency(threshold)}</span>
+                      <span className="mt-0.5 block text-xs text-[var(--color-text-secondary)]">{hasOverride ? 'Vehicle override' : threshold == null ? 'No threshold' : 'Fleet default'}</span>
+                    </div>;
+                  },
+                },
                 {
                   key: 'managementFlag',
                   header: 'Management Flag',
-                  width: '24%',
+                  width: '18%',
                   render: (truck) => <div className="flex flex-wrap gap-1.5">
                     {truck.flagged && <span className="inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900">High cost</span>}
                     {truck.recurringHighCost && <span className="inline-flex rounded-full bg-red-100 px-2.5 py-1 text-xs font-bold text-red-900">Recurring candidate</span>}

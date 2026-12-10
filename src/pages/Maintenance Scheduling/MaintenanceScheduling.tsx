@@ -16,6 +16,7 @@ import {
   Power,
   CheckCircle2 as ApproveIcon,
   X as RejectIcon,
+  ClipboardCheck,
 } from "lucide-react";
 import PageHeader from "../../components/PageHeader/PageHeader";
 import { DetailField, DetailGrid, DetailSection } from "../../components/ui/DetailSection";
@@ -367,6 +368,7 @@ const MaintenanceSchedulingCombined = () => {
   const [extensionReviewReasons, setExtensionReviewReasons] = useState<
     Record<string, string>
   >({});
+  const [cancellationQueueOpen, setCancellationQueueOpen] = useState(false);
   const [extensionHistoryState, setExtensionHistoryState] = useState<{
     scheduleId: string;
     history: MaintenanceScheduleExtensionHistory | null;
@@ -915,6 +917,12 @@ const MaintenanceSchedulingCombined = () => {
         0,
       )
     : 0;
+  const pendingCancellationTasks = isAdmin
+    ? tasks.flatMap((task) => {
+        const request = getPendingCancellationRequest(task);
+        return request ? [{ task, request }] : [];
+      })
+    : [];
   const complianceCount = upcomingCount + completedCount;
   const compliance = complianceCount
     ? Math.round((completedCount / complianceCount) * 100)
@@ -1327,33 +1335,6 @@ const MaintenanceSchedulingCombined = () => {
           action={(
             <div className="flex flex-wrap justify-end gap-2">
               {(canSchedule || isAdmin) && <>
-              {isAdmin && (
-                <ActionButton
-                  variant={extensionQueueOpen || isExtensionQueueRoute ? "secondary" : "primary"}
-                  onClick={() => {
-                    const nextOpen = !(extensionQueueOpen || isExtensionQueueRoute);
-                    setExtensionQueueOpen(nextOpen);
-                    if (nextOpen) {
-                      void loadPendingExtensions();
-                      void refreshPendingExtensionCount();
-                    } else if (isExtensionQueueRoute) {
-                      const params = new URLSearchParams(location.search);
-                      params.delete("queue");
-                      navigate(
-                        `${location.pathname}${params.size ? `?${params.toString()}` : ""}`,
-                        { replace: true },
-                      );
-                    }
-                  }}
-                >
-                  {extensionQueueOpen || isExtensionQueueRoute ? "Hide Extension Requests" : "Review Extensions"}
-                  {pendingExtensionCount !== null && pendingExtensionCount > 0 && (
-                    <span className="ml-2 inline-flex min-w-5 items-center justify-center rounded-full bg-white/20 px-1.5 py-0.5 text-xs font-bold tabular-nums">
-                      {pendingExtensionCount > 99 ? "99+" : pendingExtensionCount}
-                    </span>
-                  )}
-                </ActionButton>
-              )}
               {canSchedule && (
                 <ActionButton
                   variant="primary"
@@ -1376,10 +1357,103 @@ const MaintenanceSchedulingCombined = () => {
 
       {(canSchedule || isAdmin) && <BmsOperationalHandoffsPanel />}
 
+      {isAdmin && (
+        <section aria-labelledby="schedule-review-heading" className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-divider)] px-5 py-3">
+            <div className="flex items-center gap-3">
+              <span className="flex size-9 items-center justify-center rounded-lg bg-[var(--color-card-bg-hover)] text-[var(--color-brand-primary)]">
+                <ClipboardCheck className="size-5" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 id="schedule-review-heading" className="font-semibold text-[var(--color-text-primary)]">Schedule requests</h2>
+                <p className="text-sm text-[var(--color-text-secondary)]">Review cancellations and due-date extension requests.</p>
+              </div>
+            </div>
+          </div>
+          <div className="grid divide-y divide-[var(--color-divider)] sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+            <button
+              type="button"
+              aria-expanded={cancellationQueueOpen}
+              onClick={() => setCancellationQueueOpen((open) => !open)}
+              className="flex min-w-0 items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-brand-primary)]"
+            >
+              <span className="min-w-0">
+                <span className="block font-semibold text-[var(--color-text-primary)]">Cancellation requests</span>
+                <span className="mt-0.5 block text-sm text-[var(--color-text-secondary)]">Review the reason before approving or rejecting.</span>
+              </span>
+              <span className="flex shrink-0 items-center gap-3">
+                <span className="font-semibold tabular-nums text-[var(--color-text-primary)]">{schedulesLoading ? "—" : pendingCancellationReviewCount}</span>
+                <span className="text-sm font-semibold text-[var(--color-brand-primary)]">{cancellationQueueOpen ? "Hide" : "Review"}</span>
+              </span>
+            </button>
+            <button
+              type="button"
+              aria-expanded={extensionQueueOpen || isExtensionQueueRoute}
+              onClick={() => {
+                const nextOpen = !(extensionQueueOpen || isExtensionQueueRoute);
+                setExtensionQueueOpen(nextOpen);
+                if (nextOpen) {
+                  void loadPendingExtensions();
+                  void refreshPendingExtensionCount();
+                } else if (isExtensionQueueRoute) {
+                  const params = new URLSearchParams(location.search);
+                  params.delete("queue");
+                  navigate(`${location.pathname}${params.size ? `?${params.toString()}` : ""}`, { replace: true });
+                }
+              }}
+              className="flex min-w-0 items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-brand-primary)]"
+            >
+              <span className="min-w-0">
+                <span className="block font-semibold text-[var(--color-text-primary)]">Schedule extensions</span>
+                <span className="mt-0.5 block text-sm text-[var(--color-text-secondary)]">Review requested due-date changes from Mechanics.</span>
+              </span>
+              <span className="flex shrink-0 items-center gap-3">
+                <span className="font-semibold tabular-nums text-[var(--color-text-primary)]">{pendingExtensionCount ?? "Checking"}</span>
+                <span className="text-sm font-semibold text-[var(--color-brand-primary)]">{extensionQueueOpen || isExtensionQueueRoute ? "Hide" : "Review"}</span>
+              </span>
+            </button>
+          </div>
+        </section>
+      )}
+
+      {isAdmin && cancellationQueueOpen && (
+        <section aria-labelledby="cancellation-review-title" className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-divider)] px-5 py-3">
+            <div>
+              <h2 id="cancellation-review-title" className="font-semibold text-[var(--color-text-primary)]">Cancellation requests awaiting review</h2>
+              <p className="mt-1 text-sm text-[var(--color-text-secondary)]">The schedule stays active until you approve the request.</p>
+            </div>
+            <span className="rounded-full bg-amber-50 px-3 py-1 text-sm font-semibold tabular-nums text-amber-800">{schedulesLoading ? "Checking requests" : `${pendingCancellationReviewCount} pending`}</span>
+          </div>
+          {schedulesLoading ? (
+            <p role="status" className="px-5 py-6 text-sm text-[var(--color-text-secondary)]">Loading maintenance schedules…</p>
+          ) : pendingCancellationTasks.length === 0 ? (
+            <p role="status" className="px-5 py-6 text-sm text-[var(--color-text-secondary)]">No cancellation requests are waiting for review.</p>
+          ) : (
+            <ul className="divide-y divide-[var(--color-divider)]">
+              {pendingCancellationTasks.map(({ task, request }) => (
+                <li key={request.id} className="flex flex-col gap-4 px-5 py-4 lg:flex-row lg:items-start lg:justify-between">
+                  <div className="min-w-0 space-y-1">
+                    <p className="font-semibold text-[var(--color-text-primary)]">{getVehiclePlateNumber(task.vehicleId)} <span className="font-normal text-[var(--color-text-secondary)]">· {task.workOrderNumber ?? task.title}</span></p>
+                    <p className="text-sm text-[var(--color-text-secondary)]">{task.title} · {maintenanceStatusLabels[task.status]}</p>
+                    <p className="text-sm text-[var(--color-text-primary)]">{request.reason}</p>
+                    <p className="text-xs text-[var(--color-text-secondary)]">Requested by {request.actorName} · {formatExtensionTimestamp(request.createdAt)}</p>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    <ActionButton disabled={actionSaving} onClick={() => setPendingAction({ action: "approve-cancel", task, requestId: request.id })}>Approve</ActionButton>
+                    <ActionButton variant="danger" disabled={actionSaving} onClick={() => setPendingAction({ action: "reject-cancel", task, requestId: request.id })}>Reject</ActionButton>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
       {isAdmin && (extensionQueueOpen || isExtensionQueueRoute) && (
         <section
           aria-labelledby="schedule-extension-queue-title"
-          className="order-2 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]"
+          className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]"
         >
           <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
             <div>
@@ -1606,15 +1680,6 @@ const MaintenanceSchedulingCombined = () => {
             iconBackgroundColor={`${maintenanceStatusColors[MaintenanceStatus.COMPLETED]}1F`}
           />
         </div>
-        {isAdmin && (
-          <div className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-3">
-            <span className="inline-flex min-w-8 items-center justify-center rounded-full bg-amber-50 px-2.5 py-1 text-sm font-bold tabular-nums text-amber-800">
-              {pendingCancellationReviewCount}
-            </span>
-            <span className="text-sm font-medium text-[var(--color-text-secondary)]">Cancellation requests awaiting review</span>
-          </div>
-        )}
-
         <section className="overflow-visible">
           <div className="mb-5 flex flex-col gap-5 border-b border-[var(--color-border)] pb-5 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex min-h-10 flex-1 items-center">
