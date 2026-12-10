@@ -417,7 +417,7 @@ export default function CreateScheduleModal({
       editingTask.dueOdometer === estimatedDueOdometer,
   );
   const expectedReturnDate =
-    triggerType === MaintenanceTriggerType.TIME
+    triggerType !== MaintenanceTriggerType.ODOMETER
       ? targetDueDate
       : odometerEstimate?.estimatedDueDate ??
         (canKeepSavedOdometerEstimate
@@ -1382,7 +1382,11 @@ export default function CreateScheduleModal({
                       : "Not estimated"}
                 </p>
                 <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
-                  Uses the Due Date or odometer estimate. An existing estimate is kept if a new prediction is unavailable.
+                  {triggerType === MaintenanceTriggerType.ODOMETER
+                    ? "Uses the predicted due date from recent odometer readings. If it cannot be predicted, the return date stays unestimated; an existing estimate is kept when the vehicle and due odometer are unchanged."
+                    : triggerType === MaintenanceTriggerType.TIME
+                      ? "Uses the selected Due Date as the expected return date. The schedule repeats using the configured time interval."
+                      : "Uses the planned service Due Date as the expected return date. Manual schedules do not repeat automatically."}
                 </p>
               </div>
             </div>
