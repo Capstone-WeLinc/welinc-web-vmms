@@ -163,6 +163,10 @@ export default function CreateScheduleModal({
     useState<MaintenanceTask | null>(null);
   const [bmsConflictReview, setBmsConflictReview] = useState<BmsConflictReview | null>(null);
   const [bmsPreviewReview, setBmsPreviewReview] = useState<BmsPreviewReview | null>(null);
+  const [bmsUnavailableReview, setBmsUnavailableReview] = useState<{
+    message: string;
+    options: BmsMaintenanceScheduleOptions;
+  } | null>(null);
   const [bmsOperationOptions, setBmsOperationOptions] = useState<BmsMaintenanceScheduleOptions | null>(null);
   const [bmsOperationKey, setBmsOperationKey] = useState("");
 
@@ -793,7 +797,17 @@ export default function CreateScheduleModal({
         );
         setBmsPreviewReview({ ...preview, key: dateKey });
       } catch (error) {
-        setToast({ type: "error", message: error instanceof Error ? error.message : "Could not check BMS bookings for these dates." });
+        if (error instanceof ApiError && error.status < 500) {
+          setToast({
+            type: "error",
+            message: error.message || "Could not check BMS bookings for these dates.",
+          });
+          return;
+        }
+        setBmsUnavailableReview({
+          message: error instanceof Error ? error.message : "Could not check BMS bookings for these dates.",
+          options: operationOptions,
+        });
       } finally {
         setIsSaving(false);
       }
@@ -1633,9 +1647,44 @@ export default function CreateScheduleModal({
       </Modal>
 
       <Modal
+        isOpen={bmsUnavailableReview !== null}
+        title="BMS booking check unavailable"
+        message="VMMS can still save this schedule. It will be marked as awaiting BMS confirmation, and VMMS will retry the hold automatically."
+        onClose={() => !isSaving && setBmsUnavailableReview(null)}
+        size="sm"
+        busy={isSaving}
+        closeDisabled={isSaving}
+        closeOnOverlay={!isSaving}
+        footer={(
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button type="button" variant="secondary" disabled={isSaving} onClick={() => setBmsUnavailableReview(null)}>Keep editing</Button>
+            <Button
+              type="button"
+              disabled={isSaving || !bmsUnavailableReview}
+              loading={isSaving}
+              onClick={() => {
+                const review = bmsUnavailableReview;
+                if (!review) return;
+                setBmsUnavailableReview(null);
+                void saveSchedule(review.options);
+              }}
+            >
+              Save schedule and retry BMS
+            </Button>
+          </div>
+        )}
+      >
+        {bmsUnavailableReview && (
+          <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950" role="status">
+            {bmsUnavailableReview.message}
+          </p>
+        )}
+      </Modal>
+
+      <Modal
         isOpen={bmsPreviewReview !== null}
         title="Check BMS bookings before scheduling"
-        message="This read-only check helps Operations review the truck's bookings. BMS will check again when VMMS reserves the dates."
+        message="This read-only check shows the truck's bookings. Maintenance takes priority; BMS handles affected bookings after the maintenance dates are confirmed."
         onClose={() => setBmsPreviewReview(null)}
         size="md"
         closeOnOverlay={false}
@@ -1685,7 +1734,7 @@ export default function CreateScheduleModal({
               )}
             </div>
             <p className="text-xs text-[var(--color-text-secondary)]">
-              BMS will reserve the range before VMMS saves this schedule. If there are affected bookings, BMS flags them for rescheduling after VMMS confirms the maintenance. This review does not change bookings.
+              Bookings do not block this VMMS schedule. BMS reserves the maintenance dates first and flags affected bookings for rescheduling after VMMS confirms the maintenance. This preview does not change bookings.
             </p>
           </div>
         )}

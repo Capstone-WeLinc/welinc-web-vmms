@@ -158,9 +158,9 @@ export default function BmsOperationalHandoffsPanel() {
               <AlertTriangle aria-hidden="true" className="size-5" />
             </span>
             <div className="min-w-0">
-              <h2 id="bms-sync-issues-heading" className="font-semibold text-[var(--color-text-primary)]">Failed maintenance schedule syncs</h2>
+              <h2 id="bms-sync-issues-heading" className="font-semibold text-[var(--color-text-primary)]">Maintenance schedule sync</h2>
               <p className="mt-1 max-w-3xl text-sm text-[var(--color-text-secondary)]">
-                VMMS schedules that BMS could not receive, plus expired holds with booking conflicts. Retry delivery or review conflicts before retrying.
+                Schedules remain available in VMMS while BMS checks or confirms their maintenance dates. Pending syncs retry automatically; failed deliveries can be retried here.
               </p>
               {issuesLoadError && (
                 <p role="alert" className="mt-2 text-sm text-red-700">{issuesLoadError} Retry the check to see current delivery issues.</p>
@@ -202,6 +202,7 @@ export default function BmsOperationalHandoffsPanel() {
             {issues.map((issue) => {
               const conflicts = Array.isArray(issue.hold?.conflicts) ? issue.hold.conflicts as BmsMaintenanceConflict[] : [];
               const needsConflictReview = issue.status === "NEEDS_REVIEW" && issue.lastErrorCode === "conflicts_after_hold_expiry";
+              const acquisitionRejected = issue.eventType === "ACQUIRE_HOLD" && issue.status === "NEEDS_REVIEW";
               return <li key={issue.id} className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-start lg:justify-between">
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -213,6 +214,8 @@ export default function BmsOperationalHandoffsPanel() {
                   {conflicts.length > 0 && <ul className="list-inside list-disc text-sm text-[var(--color-text-secondary)]">
                     {conflicts.map((conflict, index) => <li key={`${conflict.bookingNumber ?? conflict.jobOrderNumber ?? "conflict"}-${index}`}>{conflict.bookingNumber ? `Booking ${conflict.bookingNumber}` : conflict.jobOrderNumber ? `Job ${conflict.jobOrderNumber}` : "BMS booking"} · {conflict.serviceDate} · {conflict.status}</li>)}
                   </ul>}
+                  {issue.eventType === "ACQUIRE_HOLD" && issue.status === "PENDING" && <p className="text-sm font-medium text-amber-900">The VMMS schedule is saved. BMS has not confirmed the maintenance date yet; automatic retry is in progress.</p>}
+                  {acquisitionRejected && <p className="text-sm font-medium text-amber-900">The BMS hold was rejected and needs BMS-side review. The VMMS schedule remains saved and its workflow can continue; booking conflicts do not take priority over maintenance.</p>}
                   {needsConflictReview && <p className="text-sm font-medium text-[var(--color-text-primary)]">The hold expired and new bookings now overlap. Review the conflicts before confirming the maintenance block.</p>}
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-2">
