@@ -778,8 +778,8 @@ export interface BmsMaintenancePreview {
 export interface BmsMaintenanceIssue {
   id: string;
   eventId: string;
-  eventType: "CONFIRM_HOLD" | "RELEASE_HOLD" | "CANCELLED";
-  status: "FAILED" | "NEEDS_REVIEW";
+  eventType: "CONFIRM_HOLD" | "RELEASE_HOLD" | "CANCELLED" | "ACQUIRE_HOLD";
+  status: "PENDING" | "FAILED" | "NEEDS_REVIEW";
   lastErrorCode: string | null;
   createdAt: string;
   payload: Record<string, unknown>;
