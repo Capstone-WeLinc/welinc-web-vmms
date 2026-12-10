@@ -4,7 +4,7 @@ import {
 } from "../../types/maintenance";
 import {
   getMaintenanceStatusClasses,
-  maintenanceStatusColors,
+  getMaintenanceStatusColor,
 } from "../../lib/utils/maintenanceStatusPresentation";
 
 export default function MaintenanceStatusBadge({
@@ -17,13 +17,13 @@ export default function MaintenanceStatusBadge({
   const statusLabel = label ?? maintenanceStatusLabels[status] ?? status;
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${getMaintenanceStatusClasses(status)}`}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${getMaintenanceStatusClasses(status, statusLabel)}`}
       title={statusLabel}
     >
       <span
         aria-hidden="true"
         className="h-1.5 w-1.5 rounded-full"
-        style={{ backgroundColor: maintenanceStatusColors[status] }}
+        style={{ backgroundColor: getMaintenanceStatusColor(status, statusLabel) }}
       />
       {statusLabel}
     </span>

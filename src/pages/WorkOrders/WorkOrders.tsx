@@ -2196,7 +2196,7 @@ export default function WorkOrders() {
                             </p>
                             <span className="text-xs text-[var(--color-text-secondary)]">{formatHistoryTimestamp(request.requestedAt)}</span>
                           </div>
-                          <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Requested by {request.actorName} · New due date {request.requestedDueDate}</p>
+                          <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Requested by {request.actorName} · {request.approvedDueDate ? `Operations set new due date ${request.approvedDueDate}` : request.requestedDueDate ? `Legacy requested date ${request.requestedDueDate}` : "Operations will set the new due date if approved"}</p>
                           <p className="mt-1 whitespace-pre-wrap text-sm text-[var(--color-text-primary)]">{request.reason}</p>
                           {request.reviewedByName && <p className="mt-2 text-xs text-[var(--color-text-secondary)]">Reviewed by {request.reviewedByName}{request.reviewedAt ? ` · ${formatHistoryTimestamp(request.reviewedAt)}` : ""}</p>}
                           {request.reviewReason && <p className="mt-1 whitespace-pre-wrap text-sm text-[var(--color-text-secondary)]">Review note: {request.reviewReason}</p>}

@@ -822,34 +822,25 @@ export const StatusBadge = ({ status }: { status: StandardStatus }) => {
     .replace(/_/g, " ")
     .toLowerCase()
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
-  const style =
+  const tone =
     normalized === "available" || normalized === "active" || normalized.includes("complete")
-      ? "border-[#30c967] bg-[#dcfce7] text-[#15803d]"
-      : normalized === "in transit" || normalized === "in use" || normalized.includes("progress")
-        ? "border-[#168cff] bg-[#dff0ff] text-[#0369a1]"
-      : normalized === "under maintenance"
-        ? "border-[#f59e0b] bg-[#fef3c7] text-[#b45309]"
+      ? { classes: "border-emerald-200 bg-emerald-50 text-emerald-800", icon: "#15803d" }
+      : normalized === "in transit" || normalized === "in use" || normalized.includes("progress") || normalized === "under maintenance"
+        ? { classes: "border-blue-200 bg-blue-50 text-blue-800", icon: "#1d4ed8" }
       : normalized === "under repair"
-        ? "border-[#f97316] bg-[#ffedd5] text-[#c2410c]"
-      : normalized === "due"
-        ? "border-[#7c3aed] bg-[#ede9fe] text-[#6d28d9]"
-      : normalized === "overdue" || normalized === "out of service" || normalized === "unavailable"
-        ? "border-[#ef4444] bg-[#fee2e2] text-[#b91c1c]"
-      : normalized.includes("flag")
-        ? "border-[#ef4444] bg-[#fee2e2] text-[#ef4444]"
-        : normalized.includes("pending") || normalized.includes("hold") || normalized === "reserved"
-          ? "border-[#ff7a00] bg-[#fff3e4] text-[#c2410c]"
-          : normalized.includes("failed") || normalized.includes("cancel") || normalized.includes("lock") || normalized.includes("retired") || normalized.includes("decommission")
-            ? "border-[#ef4444] bg-[#fee2e2] text-[#b91c1c]"
-            : normalized.includes("inactive")
-              ? "border-[#94a3b8] bg-[#f1f5f9] text-[#64748b]"
-              : "border-[#94a3b8] bg-[#f8fafc] text-[#475569]";
+        ? { classes: "border-orange-200 bg-orange-50 text-orange-800", icon: "#c2410c" }
+      : normalized === "due" || normalized.includes("pending") || normalized.includes("hold") || normalized === "reserved"
+        ? { classes: "border-amber-200 bg-amber-50 text-amber-900", icon: "#a16207" }
+      : normalized === "overdue" || normalized === "out of service" || normalized === "unavailable" || normalized.includes("failed") || normalized.includes("flag") || normalized.includes("reject")
+        ? { classes: "border-red-200 bg-red-50 text-red-800", icon: "#b91c1c" }
+      : { classes: "border-slate-200 bg-slate-50 text-slate-700", icon: "#64748b" };
 
   return (
     <span
       title={displayStatus}
-      className={`inline-flex min-w-0 max-w-full justify-center whitespace-normal break-words rounded-full border px-2 py-1 text-center text-xs font-bold uppercase leading-tight tracking-wide ${style}`}
+      className={`inline-flex min-w-0 max-w-full items-center justify-center gap-1.5 whitespace-normal break-words rounded-full border px-2 py-1 text-center text-xs font-bold uppercase leading-tight tracking-wide ${tone.classes}`}
     >
+      <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: tone.icon }} />
       {displayStatus}
     </span>
   );
