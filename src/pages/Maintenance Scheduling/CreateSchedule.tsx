@@ -234,7 +234,11 @@ export default function CreateScheduleModal({
           setOutsourcedProvider("");
           setSystemAffected("");
           setOdometerReading("");
-          setTriggerType(MaintenanceTriggerType.ODOMETER);
+          setTriggerType(
+            initialDueDate
+              ? MaintenanceTriggerType.MANUAL
+              : MaintenanceTriggerType.ODOMETER,
+          );
           setIntervalKm("");
           setBufferDistanceKm("");
           setStartingReferenceReadingKm("");
@@ -883,6 +887,11 @@ export default function CreateScheduleModal({
                             ? "The odometer threshold has already been reached."
                             : "At least 3 increasing odometer readings across 30 days, including the current reading, are needed."}
                   </p>
+                  {initialDueDate ? (
+                    <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
+                      The selected calendar date does not set an odometer trigger; status follows the actual odometer reading.
+                    </p>
+                  ) : null}
                 </div>
               )}
               {triggerType === MaintenanceTriggerType.TIME && (

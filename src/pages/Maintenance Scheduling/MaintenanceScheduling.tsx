@@ -134,6 +134,37 @@ const isDueWithinDashboardWindow = (task: MaintenanceTask) => {
   return daysUntilDue >= 0 && daysUntilDue <= 7;
 };
 
+const normalizeCalendarDate = (value?: string | null) => {
+  if (!value) return null;
+  const date = value.slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const parsed = new Date(`${date}T00:00:00.000Z`);
+  return Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date
+    ? null
+    : date;
+};
+
+const getCalendarScheduleDate = (
+  task: MaintenanceTask,
+  liveEstimate?: string | null,
+) => {
+  if (task.triggerType !== MaintenanceTriggerType.ODOMETER) {
+    return {
+      date: normalizeCalendarDate(task.dueDate ?? task.targetDueDate),
+      isEstimate: false,
+      isLastEstimate: false,
+    };
+  }
+
+  const currentEstimate = normalizeCalendarDate(liveEstimate);
+  const lastEstimate = normalizeCalendarDate(task.expectedReturnDate);
+  return {
+    date: currentEstimate ?? lastEstimate,
+    isEstimate: Boolean(currentEstimate ?? lastEstimate),
+    isLastEstimate: !currentEstimate && Boolean(lastEstimate),
+  };
+};
+
 type ScheduleStatusAction = "request-cancel" | "approve-cancel" | "reject-cancel" | "activate";
 type ScheduleSortOrder =
   | "UPDATED_DATE_DESC"
@@ -977,8 +1008,15 @@ const MaintenanceSchedulingCombined = () => {
     currentDate.getMonth(),
     1,
   ).slice(0, 7);
-  const monthDueScheduleCount = filteredTasks.filter((task) =>
-    task.dueDate?.startsWith(currentMonthKey),
+  const estimatedDatesByScheduleId = new Map(
+    predictions.map((prediction) => [prediction.scheduleId, prediction.estimatedDueDate]),
+  );
+  const getEstimatedScheduleDate = (scheduleId: string) =>
+    estimatedDatesByScheduleId.get(scheduleId) ?? null;
+  const getCalendarDate = (task: MaintenanceTask) =>
+    getCalendarScheduleDate(task, getEstimatedScheduleDate(task.id));
+  const monthScheduleCount = filteredTasks.filter((task) =>
+    getCalendarDate(task).date?.startsWith(currentMonthKey),
   ).length;
 
   const setCalendarMonth = (date: Date) => {
@@ -1029,22 +1067,13 @@ const MaintenanceSchedulingCombined = () => {
 
   const selectedSchedule =
     selectedSchedules[selectedSchedulePage] ?? selectedSchedules[0] ?? null;
-  const getEstimatedScheduleDate = (scheduleId: string) =>
-    predictions.find((prediction) => prediction.scheduleId === scheduleId)
-      ?.estimatedDueDate ?? null;
   const getScheduleDueDateLabel = (task: MaintenanceTask) => {
     if (task.triggerType !== MaintenanceTriggerType.ODOMETER) {
       return formatExtensionDate(task.dueDate ?? null);
     }
-    const estimatedDate =
-      task.expectedReturnDate ?? getEstimatedScheduleDate(task.id);
-    if (estimatedDate && /^\d{4}-\d{2}-\d{2}/.test(estimatedDate)) {
-      const parsedDate = new Date(`${estimatedDate.slice(0, 10)}T00:00:00+08:00`);
-      if (!Number.isNaN(parsedDate.getTime())) {
-        return `${formatExtensionDate(estimatedDate)} (estimate)`;
-      }
-    }
-    return "";
+    const estimate = getCalendarDate(task);
+    if (!estimate.date) return "";
+    return `${formatExtensionDate(estimate.date)} (${estimate.isLastEstimate ? "last estimate" : "estimate"})`;
   };
   const selectedScheduleId = selectedSchedule?.id;
   const currentExtensionHistory =
@@ -2109,8 +2138,8 @@ const MaintenanceSchedulingCombined = () => {
                     {monthName} {yearName}
                   </h2>
                   <p className="text-xs text-[var(--color-text-secondary)]">
-                    {monthDueScheduleCount} due{" "}
-                    {monthDueScheduleCount === 1 ? "schedule" : "schedules"} this month
+                    {monthScheduleCount} schedule{" "}
+                    {monthScheduleCount === 1 ? "date" : "dates"} this month
                   </p>
                 </div>
                 <div className="flex items-center gap-1.5 sm:gap-2">
@@ -2173,7 +2202,7 @@ const MaintenanceSchedulingCombined = () => {
                 {calendarCells.map((cell, idx) => {
                   const schedulesForDay = filteredTasks.filter(
                     (task) =>
-                      Boolean(cell.dateStr) && task.dueDate === cell.dateStr,
+                      Boolean(cell.dateStr) && getCalendarDate(task).date === cell.dateStr,
                   );
                   const isToday = Boolean(cell.dateStr) && cell.dateStr === formatLocalDate(today);
                   const isSelected = cell.dateStr === selectedCalendarDate;
@@ -2234,23 +2263,36 @@ const MaintenanceSchedulingCombined = () => {
                             ) : null}
                           </div>
                           <div className="hidden space-y-1 text-xs lg:block">
-                            {visibleSchedules.map((task) => (
-                              <button
-                                type="button"
-                                key={task.id}
-                                aria-label={`${task.title}, ${getVehiclePlateNumber(task.vehicleId)}, due ${dateLabel}, ${maintenanceStatusLabels[task.status]}`}
-                                onClick={() => openScheduleDetails([task])}
-                                className={`block w-full rounded-md px-2 py-1.5 text-left transition hover:brightness-105 ${getTaskStyle(task.status)}`}
-                              >
-                                <span className="block truncate text-[11px] font-bold">
-                                  {task.title}
-                                </span>
-                                <span className="block truncate text-[11px] opacity-80">
-                                  {getVehiclePlateNumber(task.vehicleId)} ·{" "}
-                                  {task.workOrderNumber ?? "No work order"}
-                                </span>
-                              </button>
-                            ))}
+                            {visibleSchedules.map((task) => {
+                              const calendarDate = getCalendarDate(task);
+                              const dateKind = calendarDate.isLastEstimate
+                                ? "last estimate"
+                                : calendarDate.isEstimate
+                                  ? "estimate"
+                                  : "due";
+                              return (
+                                <button
+                                  type="button"
+                                  key={task.id}
+                                  aria-label={`${task.title}, ${getVehiclePlateNumber(task.vehicleId)}, ${dateKind} ${dateLabel}, ${maintenanceStatusLabels[task.status]}`}
+                                  onClick={() => openScheduleDetails([task])}
+                                  className={`block w-full rounded-md px-2 py-1.5 text-left transition hover:brightness-105 ${getTaskStyle(task.status)}`}
+                                >
+                                  <span className="block truncate text-[11px] font-bold">
+                                    {task.title}
+                                  </span>
+                                  <span className="block truncate text-[11px] opacity-80">
+                                    {getVehiclePlateNumber(task.vehicleId)} ·{" "}
+                                    {task.workOrderNumber ?? "No work order"}
+                                  </span>
+                                  {calendarDate.isEstimate ? (
+                                    <span className="mt-1 inline-flex rounded bg-white/70 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-text-primary)]">
+                                      {calendarDate.isLastEstimate ? "Last estimate" : "Estimate"}
+                                    </span>
+                                  ) : null}
+                                </button>
+                              );
+                            })}
                             {hiddenScheduleCount > 0 ? (
                               <button
                                 type="button"
@@ -2296,20 +2338,28 @@ const MaintenanceSchedulingCombined = () => {
                               </div>
                               {schedulesForDay.length > 0 && (
                                 <ul className="mt-3 max-h-40 divide-y divide-[var(--color-divider)] overflow-y-auto rounded-lg border border-[var(--color-border)]">
-                                  {schedulesForDay.map((task) => (
-                                    <li key={task.id}>
-                                      <button
-                                        type="button"
-                                        onClick={() => openScheduleDetails([task])}
-                                        className="w-full px-3 py-2 text-left hover:bg-[var(--color-card-bg-hover)]"
-                                      >
-                                        <span className="block truncate text-sm font-semibold text-[var(--color-text-primary)]">{task.title}</span>
-                                        <span className="mt-0.5 block truncate text-xs text-[var(--color-text-secondary)]">
-                                          {getVehiclePlateNumber(task.vehicleId)} · {task.workOrderNumber ?? "No work order"}
-                                        </span>
-                                      </button>
-                                    </li>
-                                  ))}
+                                  {schedulesForDay.map((task) => {
+                                    const calendarDate = getCalendarDate(task);
+                                    return (
+                                      <li key={task.id}>
+                                        <button
+                                          type="button"
+                                          onClick={() => openScheduleDetails([task])}
+                                          className="w-full px-3 py-2 text-left hover:bg-[var(--color-card-bg-hover)]"
+                                        >
+                                          <span className="block truncate text-sm font-semibold text-[var(--color-text-primary)]">{task.title}</span>
+                                          <span className="mt-0.5 block truncate text-xs text-[var(--color-text-secondary)]">
+                                            {getVehiclePlateNumber(task.vehicleId)} · {task.workOrderNumber ?? "No work order"}
+                                          </span>
+                                          {calendarDate.isEstimate ? (
+                                            <span className="mt-1 inline-flex rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                                              {calendarDate.isLastEstimate ? "Last estimate" : "Estimate"}
+                                            </span>
+                                          ) : null}
+                                        </button>
+                                      </li>
+                                    );
+                                  })}
                                 </ul>
                               )}
                               {calendarCreatePromptDate < philippineToday() ? (
