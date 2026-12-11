@@ -1120,7 +1120,16 @@ export async function unlockMaintenanceLog(id: string, reason: string) {
 export async function reviewMaintenanceLogUnlock(
   scheduleId: string, requestId: string, decision: 'APPROVE' | 'REJECT', reason?: string,
 ) {
-  return fetchJSON<{ id: string; scheduleId: string; reviewStatus: string; activatedAt: string | null }>(
+  return fetchJSON<{
+    id: string;
+    scheduleId: string;
+    reviewStatus: 'APPROVED' | 'REJECTED';
+    reviewedById: string;
+    reviewedByName: string;
+    reviewReason: string | null;
+    reviewedAt: string;
+    activatedAt: string | null;
+  }>(
     `/maintenance-schedules/${encodeURIComponent(scheduleId)}/unlock-requests/${encodeURIComponent(requestId)}/review`,
     { method: 'POST', body: JSON.stringify({ decision, reason: reason?.trim() }) },
   );

@@ -59,6 +59,9 @@ export interface MaintenanceLogDetail {
     actorName: string;
     reason: string;
     reviewStatus: string;
+    reviewedByName?: string | null;
+    reviewReason?: string | null;
+    createdAt?: string;
     reviewedAt?: string | null;
     activatedAt?: string | null;
     consumedAt?: string | null;
@@ -137,6 +140,23 @@ const formatDate = (value?: string | null) => {
   return Number.isNaN(date.getTime())
     ? value
     : new Intl.DateTimeFormat("en-PH", { dateStyle: "medium" }).format(date);
+};
+
+const formatDateTime = (value?: string | null) => {
+  if (!value) return "Not recorded";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Not recorded";
+  return new Intl.DateTimeFormat("en-PH", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Manila",
+  }).format(date);
+};
+
+const getUnlockWindowState = (request: MaintenanceLogDetail["unlockRequests"][number]) => {
+  if (request.reviewStatus !== "APPROVED" || request.consumedAt || !request.activatedAt) return null;
+  const expiresAt = new Date(request.activatedAt).getTime() + 15 * 60 * 1000;
+  return expiresAt > Date.now() ? { label: "Edit window active", expiresAt } : { label: "Edit window expired", expiresAt };
 };
 
 const formatWorkOrderTimestamp = (value?: string | null) => {
@@ -406,7 +426,38 @@ export default function MaintenanceLogDetailsPage({
               <LabelValue label="Technician signature" value={log.technicianSignature} />
             )}
           </dl>
-          {log.unlockRequests.length > 0 && <div className="mt-5"><h3 className="text-sm font-semibold">Unlock history</h3><ul className="mt-2 space-y-2">{log.unlockRequests.map((request) => <li key={request.id} className="rounded-lg bg-[var(--color-input-bg)] p-3 text-sm"><p className="font-semibold">{request.reviewStatus} · {request.actorName}</p><p className="mt-1 text-[var(--color-text-secondary)]">{request.reason}</p><p className="mt-1 text-xs text-[var(--color-text-secondary)]">{request.reviewedAt ? `Reviewed ${formatDate(request.reviewedAt)}` : "Not reviewed"}{request.consumedAt ? ` · Used ${formatDate(request.consumedAt)}` : ""}</p></li>)}</ul></div>}
+          {log.unlockRequests.length > 0 && (
+            <div className="mt-5">
+              <h3 className="text-sm font-semibold">Unlock request history</h3>
+              <ul className="mt-2 space-y-3">
+                {log.unlockRequests.map((request) => {
+                  const editWindow = getUnlockWindowState(request);
+                  const statusClass = request.reviewStatus === "APPROVED"
+                    ? "bg-emerald-50 text-emerald-800"
+                    : request.reviewStatus === "REJECTED"
+                      ? "bg-red-50 text-red-800"
+                      : "bg-amber-50 text-amber-900";
+                  return (
+                    <li key={request.id} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] p-4 text-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="font-semibold text-[var(--color-text-primary)]">{request.actorName}</p>
+                        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusClass}`}>{request.reviewStatus}</span>
+                      </div>
+                      <dl className="mt-3 grid gap-3 sm:grid-cols-2">
+                        <div><dt className="text-xs text-[var(--color-text-secondary)]">Requested</dt><dd className="mt-0.5">{formatDateTime(request.createdAt)}</dd></div>
+                        <div><dt className="text-xs text-[var(--color-text-secondary)]">Reviewed by</dt><dd className="mt-0.5">{request.reviewedByName || "Awaiting Admin review"}</dd></div>
+                        <div className="sm:col-span-2"><dt className="text-xs text-[var(--color-text-secondary)]">Request reason</dt><dd className="mt-0.5 whitespace-pre-wrap break-words">{request.reason}</dd></div>
+                        {request.reviewReason && <div className="sm:col-span-2"><dt className="text-xs text-[var(--color-text-secondary)]">Rejection reason</dt><dd className="mt-0.5 whitespace-pre-wrap break-words">{request.reviewReason}</dd></div>}
+                        {request.reviewedAt && <div><dt className="text-xs text-[var(--color-text-secondary)]">Decision time</dt><dd className="mt-0.5">{formatDateTime(request.reviewedAt)}</dd></div>}
+                        {editWindow && <div><dt className="text-xs text-[var(--color-text-secondary)]">Edit window</dt><dd className="mt-0.5">{editWindow.label} · until {formatDateTime(new Date(editWindow.expiresAt).toISOString())}</dd></div>}
+                        {request.consumedAt && <div><dt className="text-xs text-[var(--color-text-secondary)]">Correction saved</dt><dd className="mt-0.5">{formatDateTime(request.consumedAt)}</dd></div>}
+                      </dl>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          )}
           {log.cancellationRequests.length > 0 && <div className="mt-5"><h3 className="text-sm font-semibold">Void history</h3><ul className="mt-2 space-y-2">{log.cancellationRequests.map((request) => <li key={request.id} className="rounded-lg bg-[var(--color-input-bg)] p-3 text-sm"><p className="font-semibold">{request.reviewStatus} · {request.actorName}</p><p className="mt-1 text-[var(--color-text-secondary)]">{request.reason}</p>{request.reviewReason && <p className="mt-1 text-[var(--color-text-secondary)]">Review note: {request.reviewReason}</p>}</li>)}</ul></div>}
         </div>
       </section>

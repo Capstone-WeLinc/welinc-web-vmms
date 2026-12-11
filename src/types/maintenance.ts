@@ -116,6 +116,10 @@ export interface MaintenanceTask {
     actorName: string;
     reason: string;
     reviewStatus: 'PENDING' | 'APPROVED' | 'REJECTED' | 'LEGACY';
+    reviewedById?: string | null;
+    reviewedByName?: string | null;
+    reviewReason?: string | null;
+    createdAt?: string;
     reviewedAt?: string | null;
     activatedAt?: string | null;
     consumedAt?: string | null;

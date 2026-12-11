@@ -452,13 +452,13 @@ export default function MaintenanceLogs() {
   };
 
   const handleReviewUnlock = async (log: MaintenanceLog, requestId: string, decision: "APPROVE" | "REJECT", reason?: string) => {
-    await reviewMaintenanceLogUnlock(log.id, requestId, decision, reason);
+    const review = await reviewMaintenanceLogUnlock(log.id, requestId, decision, reason);
     setLogs((current) => current.map((entry) => entry.id === log.id ? {
       ...entry,
       maintenanceLogUnlockRequests: entry.maintenanceLogUnlockRequests?.map((request) => request.id === requestId
-        ? { ...request, reviewStatus: decision === "APPROVE" ? "APPROVED" : "REJECTED" } : request),
+        ? { ...request, ...review } : request),
       unlockRequests: entry.unlockRequests.map((request) => request.id === requestId
-        ? { ...request, reviewStatus: decision === "APPROVE" ? "APPROVED" : "REJECTED" } : request),
+        ? { ...request, ...review } : request),
     } : entry));
     setPendingLogConfirmation(null);
     showToast({ type: "success", message: decision === "APPROVE" ? "Unlock approved. Operations has 15 minutes to make the audited correction." : "Unlock request rejected." });
@@ -569,7 +569,7 @@ export default function MaintenanceLogs() {
       setLogActionError("A reason is required.");
       return;
     }
-    if ((action === "approve-void" || action === "reject-void") && !requestId) return;
+    if ((action === "approve-void" || action === "reject-void" || action === "approve-unlock" || action === "reject-unlock") && !requestId) return;
 
     setIsSavingLogAction(true);
     setLogActionError("");
@@ -748,8 +748,12 @@ export default function MaintenanceLogs() {
   const paginatedLogs = filteredLogs.slice(startIndex, startIndex + itemsPerPage);
   const hasActiveApprovedUnlock = (log: MaintenanceLog) => log.maintenanceLogUnlockRequests.some((request) =>
     request.reviewStatus === "APPROVED" && !request.consumedAt && Boolean(request.activatedAt) &&
-    new Date(request.activatedAt!).getTime() > Date.now() - 15 * 60 * 1000,
+    new Date(request.activatedAt!).getTime() <= Date.now() &&
+    new Date(request.activatedAt!).getTime() + 15 * 60 * 1000 > Date.now(),
   );
+  const reviewUnlockRequest = pendingLogConfirmation?.requestId
+    ? pendingLogConfirmation.log.maintenanceLogUnlockRequests.find((request) => request.id === pendingLogConfirmation.requestId)
+    : undefined;
 
   useEffect(() => {
     // Clamp pagination after filtering changes the number of available pages.
@@ -1359,6 +1363,16 @@ export default function MaintenanceLogs() {
                           : "Reject this void request? The log will remain Completed."}
             </p>
             <p className="font-semibold">{pendingLogConfirmation.action === "bulk-void" ? `${pendingLogConfirmation.logIds?.length ?? 0} selected maintenance logs` : `${pendingLogConfirmation.log.logNumber} — ${pendingLogConfirmation.log.plateNo}`}</p>
+            {(pendingLogConfirmation.action === "approve-unlock" || pendingLogConfirmation.action === "reject-unlock") && reviewUnlockRequest && (
+              <dl className="grid gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm sm:grid-cols-2">
+                <div><dt className="text-slate-500">Requested by</dt><dd className="font-medium text-slate-900">{reviewUnlockRequest.actorName}</dd></div>
+                <div>
+                  <dt className="text-slate-500">Requested</dt>
+                  <dd className="font-medium text-slate-900">{reviewUnlockRequest.createdAt ? new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" }).format(new Date(reviewUnlockRequest.createdAt)) : "Time unavailable"}</dd>
+                </div>
+                <div className="sm:col-span-2"><dt className="text-slate-500">Operations reason</dt><dd className="mt-0.5 whitespace-pre-wrap break-words text-slate-800">{reviewUnlockRequest.reason}</dd></div>
+              </dl>
+            )}
             {(pendingLogConfirmation.action === "unlock" || pendingLogConfirmation.action === "void" || pendingLogConfirmation.action === "bulk-void" || pendingLogConfirmation.action === "reject-void" || pendingLogConfirmation.action === "reject-unlock") && (
               <label className="block text-sm font-medium">
                 {pendingLogConfirmation.action === "unlock" ? "Operations unlock request reason"
