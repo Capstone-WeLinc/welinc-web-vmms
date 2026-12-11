@@ -418,20 +418,19 @@ export function FilterSelect({ label, ariaLabel, value, options, onChange, disab
   return (
     <label htmlFor={id} className="grid min-w-0 gap-1 text-xs font-semibold text-[#344158]">
       {label}
-      <select
+      <FormSelect
         id={id}
-        aria-label={ariaLabel}
         value={value}
         disabled={disabled}
-        onChange={(event) => onChange(event.target.value)}
-        className="h-10 min-w-0 w-full rounded-lg border border-[#c8ced8] bg-white px-3 text-sm disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500"
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}{option.count === undefined ? "" : ` (${option.count})`}
-          </option>
-        ))}
-      </select>
+        onChange={onChange}
+        ariaLabel={ariaLabel}
+        placeholder={`Select ${label.toLocaleLowerCase()}`}
+        size="compact"
+        options={options.map((option) => ({
+          value: option.value,
+          label: `${option.label}${option.count === undefined ? "" : ` (${option.count})`}`,
+        }))}
+      />
     </label>
   );
 }
@@ -501,7 +500,11 @@ export const FilterDropdown = ({
   }, []);
 
   useEffect(() => {
-    if (open) panelRef.current?.querySelector<HTMLElement>("input:not([type='hidden']), button, select, textarea")?.focus();
+    if (open) {
+      panelRef.current
+        ?.querySelector<HTMLElement>("select, input:not([type='hidden']):not(.sr-only), button, textarea")
+        ?.focus({ preventScroll: true });
+    }
   }, [open]);
 
   const showFilterToast = (message: string) => {
@@ -520,7 +523,14 @@ export const FilterDropdown = ({
 
     const handlePointerDown = (event: globalThis.PointerEvent) => {
       const target = event.target as Node;
-      if (containerRef.current?.contains(target) || panelRef.current?.contains(target)) {
+      const nestedFilterControl =
+        event.target instanceof Element &&
+        event.target.closest("[data-filter-dropdown-portal]");
+      if (
+        containerRef.current?.contains(target) ||
+        panelRef.current?.contains(target) ||
+        nestedFilterControl
+      ) {
         return;
       }
       onToggle();
@@ -568,7 +578,7 @@ export const FilterDropdown = ({
       >
         <Filter className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
         <span>{label}</span>
-        {activeCount > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[#070b45] px-1 text-xs text-white">{activeCount}</span>}
+        {activeCount > 0 && <span className="flex h-5 min-w-5 animate-in zoom-in duration-150 items-center justify-center rounded-full bg-[#070b45] px-1 text-xs text-white motion-reduce:animate-none">{activeCount}</span>}
       </button>
 
       {open && typeof document !== "undefined" && createPortal(
@@ -580,7 +590,7 @@ export const FilterDropdown = ({
           onKeyDownCapture={(event) => {
             if (moveTabOutOfPopover(event, buttonRef.current, panelRef.current)) onToggle();
           }}
-          className="fixed z-50 w-[min(92vw,430px)] overflow-y-auto rounded-xl border border-[#e0e5ee] bg-white p-5 animate-in fade-in zoom-in-95 duration-150"
+          className="fixed z-50 w-[min(92vw,430px)] overflow-y-auto rounded-xl border border-[#e0e5ee] bg-white p-5 animate-in fade-in zoom-in-95 duration-150 motion-reduce:animate-none"
           style={{
             top: panelPosition?.top ?? 0,
             left: panelPosition?.left ?? 0,
@@ -650,10 +660,7 @@ export const FilterDropdown = ({
                   <DatePicker
                     className="mt-2"
                     value={field.value}
-                    onChange={(value) => {
-                      field.onChange(value);
-                      showFilterToast("Filters applied.");
-                    }}
+                    onChange={field.onChange}
                   />
                 </label>
               ))}
@@ -670,10 +677,11 @@ export const FilterDropdown = ({
             <button
               type="button"
               onClick={() => {
+                onToggle();
                 onClear();
                 showFilterToast("Filters cleared.");
               }}
-              className="h-10 w-full rounded-lg border-2 border-[#070b45] bg-white text-sm font-bold text-[#070b45] transition hover:bg-[#f6f8fc]"
+              className="h-10 w-full rounded-lg border-2 border-[#070b45] bg-white text-sm font-bold text-[#070b45] transition-colors hover:bg-[#f6f8fc] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]"
             >
               Clear
             </button>
@@ -726,7 +734,7 @@ export function DataTable<T>({
 
   return (
     <div
-      className={`${containerClassName} overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2`}
+      className={`w-full min-w-0 max-w-full ${containerClassName} overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2`}
       role="region"
       aria-label="Scrollable results table"
       aria-busy={loading || undefined}

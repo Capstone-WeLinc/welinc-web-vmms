@@ -20,6 +20,7 @@ interface FormSelectProps {
   disabled?: boolean;
   className?: string;
   ariaLabel?: string;
+  size?: "default" | "compact";
 }
 
 export default function FormSelect({
@@ -32,6 +33,7 @@ export default function FormSelect({
   disabled = false,
   className = "",
   ariaLabel,
+  size = "default",
 }: FormSelectProps) {
   const [open, setOpen] = useState(false);
   const generatedId = useId().replace(/:/g, "");
@@ -54,7 +56,11 @@ export default function FormSelect({
 
   useEffect(() => {
     if (!open || options.length === 0) return;
-    if (initialFocusIndex >= 0) optionRefs.current[initialFocusIndex]?.focus({ preventScroll: true });
+    if (initialFocusIndex >= 0) {
+      const focusedOption = optionRefs.current[initialFocusIndex];
+      focusedOption?.focus({ preventScroll: true });
+      focusedOption?.scrollIntoView?.({ block: "nearest" });
+    }
   }, [initialFocusIndex, open, options.length]);
 
   useLayoutEffect(() => {
@@ -147,9 +153,9 @@ export default function FormSelect({
             setOpen(true);
           }
         }}
-        className={`flex h-11 w-full min-w-0 items-center justify-between gap-3 rounded-xl border bg-[var(--color-input-bg)] px-3 text-left text-sm text-[var(--color-text-primary)] outline-none transition focus-visible:border-[var(--color-brand-primary)] focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]/15 disabled:cursor-not-allowed disabled:opacity-60 ${className} ${open ? "border-[var(--color-brand-primary)] shadow-[0_0_0_3px_rgba(26,31,110,0.08)]" : "border-[var(--color-input-border)] hover:border-[var(--color-brand-primary)]/50"}`}
+        className={`flex w-full min-w-0 items-center justify-between gap-3 border bg-[var(--color-input-bg)] text-left text-sm text-[var(--color-text-primary)] outline-none transition-colors focus-visible:border-[var(--color-brand-primary)] focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]/15 disabled:cursor-not-allowed disabled:opacity-60 ${size === "compact" ? "h-10 rounded-lg px-3" : "h-11 rounded-xl px-3"} ${className} ${open ? "border-[var(--color-brand-primary)] shadow-[0_0_0_3px_rgba(26,31,110,0.08)]" : "border-[var(--color-input-border)] hover:border-[var(--color-brand-primary)]/50"}`}
       >
-        <span className={selectedOption ? "font-medium text-[#141827]" : "font-medium text-[#64748b]"}>
+        <span className={`min-w-0 truncate ${selectedOption ? "font-medium text-[#141827]" : "font-medium text-[#64748b]"}`}>
           {selectedOption?.label ?? placeholder}
         </span>
         <ChevronDown aria-hidden="true" className={`h-4 w-4 shrink-0 text-[#64748b] transition-transform ${open ? "rotate-180" : ""}`} />
@@ -158,6 +164,7 @@ export default function FormSelect({
         <div
           ref={panelRef}
           data-modal-portal
+          data-filter-dropdown-portal
           id={listboxId}
           role="listbox"
           aria-labelledby={id}
@@ -165,7 +172,7 @@ export default function FormSelect({
           onKeyDownCapture={(event) => {
             if (moveTabOutOfPopover(event, triggerRef.current, panelRef.current)) setOpen(false);
           }}
-          className="fixed z-[90] overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.16)]"
+          className="fixed z-[90] animate-in fade-in zoom-in-95 duration-100 overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.16)] motion-reduce:animate-none"
           style={{
             top: position?.top ?? 0,
             left: position?.left ?? 0,
@@ -190,7 +197,7 @@ export default function FormSelect({
                   setOpen(false);
                   triggerRef.current?.focus();
                 }}
-                className={`flex min-h-10 w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-brand-primary)]/30 disabled:cursor-not-allowed disabled:opacity-45 ${selected ? "bg-[#eef2ff] font-semibold text-[var(--color-brand-primary)]" : "text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)]"}`}
+                className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-brand-primary)]/30 disabled:cursor-not-allowed disabled:opacity-45 ${selected ? "bg-[#eef2ff] font-semibold text-[var(--color-brand-primary)]" : "text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)]"}`}
               >
                 <span>{option.label}</span>
                 {selected && <Check aria-hidden="true" className="h-4 w-4 shrink-0" />}

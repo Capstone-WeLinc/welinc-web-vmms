@@ -236,6 +236,7 @@ export default function SearchableSelect({
       {open && typeof document !== "undefined" && createPortal(
         <div
           ref={panelRef}
+          data-filter-dropdown-portal
           id={listboxId}
           role="listbox"
           aria-label={inputProps["aria-label"] ?? inputProps.placeholder ?? "Options"}

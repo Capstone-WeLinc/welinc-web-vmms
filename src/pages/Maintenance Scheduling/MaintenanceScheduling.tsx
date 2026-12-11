@@ -27,6 +27,7 @@ import {
   ConfirmationModal,
   DataTable,
   FilterDropdown,
+  FilterSelect,
   Modal,
   Pagination,
   SearchInput,
@@ -242,49 +243,6 @@ const Button = ({
     </button>
   );
 };
-
-const SelectField = ({
-  label,
-  id,
-  options,
-  className = "",
-  onChange,
-  value,
-  disabled,
-}: {
-  label: string;
-  id: string;
-  options: { value: string; label: string }[];
-  className?: string;
-} & React.SelectHTMLAttributes<HTMLSelectElement>) => (
-  <div className="w-full text-left">
-    {label && (
-      <label
-        htmlFor={id}
-        className="block text-sm font-medium mb-1.5 text-[var(--color-text-secondary)]"
-      >
-        {label}
-      </label>
-    )}
-    <select
-      id={id}
-      className={`w-full px-4 py-2.5 rounded-xl border bg-[var(--color-input-bg)] border-[var(--color-border)] text-[var(--color-text-primary)] focus:border-[var(--color-brand-primary)] focus:ring-1 focus:ring-[var(--color-brand-primary)]/30 focus:outline-hidden appearance-none ${className}`}
-      onChange={onChange}
-      value={value}
-      disabled={disabled}
-    >
-      {options.map((option) => (
-        <option
-          key={option.value}
-          value={option.value}
-          className="bg-[var(--color-input-bg)] text-[var(--color-text-primary)]"
-        >
-          {option.label}
-        </option>
-      ))}
-    </select>
-  </div>
-);
 
 const getDaysInMonth = (date: Date) => {
   const y = date.getFullYear();
@@ -805,7 +763,40 @@ const MaintenanceSchedulingCombined = () => {
     MaintenanceStatus.IN_PROGRESS,
     MaintenanceStatus.OVERDUE,
   ];
-
+  const matchesScheduleStatus = (task: MaintenanceTask, status: string) => {
+    const scheduleStatus = getScheduleStatus(task);
+    return (
+      (status === MaintenanceStatus.UPCOMING && isUpcomingStatus(scheduleStatus)) ||
+      (status === MaintenanceStatus.DUE && isDueStatus(scheduleStatus)) ||
+      (status === MaintenanceStatus.IN_PROGRESS && isInProgressWorkOrder(task)) ||
+      (status === MaintenanceStatus.OVERDUE && isOverdueStatus(scheduleStatus)) ||
+      status === scheduleStatus
+    );
+  };
+  const statusCounts = Object.fromEntries(
+    scheduleStatusOptions.map((status) => [
+      status,
+      tasks.filter((task) => {
+        const currentStatus = getScheduleStatus(task);
+        const isVisibleSchedule =
+          isUpcomingStatus(currentStatus) ||
+          isDueStatus(currentStatus) ||
+          isInProgressStatus(currentStatus) ||
+          isOverdueStatus(currentStatus);
+        return isVisibleSchedule &&
+          (!isDashboardDueSoonQueue || isDueWithinDashboardWindow(task)) &&
+          matchesScheduleStatus(task, status);
+      }).length,
+    ]),
+  );
+  const activeFilterCount =
+    selectedStatusFilters.length +
+    (priorityFilter !== "All" ? 1 : 0) +
+    (vehicleFilter !== "All" ? 1 : 0) +
+    (garageBranchFilter !== "All" ? 1 : 0) +
+    (checklistTemplateFilter !== "All" ? 1 : 0) +
+    (dateRangeFilter !== "All" || dateFromFilter || dateToFilter ? 1 : 0) +
+    (sortOrder !== "UPDATED_DATE_DESC" ? 1 : 0);
   const filteredTasks = tasks
     .filter((task) => {
       const scheduleStatus = getScheduleStatus(task);
@@ -817,14 +808,7 @@ const MaintenanceSchedulingCombined = () => {
       const dueSoonMatches = !isDashboardDueSoonQueue || isDueWithinDashboardWindow(task);
       const statusMatches =
         selectedStatusFilters.length === 0 ||
-        selectedStatusFilters.some(
-          (status) =>
-            (status === MaintenanceStatus.UPCOMING && isUpcomingStatus(scheduleStatus)) ||
-            (status === MaintenanceStatus.DUE && isDueStatus(scheduleStatus)) ||
-            (status === MaintenanceStatus.IN_PROGRESS && isInProgressWorkOrder(task)) ||
-            (status === MaintenanceStatus.OVERDUE && isOverdueStatus(scheduleStatus)) ||
-            status === scheduleStatus,
-        );
+        selectedStatusFilters.some((status) => matchesScheduleStatus(task, status));
       const priorityMatches = priorityFilter === "All" ||
         (task.priority ?? MaintenancePriority.MEDIUM) === priorityFilter;
       const taskVehicle = getVehicleOption(task.vehicleId);
@@ -1823,6 +1807,8 @@ const MaintenanceSchedulingCombined = () => {
                   setDateToFilter(value);
                   setCurrentPage(1);
                 }}
+                activeCount={activeFilterCount}
+                statusCounts={statusCounts}
                 onClear={() => {
                   setSelectedStatusFilters([]);
                   setPriorityFilter("All");
@@ -1837,39 +1823,39 @@ const MaintenanceSchedulingCombined = () => {
                 }}
               >
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <SelectField
+                  <FilterSelect
                     label="Vehicle"
-                    id="vehicleF"
+                    ariaLabel="Filter by vehicle"
                     options={vehicleOptions}
                     value={vehicleFilter}
-                    onChange={(e) => {
-                      setVehicleFilter(e.target.value);
+                    onChange={(value) => {
+                      setVehicleFilter(value);
                       setCurrentPage(1);
                     }}
                   />
-                  <SelectField
+                  <FilterSelect
                     label="Garage Branch"
-                    id="garageBranchF"
+                    ariaLabel="Filter by garage branch"
                     options={branchFilterOptions}
                     value={garageBranchFilter}
-                    onChange={(e) => {
-                      setGarageBranchFilter(e.target.value);
+                    onChange={(value) => {
+                      setGarageBranchFilter(value);
                       setCurrentPage(1);
                     }}
                   />
-                  <SelectField
+                  <FilterSelect
                     label="Maintenance Type"
-                    id="maintenanceTypeF"
+                    ariaLabel="Filter by maintenance type"
                     options={checklistTemplateOptions}
                     value={checklistTemplateFilter}
-                    onChange={(e) => {
-                      setChecklistTemplateNameFilter(e.target.value);
+                    onChange={(value) => {
+                      setChecklistTemplateNameFilter(value);
                       setCurrentPage(1);
                     }}
                   />
-                  <SelectField
+                  <FilterSelect
                     label="Priority"
-                    id="priorityF"
+                    ariaLabel="Filter by priority"
                     options={[
                       { value: "All", label: "All Priorities" },
                       ...Object.values(MaintenancePriority).map((priority) => ({
@@ -1878,14 +1864,14 @@ const MaintenanceSchedulingCombined = () => {
                       })),
                     ]}
                     value={priorityFilter}
-                    onChange={(e) => {
-                      setPriorityFilter(e.target.value as MaintenancePriority | "All");
+                    onChange={(value) => {
+                      setPriorityFilter(value as MaintenancePriority | "All");
                       setCurrentPage(1);
                     }}
                   />
-                  <SelectField
+                  <FilterSelect
                     label="Sort by"
-                    id="sortOrderF"
+                    ariaLabel="Sort maintenance schedules"
                     options={[
                       { value: "UPDATED_DATE_DESC", label: "Updated: Newest, Priority: High to Low" },
                       { value: "CREATED_DATE_DESC", label: "Date Created: Descending" },
@@ -1902,14 +1888,14 @@ const MaintenanceSchedulingCombined = () => {
                       { value: "BRANCH_DESC", label: "Garage Branch: Z to A" },
                     ]}
                     value={sortOrder}
-                    onChange={(e) => {
-                      setSortOrder(e.target.value as ScheduleSortOrder);
+                    onChange={(value) => {
+                      setSortOrder(value as ScheduleSortOrder);
                       setCurrentPage(1);
                     }}
                   />
-                  <SelectField
+                  <FilterSelect
                     label="Quick Date"
-                    id="dateRF"
+                    ariaLabel="Filter by quick date range"
                     options={[
                       { value: "All", label: "All Time" },
                       { value: "Today", label: "Today" },
@@ -1917,8 +1903,8 @@ const MaintenanceSchedulingCombined = () => {
                       { value: "This Month", label: "This Month" },
                     ]}
                     value={dateRangeFilter}
-                    onChange={(e) => {
-                      setDateRangeFilter(e.target.value);
+                    onChange={(value) => {
+                      setDateRangeFilter(value);
                       setCurrentPage(1);
                     }}
                   />

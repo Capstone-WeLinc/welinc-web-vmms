@@ -7,9 +7,9 @@ import {
   DatePeriodFilter,
   ExportButton,
   FilterDropdown,
+  FilterSelect,
   Pagination,
   SearchInput,
-  SortSelect,
   TableToolbar,
 } from '../../components/ui';
 import { printRowsAsPdf } from '../../lib/utils/frontendExport';
@@ -633,18 +633,29 @@ export default function MaintenanceCosting() {
                   showDateRange={false}
                   activeCount={(truckGarageFilter !== '__all__' ? 1 : 0) + (truckFlagFilter !== 'all' ? 1 : 0) + (truckSort !== 'default' ? 1 : 0)}
                 >
-                  <label className="block text-sm font-semibold text-[#141827]">
-                    Sort by
-                    <SortSelect className="mt-2 w-full" value={truckSort} onChange={(value) => { setTruckSort(value); setTruckPage(1); }} options={TRUCK_SORT_OPTIONS} />
-                  </label>
-                  <label className="mt-4 block text-sm font-semibold text-[#141827]">
-                    Garage
-                    <SortSelect className="mt-2 w-full" value={truckGarageFilter} onChange={(value) => { setTruckGarageFilter(value); setTruckPage(1); }} options={garageOptions} />
-                  </label>
-                  <label className="mt-4 block text-sm font-semibold text-[#141827]">
-                    Management flag
-                    <SortSelect className="mt-2 w-full" value={truckFlagFilter} onChange={(value) => { setTruckFlagFilter(value); setTruckPage(1); }} options={TRUCK_FLAG_OPTIONS} />
-                  </label>
+                  <div className="grid gap-3">
+                    <FilterSelect
+                      label="Sort by"
+                      ariaLabel="Sort maintenance costs by truck"
+                      value={truckSort}
+                      onChange={(value) => { setTruckSort(value); setTruckPage(1); }}
+                      options={TRUCK_SORT_OPTIONS}
+                    />
+                    <FilterSelect
+                      label="Garage"
+                      ariaLabel="Filter by garage"
+                      value={truckGarageFilter}
+                      onChange={(value) => { setTruckGarageFilter(value); setTruckPage(1); }}
+                      options={garageOptions}
+                    />
+                    <FilterSelect
+                      label="Management flag"
+                      ariaLabel="Filter by management flag"
+                      value={truckFlagFilter}
+                      onChange={(value) => { setTruckFlagFilter(value); setTruckPage(1); }}
+                      options={TRUCK_FLAG_OPTIONS}
+                    />
+                  </div>
                 </FilterDropdown>
               }
             />

@@ -10,6 +10,8 @@ interface DatePickerProps {
   onChange: (value: string) => void;
   disabled?: boolean;
   minDate?: string;
+  maxDate?: string;
+  displayFormat?: "ISO" | "DD/MM/YYYY";
   placeholder?: string;
   className?: string;
 }
@@ -30,6 +32,8 @@ export default function DatePicker({
   onChange,
   disabled = false,
   minDate,
+  maxDate,
+  displayFormat = "ISO",
   placeholder = "MM / DD / YYYY",
   className = "",
 }: DatePickerProps) {
@@ -94,6 +98,14 @@ export default function DatePicker({
     month: "long",
     year: "numeric",
   }).format(calendarMonth);
+  const displayValue = value && displayFormat === "DD/MM/YYYY"
+    ? (() => {
+        const [yearPart, monthPart, dayPart] = value.split("-");
+        return yearPart && monthPart && dayPart
+          ? `${dayPart}/${monthPart}/${yearPart}`
+          : value;
+      })()
+    : value;
 
   const navigateMonth = (offset: number) => {
     setCalendarMonth(new Date(year, month + offset, 1));
@@ -129,7 +141,7 @@ export default function DatePicker({
       >
         <Calendar className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#747b88]" />
         <span className={value ? "" : "text-[#8b95a7]"}>
-          {value || placeholder}
+          {displayValue || placeholder}
         </span>
       </button>
 
@@ -151,6 +163,7 @@ export default function DatePicker({
         <div
           ref={calendarRef}
           data-modal-portal
+          data-filter-dropdown-portal
           id={calendarId}
           role="dialog"
           aria-label={`Choose date, ${label}`}
@@ -205,7 +218,7 @@ export default function DatePicker({
                   key={day}
                   type="button"
                   onClick={() => selectDay(day)}
-                  disabled={Boolean(minDate && dateValue < minDate)}
+                  disabled={Boolean((minDate && dateValue < minDate) || (maxDate && dateValue > maxDate))}
                   className={`mx-auto flex h-9 w-9 items-center justify-center rounded-full transition ${
                     selected
                       ? "bg-[#070b45] font-bold text-white"

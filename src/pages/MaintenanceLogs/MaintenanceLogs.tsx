@@ -663,6 +663,17 @@ export default function MaintenanceLogs() {
     );
   }, [currentUser, isMechanic]);
 
+  const statusCounts = Object.fromEntries(
+    statusOptions.map((status) => [
+      status,
+      logs.filter((log) => isAssignedToCurrentMechanic(log) && log.status === status).length,
+    ]),
+  );
+  const activeFilterCount =
+    selectedStatuses.length +
+    (dateFrom || dateTo ? 1 : 0) +
+    (reviewFilter ? 1 : 0);
+
   const filteredLogs = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
 
@@ -1006,6 +1017,8 @@ export default function MaintenanceLogs() {
               }}
               dateFrom={dateFrom}
               dateTo={dateTo}
+              activeCount={activeFilterCount}
+              statusCounts={statusCounts}
               onDateFromChange={(value) => {
                 setDateFrom(value);
                 setCurrentPage(1);
@@ -1018,6 +1031,7 @@ export default function MaintenanceLogs() {
                 setSelectedStatuses([]);
                 setDateFrom("");
                 setDateTo("");
+                setReviewFilter(null);
                 setCurrentPage(1);
               }}
             />
