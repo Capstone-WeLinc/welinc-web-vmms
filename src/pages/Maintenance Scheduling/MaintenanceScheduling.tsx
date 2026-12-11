@@ -1126,6 +1126,17 @@ const MaintenanceSchedulingCombined = () => {
       .replace(/\b\w/g, (letter) => letter.toUpperCase());
   };
 
+  const formatWorkOrderTimestamp = (value?: string | null) => {
+    if (!value) return "Not started";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return value;
+    return new Intl.DateTimeFormat("en-PH", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: "Asia/Manila",
+    }).format(date);
+  };
+
   const selectedScheduleCurrentOdometer = selectedSchedule
     ? getVehicleOption(selectedSchedule.vehicleId)?.odometer
     : undefined;
@@ -1192,6 +1203,7 @@ const MaintenanceSchedulingCombined = () => {
           description: "Reference readings and intervals used to calculate when service is due.",
           details: [
             { label: "Date Created", value: selectedSchedule.date },
+            { label: "Started at", value: formatWorkOrderTimestamp(selectedSchedule.startedAt) },
             { label: "Start Date", value: selectedSchedule.startDate || "Not recorded" },
             {
               label: "Odometer Reading",
