@@ -7,6 +7,7 @@ export interface VmmsNotificationPreferences {
   optional: {
     odometerReminder: { email: boolean; push: boolean };
     scheduledReport: { email: boolean; push: boolean };
+    systemAnnouncement: { email: boolean; push: boolean };
   };
 }
 
@@ -14,7 +15,9 @@ export type OptionalNotificationPreferenceKey =
   | 'odometerReminderEmail'
   | 'odometerReminderPush'
   | 'scheduledReportEmail'
-  | 'scheduledReportPush';
+  | 'scheduledReportPush'
+  | 'systemAnnouncementEmail'
+  | 'systemAnnouncementPush';
 
 export function getVmmsNotificationPreferences() {
   return fetchJSON<VmmsNotificationPreferences>('/notifications/preferences');

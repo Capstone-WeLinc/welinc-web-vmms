@@ -26,21 +26,33 @@ const optionalRows: Array<{
     pushKey: 'scheduledReportPush',
     preference: 'scheduledReport',
   },
+  {
+    kind: 'optional',
+    group: 'System',
+    label: 'System announcements',
+    description: 'VMMS-wide notices when an announcement is published.',
+    emailKey: 'systemAnnouncementEmail',
+    pushKey: 'systemAnnouncementPush',
+    preference: 'systemAnnouncement',
+  },
 ];
 
 const requiredRows = [
-  { kind: 'required' as const, group: 'Maintenance', label: 'Maintenance escalations', description: 'Staged overdue work-order alerts sent to eligible Admin and Operations recipients.' },
-  { kind: 'required' as const, group: 'Fuel', label: 'Fuel anomalies and referrals', description: 'Fuel alerts sent to eligible Admin and Operations recipients.' },
-  { kind: 'required' as const, group: 'Fleet operations', label: 'BMS handoff reviews', description: 'Trip odometer and defect review events sent to eligible Admin and Operations recipients.' },
-  { kind: 'required' as const, group: 'Fleet operations', label: 'VRMS repair updates', description: 'Repair referral and closeout updates sent to eligible Admin and Operations recipients.' },
+  { kind: 'required' as const, delivery: 'required' as const, group: 'Maintenance', label: 'Overdue work-order escalations', description: 'Staged overdue work-order alerts for eligible Admin and Operations recipients.' },
+  { kind: 'required' as const, delivery: 'inApp' as const, group: 'Maintenance', label: 'Schedule requests and decisions', description: 'Extension, cancellation, completed-log void, and log-unlock requests and review outcomes.' },
+  { kind: 'required' as const, delivery: 'required' as const, group: 'Fuel', label: 'Fuel anomaly alerts and escalations', description: 'Anomaly notices and staged fuel escalations for eligible recipients.' },
+  { kind: 'required' as const, delivery: 'required' as const, group: 'Fleet operations', label: 'BMS handoff reviews', description: 'Trip odometer and defect review events sent to eligible Admin and Operations recipients.' },
+  { kind: 'required' as const, delivery: 'required' as const, group: 'Fleet operations', label: 'VRMS repair and fuel-referral updates', description: 'Referral acceptance or rejection, repair completion, and cancellation follow-up sent to eligible recipients.' },
 ];
 
 const defaultPreferences: Partial<Record<OptionalNotificationPreferenceKey, boolean>> = {
   scheduledReportEmail: false,
   scheduledReportPush: false,
+  systemAnnouncementEmail: false,
+  systemAnnouncementPush: false,
 };
 
-const groupOrder = ['Maintenance', 'Fuel', 'Fleet operations', 'Reports'];
+const groupOrder = ['Maintenance', 'Fuel', 'Fleet operations', 'Reports', 'System'];
 const notificationRows = [...requiredRows, ...optionalRows].sort((a, b) =>
   groupOrder.indexOf(a.group) - groupOrder.indexOf(b.group),
 );
@@ -135,36 +147,44 @@ export default function NotificationPreferencesPanel({ userId, onBack, onClose }
 
   const emailAvailable = currentPreferences?.delivery.emailAvailable ?? false;
   const pushDeviceRegistered = currentPreferences?.delivery.pushDeviceRegistered ?? false;
-  const channelColumns = pushDeviceRegistered
+  const channelColumns = emailAvailable && pushDeviceRegistered
     ? 'grid-cols-[minmax(0,1fr)_repeat(3,2.75rem)]'
-    : 'grid-cols-[minmax(0,1fr)_repeat(2,2.75rem)]';
+    : emailAvailable || pushDeviceRegistered
+      ? 'grid-cols-[minmax(0,1fr)_repeat(2,2.75rem)]'
+      : 'grid-cols-[minmax(0,1fr)_2.75rem]';
+  const hasCustomPreferences = optionalRows.some(({ preference }) => {
+    const value = currentPreferences?.optional[preference];
+    return value?.email || value?.push;
+  });
 
   const content = (
     <>
       {visibleError && <p className="mb-3 text-sm text-[var(--color-brand-danger)]" role="alert">{visibleError} <button type="button" className="font-semibold underline" onClick={() => retrySave ? retrySave() : setReloadVersion((value) => value + 1)}>{retrySave ? 'Retry save' : 'Try again'}</button></p>}
       <div className="space-y-4">
-        {!emailAvailable && currentPreferences && <p className="mx-4 mt-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg-hover)] px-3 py-3 text-sm text-[var(--color-text-secondary)]">Email isn&apos;t set up on this server, so notifications reach your bell only.</p>}
+        {!emailAvailable && currentPreferences && <p className="mx-4 mt-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg-hover)] px-3 py-3 text-sm text-[var(--color-text-secondary)]">Email controls are hidden until VMMS email delivery is configured. Inbox notifications remain available.</p>}
         {notificationGroups.map(({ group, rows }) => <section key={group} role="group" aria-label={group} className="min-w-0 max-w-full">
           <div className={`grid ${channelColumns} items-end gap-x-2 px-4 pt-4 pb-1`}>
             <h3 className="min-w-0 text-xs font-semibold text-[var(--color-text-secondary)]">{group}</h3>
             <span aria-hidden="true" className="text-center text-xs text-[var(--color-text-secondary)]">Bell</span>
-            <span aria-hidden="true" className="text-center text-xs text-[var(--color-text-secondary)]">Email</span>
+            {emailAvailable && <span aria-hidden="true" className="text-center text-xs text-[var(--color-text-secondary)]">Email</span>}
             {pushDeviceRegistered && <span aria-hidden="true" className="text-center text-xs text-[var(--color-text-secondary)]">Push</span>}
           </div>
           <ul className="flex min-w-0 flex-col">
             {rows.map((row) => {
-              const optionalRow = row.kind === 'optional';
-              const value = optionalRow ? currentPreferences?.optional[row.preference] : null;
               return <li key={row.label} className={`grid min-w-0 ${channelColumns} items-start gap-x-2 border-b border-[var(--color-divider)] px-4 py-3 last:border-b-0`}>
                 <div className="min-w-0">
                   <p title={row.description} className="break-words text-sm text-[var(--color-text-primary)]">{row.label}</p>
+                  <p className="mt-0.5 text-xs leading-4 text-[var(--color-text-secondary)]">{row.description}</p>
                 </div>
                 <span className="flex justify-center pt-0.5"><PreferenceSwitch label={`Inbox for ${row.label.toLowerCase()}`} checked disabled={true} onChange={() => undefined} /></span>
-                {optionalRow ? <>
-                  <span className="flex justify-center pt-0.5"><PreferenceSwitch label={`Email for ${row.label.toLowerCase()}`} checked={value?.email ?? false} disabled={loading || saving !== null || !currentPreferences || !emailAvailable} onChange={(enabled) => void change(row.emailKey, enabled)} /></span>
-                  {pushDeviceRegistered && <span className="flex justify-center pt-0.5"><PreferenceSwitch label={`Push for ${row.label.toLowerCase()}`} checked={value?.push ?? false} disabled={loading || saving !== null || !currentPreferences} onChange={(enabled) => void change(row.pushKey, enabled)} /></span>}
+                {row.kind === 'optional' ? <>
+                  {emailAvailable && <span className="flex justify-center pt-0.5"><PreferenceSwitch label={`Email for ${row.label.toLowerCase()}`} checked={currentPreferences?.optional[row.preference].email ?? false} disabled={loading || saving !== null || !currentPreferences} onChange={(enabled) => void change(row.emailKey, enabled)} /></span>}
+                  {pushDeviceRegistered && <span className="flex justify-center pt-0.5"><PreferenceSwitch label={`Push for ${row.label.toLowerCase()}`} checked={currentPreferences?.optional[row.preference].push ?? false} disabled={loading || saving !== null || !currentPreferences} onChange={(enabled) => void change(row.pushKey, enabled)} /></span>}
+                </> : row.delivery === 'inApp' ? <>
+                  {emailAvailable && <span className="pt-1 text-center text-xs text-[var(--color-text-secondary)]">Inbox only</span>}
+                  {pushDeviceRegistered && <span className="pt-1 text-center text-xs text-[var(--color-text-secondary)]">Inbox only</span>}
                 </> : <>
-                  <span className="flex justify-center pt-0.5"><PreferenceSwitch label={`Email for ${row.label.toLowerCase()}`} checked={emailAvailable} disabled onChange={() => undefined} /></span>
+                  {emailAvailable && <span className="flex justify-center pt-0.5"><PreferenceSwitch label={`Email for ${row.label.toLowerCase()}`} checked disabled onChange={() => undefined} /></span>}
                   {pushDeviceRegistered && <span className="flex justify-center pt-0.5"><PreferenceSwitch label={`Push for ${row.label.toLowerCase()}`} checked disabled onChange={() => undefined} /></span>}
                 </>}
               </li>;
@@ -175,7 +195,7 @@ export default function NotificationPreferencesPanel({ userId, onBack, onClose }
         <div className="-mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-divider)] px-4 pt-3">
           {loading && <p role="status" className="text-sm text-[var(--color-text-secondary)]">Loading notification settings...</p>}
           {isLoadedForCurrentRequest && savedMessage && <p role="status" className="text-sm text-[var(--color-brand-success)]">{savedMessage}</p>}
-          <button type="button" disabled={loading || saving !== null || !currentPreferences || !currentPreferences.optional.scheduledReport.email && !currentPreferences.optional.scheduledReport.push} onClick={() => void reset()} className="inline-flex min-h-9 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-[var(--color-brand-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50"><RotateCcw className="size-4" aria-hidden="true" />Reset to defaults</button>
+          <button type="button" disabled={loading || saving !== null || !currentPreferences || !hasCustomPreferences} onClick={() => void reset()} className="inline-flex min-h-9 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-[var(--color-brand-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50"><RotateCcw className="size-4" aria-hidden="true" />Reset to defaults</button>
         </div>
       </div>
     </>
