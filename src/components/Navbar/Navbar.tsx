@@ -760,7 +760,7 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
           ? "!h-full !max-h-full !w-full !max-w-none !rounded-none !p-0 flex flex-col overflow-hidden"
           : "!fixed !right-4 !top-[72px] !m-0 !h-[min(560px,calc(100dvh-88px))] !max-h-[calc(100dvh-88px)] !w-[400px] !max-w-[calc(100vw-2rem)] !rounded-xl !border !border-[#e2e8f0] !p-0 !shadow-[0_0_0_1px_rgba(15,20,69,0.08),0_12px_32px_rgba(15,20,69,0.18)] flex flex-col overflow-hidden"}
       >
-        {notificationView === "settings" ? <NotificationPreferencesPanel userId={userId ?? ""} onBack={() => setNotificationView("inbox")} onClose={closeNotifications} /> : <div className="relative flex min-h-0 flex-1 flex-col text-left">
+        {notificationView === "settings" ? <NotificationPreferencesPanel userId={userId ?? ""} role={currentUser?.role} onBack={() => setNotificationView("inbox")} onClose={closeNotifications} /> : <div className="relative flex min-h-0 flex-1 flex-col text-left">
           <div className="shrink-0 space-y-3 border-b border-[var(--color-divider)] px-4 pt-4 pb-3">
             <div className="flex items-center gap-2 pr-12 sm:pr-0">
               <h2 className="min-w-0 flex-1 text-lg font-semibold leading-[1.35] text-[var(--color-text-primary)]">Notifications</h2>

@@ -40,7 +40,7 @@ const optionalRows: Array<{
 const requiredRows = [
   { kind: 'required' as const, delivery: 'required' as const, group: 'Maintenance', label: 'Overdue work-order escalations', description: 'Staged overdue work-order alerts for eligible Admin and Operations recipients.' },
   { kind: 'required' as const, delivery: 'inApp' as const, group: 'Maintenance', label: 'Schedule requests and decisions', description: 'Extension, cancellation, completed-log void, and log-unlock requests and review outcomes.' },
-  { kind: 'required' as const, delivery: 'required' as const, group: 'Fuel', label: 'Fuel anomaly alerts and escalations', description: 'Anomaly notices and staged fuel escalations for eligible recipients.' },
+  { kind: 'required' as const, delivery: 'required' as const, group: 'Fuel', label: 'Fuel anomaly alerts and escalations', description: 'Anomaly notices and staged fuel escalations for Admin and Operations.' },
   { kind: 'required' as const, delivery: 'required' as const, group: 'Fleet operations', label: 'BMS handoff reviews', description: 'Trip odometer and defect review events sent to eligible Admin and Operations recipients.' },
   { kind: 'required' as const, delivery: 'required' as const, group: 'Fleet operations', label: 'VRMS repair and fuel-referral updates', description: 'Referral acceptance or rejection, repair completion, and cancellation follow-up sent to eligible recipients.' },
 ];
@@ -53,13 +53,18 @@ const defaultPreferences: Partial<Record<OptionalNotificationPreferenceKey, bool
 };
 
 const groupOrder = ['Maintenance', 'Fuel', 'Fleet operations', 'Reports', 'System'];
-const notificationRows = [...requiredRows, ...optionalRows].sort((a, b) =>
-  groupOrder.indexOf(a.group) - groupOrder.indexOf(b.group),
-);
-const notificationGroups = groupOrder.map((group) => ({
-  group,
-  rows: notificationRows.filter((row) => row.group === group),
-})).filter(({ rows }) => rows.length > 0);
+function getNotificationGroups(role?: string) {
+  const visibleRequiredRows = requiredRows.filter((row) =>
+    row.group !== 'Fuel' || role === 'ADMIN' || role === 'OPERATIONS',
+  );
+  const notificationRows = [...visibleRequiredRows, ...optionalRows].sort((a, b) =>
+    groupOrder.indexOf(a.group) - groupOrder.indexOf(b.group),
+  );
+  return groupOrder.map((group) => ({
+    group,
+    rows: notificationRows.filter((row) => row.group === group),
+  })).filter(({ rows }) => rows.length > 0);
+}
 
 function PreferenceSwitch({ checked, disabled, label, onChange }: {
   checked: boolean;
@@ -74,8 +79,9 @@ function PreferenceSwitch({ checked, disabled, label, onChange }: {
   );
 }
 
-export default function NotificationPreferencesPanel({ userId, onBack, onClose }: {
+export default function NotificationPreferencesPanel({ userId, role, onBack, onClose }: {
   userId: string;
+  role?: string;
   onBack: () => void;
   onClose: () => void;
 }) {
@@ -86,6 +92,7 @@ export default function NotificationPreferencesPanel({ userId, onBack, onClose }
   const [retrySave, setRetrySave] = useState<(() => void) | null>(null);
   const [reloadVersion, setReloadVersion] = useState(0);
   const [loadedRequestKey, setLoadedRequestKey] = useState<string | null>(null);
+  const notificationGroups = getNotificationGroups(role);
   const requestKey = JSON.stringify([userId, reloadVersion]);
   const isLoadedForCurrentRequest = loadedRequestKey === requestKey;
   const currentPreferences = isLoadedForCurrentRequest ? preferences : null;
