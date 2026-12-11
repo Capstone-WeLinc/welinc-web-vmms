@@ -10,7 +10,39 @@ const dateTime = (value: string) => new Date(value).toLocaleString("en-PH", {
 });
 
 const DETAIL_LABELS: Record<string, string> = {
-  anomalyId: "Fuel anomaly ID",
+  isActive: "Vehicle activity",
+  isFullTank: "Full tank",
+  odometer: "Odometer reading",
+  status: "Status",
+  plateNumber: "Plate number",
+  garageId: "Garage assignment",
+  assignedMechanicId: "Assigned mechanic",
+  chiefMechanicId: "Chief mechanic",
+  checklistTemplateId: "Checklist template",
+  triggerType: "Maintenance trigger",
+  intervalKm: "Service interval",
+  bufferDistanceKm: "Reminder distance",
+  expectedReturnDate: "Expected return date",
+  dueDate: "Due date",
+  accountType: "Account type",
+  outsourcedProvider: "Service provider",
+  assignedMechanic: "Assigned mechanic",
+  chiefMechanic: "Chief mechanic",
+  garage: "Garage",
+  make: "Make",
+  model: "Model",
+  year: "Year",
+  engineType: "Engine type",
+  truckSizeCategory: "Truck category",
+  capacity: "Capacity",
+  note: "Note",
+  remark: "Remark",
+  reason: "Reason",
+  format: "File format",
+  view: "Report type",
+  from: "Start date",
+  to: "End date",
+  anomalyId: "Anomaly reference",
   efficiency: "Fuel efficiency",
   rollingAverage: "Rolling average",
   baselineSamples: "Baseline samples",
@@ -18,13 +50,46 @@ const DETAIL_LABELS: Record<string, string> = {
 };
 
 function detailLabel(key: string) {
-  return DETAIL_LABELS[key] ?? key
+  const normalizedKey = key.split(".").at(-1) ?? key;
+  return DETAIL_LABELS[normalizedKey] ?? normalizedKey
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
     .replace(/^./, (first) => first.toLocaleUpperCase());
 }
 
+function isTechnicalIdentifierKey(key: string) {
+  return /^(?:id|.*(?:Id|Ids|UUID|Uuid|_id|_ids))$/.test(key) || /(?:storageName|token|secret)/i.test(key);
+}
+
+function isUuid(value: unknown): value is string {
+  return typeof value === "string" && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(value.trim());
+}
+
+function humanizeValue(value: string) {
+  if (!/^[A-Z][A-Z0-9_ ]+$/.test(value) || !/[A-Z_]/.test(value)) return value;
+  return value.toLocaleLowerCase("en-PH")
+    .split(/[_ ]+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toLocaleUpperCase("en-PH") + word.slice(1))
+    .join(" ");
+}
+
+function actionLabel(action: string) {
+  if (action.startsWith("LOG_FIELD_")) return "Maintenance log updated";
+  if (action.startsWith("LOG_EDIT_")) {
+    return `Maintenance log edit ${humanizeValue(action.slice("LOG_EDIT_".length))}`;
+  }
+  return humanizeValue(action);
+}
+
 function displayDetail(key: string, value: unknown) {
   if (value == null || value === "") return "Not recorded";
+  if (isUuid(value)) return "Related record";
+  if ((key === "isActive" || key === "isFullTank") && (value === true || value === "true")) {
+    return key === "isActive" ? "Active" : "Yes";
+  }
+  if ((key === "isActive" || key === "isFullTank") && (value === false || value === "false")) {
+    return key === "isActive" ? "Inactive" : "No";
+  }
   if (key === "efficiency" || key === "rollingAverage") {
     const number = Number(value);
     return Number.isFinite(number) ? `${number.toLocaleString("en-PH", { maximumFractionDigits: 2 })} km/L` : String(value);
@@ -32,29 +97,45 @@ function displayDetail(key: string, value: unknown) {
   if (key === "baselineSamples") return `${String(value)} prior cycles`;
   if (key === "thresholdPercent") return `${String(value)}% below rolling average`;
   if (typeof value === "boolean") return value ? "Yes" : "No";
-  if (typeof value === "object") return JSON.stringify(value);
-  return String(value);
+  if (typeof value === "object") return "Details recorded";
+  return humanizeValue(String(value));
 }
 
 function parseStructuredAuditValue(value: string): [string, unknown][] | null {
   try {
     const parsed: unknown = JSON.parse(value);
-    return Array.isArray(parsed)
-      ? parsed.map((item, index) => [`Item ${index + 1}`, item] as [string, unknown])
-      : parsed && typeof parsed === "object"
-        ? Object.entries(parsed as Record<string, unknown>)
-        : null;
+    if (!Array.isArray(parsed) && (!parsed || typeof parsed !== "object")) return null;
+
+    const flatten = (item: unknown, path: string[] = []): [string, unknown][] => {
+      if (Array.isArray(item)) {
+        return item.flatMap((child, index) => flatten(child, [...path, `Item ${index + 1}`]));
+      }
+      if (!item || typeof item !== "object") {
+        return item == null || isUuid(item) || path.some(isTechnicalIdentifierKey)
+          ? []
+          : [[path.join(".") || "Detail", item]];
+      }
+      return Object.entries(item as Record<string, unknown>)
+        .filter(([key]) => !isTechnicalIdentifierKey(key))
+        .flatMap(([key, child]) => flatten(child, [...path, key]));
+    };
+
+    return flatten(parsed);
   } catch {
     return null;
   }
 }
 
-function AuditValue({ value }: { value: string | null }) {
+function AuditValue({ value, fieldName = "" }: { value: string | null; fieldName?: string }) {
   if (value == null || value === "") return <span className="text-[var(--color-text-secondary)]">—</span>;
+
+  if (isTechnicalIdentifierKey(fieldName) || isUuid(value)) {
+    return <span className="text-sm text-[var(--color-text-secondary)]">Related record</span>;
+  }
 
   const entries = parseStructuredAuditValue(value);
   if (entries) {
-    if (entries.length === 0) return <span className="text-[var(--color-text-secondary)]">No structured details</span>;
+    if (entries.length === 0) return <span className="text-[var(--color-text-secondary)]">No user-facing details</span>;
     return (
       <details className="min-w-0 max-w-full">
         <summary className="w-fit cursor-pointer rounded-md px-1 py-0.5 text-sm font-semibold text-[var(--color-brand-primary)] underline decoration-[var(--color-border)] underline-offset-2 hover:bg-[var(--color-page-bg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]">
@@ -64,8 +145,8 @@ function AuditValue({ value }: { value: string | null }) {
           {entries.map(([key, detail]) => (
             <div key={key} className="min-w-0">
               <dt className="text-xs font-semibold text-[var(--color-text-secondary)]">{detailLabel(key)}</dt>
-              <dd className={`mt-0.5 text-sm text-[var(--color-text-primary)] ${key.toLocaleLowerCase().endsWith("id") ? "break-all font-mono text-xs" : "break-words"}`}>
-                {displayDetail(key, detail)}
+              <dd className="mt-0.5 break-words text-sm text-[var(--color-text-primary)]">
+                {displayDetail(key.split(".").at(-1) ?? key, detail)}
               </dd>
             </div>
           ))}
@@ -74,7 +155,7 @@ function AuditValue({ value }: { value: string | null }) {
     );
   }
 
-  return <span className="whitespace-pre-wrap break-words">{value}</span>;
+  return <span className="whitespace-pre-wrap break-words">{displayDetail(fieldName, value)}</span>;
 }
 
 export default function AuditLogs() {
@@ -188,27 +269,47 @@ export default function AuditLogs() {
                 { key: "date", header: "Date and time", width: "170px", render: (record) => <span className="whitespace-nowrap text-[var(--color-text-secondary)]">{dateTime(record.createdAt)}</span> },
                 { key: "type", header: "Type", width: "130px", render: (record) => <span className="capitalize">{record.category.replaceAll("_", " ")}</span> },
                 { key: "actor", header: "Actor", width: "150px", render: (record) => <span className="break-words">{record.actor}</span> },
-                { key: "action", header: "Action", width: "150px", render: (record) => <span className="break-words font-medium">{record.action.replaceAll("_", " ")}</span> },
+                { key: "action", header: "Action", width: "150px", render: (record) => <span className="break-words font-medium">{actionLabel(record.action)}</span> },
                 { key: "record", header: "Record", width: "160px", render: (record) => <span className="break-words font-medium">{record.entity}</span> },
                 {
                   key: "details",
                   header: "Change / details",
-                  width: "360px",
-                  render: (record) => record.previousValue !== null || record.newValue !== null ? (
-                    <div className="min-w-0 space-y-2">
-                      {record.details && <AuditValue value={record.details} />}
-                      <div className="grid min-w-0 gap-2 sm:grid-cols-2">
-                        <div className="min-w-0">
-                          <span className="block text-xs font-semibold text-[var(--color-text-secondary)]">Previous</span>
-                          <AuditValue value={record.previousValue} />
-                        </div>
-                        <div className="min-w-0">
-                          <span className="block text-xs font-semibold text-[var(--color-text-secondary)]">New</span>
-                          <AuditValue value={record.newValue} />
-                        </div>
+                  width: "420px",
+                  render: (record) => {
+                    const hasChanges = record.previousValue !== null || record.newValue !== null;
+                    const fieldName = record.action.startsWith("LOG_FIELD_")
+                      ? record.action.slice("LOG_FIELD_".length)
+                      : record.details ?? "";
+                    const hideReference = isTechnicalIdentifierKey(fieldName) || isUuid(record.previousValue) || isUuid(record.newValue);
+                    if (!hasChanges) return <AuditValue value={record.details} />;
+
+                    return (
+                      <div className="min-w-0 space-y-2">
+                        {fieldName && <p className="text-sm font-semibold text-[var(--color-text-primary)]">{detailLabel(fieldName)}</p>}
+                        {hideReference ? (
+                          <p className="rounded-md bg-[var(--color-page-bg)] px-2.5 py-2 text-sm text-[var(--color-text-secondary)]">
+                            Related record assignment updated.
+                          </p>
+                        ) : (
+                          <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+                            <div className="min-w-0 rounded-md border border-[var(--color-border)] bg-[var(--color-page-bg)] px-2.5 py-2">
+                              <span className="block text-[11px] font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]">Previous</span>
+                              <span className="mt-1 block break-words text-sm font-medium text-[var(--color-text-primary)]"><AuditValue value={record.previousValue} fieldName={fieldName} /></span>
+                            </div>
+                            <div className="min-w-0 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-2">
+                              <span className="block text-[11px] font-semibold uppercase tracking-wide text-emerald-800">New</span>
+                              <span className="mt-1 block break-words text-sm font-semibold text-emerald-950"><AuditValue value={record.newValue} fieldName={fieldName} /></span>
+                            </div>
+                          </div>
+                        )}
+                        {record.action.startsWith("LOG_FIELD_") && record.details && (
+                          <div className="text-xs text-[var(--color-text-secondary)]">
+                            <span className="font-semibold">Reason:</span> <AuditValue value={record.details} />
+                          </div>
+                        )}
                       </div>
-                    </div>
-                  ) : <AuditValue value={record.details} />,
+                    );
+                  },
                 },
               ]}
               emptyMessage="No audit entries match this view."
