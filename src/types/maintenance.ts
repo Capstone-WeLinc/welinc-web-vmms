@@ -94,6 +94,7 @@ export interface MaintenanceTask {
   dueDate?: string | null;
   dueOdometer?: number | null;
   computedStatus?: MaintenanceStatus;
+  startedAt?: string | null;
   cancellations?: {
     id: string;
     actorId: string;

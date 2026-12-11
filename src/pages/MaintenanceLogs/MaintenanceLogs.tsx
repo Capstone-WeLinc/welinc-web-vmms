@@ -305,6 +305,7 @@ const mapScheduleToLog = (
     workOrder: task.title || "Untitled work order",
     class: classifyMaintenance(progress?.maintenanceClass),
     date: task.date || "",
+    startedAt: task.startedAt ?? null,
     completedAt: task.completedAt ?? null,
     garage: task.garageId ? garageNames[task.garageId] ?? task.garageId : "Unassigned",
     accountType: task.accountType || "N/A",

@@ -12,6 +12,7 @@ export interface MaintenanceLogDetail {
   workOrderNumber: string;
   class: "Preventive" | "Repair";
   date: string;
+  startedAt?: string | null;
   completedAt: string | null;
   garage: string;
   accountType: string;
@@ -138,6 +139,18 @@ const formatDate = (value?: string | null) => {
     : new Intl.DateTimeFormat("en-PH", { dateStyle: "medium" }).format(date);
 };
 
+const formatWorkOrderTimestamp = (value?: string | null) => {
+  if (!value) return "Not started";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value
+    : new Intl.DateTimeFormat("en-PH", {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: "Asia/Manila",
+      }).format(date);
+};
+
 const ActionButton = ({
   children,
   onClick,
@@ -259,6 +272,7 @@ export default function MaintenanceLogDetailsPage({
           <LabelValue label="Maintenance class" value={log.class} />
           <LabelValue label="Status" value={log.status} />
           <LabelValue label="Date created" value={formatDate(log.date)} />
+          <LabelValue label="Started at" value={formatWorkOrderTimestamp(log.startedAt)} />
           <LabelValue label="Service odometer" value={`${log.odometerReading.toLocaleString("en-PH")} km`} />
           <LabelValue label="Assigned mechanic" value={log.mechanic} />
           <LabelValue label="Garage" value={log.garage} />
