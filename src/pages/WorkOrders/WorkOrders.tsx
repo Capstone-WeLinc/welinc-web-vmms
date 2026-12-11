@@ -17,6 +17,7 @@ import {
   DataTable,
   ExportButton,
   FilterDropdown,
+  FilterSelect,
   MaintenanceStatusBadge,
   Pagination,
   SearchInput,
@@ -544,8 +545,23 @@ export default function WorkOrders() {
     ["Returned", "Rejected", "For Repair"].includes(
       mapWorkOrderProgress(task.workOrderProgress)?.workflowStatus ?? "",
     );
-
-  let activeTasks = tasks.filter(
+  const workOrderStatusOptions = [
+    MaintenanceStatus.UPCOMING,
+    MaintenanceStatus.DUE,
+    MaintenanceStatus.IN_PROGRESS,
+    MaintenanceStatus.DONE,
+    MaintenanceStatus.OVERDUE,
+    "RETURNED",
+  ];
+  const matchesWorkOrderStatus = (task: MaintenanceTask, status: string) =>
+    status === getDisplayStatus(task) ||
+    (status === MaintenanceStatus.UPCOMING && isUpcomingStatus(getDisplayStatus(task))) ||
+    (status === MaintenanceStatus.DUE && isDueStatus(getDisplayStatus(task))) ||
+    (status === MaintenanceStatus.IN_PROGRESS && isInProgressWorkOrder(task)) ||
+    (status === "RETURNED" && isReturnedTask(task)) ||
+    (status === MaintenanceStatus.DONE && isDoneStatus(getDisplayStatus(task))) ||
+    (status === MaintenanceStatus.OVERDUE && isOverdueStatus(getDisplayStatus(task)));
+  const scopedWorkOrderTasks = tasks.filter(
     (task) =>
       (isUpcomingStatus(getDisplayStatus(task)) ||
         isDueStatus(getDisplayStatus(task)) ||
@@ -554,19 +570,17 @@ export default function WorkOrders() {
         isOverdueStatus(getDisplayStatus(task))) &&
       isAssignedToCurrentMechanic(task),
   );
+  const statusCounts = Object.fromEntries(
+    workOrderStatusOptions.map((status) => [
+      status,
+      scopedWorkOrderTasks.filter((task) => matchesWorkOrderStatus(task, status)).length,
+    ]),
+  );
+  let activeTasks = scopedWorkOrderTasks;
 
   if (selectedStatusFilters.length > 0) {
-    activeTasks = activeTasks.filter((t) =>
-      selectedStatusFilters.some(
-        (status) =>
-          status === getDisplayStatus(t) ||
-          (status === MaintenanceStatus.UPCOMING && isUpcomingStatus(getDisplayStatus(t))) ||
-          (status === MaintenanceStatus.DUE && isDueStatus(getDisplayStatus(t))) ||
-          (status === MaintenanceStatus.IN_PROGRESS && isInProgressWorkOrder(t)) ||
-          (status === "RETURNED" && isReturnedTask(t)) ||
-          (status === MaintenanceStatus.DONE && isDoneStatus(getDisplayStatus(t))) ||
-          (status === MaintenanceStatus.OVERDUE && isOverdueStatus(getDisplayStatus(t))),
-      ),
+    activeTasks = activeTasks.filter((task) =>
+      selectedStatusFilters.some((status) => matchesWorkOrderStatus(task, status)),
     );
   }
 
@@ -1301,15 +1315,6 @@ export default function WorkOrders() {
       currency: "PHP",
       maximumFractionDigits: 2,
     }).format(value);
-  const workOrderStatusOptions = [
-    MaintenanceStatus.UPCOMING,
-    MaintenanceStatus.DUE,
-    MaintenanceStatus.IN_PROGRESS,
-    MaintenanceStatus.DONE,
-    MaintenanceStatus.OVERDUE,
-    "RETURNED",
-  ];
-
   const applyChangeOrConfirmStart = (change: () => void) => {
     if (
       isMechanic &&
@@ -1768,6 +1773,8 @@ export default function WorkOrders() {
                   setDateToFilter(value);
                   setCurrentPage(1);
                 }}
+                activeCount={selectedStatusFilters.length + (priorityFilter !== "All" ? 1 : 0) + (dateFromFilter || dateToFilter ? 1 : 0) + (sortField !== "updatedAt" || sortDirection !== "desc" ? 1 : 0)}
+                statusCounts={statusCounts}
                 onClear={() => {
                   setSelectedStatusFilters([]);
                   setPriorityFilter("All");
@@ -1778,14 +1785,13 @@ export default function WorkOrders() {
                   setCurrentPage(1);
                 }}
               >
-                <label className="block">
-                  <span className="text-sm font-semibold uppercase text-black">
-                    Sort By
-                  </span>
-                  <select
+                <div className="grid gap-3">
+                  <FilterSelect
+                    label="Sort by"
+                    ariaLabel="Sort work orders"
                     value={`${sortField}-${sortDirection}`}
-                    onChange={(e) => {
-                      const [field, direction] = e.target.value.split("-") as [
+                    onChange={(value) => {
+                      const [field, direction] = value.split("-") as [
                         "updatedAt" | "date" | "workOrderNumber" | "priority",
                         "asc" | "desc",
                       ];
@@ -1793,41 +1799,33 @@ export default function WorkOrders() {
                       setSortDirection(direction);
                       setCurrentPage(1);
                     }}
-                    className="mt-2 h-10 w-full rounded-lg border border-[#cbd3df] bg-white px-3 text-sm font-semibold text-[#141827] outline-none transition focus:border-[#070b45] focus:ring-2 focus:ring-[#070b45]/10"
-                  >
-                    <option value="updatedAt-desc">Updated: Newest, Priority: High to Low</option>
-                    <option value="date-asc">
-                      {"Date Created - Ascending"}
-                    </option>
-                    <option value="date-desc">
-                      {"Date Created - Descending"}
-                    </option>
-                    <option value="workOrderNumber-asc">
-                      {"Work Order No. - Ascending"}
-                    </option>
-                    <option value="workOrderNumber-desc">
-                      {"Work Order No. - Descending"}
-                    </option>
-                    <option value="priority-desc">{"Priority - High to Low"}</option>
-                    <option value="priority-asc">{"Priority - Low to High"}</option>
-                  </select>
-                </label>
-                <label className="mt-4 block">
-                  <span className="text-sm font-semibold uppercase text-black">Priority</span>
-                  <select
+                    options={[
+                      { value: "updatedAt-desc", label: "Updated: Newest, Priority: High to Low" },
+                      { value: "date-asc", label: "Date Created: Ascending" },
+                      { value: "date-desc", label: "Date Created: Descending" },
+                      { value: "workOrderNumber-asc", label: "Work Order No.: Ascending" },
+                      { value: "workOrderNumber-desc", label: "Work Order No.: Descending" },
+                      { value: "priority-desc", label: "Priority: High to Low" },
+                      { value: "priority-asc", label: "Priority: Low to High" },
+                    ]}
+                  />
+                  <FilterSelect
+                    label="Priority"
+                    ariaLabel="Filter by work order priority"
                     value={priorityFilter}
-                    onChange={(event) => {
-                      setPriorityFilter(event.target.value as MaintenancePriority | "All");
+                    onChange={(value) => {
+                      setPriorityFilter(value as MaintenancePriority | "All");
                       setCurrentPage(1);
                     }}
-                    className="mt-2 h-10 w-full rounded-lg border border-[#cbd3df] bg-white px-3 text-sm font-semibold text-[#141827] outline-none transition focus:border-[#070b45] focus:ring-2 focus:ring-[#070b45]/10"
-                  >
-                    <option value="All">All Priorities</option>
-                    {Object.values(MaintenancePriority).map((priority) => (
-                      <option key={priority} value={priority}>{maintenancePriorityLabels[priority]}</option>
-                    ))}
-                  </select>
-                </label>
+                    options={[
+                      { value: "All", label: "All Priorities" },
+                      ...Object.values(MaintenancePriority).map((priority) => ({
+                        value: priority,
+                        label: maintenancePriorityLabels[priority],
+                      })),
+                    ]}
+                  />
+                </div>
               </FilterDropdown>
             </div>
           </div>

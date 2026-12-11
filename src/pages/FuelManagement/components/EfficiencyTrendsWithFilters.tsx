@@ -203,9 +203,17 @@ export default function EfficiencyTrendsWithFilters({ vehicles, fillUps, fleetAv
                 {chart.segments.map((path, index) => <path key={index} d={path} fill="none" stroke="#1a1f6e" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />)}
                 {chart.points.map((point) => (
                   <g key={point.key}>
-                    {point.y !== null ? <circle cx={point.x} cy={point.y} r="6" fill="#1a1f6e" stroke="white" strokeWidth="2" tabIndex={0} aria-label={`${point.label}: ${point.efficiency?.toFixed(2)} km/L from ${point.cycles} valid cycles`}>
-                      <title>{`${point.label}: ${point.efficiency?.toFixed(2)} km/L; ${point.cycles} valid cycles${fleetAvg === null ? '' : `; period average ${fleetAvg.toFixed(2)} km/L`}`}</title>
-                    </circle> : null}
+                    {point.y !== null ? (
+                      <ChartTooltip
+                        svg
+                        title={point.label}
+                        detail={`${point.efficiency?.toFixed(2)} km/L from ${point.cycles} valid cycles${fleetAvg === null ? '' : `; period average ${fleetAvg.toFixed(2)} km/L`}.`}
+                      >
+                        <circle cx={point.x} cy={point.y} r="6" fill="#1a1f6e" stroke="white" strokeWidth="2">
+                          <title>{`${point.label}: ${point.efficiency?.toFixed(2)} km/L; ${point.cycles} valid cycles${fleetAvg === null ? '' : `; period average ${fleetAvg.toFixed(2)} km/L`}`}</title>
+                        </circle>
+                      </ChartTooltip>
+                    ) : null}
                     <text x={point.x} y={chart.height - chart.margins.bottom + 20} textAnchor="middle" fill="#475569" fontSize="11">{point.label}</text>
                     <text x={point.x} y={chart.height - 12} textAnchor="middle" fill="#64748b" fontSize="10">{point.cycles} cycles</text>
                   </g>

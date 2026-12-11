@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ScrollText } from "lucide-react";
 import PageHeader from "../../components/PageHeader/PageHeader";
-import { DataTable, FilterDropdown, SearchInput } from "../../components/ui/StandardTable";
+import { DataTable, FilterDropdown, FilterSelect, SearchInput } from "../../components/ui/StandardTable";
 import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
 import { getAuditLogs, type AuditLogRecord } from "../../lib/api/vmmsApi";
 
@@ -152,14 +152,19 @@ export default function AuditLogs() {
             showDateRange={false}
             activeCount={category === "all" ? 0 : 1}
           >
-            <label className="block text-sm font-semibold text-[#141827]" htmlFor="audit-category">Category</label>
-            <select id="audit-category" value={category} onChange={(event) => setCategory(event.target.value)} className="mt-2 h-11 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 text-sm text-[var(--color-text-primary)]">
-              <option value="all">All categories</option>
-              <option value="vehicle">Vehicles</option>
-              <option value="fuel">Fuel</option>
-              <option value="maintenance_schedule">Maintenance schedule</option>
-              <option value="maintenance_costing">Maintenance costing</option>
-            </select>
+            <FilterSelect
+              label="Category"
+              ariaLabel="Filter by audit category"
+              value={category}
+              onChange={setCategory}
+              options={[
+                { value: "all", label: "All categories" },
+                { value: "vehicle", label: "Vehicles" },
+                { value: "fuel", label: "Fuel" },
+                { value: "maintenance_schedule", label: "Maintenance schedule" },
+                { value: "maintenance_costing", label: "Maintenance costing" },
+              ]}
+            />
           </FilterDropdown>
         </div>
 

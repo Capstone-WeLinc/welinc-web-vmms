@@ -14,13 +14,12 @@ import FuelReports from "../FuelReports/FuelReports";
 import {
   ChartTooltip,
   DataTable,
-  DropdownSelect,
   ExportButton,
   FilterDropdown,
+  FilterSelect,
   KpiCard,
   Pagination,
   SearchInput,
-  SortSelect,
   DatePeriodFilter,
   MaintenanceStatusBadge,
   TableToolbar,
@@ -58,7 +57,7 @@ type UpcomingSort =
 
 function StatusDonut({ rows }: { rows: { label: string; count: number; color: string }[] }) {
   const total = rows.reduce((sum, row) => sum + row.count, 0);
-  const radius = 74;
+  const radius = 66;
   const circumference = 2 * Math.PI * radius;
   const segments = rows.reduce<{ rows: { row: (typeof rows)[number]; length: number; offset: number }[]; offset: number }>(
     (result, row) => {
@@ -72,47 +71,54 @@ function StatusDonut({ rows }: { rows: { label: string; count: number; color: st
   ).rows;
 
   return (
-    <div className="grid gap-5 p-5 md:grid-cols-[12rem_1fr] md:items-center">
-      <div className="relative mx-auto h-44 w-44">
+    <div className="grid gap-4 px-4 py-4 sm:px-5 md:grid-cols-[9rem_1fr] md:items-center">
+      <div className="relative mx-auto h-36 w-36">
         <svg viewBox="0 0 192 192" className="h-full w-full" role="group" aria-label="Work order counts by current status">
-          <circle cx="96" cy="96" r={radius} fill="none" stroke="#e2e8f0" strokeWidth="30" />
+          <circle cx="96" cy="96" r={radius} fill="none" stroke="#e2e8f0" strokeWidth="24" />
           {segments.map(({ row, length, offset: segmentOffset }) => total > 0 && row.count > 0 ? (
-            <circle
+            <ChartTooltip
               key={row.label}
-              cx="96"
-              cy="96"
-              r={radius}
-              fill="none"
-              stroke={row.color}
-              strokeWidth="30"
-              strokeDasharray={`${length} ${circumference - length}`}
-              strokeDashoffset={-segmentOffset}
-              transform="rotate(-90 96 96)"
-              tabIndex={0}
-              aria-label={`${row.label}: ${row.count} of ${total} work orders (${((row.count / total) * 100).toFixed(1)}%)`}
+              svg
+              title={row.label}
+              detail={`${row.count} of ${total} work orders in the selected report period (${((row.count / total) * 100).toFixed(1)}%).`}
             >
-              <title>{`${row.label}: ${row.count} of ${total} work orders (${((row.count / total) * 100).toFixed(1)}%)`}</title>
-            </circle>
+              <circle
+                cx="96"
+                cy="96"
+                r={radius}
+                fill="none"
+                stroke={row.color}
+                strokeWidth="24"
+                strokeDasharray={`${length} ${circumference - length}`}
+                strokeDashoffset={-segmentOffset}
+                transform="rotate(-90 96 96)"
+              >
+                <title>{`${row.label}: ${row.count} of ${total} work orders (${((row.count / total) * 100).toFixed(1)}%)`}</title>
+              </circle>
+            </ChartTooltip>
           ) : null)}
         </svg>
-        <div className="absolute inset-6 flex flex-col items-center justify-center rounded-full bg-white text-center">
-          <span className="text-3xl font-bold text-slate-950">{total}</span>
-          <span className="text-xs font-bold uppercase text-slate-500">Orders</span>
+        <div className="absolute inset-5 flex flex-col items-center justify-center rounded-full bg-white text-center">
+          <span className="text-2xl font-bold tabular-nums text-slate-950">{total}</span>
+          <span className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Total orders</span>
         </div>
       </div>
-      <div className="space-y-3">
+      <div className="grid grid-cols-1 gap-x-5 gap-y-1 sm:grid-cols-2">
         {rows.map((row) => (
           <ChartTooltip
             key={row.label}
             title={row.label}
             detail={`${row.count} of ${total} work orders in the selected report period (${total ? ((row.count / total) * 100).toFixed(1) : "0.0"}%).`}
-            className="flex w-full items-center justify-between rounded-md text-sm"
+            className="flex min-h-9 w-full items-center justify-between gap-3 rounded-lg px-2 py-1 text-sm transition-colors hover:bg-slate-50 focus-visible:bg-slate-50"
           >
-            <span className="flex items-center gap-2 font-semibold text-slate-700">
-              <span className="h-3 w-3 rounded-full" style={{ backgroundColor: row.color }} />
-              {row.label}
+            <span className="flex min-w-0 items-center gap-2">
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: row.color }} />
+              <span className="truncate font-semibold text-slate-700">{row.label}</span>
             </span>
-            <span className="font-bold text-slate-950">{row.count}</span>
+            <span className="flex shrink-0 items-baseline gap-2 tabular-nums">
+              <span className="font-bold text-slate-950">{row.count}</span>
+              <span className="text-xs text-slate-500">{total ? ((row.count / total) * 100).toFixed(1) : "0.0"}%</span>
+            </span>
           </ChartTooltip>
         ))}
       </div>
@@ -446,6 +452,26 @@ export default function MaintenanceReports() {
     () => ["All", ...Array.from(new Set(report.upcoming.map((task) => task.assignedDriver || "Unassigned"))).sort()],
     [report.upcoming],
   );
+  const upcomingStatusOptions = ["Upcoming", "Due", "Overdue", "In Progress", "Completed", "Cancelled"];
+  const upcomingStatusBase = [
+    ...report.upcoming,
+    ...report.active.filter(isInProgressWorkOrder),
+  ].filter((task, index, rows) => rows.findIndex((candidate) => candidate.id === task.id) === index);
+  const upcomingStatusCounts = Object.fromEntries(
+    upcomingStatusOptions.map((status) => [
+      status,
+      upcomingStatusBase.filter((task) =>
+        maintenanceStatusLabels[task.status] === status ||
+        (status === maintenanceStatusLabels[MaintenanceStatus.IN_PROGRESS] && isInProgressWorkOrder(task)),
+      ).length,
+    ]),
+  );
+  const upcomingActiveFilterCount =
+    upcomingStatusFilters.length +
+    (upcomingVehicleFilter !== "All" ? 1 : 0) +
+    (upcomingMechanicFilter !== "All" ? 1 : 0) +
+    (upcomingDateFrom || upcomingDateTo ? 1 : 0) +
+    (upcomingSort !== "date-desc" ? 1 : 0);
 
   const upcomingTotalPages = Math.max(1, Math.ceil(filteredUpcoming.length / upcomingPageSize));
   const paginatedUpcoming = filteredUpcoming.slice(
@@ -672,20 +698,23 @@ export default function MaintenanceReports() {
               dateTo=""
               onDateFromChange={() => {}}
               onDateToChange={() => {}}
-              onClear={() => { setCompletedServiceSort("date-desc"); setCompletedServiceFilterOpen(false); }}
+              onClear={() => { setCompletedServiceSort("date-desc"); setCompletedServicePage(1); setCompletedServiceFilterOpen(false); }}
               showStatuses={false}
               showDateRange={false}
-              notifyOnChange={false}
+              activeCount={completedServiceSort === "date-desc" ? 0 : 1}
             >
-              <label className="block text-sm font-semibold text-[#141827]">
-                Sort by
-                <SortSelect className="mt-2 w-full" value={completedServiceSort} onChange={(value) => { setCompletedServiceSort(value); setCompletedServicePage(1); }} options={[
+              <FilterSelect
+                label="Sort by"
+                ariaLabel="Sort completed maintenance records"
+                value={completedServiceSort}
+                onChange={(value) => { setCompletedServiceSort(value); setCompletedServicePage(1); }}
+                options={[
                   { value: "date-desc", label: "Completion date: newest" },
                   { value: "date-asc", label: "Completion date: oldest" },
                   { value: "vehicle-asc", label: "Vehicle: A to Z" },
                   { value: "vehicle-desc", label: "Vehicle: Z to A" },
-                ]} />
-              </label>
+                ]}
+              />
             </FilterDropdown>}
           />
           {loading ? (
@@ -836,7 +865,7 @@ export default function MaintenanceReports() {
               <FilterDropdown
                 open={upcomingFilterOpen}
                 onToggle={() => setUpcomingFilterOpen((current) => !current)}
-                statuses={["Upcoming", "Due", "Overdue", "In Progress", "Completed", "Cancelled"]}
+                statuses={upcomingStatusOptions}
                 selectedStatuses={upcomingStatusFilters}
                 onStatusChange={(statuses) => {
                   setUpcomingStatusFilters(statuses);
@@ -863,52 +892,52 @@ export default function MaintenanceReports() {
                   setUpcomingFilterOpen(false);
                 }}
                 legendTitle="Upcoming Maintenance Legend"
-                activeCount={upcomingStatusFilters.length + (upcomingVehicleFilter !== "All" ? 1 : 0) + (upcomingMechanicFilter !== "All" ? 1 : 0) + (upcomingDateFrom || upcomingDateTo ? 1 : 0)}
+                activeCount={upcomingActiveFilterCount}
+                statusCounts={upcomingStatusCounts}
               >
-                <label className="block text-sm font-semibold text-[#141827]">
-                  Sort by
-                  <SortSelect className="mt-2 w-full" value={upcomingSort} onChange={(value) => { setUpcomingSort(value as UpcomingSort); setUpcomingPage(1); }} options={[
-                    { value: "date-desc", label: "Date - Newest" },
-                    { value: "date-asc", label: "Date - Oldest" },
-                    { value: "vehicle-asc", label: "Vehicle - A to Z" },
-                    { value: "vehicle-desc", label: "Vehicle - Z to A" },
-                    { value: "status-asc", label: "Status - A to Z" },
-                    { value: "status-desc", label: "Status - Z to A" },
-                  ]} />
-                </label>
+                <div className="grid gap-3">
+                  <FilterSelect
+                    label="Sort by"
+                    ariaLabel="Sort upcoming maintenance"
+                    value={upcomingSort}
+                    onChange={(value) => { setUpcomingSort(value as UpcomingSort); setUpcomingPage(1); }}
+                    options={[
+                      { value: "date-desc", label: "Date: Newest" },
+                      { value: "date-asc", label: "Date: Oldest" },
+                      { value: "vehicle-asc", label: "Vehicle: A to Z" },
+                      { value: "vehicle-desc", label: "Vehicle: Z to A" },
+                      { value: "status-asc", label: "Status: A to Z" },
+                      { value: "status-desc", label: "Status: Z to A" },
+                    ]}
+                  />
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="block">
-                    <span className="text-sm font-semibold text-[#141827]">Vehicle</span>
-                    <DropdownSelect
-                      className="mt-2"
-                      value={upcomingVehicleFilter}
-                      onChange={(value: string) => {
-                        setUpcomingVehicleFilter(value);
-                        setUpcomingPage(1);
-                      }}
-                      label="Vehicle"
-                      options={upcomingVehicleOptions.map((option) => ({
-                        value: option,
-                        label: option === "All" ? "All vehicles" : option,
-                      }))}
-                    />
-                  </label>
-                  <label className="block">
-                    <span className="text-sm font-semibold text-[#141827]">Mechanic</span>
-                    <DropdownSelect
-                      className="mt-2"
-                      value={upcomingMechanicFilter}
-                      onChange={(value: string) => {
-                        setUpcomingMechanicFilter(value);
-                        setUpcomingPage(1);
-                      }}
-                      label="Mechanic"
-                      options={upcomingMechanicOptions.map((option) => ({
-                        value: option,
-                        label: option === "All" ? "All mechanics" : option,
-                      }))}
-                    />
-                  </label>
+                  <FilterSelect
+                    label="Vehicle"
+                    ariaLabel="Filter upcoming maintenance by vehicle"
+                    value={upcomingVehicleFilter}
+                    onChange={(value) => {
+                      setUpcomingVehicleFilter(value);
+                      setUpcomingPage(1);
+                    }}
+                    options={upcomingVehicleOptions.map((option) => ({
+                      value: option,
+                      label: option === "All" ? "All vehicles" : option,
+                    }))}
+                  />
+                  <FilterSelect
+                    label="Mechanic"
+                    ariaLabel="Filter upcoming maintenance by mechanic"
+                    value={upcomingMechanicFilter}
+                    onChange={(value) => {
+                      setUpcomingMechanicFilter(value);
+                      setUpcomingPage(1);
+                    }}
+                    options={upcomingMechanicOptions.map((option) => ({
+                      value: option,
+                      label: option === "All" ? "All mechanics" : option,
+                    }))}
+                  />
+                </div>
                 </div>
               </FilterDropdown>
             }

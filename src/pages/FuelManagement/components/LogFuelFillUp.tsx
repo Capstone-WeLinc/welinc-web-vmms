@@ -9,7 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import Modal from '../../../components/ui/Modal';
-import { ConfirmationModal } from '../../../components/ui';
+import { ConfirmationModal, DatePicker } from '../../../components/ui';
 import SearchableSelect from '../../../components/ui/SearchableSelect';
 import {
   scanFuelReceipt,
@@ -239,6 +239,14 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
 
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!form.date) {
+      setError('Choose the fill-up date.');
+      return;
+    }
+    if (form.date > today) {
+      setError('Fill-up date cannot be in the future.');
+      return;
+    }
     if (!matchingStation && !selectedStation && !stationNameInput) {
       setError('Choose a registered station or enter a station name.');
       return;
@@ -431,21 +439,21 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
 
                 <label htmlFor="fuel-date" className="text-sm font-medium text-[var(--color-text-primary)]">
                   Fill-up date <span className="text-[var(--color-brand-danger)]">*</span>
-                  <input
+                  <DatePicker
                     id="fuel-date"
-                    required
-                    type="date"
-                    max={today}
-                    className={fieldClass}
                     value={form.date}
-                    onChange={(event) => set('date', event.target.value)}
+                    onChange={(value) => set('date', value)}
+                    maxDate={today}
+                    displayFormat="DD/MM/YYYY"
+                    placeholder="DD/MM/YYYY"
+                    className="mt-1"
                   />
                   {scanResult && <span className="mt-1 block"><ReviewHint field={scanResult.date} /></span>}
                 </label>
 
                 <label htmlFor="fuel-station-search" className="text-sm font-medium text-[var(--color-text-primary)]">
                   Fuel station <span className="text-[var(--color-brand-danger)]">*</span>
-                  <div className="relative mt-1">
+                  <div className="relative">
                     <SearchableSelect
                       id="fuel-station-search"
                       required
@@ -461,7 +469,7 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
                         setStationSearch(stationName);
                         set('stationId', station?.id ?? '');
                       }}
-                      placeholder="Choose or type a station"
+                      placeholder="Select or type a station"
                     />
                     {(selectedStation?.name ?? stationSearch) ? (
                       <button

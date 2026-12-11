@@ -338,7 +338,17 @@ export default function FuelReports({ onHeaderActionsChange }: { onHeaderActions
                 </span>
                 <ChartTooltip
                   title={new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", month: "long", year: "numeric" }).format(new Date(`${month.month}-01T00:00:00.000Z`))}
-                  detail={`${formatCurrency(month.cost)} across ${month.fillUps} fill-ups and ${Math.round(month.liters).toLocaleString()} L. Bar length compares spend to the highest month (${formatCurrency(monthlyFuelSpendMax)}).`}
+                  value={formatCurrency(month.cost)}
+                  badge={month.cost === monthlyFuelSpendMax && month.cost > 0 ? "Period peak" : undefined}
+                  metrics={[
+                    { label: "Fill-ups", value: month.fillUps.toLocaleString() },
+                    { label: "Fuel volume", value: `${Math.round(month.liters).toLocaleString()} L` },
+                  ]}
+                  detail="Fuel spend for this month in the selected report period."
+                  comparison={{
+                    label: "Share of highest month",
+                    percent: monthlyFuelSpendMax > 0 ? (month.cost / monthlyFuelSpendMax) * 100 : 0,
+                  }}
                   className="block h-3 min-w-0"
                 >
                   <div aria-hidden="true" className="h-full w-full overflow-hidden rounded-full bg-[var(--color-card-bg-hover)]">
@@ -353,7 +363,7 @@ export default function FuelReports({ onHeaderActionsChange }: { onHeaderActions
       )}
       {fuelReport && !fuelReport.entries.length && !fuelReport.anomalies.length && <p role="status" className="rounded-lg border border-[var(--color-border)] p-4 text-sm text-[var(--color-text-secondary)]">No fuel entries or anomalies were found for {fuelReportPeriodLabel}.</p>}
 
-      <section className="space-y-6" aria-label="Fuel report details">
+      <section className="min-w-0 space-y-6" aria-label="Fuel report details">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-[var(--color-text-secondary)]">Fuel cost and anomaly reporting for the selected period: {fuelReportPeriodLabel}.</p>
           <div className="flex flex-wrap gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] p-1" role="group" aria-label="Fuel reports">
@@ -369,7 +379,7 @@ export default function FuelReports({ onHeaderActionsChange }: { onHeaderActions
           </div>
         </div>
 
-        <div className="min-h-[15.625rem] pt-2">
+        <div className="min-h-[15.625rem] min-w-0 pt-2">
           {fuelReportTab === "fleet-wide" && (
             <div className="space-y-3">
               <h3 className="text-base font-bold text-[var(--color-text-primary)]">Fleet-wide fuel costs</h3>
@@ -390,13 +400,13 @@ export default function FuelReports({ onHeaderActionsChange }: { onHeaderActions
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h3 className="text-base font-bold text-[var(--color-text-primary)]">Fuel anomaly log</h3>
               </div>
-              <div className="w-full min-w-0 max-w-full">
+              <div className="w-full min-w-0 max-w-full overflow-hidden">
               <DataTable
                 data={fuelAnomalies}
                 loading={fuelLoading}
                 getRowKey={(item) => item.id}
-                minWidth="1400px"
-                containerClassName="min-w-0 max-w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] shadow-sm"
+                minWidth="1280px"
+                containerClassName="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] shadow-sm"
                 emptyMessage={fuelReportUnavailable ? "Fuel anomaly data is unavailable for this period." : "No anomaly history for this period."}
                 columns={[
                   { key: "vehicle", header: "Vehicle", width: "8%", render: (item) => <span className="whitespace-nowrap font-semibold">{item.vehicle.plateNumber}</span> },
@@ -406,7 +416,7 @@ export default function FuelReports({ onHeaderActionsChange }: { onHeaderActions
                   { key: "efficiency", header: "Fuel km/L", align: "right", width: "7%", render: (item) => <span className="tabular-nums">{item.efficiency.toFixed(1)}</span> },
                   { key: "baseline", header: "Rolling average", align: "right", width: "9%", render: (item) => <span className="tabular-nums">{item.rollingAverage.toFixed(1)}</span> },
                   { key: "drop", header: "Drop", align: "right", width: "7%", render: (item) => <span className="font-semibold tabular-nums text-amber-800">{fuelAnomalyDropPercent(item.efficiency, item.rollingAverage).toFixed(1)}%</span> },
-                  { key: "severity", header: "Age escalation", width: "10%", render: (item) => {
+                  { key: "severity", header: "Age escalation", width: "9%", render: (item) => {
                     const escalation = getFuelAnomalyEscalation(item.severity, item.status);
                     return escalation ? (
                       <span title={`${escalation.label}: anomaly open for ${escalation.timing.toLowerCase()}`} className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ${escalation.styles}`}>
@@ -415,7 +425,7 @@ export default function FuelReports({ onHeaderActionsChange }: { onHeaderActions
                     ) : <span className="text-sm text-[var(--color-text-secondary)]" title="Resolved anomalies no longer have an active escalation level">—</span>;
                   } },
                   { key: "status", header: "Status", width: "8%", render: (item) => <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${item.status === "OPEN" ? "border-blue-200 bg-blue-50 text-blue-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>{item.status === "OPEN" ? "Open" : "Resolved"}</span> },
-                  { key: "note", header: "Note", width: "11%", render: (item) => <span className="line-clamp-2 break-words" title={item.note || "No note"}>{item.note || "No note"}</span> },
+                  { key: "note", header: "Note", width: "10%", render: (item) => <span className="line-clamp-2 break-words" title={item.note || "No note"}>{item.note || "No note"}</span> },
                   { key: "actions", header: "Action", width: "8%", render: () => <Link to="/fuel-management?view=anomaly-detection" className="font-semibold text-[var(--color-brand-primary)] underline-offset-2 hover:underline">Review</Link> },
                 ]}
               />
