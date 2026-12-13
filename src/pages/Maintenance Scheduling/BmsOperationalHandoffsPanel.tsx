@@ -192,8 +192,8 @@ export default function BmsOperationalHandoffsPanel() {
               : "The report remains in the audit history with your dismissal reason."}</p>
             <p className="font-semibold">Utilization summary · {decision.item.vehiclePlate}</p>
             <label className="block text-sm font-medium">
-              Review reason (required for either decision)
-              <textarea value={reason} maxLength={1000} rows={3} onChange={(event) => setReason(event.target.value)} disabled={saving}
+              Review reason <span className="text-[var(--color-brand-danger)]">*</span>
+              <textarea required value={reason} maxLength={1000} rows={3} onChange={(event) => setReason(event.target.value)} disabled={saving}
                 className="mt-1.5 block w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] focus:border-[var(--color-brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)]/20" />
             </label>
             {error && <p role="alert" className="text-sm text-red-700">{error}</p>}

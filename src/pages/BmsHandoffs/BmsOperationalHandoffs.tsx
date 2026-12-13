@@ -82,8 +82,8 @@ export default function BmsOperationalHandoffs() {
                   {item.handoffType === 'UTILIZATION_SUMMARY' && <p className="text-sm text-[var(--color-text-secondary)]">This summary is evidence only. It does not update the odometer or change a maintenance schedule.</p>}
                   {canReview ? (
                     <div className="space-y-3 border-t border-[var(--color-divider)] pt-3">
-                      <label className="block text-sm font-medium" htmlFor={`handoff-reason-${item.id}`}>Decision reason</label>
-                      <FormInput id={`handoff-reason-${item.id}`} value={reasons[item.id] ?? ''} onChange={(event) => setReasons((current) => ({ ...current, [item.id]: event.target.value }))} maxLength={1000} placeholder="Enter the review reason" />
+                      <label className="block text-sm font-medium" htmlFor={`handoff-reason-${item.id}`}>Decision reason <span className="text-[var(--color-brand-danger)]">*</span></label>
+                      <FormInput id={`handoff-reason-${item.id}`} value={reasons[item.id] ?? ''} onChange={(event) => setReasons((current) => ({ ...current, [item.id]: event.target.value }))} maxLength={1000} required placeholder="Enter the review reason" />
                       <div className="flex flex-wrap gap-2">
                         <Button type="button" disabled={!reasons[item.id]?.trim() || savingId !== null} loading={savingId === item.id} onClick={() => void decide(item, 'CONFIRMED')}><CheckCircle2 className="mr-1.5 size-4" />Confirm</Button>
                         <Button type="button" variant="secondary" disabled={!reasons[item.id]?.trim() || savingId !== null} onClick={() => void decide(item, 'DISMISSED')}><XCircle className="mr-1.5 size-4" />Dismiss</Button>

@@ -582,7 +582,11 @@ export default function ChecklistTemplates() {
 
           {isAddingType && canManage ? (
             <div className="flex w-full flex-col gap-2 rounded-xl border border-[#d8dee8] bg-white p-3">
+              <label htmlFor="new-template-name" className="text-xs font-semibold text-[#344158]">
+                Type name <span className="text-red-600">*</span>
+              </label>
               <input
+                id="new-template-name"
                 type="text"
                 value={newTypeName}
                 required
@@ -654,7 +658,11 @@ export default function ChecklistTemplates() {
               render: (type) =>
                 editingType === type ? (
                   <div className="grid gap-1">
+                    <label htmlFor="edit-template-name" className="text-xs font-semibold text-[#344158]">
+                      Template type <span className="text-red-600">*</span>
+                    </label>
                     <input
+                      id="edit-template-name"
                       type="text"
                       value={editingTypeValue}
                       required
@@ -909,7 +917,11 @@ export default function ChecklistTemplates() {
                   <div className="min-w-0 flex-1">
                     {isEditingChecklist ? (
                       <>
+                        <label htmlFor={`checklist-item-${item.id}-name`} className="text-xs font-semibold text-[#344158]">
+                          Checklist item name <span className="text-red-600">*</span>
+                        </label>
                         <input
+                          id={`checklist-item-${item.id}-name`}
                           type="text"
                           value={item.text}
                           required

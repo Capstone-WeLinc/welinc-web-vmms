@@ -184,8 +184,8 @@ export default function RequestsReviews() {
             ? "Confirming applies the completed-trip reading to the vehicle master odometer."
             : "This decision is recorded in the review audit history."}</p>
       {(decision.item.kind === "bms" || decision.value === "DECLINED") && <label className="block text-sm font-medium" htmlFor="requests-review-reason">
-        Decision reason <span className="text-red-700">*</span>
-        <textarea id="requests-review-reason" value={reason} onChange={(event) => setReason(event.target.value)} maxLength={1000} rows={3} className="mt-1 block w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 py-2 text-sm" />
+        Decision reason {(decision.item.kind === "bms" || decision.value === "DECLINED") && <span className="text-red-700">*</span>}
+        <textarea id="requests-review-reason" required={decision.item.kind === "bms" || decision.value === "DECLINED"} value={reason} onChange={(event) => setReason(event.target.value)} maxLength={1000} rows={3} className="mt-1 block w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 py-2 text-sm" />
       </label>}
     </div>
   ) : null;

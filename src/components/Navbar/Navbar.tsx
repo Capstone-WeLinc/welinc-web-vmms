@@ -148,22 +148,27 @@ const routeBreadcrumbs: Record<string, BreadcrumbItem[]> = {
   "/admin/people": [operationsCrumb, { label: "Settings", to: "/settings" }, { label: "Manage people" }],
 };
 
-function breadcrumbForPath(pathname: string): BreadcrumbItem[] {
+function breadcrumbForPath(pathname: string, role?: string | null): BreadcrumbItem[] {
+  const rootCrumb = role?.trim().toUpperCase() === "ADMIN"
+    ? { ...operationsCrumb, label: "Admin" }
+    : operationsCrumb;
+  const withRoleRoot = (items: BreadcrumbItem[]) =>
+    items[0] === operationsCrumb ? [rootCrumb, ...items.slice(1)] : items;
   const normalizedPath = pathname.replace(/\/+$/, "") || "/";
   const exact = routeBreadcrumbs[normalizedPath];
-  if (exact) return exact;
+  if (exact) return withRoleRoot(exact);
 
   const parentRoute = Object.entries(routeBreadcrumbs)
     .filter(([route]) => route !== "/" && normalizedPath.startsWith(`${route}/`))
     .sort(([left], [right]) => right.length - left.length)[0]?.[1];
-  if (parentRoute) return parentRoute;
+  if (parentRoute) return withRoleRoot(parentRoute);
 
   const segment = normalizedPath.split("/").filter(Boolean).pop() ?? "dashboard";
   const label = segment
     .split("-")
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(" ");
-  return [operationsCrumb, { label: label || "Dashboard" }];
+  return [rootCrumb, { label: label || "Dashboard" }];
 }
 
 export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
@@ -172,7 +177,7 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
   const currentUser = useAuthStore((state) => state.currentUser);
   const otherSystems = otherSystemDestinations(currentUser);
   const userId = currentUser?.id ?? null;
-  const breadcrumbs = breadcrumbForPath(pathname);
+  const breadcrumbs = breadcrumbForPath(pathname, currentUser?.role);
 
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [notificationView, setNotificationView] = useState<"inbox" | "settings">("inbox");

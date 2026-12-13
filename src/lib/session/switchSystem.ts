@@ -1,4 +1,4 @@
-import type { UserRecord } from '../mocks/vmmsMocks';
+import type { UserRecord } from '../../types/vmms';
 import { PORTAL_URL } from './session';
 
 export type OtherSystemCode = 'BMS' | 'VRMS';

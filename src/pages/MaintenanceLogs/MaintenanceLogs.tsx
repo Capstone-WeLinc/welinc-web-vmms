@@ -1392,7 +1392,7 @@ export default function MaintenanceLogs() {
                 {pendingLogConfirmation.action === "unlock" ? "Operations unlock request reason"
                   : pendingLogConfirmation.action === "bulk-void" ? "Operations void reason for selected logs"
                     : pendingLogConfirmation.action === "void" ? "Operations void reason"
-                    : "Admin rejection reason"} (required)
+                    : "Admin rejection reason"} <span className="text-[var(--color-brand-danger)]">*</span>
                 <textarea
                   required
                   maxLength={2000}

@@ -20,7 +20,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import type { UserRecord } from "../../lib/mocks/vmmsMocks";
+import type { UserRecord } from "../../types/vmms";
 import Modal from "../ui/Modal";
 import { getFuelAnomalies } from "../../lib/api/fuelService";
 import {

@@ -587,7 +587,7 @@ export default function FuelLog({ fillUps = [], loading = false, onDelete, onDow
           <div className="space-y-3 text-left">
             <p>Void {voidTargetIds.length} selected fuel {voidTargetIds.length === 1 ? 'entry' : 'entries'}? The records will remain in the audit history and be excluded from fuel totals and efficiency calculations.</p>
             <label className="block text-sm font-medium">
-              Void reason (required)
+              Void reason <span className="text-[var(--color-brand-danger)]">*</span>
               <textarea required maxLength={2000} rows={3} value={voidReason} disabled={isVoiding} onChange={(event) => setVoidReason(event.target.value)} className="mt-2 block w-full rounded-lg border border-[#c8ced8] bg-white p-3 text-sm outline-none focus:border-[#070b45]" />
             </label>
             {voidError && <p role="alert" className="text-sm text-red-700">{voidError}</p>}

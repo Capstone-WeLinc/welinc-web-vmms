@@ -1227,7 +1227,7 @@ export default function ImportFuelStatement({
 
                           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
                             <label className="min-w-0 text-xs font-medium text-[var(--color-text-secondary)]">
-                              Active vehicle plate *
+                              Active vehicle plate <span className="text-[var(--color-brand-danger)]">*</span>
                               <SearchableSelect
                                 allowCustomValue
                                 aria-label={`Active vehicle plate for ${row.sheetName} row ${row.worksheetRow}`}
@@ -1251,7 +1251,7 @@ export default function ImportFuelStatement({
                               </span>
                             </label>
                             <label className="min-w-0 text-xs font-medium text-[var(--color-text-secondary)]">
-                              Date *
+                              Date <span className="text-[var(--color-brand-danger)]">*</span>
                               <input
                                 aria-label={`Date for ${row.sheetName} row ${row.worksheetRow}`}
                                 className={fieldClass}
@@ -1262,7 +1262,7 @@ export default function ImportFuelStatement({
                               />
                             </label>
                             <label className="min-w-0 text-xs font-medium text-[var(--color-text-secondary)]">
-                              Odometer (km) *
+                              Odometer (km) <span className="text-[var(--color-brand-danger)]">*</span>
                               <input
                                 aria-label={`Odometer for ${row.sheetName} row ${row.worksheetRow}`}
                                 className={fieldClass}
@@ -1275,7 +1275,7 @@ export default function ImportFuelStatement({
                               />
                             </label>
                             <label className="min-w-0 text-xs font-medium text-[var(--color-text-secondary)]">
-                              Liters *
+                              Liters <span className="text-[var(--color-brand-danger)]">*</span>
                               <input
                                 aria-label={`Liters for ${row.sheetName} row ${row.worksheetRow}`}
                                 className={fieldClass}
@@ -1288,7 +1288,7 @@ export default function ImportFuelStatement({
                               />
                             </label>
                             <label className="min-w-0 text-xs font-medium text-[var(--color-text-secondary)]">
-                              Unit price (₱) *
+                              Unit price (₱) <span className="text-[var(--color-brand-danger)]">*</span>
                               <input
                                 aria-label={`Unit price for ${row.sheetName} row ${row.worksheetRow}`}
                                 className={fieldClass}
@@ -1325,7 +1325,7 @@ export default function ImportFuelStatement({
                               </label>
                             ))}
                             <label className="min-w-0 text-xs font-medium text-[var(--color-text-secondary)]">
-                              Tank status *
+                              Tank status <span className="text-[var(--color-brand-danger)]">*</span>
                               <select
                                 aria-label={`Tank status for ${row.sheetName} row ${row.worksheetRow}`}
                                 className={fieldClass}

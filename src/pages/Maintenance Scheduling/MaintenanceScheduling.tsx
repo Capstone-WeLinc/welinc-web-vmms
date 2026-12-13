@@ -1580,7 +1580,7 @@ const MaintenanceSchedulingCombined = () => {
                       </td>
                       <td className="w-80 min-w-80 px-3 py-2">
                         <label htmlFor={`extension-review-reason-table-${request.id}`} className="block text-xs font-semibold text-[var(--color-text-secondary)]">
-                          Rejection reason (required to reject)
+                          Rejection reason <span className="text-[var(--color-brand-danger)]">*</span> (required to reject)
                         </label>
                         <textarea
                           id={`extension-review-reason-table-${request.id}`}
@@ -1633,7 +1633,7 @@ const MaintenanceSchedulingCombined = () => {
                       htmlFor={`extension-review-reason-${request.id}`}
                       className="block text-xs font-semibold text-[var(--color-text-secondary)]"
                     >
-                      Rejection reason (required to reject)
+                      Rejection reason <span className="text-[var(--color-brand-danger)]">*</span> (required to reject)
                     </label>
                     <textarea
                       id={`extension-review-reason-${request.id}`}
@@ -2757,7 +2757,7 @@ const MaintenanceSchedulingCombined = () => {
               </span>
               {(pendingAction.action === "request-cancel" || pendingAction.action === "reject-cancel") && (
                 <label className="mt-4 block text-left text-sm">
-                  {pendingAction.action === "request-cancel" ? "Cancellation request reason" : "Rejection reason"} (required)
+                  {pendingAction.action === "request-cancel" ? "Cancellation request reason" : "Rejection reason"} <span className="text-[var(--color-brand-danger)]">*</span>
                   <textarea required maxLength={2000} value={cancellationReason}
                     disabled={actionSaving} onChange={(event) => setCancellationReason(event.target.value)}
                     className="mt-2 block w-full rounded border border-gray-300 p-2" rows={3} />

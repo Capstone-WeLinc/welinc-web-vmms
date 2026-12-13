@@ -83,6 +83,7 @@ export function mapWorkOrderProgress(value: unknown): {
   checklist?: WebChecklistItem[];
   execution?: WebExecutionRecord;
   inspectionHistory?: WebInspectionReview[];
+  mechanicReturnedItemIds?: string[];
   workflowStatus?: string;
 } | null {
   const progress = asRecord(value);
@@ -221,11 +222,26 @@ export function mapWorkOrderProgress(value: unknown): {
         }];
       })
     : [];
+  const storedReturnedItemIds = Array.isArray(progress.mechanicReturnedItemIds)
+    ? progress.mechanicReturnedItemIds.filter(
+        (itemId): itemId is string => typeof itemId === "string",
+      )
+    : [];
+  const latestReview = inspectionHistory[inspectionHistory.length - 1];
+  const mechanicReturnedItemIds = storedReturnedItemIds.length
+    ? storedReturnedItemIds
+    : (progress.mechanicReturned === true || progress.workflowStatus === "Returned") &&
+        latestReview && latestReview.outcome !== "PASS"
+      ? latestReview.items
+          .filter((item) => item.status === "fail" || item.status === "notChecked")
+          .map((item) => item.id)
+      : undefined;
 
   return {
     checklist,
     execution,
     inspectionHistory,
+    mechanicReturnedItemIds,
     workflowStatus:
       typeof progress.workflowStatus === "string"
         ? progress.workflowStatus

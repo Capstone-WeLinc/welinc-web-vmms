@@ -68,16 +68,16 @@ export default function EditModal({ log, isSaving, onClose, onSave }: EditModalP
     >
       <form id="maintenance-log-edit-form" onSubmit={(event) => void submit(event)} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <label className="text-sm font-medium text-[var(--color-text-primary)]">Maintenance type
-            <select className={inputClass} value={maintenanceClass} onChange={(event) => setMaintenanceClass(event.target.value as "REPAIR" | "PREVENTIVE")}>
+          <label className="text-sm font-medium text-[var(--color-text-primary)]">Maintenance type <span className="text-[var(--color-brand-danger)]">*</span>
+            <select required className={inputClass} value={maintenanceClass} onChange={(event) => setMaintenanceClass(event.target.value as "REPAIR" | "PREVENTIVE")}>
               <option value="PREVENTIVE">Preventive</option>
               <option value="REPAIR">Repair</option>
             </select>
           </label>
-          <label className="text-sm font-medium text-[var(--color-text-primary)]">Odometer at service (km)
+          <label className="text-sm font-medium text-[var(--color-text-primary)]">Odometer at service (km) <span className="text-[var(--color-brand-danger)]">*</span>
             <input className={inputClass} type="number" min="1" step="1" required value={odometer} onChange={(event) => setOdometer(event.target.value)} />
           </label>
-          <label className="text-sm font-medium text-[var(--color-text-primary)]">Labor cost (₱)
+          <label className="text-sm font-medium text-[var(--color-text-primary)]">Labor cost (₱) <span className="text-[var(--color-brand-danger)]">*</span>
             <input className={inputClass} type="number" min="0" step="0.01" required value={laborCost} onChange={(event) => setLaborCost(event.target.value)} />
           </label>
           <div className="text-sm font-medium text-[var(--color-text-primary)]">Parts cost
@@ -85,7 +85,7 @@ export default function EditModal({ log, isSaving, onClose, onSave }: EditModalP
           </div>
         </div>
 
-        <label className="mt-4 block text-sm font-medium text-[var(--color-text-primary)]">Description of work
+        <label className="mt-4 block text-sm font-medium text-[var(--color-text-primary)]">Description of work <span className="text-[var(--color-brand-danger)]">*</span>
           <textarea className={`${inputClass} min-h-28`} required maxLength={4000} value={remarks} onChange={(event) => setRemarks(event.target.value)} />
         </label>
         <p className="mt-3 text-sm font-semibold text-[var(--color-text-primary)]">Computed total: ₱{(log.partsCost + (Number.isFinite(parsedLabor) ? parsedLabor : 0)).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>

@@ -239,7 +239,7 @@ export default function ConfigureFuelStations({
             htmlFor="fuel-station-name"
             className="block text-sm font-medium text-[var(--color-text-primary)]"
           >
-            Station name
+            Station name <span className="text-[var(--color-brand-danger)]">*</span>
             <input
               id="fuel-station-name"
               required
@@ -340,9 +340,9 @@ export default function ConfigureFuelStations({
                     >
                       <label
                         htmlFor={`fuel-station-edit-${station.id}`}
-                        className="sr-only"
+                        className="block text-sm font-medium text-[var(--color-text-primary)]"
                       >
-                        Edit station name for {station.name}
+                        Edit station name for {station.name} <span className="text-[var(--color-brand-danger)]">*</span>
                       </label>
                       <input
                         id={`fuel-station-edit-${station.id}`}
