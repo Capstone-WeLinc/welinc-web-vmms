@@ -335,10 +335,11 @@ export default function WorkOrders() {
       loadedTasks.forEach((task) => {
         const progress = mapWorkOrderProgress(task.workOrderProgress);
         if (progress?.checklist) {
+          const hasReturnedItemScope = Array.isArray(progress.mechanicReturnedItemIds);
           const returnedItemIds = new Set(progress.mechanicReturnedItemIds ?? []);
           next.set(
             task.id,
-            returnedItemIds.size
+            hasReturnedItemScope
               ? progress.checklist.filter((item) => returnedItemIds.has(item.id))
               : progress.checklist,
           );
@@ -351,8 +352,9 @@ export default function WorkOrders() {
       loadedTasks.forEach((task) => {
         const progress = mapWorkOrderProgress(task.workOrderProgress);
         if (progress?.execution) {
+          const hasReturnedItemScope = Array.isArray(progress.mechanicReturnedItemIds);
           const returnedItemIds = new Set(progress.mechanicReturnedItemIds ?? []);
-          const executionItems = returnedItemIds.size
+          const executionItems = hasReturnedItemScope
             ? progress.execution.items.filter((item) => returnedItemIds.has(item.id))
             : progress.execution.items;
           const serviceOdometerFromSchedule =
@@ -2280,8 +2282,7 @@ export default function WorkOrders() {
             <div className="mb-6 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] p-1">
               {[
                 { step: 1, label: "Details + Execution" },
-                { step: 2, label: "Parts, Cost + Photos" },
-                { step: 3, label: "Inspection" },
+                { step: 2, label: "Review + Submit" },
               ].map((item) => (
                 <button
                   key={item.step}
@@ -2448,6 +2449,55 @@ export default function WorkOrders() {
                                 <input type="number" step="any" value={item.measurementValue ?? ""} disabled={!canModifySelectedTask || currentExecution.done || !canMechanicStartTask} onChange={(event) => updateMeasurementValue(selectedTask.id, item.id, event.target.value)} className="mt-1 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-2 py-1.5 text-sm font-normal text-[var(--color-text-primary)]" />
                                 {item.measurementOutOfRange && <span className="mt-1 block font-semibold text-rose-700">Outside the specified range. Record as a failed inspection for repair.</span>}
                               </label>
+                            )}
+                            {isMechanic && (
+                              <div className="mt-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] p-3">
+                                <label className="block text-xs font-semibold text-[var(--color-text-secondary)]">
+                                  Photos / Attachments {(item.requiresPhoto || item.status === "changed") && <span className="text-[var(--color-brand-danger)]">*</span>}
+                                  <input
+                                    type="file"
+                                    accept="image/*,video/mp4,application/pdf,text/plain"
+                                    multiple
+                                    disabled={!canModifySelectedTask || currentExecution.done || !canMechanicStartTask}
+                                    onChange={(event) => updateExecutionItemAttachments(selectedTask.id, item.id, event.target.files)}
+                                    className="mt-1 w-full text-xs text-[var(--color-text-secondary)] disabled:cursor-not-allowed disabled:opacity-60"
+                                  />
+                                </label>
+                                {item.attachments?.some((attachment) => !attachment.storageName) ? (
+                                  <p className="mt-2 text-xs text-amber-800">
+                                    An older attachment only has a filename. Select the original file again to restore viewing.
+                                  </p>
+                                ) : null}
+                                {item.attachments?.length ? (
+                                  <div className="mt-2 space-y-1">
+                                    {item.attachments.map((attachment) => (
+                                      <div key={attachment.id || attachment.name} className="flex items-center gap-2 text-xs">
+                                        {attachment.storageName ? (
+                                          <WorkOrderAttachmentPreview taskId={selectedTask.id} attachment={attachment} />
+                                        ) : (
+                                          <span className="text-amber-800">Re-upload “{attachment.name}” to make it viewable.</span>
+                                        )}
+                                        {currentUser?.id === selectedTask.assignedMechanicId && attachment.storageName ? (
+                                          <button
+                                            type="button"
+                                            className="text-red-700 underline"
+                                            onClick={() => {
+                                              setAttachmentDeleteError("");
+                                              setAttachmentDeleteTarget({ taskId: selectedTask.id, itemId: item.id, attachment });
+                                            }}
+                                          >
+                                            Delete
+                                          </button>
+                                        ) : null}
+                                      </div>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <p className="mt-2 text-xs text-[var(--color-text-secondary)]">
+                                    {item.requiresPhoto || item.status === "changed" ? "Required photo not uploaded." : "No photo or attachment uploaded."}
+                                  </p>
+                                )}
+                              </div>
                             )}
                           </div>
 
@@ -2630,14 +2680,14 @@ export default function WorkOrders() {
             </>
           )}
 
-          {selectedTask && (!isMechanic || workOrderStep === 2) && (
+          {selectedTask && !isMechanic && (
             <div className="mb-6 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
               <div className="border-b border-[var(--color-divider)] px-6 py-4">
                 <h3 className="text-lg font-bold text-[var(--color-text-primary)]">
-                  {isMechanic ? "Photos and evidence" : "Parts Used, Cost, and Photos"}
+                  Parts Used, Cost, and Photos
                 </h3>
                 <p className="text-sm text-[var(--color-text-secondary)]">
-                  {isMechanic ? "Upload photos and supporting documentation for your work." : "Record parts, quantities, unit prices, line totals, and supporting files."}
+                  Record parts, quantities, unit prices, line totals, and supporting files.
                 </p>
               </div>
 
@@ -2807,7 +2857,7 @@ export default function WorkOrders() {
             </div>
           )}
 
-          {(!isMechanic || workOrderStep === 2) && (
+          {(!isMechanic || workOrderStep === 1) && (
             <section className="mb-6 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5">
               <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                 <div>
@@ -2834,7 +2884,7 @@ export default function WorkOrders() {
           )}
 
           {/* Checklist Table - gated by execution */}
-          {(!isMechanic || workOrderStep === 3) && (
+          {(!isMechanic || workOrderStep === 2) && (
             <>
           <div
             className="mb-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-5 py-4 shadow-sm sm:px-6"
@@ -3101,7 +3151,7 @@ export default function WorkOrders() {
           )}
 
           {/* Warning Banner */}
-          {isMechanic && workOrderStep === 3 && !canSubmitWorkOrder && (
+          {isMechanic && workOrderStep === 2 && !canSubmitWorkOrder && (
             <div className={warningBannerClasses}>
               <AlertTriangle className="mt-0.5 text-rose-400" size={20} />
               <div>
@@ -3158,13 +3208,13 @@ export default function WorkOrders() {
               </ActionButton>
 
               <span className="text-sm font-semibold text-[var(--color-text-secondary)]">
-                Page {workOrderStep} of 3
+                Page {workOrderStep} of 2
               </span>
 
-              {workOrderStep < 3 ? (
+              {workOrderStep < 2 ? (
                 <ActionButton
                   type="button"
-                  onClick={() => setWorkOrderStep((step) => Math.min(3, step + 1))}
+                  onClick={() => setWorkOrderStep((step) => Math.min(2, step + 1))}
                   variant="primary"
                 >
                   Next

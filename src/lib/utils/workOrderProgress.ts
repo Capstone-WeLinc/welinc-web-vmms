@@ -246,13 +246,17 @@ export function mapWorkOrderProgress(value: unknown): {
       )
     : [];
   const latestReview = inspectionHistory[inspectionHistory.length - 1];
-  const mechanicReturnedItemIds = storedReturnedItemIds.length
+  const mechanicReturnedItemIds = Array.isArray(progress.mechanicReturnedItemIds)
     ? storedReturnedItemIds
-    : (progress.mechanicReturned === true || progress.workflowStatus === "Returned") &&
-        latestReview && latestReview.outcome !== "PASS"
+    : progress.workflowStatus === "Returned" && latestReview?.outcome === "NOT_CHECKED"
       ? latestReview.items
-          .filter((item) => item.status === "fail" || item.status === "notChecked")
+          .filter((item) => item.status === "notChecked")
           .map((item) => item.id)
+      : (progress.workflowStatus === "For Repair" || progress.mechanicReturned === true) &&
+          latestReview?.outcome === "FAILED"
+        ? latestReview.items
+            .filter((item) => item.status === "fail")
+            .map((item) => item.id)
       : undefined;
 
   return {
@@ -300,6 +304,9 @@ export function buildBackendWorkOrderProgress(
 
   return {
     action: "SAVE",
+    ...(Array.isArray(previous.mechanicReturnedItemIds)
+      ? { mechanicReturnedItemIds: previous.mechanicReturnedItemIds.filter((itemId): itemId is string => typeof itemId === "string") }
+      : {}),
     executionItems,
     partDetails,
     inspectionItems: checklist.map((item) => ({
