@@ -35,7 +35,6 @@ import {
   type MaintenanceTask,
 } from "../../types/maintenance";
 import {
-  defaultChecklistTemplates,
   type ChecklistTemplateName,
 } from "../../data/ChecklistData";
 import {
@@ -94,6 +93,15 @@ type ExecutionStatus = "checked" | "changed" | "notChecked" | "pending";
 interface ChecklistItemTemplate {
   id: string;
   text: string;
+  instruction?: string | null;
+  expectedResult?: string | null;
+  requiredEvidence?: string | null;
+  requiresNote?: boolean;
+  requiresPhoto?: boolean;
+  measurementLabel?: string | null;
+  measurementUnit?: string | null;
+  measurementMinimum?: number | string | null;
+  measurementMaximum?: number | string | null;
 }
 
 interface ChecklistItem {
@@ -112,6 +120,17 @@ interface ExecutionItem {
   partsUsed?: string;
   partsCost?: string;
   quantity?: string;
+  measurementValue?: string;
+  instruction?: string | null;
+  expectedResult?: string | null;
+  requiredEvidence?: string | null;
+  requiresNote?: boolean;
+  requiresPhoto?: boolean;
+  measurementLabel?: string | null;
+  measurementUnit?: string | null;
+  measurementMinimum?: number | string | null;
+  measurementMaximum?: number | string | null;
+  measurementOutOfRange?: boolean;
   attachments?: WorkOrderAttachment[];
 }
 
@@ -248,6 +267,17 @@ const syncExecutionWithTemplate = (
       partsUsed: existing?.partsUsed ?? "",
       partsCost: existing?.partsCost ?? "",
       quantity: existing?.quantity ?? "1",
+      measurementValue: existing?.measurementValue ?? "",
+      instruction: item.instruction ?? null,
+      expectedResult: item.expectedResult ?? null,
+      requiredEvidence: item.requiredEvidence ?? null,
+      requiresNote: item.requiresNote ?? false,
+      requiresPhoto: item.requiresPhoto ?? false,
+      measurementLabel: item.measurementLabel ?? null,
+      measurementUnit: item.measurementUnit ?? null,
+      measurementMinimum: item.measurementMinimum ?? null,
+      measurementMaximum: item.measurementMaximum ?? null,
+      measurementOutOfRange: existing?.measurementOutOfRange ?? false,
       attachments: existing?.attachments ?? [],
     };
   });
@@ -282,10 +312,9 @@ export default function WorkOrders() {
   const [toast, setToast] = useState<ToastState | null>(null);
   const [garages, setGarages] = useState<{ id: string; name: string }[]>([]);
   const [vehicles, setVehicles] = useState<VehicleOption[]>([]);
-  const [templates, setTemplates] =
-    useState<Record<ChecklistTemplateName, ChecklistItemTemplate[]>>(
-      defaultChecklistTemplates,
-    );
+  const [templates, setTemplates] = useState<
+    Record<ChecklistTemplateName, ChecklistItemTemplate[]>
+  >({});
 
   const [initialProgress] = useState<WorkOrderProgress>(loadWorkOrderProgress);
   const isMechanic = isMechanicRole(currentUser);
@@ -305,7 +334,15 @@ export default function WorkOrders() {
       const next = new Map(current);
       loadedTasks.forEach((task) => {
         const progress = mapWorkOrderProgress(task.workOrderProgress);
-        if (progress?.checklist) next.set(task.id, progress.checklist);
+        if (progress?.checklist) {
+          const returnedItemIds = new Set(progress.mechanicReturnedItemIds ?? []);
+          next.set(
+            task.id,
+            returnedItemIds.size
+              ? progress.checklist.filter((item) => returnedItemIds.has(item.id))
+              : progress.checklist,
+          );
+        }
       });
       return next;
     });
@@ -314,6 +351,10 @@ export default function WorkOrders() {
       loadedTasks.forEach((task) => {
         const progress = mapWorkOrderProgress(task.workOrderProgress);
         if (progress?.execution) {
+          const returnedItemIds = new Set(progress.mechanicReturnedItemIds ?? []);
+          const executionItems = returnedItemIds.size
+            ? progress.execution.items.filter((item) => returnedItemIds.has(item.id))
+            : progress.execution.items;
           const serviceOdometerFromSchedule =
             task.status === MaintenanceStatus.DONE ||
             task.status === MaintenanceStatus.COMPLETED
@@ -321,6 +362,7 @@ export default function WorkOrders() {
               : "";
           next.set(task.id, {
             ...progress.execution,
+            items: executionItems,
             serviceOdometerReading:
               progress.execution.serviceOdometerReading || serviceOdometerFromSchedule,
             laborCost: progress.execution.laborCost || String(task.laborCost ?? ""),
@@ -545,6 +587,20 @@ export default function WorkOrders() {
     ["Returned", "Rejected", "For Repair"].includes(
       mapWorkOrderProgress(task.workOrderProgress)?.workflowStatus ?? "",
     );
+  const isRepairReferredTask = (task: MaintenanceTask) =>
+    Boolean(task.repairReferral) ||
+    mapWorkOrderProgress(task.workOrderProgress)?.workflowStatus === "For Repair";
+  const repairReferralStatusLabels: Record<
+    NonNullable<MaintenanceTask["repairReferral"]>["status"],
+    string
+  > = {
+    QUEUED: "Queued for VRMS",
+    SENT: "Sent to VRMS",
+    FAILED: "Delivery failed",
+    ACCEPTED: "Accepted by VRMS",
+    REJECTED: "Rejected by VRMS",
+    CANCELLED: "Cancelled",
+  };
   const workOrderStatusOptions = [
     MaintenanceStatus.UPCOMING,
     MaintenanceStatus.DUE,
@@ -552,6 +608,7 @@ export default function WorkOrders() {
     MaintenanceStatus.DONE,
     MaintenanceStatus.OVERDUE,
     "RETURNED",
+    "REPAIR_REFERRED",
   ];
   const matchesWorkOrderStatus = (task: MaintenanceTask, status: string) =>
     status === getDisplayStatus(task) ||
@@ -559,6 +616,7 @@ export default function WorkOrders() {
     (status === MaintenanceStatus.DUE && isDueStatus(getDisplayStatus(task))) ||
     (status === MaintenanceStatus.IN_PROGRESS && isInProgressWorkOrder(task)) ||
     (status === "RETURNED" && isReturnedTask(task)) ||
+    (status === "REPAIR_REFERRED" && isRepairReferredTask(task)) ||
     (status === MaintenanceStatus.DONE && isDoneStatus(getDisplayStatus(task))) ||
     (status === MaintenanceStatus.OVERDUE && isOverdueStatus(getDisplayStatus(task)));
   const scopedWorkOrderTasks = tasks.filter(
@@ -817,12 +875,20 @@ export default function WorkOrders() {
         technicianSignature: "",
       }
     : { done: false, items: [] };
+  const selectedWorkOrderProgress = mapWorkOrderProgress(
+    selectedTask?.workOrderProgress,
+  );
+  const mechanicReturnedItemIds = new Set(
+    selectedWorkOrderProgress?.mechanicReturnedItemIds ?? [],
+  );
+  const isMechanicReturnedItem = (itemId: string) =>
+    mechanicReturnedItemIds.has(itemId);
   const isReturnedWorkOrder = [
     "Rejected",
     "Returned",
     "For Repair",
   ].includes(
-    mapWorkOrderProgress(selectedTask?.workOrderProgress)?.workflowStatus ?? "",
+    selectedWorkOrderProgress?.workflowStatus ?? "",
   );
   const canChiefReviewSelectedTask = Boolean(
     isChiefMechanic &&
@@ -832,6 +898,22 @@ export default function WorkOrders() {
       isDoneStatus(selectedTask.status) &&
       currentExecution.done,
   );
+  const canEditPartsForItem = (item: ExecutionItem) =>
+    isMechanic ||
+    (canChiefReviewSelectedTask &&
+      (item.status === "changed" || isMechanicReturnedItem(item.id)));
+  const updateMeasurementValue = (taskId: string, itemId: string, value: string) => {
+    setExecutions((previous) => {
+      const next = new Map(previous);
+      const execution = next.get(taskId);
+      if (!execution) return previous;
+      next.set(taskId, {
+        ...execution,
+        items: execution.items.map((item) => item.id === itemId ? { ...item, measurementValue: value } : item),
+      });
+      return next;
+    });
+  };
   const partsSuggestions = useMemo(() => {
     const values = new Map<string, string>();
     for (const task of tasks) {
@@ -1280,9 +1362,15 @@ export default function WorkOrders() {
   const executionPendingCount = currentExecution.items.filter(
     (item) => item.status !== "checked" && item.status !== "changed",
   ).length;
+  const executionEvidencePendingCount = currentExecution.items.filter((item) =>
+    (item.requiresNote && !item.note.trim()) ||
+    (item.requiresPhoto && !item.attachments?.length) ||
+    (item.measurementLabel && (!item.measurementValue?.trim() || !Number.isFinite(Number(item.measurementValue)))),
+  ).length;
   const canCompleteExecution =
     currentExecution.items.length > 0 &&
-    executionPendingCount === 0;
+    executionPendingCount === 0 &&
+    executionEvidencePendingCount === 0;
   const parseCostValue = (value?: string) => {
     if (!value) return 0;
     const parsed = Number(value.replace(/[^\d.-]/g, ""));
@@ -1301,7 +1389,10 @@ export default function WorkOrders() {
       item.attachments?.length,
     );
   const materialItems = currentExecution.items.filter(
-    (item) => item.status === "changed" || hasRecordedMaterials(item),
+    (item) =>
+      item.status === "changed" ||
+      isMechanicReturnedItem(item.id) ||
+      hasRecordedMaterials(item),
   );
   const materialCostTotal = Math.round(
     materialItems
@@ -1410,7 +1501,8 @@ export default function WorkOrders() {
     field: keyof Pick<ExecutionItem, "partsUsed" | "partsCost" | "quantity">,
     value: string,
   ) => {
-    if (!canModifySelectedTask) return;
+    const item = executions.get(taskId)?.items.find((entry) => entry.id === itemId);
+    if (!item || (!canModifySelectedTask && !canEditPartsForItem(item))) return;
 
     applyChangeOrConfirmStart(() => setExecutions((prev) => {
       const next = new Map(prev);
@@ -1545,15 +1637,35 @@ export default function WorkOrders() {
       : failedCount > 0
         ? "REPAIR"
         : "APPROVE";
+  const requiredPartsItems = currentExecution.items.filter(
+    (item) => item.status === "changed",
+  );
+  const partsDetailsComplete = requiredPartsItems.every((item) =>
+    Boolean(item.partsUsed?.trim()) &&
+      Number.isFinite(Number(item.quantity)) &&
+      Number(item.quantity) > 0,
+  );
+  const changedPartsCostsComplete = requiredPartsItems.every((item) =>
+      Boolean(item.partsCost?.trim()) &&
+      Number.isFinite(Number(item.partsCost)) &&
+      Number(item.partsCost) >= 0,
+  );
   const canSubmitInspection =
     canChiefReviewSelectedTask &&
     currentChecklist.length > 0 &&
     pendingCount === 0 &&
     (inspectionAction === "APPROVE"
       ? Number.isFinite(Number(currentExecution.laborCost || selectedTask?.laborCost)) &&
-        Number(currentExecution.laborCost || selectedTask?.laborCost) >= 0
+        Number(currentExecution.laborCost || selectedTask?.laborCost) >= 0 &&
+        partsDetailsComplete &&
+        changedPartsCostsComplete
       : Boolean(currentExecution.remarks?.trim()));
   const serviceOdometerReading = Number(currentExecution.serviceOdometerReading);
+  const missingExecutionEvidence = currentExecution.items.filter((item) =>
+    (item.requiresNote && !item.note.trim()) ||
+    (item.requiresPhoto && !item.attachments?.length) ||
+    (item.measurementLabel && (!item.measurementValue?.trim() || !Number.isFinite(Number(item.measurementValue)))),
+  );
   const canSubmitWorkOrder =
     canModifySelectedTask &&
     currentExecution.done &&
@@ -1561,6 +1673,7 @@ export default function WorkOrders() {
     currentExecution.items.every(
       (item) => item.status === "checked" || item.status === "changed",
     ) &&
+    missingExecutionEvidence.length === 0 &&
     Number.isSafeInteger(serviceOdometerReading) &&
     serviceOdometerReading > 0 &&
     Boolean(currentExecution.maintenanceRemarks?.trim());
@@ -1758,6 +1871,7 @@ export default function WorkOrders() {
                 open={showFilters}
                 onToggle={() => setShowFilters((current) => !current)}
                 statuses={workOrderStatusOptions}
+                statusLabels={{ REPAIR_REFERRED: "Repair referred" }}
                 selectedStatuses={selectedStatusFilters}
                 onStatusChange={(statuses) => {
                   setSelectedStatusFilters(statuses);
@@ -1927,12 +2041,36 @@ export default function WorkOrders() {
                 key: "status",
                 header: "Status",
                 width: "15%",
-                render: (task) => (
-                  <MaintenanceStatusBadge
-                    status={getDisplayStatus(task)}
-                    label={getWorkOrderStatusLabel(getDisplayStatus(task), task.workOrderProgress)}
-                  />
-                ),
+                render: (task) => {
+                  const referralStatus = task.repairReferral?.status;
+                  const repairReferralCue = isRepairReferredTask(task);
+                  return (
+                    <div className="flex flex-col items-start gap-1.5">
+                      <MaintenanceStatusBadge
+                        status={getDisplayStatus(task)}
+                        label={getWorkOrderStatusLabel(getDisplayStatus(task), task.workOrderProgress)}
+                      />
+                      {repairReferralCue && (
+                        <span
+                          className={`inline-flex max-w-full items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                            referralStatus === "FAILED" || referralStatus === "REJECTED"
+                              ? "border-rose-200 bg-rose-50 text-rose-800"
+                              : "border-orange-200 bg-orange-50 text-orange-800"
+                          }`}
+                          aria-label={
+                            referralStatus
+                              ? `Repair referral: ${repairReferralStatusLabels[referralStatus]}`
+                              : "Repair referral pending"
+                          }
+                        >
+                          {referralStatus
+                            ? `Referral · ${repairReferralStatusLabels[referralStatus]}`
+                            : "Referral pending"}
+                        </span>
+                      )}
+                    </div>
+                  );
+                },
               },
               {
                 key: "actions",
@@ -2300,6 +2438,18 @@ export default function WorkOrders() {
                         >
                           <div className="text-base font-medium text-[var(--color-text-primary)]">
                             <div>{item.text}</div>
+                            {item.instruction && <p className="mt-1 text-xs font-normal text-[var(--color-text-secondary)]">{item.instruction}</p>}
+                            {item.requiresNote && <p className="mt-1 text-xs font-semibold text-[var(--color-text-secondary)]">A note is required</p>}
+                            {item.requiresPhoto && <p className="mt-1 text-xs font-semibold text-[var(--color-text-secondary)]">Photo evidence is required</p>}
+                            {item.expectedResult && <p className="mt-1 text-xs font-normal text-[var(--color-text-secondary)]">Expected: {item.expectedResult}</p>}
+                            {item.measurementLabel && (
+                              <label className="mt-2 block max-w-xs text-xs font-semibold text-[var(--color-text-secondary)]">
+                                {item.measurementLabel}{item.measurementUnit ? ` (${item.measurementUnit})` : ""}
+                                {item.measurementMinimum != null || item.measurementMaximum != null ? <span className="ml-1 font-normal">Range: {item.measurementMinimum ?? "any"}–{item.measurementMaximum ?? "any"}</span> : null}
+                                <input type="number" step="any" value={item.measurementValue ?? ""} disabled={!canModifySelectedTask || currentExecution.done || !canMechanicStartTask} onChange={(event) => updateMeasurementValue(selectedTask.id, item.id, event.target.value)} className="mt-1 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-2 py-1.5 text-sm font-normal text-[var(--color-text-primary)]" />
+                                {item.measurementOutOfRange && <span className="mt-1 block font-semibold text-rose-700">Outside the specified range. Record as a failed inspection for repair.</span>}
+                              </label>
+                            )}
                           </div>
 
                           {isMechanic && <>
@@ -2410,7 +2560,7 @@ export default function WorkOrders() {
                           </p>
                         </div>
                         <label className="space-y-1 text-sm font-semibold text-[var(--color-text-secondary)]">
-                          Odometer at service
+                          Odometer at service <span className="text-[var(--color-brand-danger)]">*</span>
                           <input
                             type="number"
                             min="1"
@@ -2424,7 +2574,7 @@ export default function WorkOrders() {
                           />
                         </label>
                         <label className="space-y-1 text-sm font-semibold text-[var(--color-text-secondary)] md:col-span-2">
-                          Work performed
+                          Work performed <span className="text-[var(--color-brand-danger)]">*</span>
                           <textarea
                             value={currentExecution.maintenanceRemarks ?? ""}
                             disabled={!canModifySelectedTask || currentExecution.done}
@@ -2451,7 +2601,7 @@ export default function WorkOrders() {
                           <p className="mt-1 text-sm text-rose-700/80">
                             {executionPendingCount > 0
                               ? `${executionPendingCount} item(s) still need proof of check/change.`
-                              : ""}
+                              : `${executionEvidencePendingCount} required note, photo, or measurement value(s) are missing.`}
                           </p>
                         </div>
                       </div>
@@ -2500,14 +2650,18 @@ export default function WorkOrders() {
                         {item.text}
                       </p>
                       <p className="mt-1 text-xs uppercase tracking-wider text-[var(--color-text-secondary)]">
-                        {item.status === "changed" ? "Changed item" : "No part change recorded"}
+                        {isMechanicReturnedItem(item.id)
+                          ? "Returned item — parts required if changed"
+                          : item.status === "changed"
+                            ? "Changed item"
+                            : "No part change recorded"}
                       </p>
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-[var(--color-text-secondary)]">
-                        Parts Used
+                        Parts Used {item.status === "changed" && <span className="text-[var(--color-brand-danger)]">*</span>}
                       </label>
-                      {isMechanic ? (
+                      {canEditPartsForItem(item) ? (
                         <>
                           <SearchableSelect
                             allowCustomValue
@@ -2526,9 +2680,9 @@ export default function WorkOrders() {
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-[var(--color-text-secondary)]">
-                        Quantity
+                        Quantity {item.status === "changed" && <span className="text-[var(--color-brand-danger)]">*</span>}
                       </label>
-                      {isMechanic ? (
+                      {canEditPartsForItem(item) ? (
                         <input
                           type="number"
                           min="0.01"
@@ -2545,9 +2699,9 @@ export default function WorkOrders() {
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-[var(--color-text-secondary)]">
-                        Unit price
+                        Unit price {item.status === "changed" && <span className="text-[var(--color-brand-danger)]">*</span>}
                       </label>
-                      {isMechanic ? (
+                      {canEditPartsForItem(item) ? (
                         <input
                           type="number"
                           min="0"
@@ -2663,13 +2817,13 @@ export default function WorkOrders() {
               </div>
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
-                  <label htmlFor="service-odometer" className="block text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">Odometer at service (km)</label>
+                  <label htmlFor="service-odometer" className="block text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">Odometer at service (km) <span className="text-[var(--color-brand-danger)]">*</span></label>
                   {isMechanic ? (
                     <input id="service-odometer" type="number" min="1" step="1" value={currentExecution.serviceOdometerReading ?? ""} disabled={!canModifySelectedTask} onChange={(event) => updateExecutionField(selectedTask.id, "serviceOdometerReading", event.target.value)} className="mt-2 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] disabled:opacity-60" />
                   ) : <p className="mt-2 rounded-lg bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]">{currentExecution.serviceOdometerReading || "Not recorded"}</p>}
                 </div>
                 <div className="md:col-span-2">
-                  <label htmlFor="maintenance-remarks" className="block text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">Maintenance work remarks</label>
+                  <label htmlFor="maintenance-remarks" className="block text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">Maintenance work remarks <span className="text-[var(--color-brand-danger)]">*</span></label>
                   {isMechanic ? (
                     <textarea id="maintenance-remarks" rows={3} value={currentExecution.maintenanceRemarks ?? ""} disabled={!canModifySelectedTask} onChange={(event) => updateExecutionField(selectedTask.id, "maintenanceRemarks", event.target.value)} placeholder="Describe the work performed" className="mt-2 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] disabled:opacity-60" />
                   ) : <p className="mt-2 min-h-16 whitespace-pre-wrap rounded-lg bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]">{currentExecution.maintenanceRemarks || "No remarks recorded"}</p>}
@@ -2849,7 +3003,7 @@ export default function WorkOrders() {
           <div className="mt-4 grid gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5 md:grid-cols-2">
             <div>
               <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
-                Inspector Remarks
+                Inspector Remarks {inspectionAction !== "APPROVE" && <span className="text-[var(--color-brand-danger)]">*</span>}
               </label>
               {canChiefReviewSelectedTask ? (
                 <textarea
@@ -2893,7 +3047,7 @@ export default function WorkOrders() {
               </div>
               {isChiefMechanic && (
                 <label className="space-y-1 text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
-                  Labor cost
+                  Labor cost {inspectionAction === "APPROVE" && <span className="text-[var(--color-brand-danger)]">*</span>}
                   <input
                     type="number"
                     min="0"
@@ -2968,7 +3122,9 @@ export default function WorkOrders() {
             <div className="mt-6 flex flex-col gap-3 border-t border-[var(--color-divider)] pt-6 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-sm text-[var(--color-text-secondary)]">
                 {inspectionAction === "APPROVE"
-                  ? "All items pass. Approve this work order to complete it."
+                  ? !partsDetailsComplete || !changedPartsCostsComplete
+                    ? "Record the part, quantity, and unit price for every changed item before approval."
+                    : "All items pass. Approve this work order to complete it."
                   : inspectionAction === "RETURN"
                     ? "Unchecked items return the work order to the assigned mechanic."
                     : "Failed items require repair or corrective action before reinspection."}

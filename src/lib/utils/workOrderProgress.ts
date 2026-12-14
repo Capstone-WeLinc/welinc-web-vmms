@@ -6,6 +6,15 @@ export type WebExecutionItem = {
   partsUsed?: string;
   partsCost?: string;
   quantity?: string;
+  measurementValue?: string;
+  instructions?: string | null;
+  expectedResult?: string | null;
+  requiredEvidence?: string | null;
+  measurementLabel?: string | null;
+  measurementUnit?: string | null;
+  measurementMinimum?: number | string | null;
+  measurementMaximum?: number | string | null;
+  measurementOutOfRange?: boolean;
   attachments?: WebWorkOrderAttachment[];
 };
 
@@ -83,6 +92,7 @@ export function mapWorkOrderProgress(value: unknown): {
   checklist?: WebChecklistItem[];
   execution?: WebExecutionRecord;
   inspectionHistory?: WebInspectionReview[];
+  mechanicReturnedItemIds?: string[];
   workflowStatus?: string;
 } | null {
   const progress = asRecord(value);
@@ -130,6 +140,15 @@ export function mapWorkOrderProgress(value: unknown): {
             partsUsed: asText(part.partsUsed) || asText(item.partsUsed),
             partsCost: asText(part.materialCost) || asText(item.partsCost),
             quantity: asText(part.quantity) || asText(item.quantity) || "1",
+            measurementValue: asText(item.measurementValue),
+            instructions: typeof item.instructions === "string" ? item.instructions : null,
+            expectedResult: typeof item.expectedResult === "string" ? item.expectedResult : null,
+            requiredEvidence: typeof item.requiredEvidence === "string" ? item.requiredEvidence : null,
+            measurementLabel: typeof item.measurementLabel === "string" ? item.measurementLabel : null,
+            measurementUnit: typeof item.measurementUnit === "string" ? item.measurementUnit : null,
+            measurementMinimum: typeof item.measurementMinimum === "number" || typeof item.measurementMinimum === "string" ? item.measurementMinimum : null,
+            measurementMaximum: typeof item.measurementMaximum === "number" || typeof item.measurementMaximum === "string" ? item.measurementMaximum : null,
+            measurementOutOfRange: item.measurementOutOfRange === true,
             attachments: attachmentsValue.flatMap((attachment, index) => {
               if (typeof attachment === "string") {
                 return [{ id: "", name: attachment, sizeMb: 0 }];
@@ -221,11 +240,26 @@ export function mapWorkOrderProgress(value: unknown): {
         }];
       })
     : [];
+  const storedReturnedItemIds = Array.isArray(progress.mechanicReturnedItemIds)
+    ? progress.mechanicReturnedItemIds.filter(
+        (itemId): itemId is string => typeof itemId === "string",
+      )
+    : [];
+  const latestReview = inspectionHistory[inspectionHistory.length - 1];
+  const mechanicReturnedItemIds = storedReturnedItemIds.length
+    ? storedReturnedItemIds
+    : (progress.mechanicReturned === true || progress.workflowStatus === "Returned") &&
+        latestReview && latestReview.outcome !== "PASS"
+      ? latestReview.items
+          .filter((item) => item.status === "fail" || item.status === "notChecked")
+          .map((item) => item.id)
+      : undefined;
 
   return {
     checklist,
     execution,
     inspectionHistory,
+    mechanicReturnedItemIds,
     workflowStatus:
       typeof progress.workflowStatus === "string"
         ? progress.workflowStatus
@@ -260,6 +294,7 @@ export function buildBackendWorkOrderProgress(
       label: item.text,
       status: item.status,
       note: item.note,
+      ...(item.measurementValue?.trim() ? { measurementValue: Number(item.measurementValue) } : {}),
     };
   });
 

@@ -1,6 +1,6 @@
 import { useAuthStore } from '../../store/authStore';
 
-export type { UserRecord } from '../mocks/vmmsMocks';
+export type { UserRecord } from '../../types/vmms';
 
 export async function getCurrentUser() {
   const user = useAuthStore.getState().currentUser;

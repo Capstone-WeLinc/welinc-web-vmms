@@ -928,6 +928,24 @@ export default function MaintenanceLogs() {
         icon={FileText}
         title="MAINTENANCE LOGS"
         subtitle="Search, filter, and view maintenance history records"
+        action={(
+          <ExportButton
+            open={isExportMenuOpen}
+            onDismiss={() => setIsExportMenuOpen(false)}
+            onToggle={(event) => {
+              event.stopPropagation();
+              setIsExportMenuOpen((current) => !current);
+            }}
+            onPdf={() => {
+              setIsExportMenuOpen(false);
+              handleExportPdf();
+            }}
+            onExcel={() => {
+              setIsExportMenuOpen(false);
+              handleExportExcel();
+            }}
+          />
+        )}
       />
 
       {isAdmin && (
@@ -1036,22 +1054,6 @@ export default function MaintenanceLogs() {
               }}
             />
 
-            <ExportButton
-              open={isExportMenuOpen}
-              onDismiss={() => setIsExportMenuOpen(false)}
-              onToggle={(event) => {
-                event.stopPropagation();
-                setIsExportMenuOpen((current) => !current);
-              }}
-              onPdf={() => {
-                setIsExportMenuOpen(false);
-                handleExportPdf();
-              }}
-              onExcel={() => {
-                setIsExportMenuOpen(false);
-                handleExportExcel();
-              }}
-            />
           </div>
         </div>
 
@@ -1392,7 +1394,7 @@ export default function MaintenanceLogs() {
                 {pendingLogConfirmation.action === "unlock" ? "Operations unlock request reason"
                   : pendingLogConfirmation.action === "bulk-void" ? "Operations void reason for selected logs"
                     : pendingLogConfirmation.action === "void" ? "Operations void reason"
-                    : "Admin rejection reason"} (required)
+                    : "Admin rejection reason"} <span className="text-[var(--color-brand-danger)]">*</span>
                 <textarea
                   required
                   maxLength={2000}

@@ -8,6 +8,8 @@ import {
   clearVehicleMaintenanceCostThreshold,
   getMaintenanceCostThresholdSettings,
   setVehicleMaintenanceCostThreshold,
+  updateMaintenanceCostThreshold,
+  type MaintenanceCostThresholdPeriod,
   type MaintenanceCostThresholdSettings,
   type MaintenanceCostThresholdVehicle,
 } from '../../lib/api/costingService';
@@ -41,11 +43,16 @@ const formatPhp = (value: number | null | undefined) => value == null
 
 const MAX_THRESHOLD = 9999999999.99;
 
-const thresholdDraftMatches = (draft: string | undefined, saved: number | null) => {
+const thresholdDraftMatches = (
+  draft: string | undefined,
+  saved: number | null,
+  draftPeriod: MaintenanceCostThresholdPeriod,
+  savedPeriod: MaintenanceCostThresholdPeriod | null,
+) => {
   const normalizedDraft = draft?.trim() ?? '';
   if (saved == null) return normalizedDraft === '';
   const parsedDraft = Number(normalizedDraft);
-  return normalizedDraft !== '' && Number.isFinite(parsedDraft) && parsedDraft === saved;
+  return normalizedDraft !== '' && Number.isFinite(parsedDraft) && parsedDraft === saved && draftPeriod === savedPeriod;
 };
 
 export default function Settings() {
@@ -55,6 +62,8 @@ export default function Settings() {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [thresholdSettings, setThresholdSettings] = useState<MaintenanceCostThresholdSettings | null>(null);
   const [vehicleDrafts, setVehicleDrafts] = useState<Record<string, string>>({});
+  const [fleetPeriodDraft, setFleetPeriodDraft] = useState<MaintenanceCostThresholdPeriod>('MONTHLY');
+  const [vehiclePeriodDrafts, setVehiclePeriodDrafts] = useState<Record<string, MaintenanceCostThresholdPeriod>>({});
   const [vehicleSearch, setVehicleSearch] = useState('');
   const [vehicleScope, setVehicleScope] = useState<'all' | 'overrides' | 'inherited'>('all');
   const [loading, setLoading] = useState(true);
@@ -70,9 +79,14 @@ export default function Settings() {
         if (!active) return;
         setEntries(catalog);
         setThresholdSettings(costingThresholds);
+        setFleetPeriodDraft(costingThresholds.fleetThresholdPeriod);
         setVehicleDrafts(Object.fromEntries(costingThresholds.vehicles.map((vehicle) => [
           vehicle.vehicleId,
           vehicle.overrideThreshold == null ? '' : String(vehicle.overrideThreshold),
+        ])));
+        setVehiclePeriodDrafts(Object.fromEntries(costingThresholds.vehicles.map((vehicle) => [
+          vehicle.vehicleId,
+          vehicle.overrideThresholdPeriod ?? vehicle.effectiveThresholdPeriod,
         ])));
         setDrafts(
           Object.fromEntries(
@@ -124,29 +138,46 @@ export default function Settings() {
     setError('');
     setNotice('');
     try {
-      const catalog = await updateSettingsCatalog(entry.key, value);
-      setEntries(catalog);
-      setDrafts(
-        Object.fromEntries(
-          catalog.map((item) => [
-            item.key,
-            item.effectiveValue == null ? '' : String(item.effectiveValue),
-          ]),
-        ),
-      );
       if (entry.key === 'maintenance_cost_threshold') {
+        const result = await updateMaintenanceCostThreshold(value, fleetPeriodDraft);
+        setEntries((current) => current.map((item) => item.key === entry.key
+          ? { ...item, currentValue: value, effectiveValue: value, updatedAt: result.updatedAt }
+          : item));
+        setDrafts((current) => ({ ...current, [entry.key]: String(value) }));
+        setFleetPeriodDraft(result.period);
         setThresholdSettings((current) => current ? {
           ...current,
           fleetThreshold: value,
-          fleetUpdatedAt: new Date().toISOString(),
+          fleetThresholdPeriod: result.period,
+          fleetUpdatedAt: result.updatedAt,
           vehicles: current.vehicles.map((vehicle) => vehicle.overrideThreshold != null
             ? vehicle
             : {
                 ...vehicle,
                 effectiveThreshold: value,
+                effectiveThresholdPeriod: result.period,
                 thresholdSource: 'FLEET_DEFAULT',
               }),
         } : current);
+        setVehiclePeriodDrafts((current) => Object.fromEntries(
+          Object.entries(current).map(([vehicleId, period]) => [
+            vehicleId,
+            thresholdSettings?.vehicles.find((vehicle) => vehicle.vehicleId === vehicleId)?.overrideThreshold != null
+              ? period
+              : result.period,
+          ]),
+        ));
+      } else {
+        const catalog = await updateSettingsCatalog(entry.key, value);
+        setEntries(catalog);
+        setDrafts(
+          Object.fromEntries(
+            catalog.map((item) => [
+              item.key,
+              item.effectiveValue == null ? '' : String(item.effectiveValue),
+            ]),
+          ),
+        );
       }
       setNotice(`${entry.label} saved.`);
     } catch (saveError) {
@@ -173,20 +204,24 @@ export default function Settings() {
     setError('');
     setNotice('');
     try {
-      const result = await setVehicleMaintenanceCostThreshold(vehicle.vehicleId, value);
+      const period = vehiclePeriodDrafts[vehicle.vehicleId] ?? vehicle.effectiveThresholdPeriod;
+      const result = await setVehicleMaintenanceCostThreshold(vehicle.vehicleId, value, period);
       setThresholdSettings((current) => current ? {
         ...current,
         vehicles: current.vehicles.map((item) => item.vehicleId === vehicle.vehicleId
           ? {
               ...item,
               overrideThreshold: result.overrideThreshold,
+              overrideThresholdPeriod: result.overrideThresholdPeriod,
               effectiveThreshold: result.overrideThreshold,
+              effectiveThresholdPeriod: result.overrideThresholdPeriod,
               thresholdSource: 'VEHICLE_OVERRIDE',
               updatedAt: result.updatedAt,
             }
           : item),
       } : current);
       setVehicleDrafts((current) => ({ ...current, [vehicle.vehicleId]: String(result.overrideThreshold) }));
+      setVehiclePeriodDrafts((current) => ({ ...current, [vehicle.vehicleId]: result.overrideThresholdPeriod }));
       setNotice(`${vehicle.plateNumber} override saved.`);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : `Unable to save the ${vehicle.plateNumber} override.`);
@@ -208,13 +243,19 @@ export default function Settings() {
           ? {
               ...item,
               overrideThreshold: null,
+              overrideThresholdPeriod: null,
               effectiveThreshold: current.fleetThreshold,
+              effectiveThresholdPeriod: current.fleetThresholdPeriod,
               thresholdSource: current.fleetThreshold == null ? 'UNCONFIGURED' : 'FLEET_DEFAULT',
               updatedAt: null,
             }
           : item),
       } : current);
       setVehicleDrafts((current) => ({ ...current, [vehicle.vehicleId]: '' }));
+      setVehiclePeriodDrafts((current) => ({
+        ...current,
+        [vehicle.vehicleId]: thresholdSettings?.fleetThresholdPeriod ?? 'MONTHLY',
+      }));
       setNotice(`${vehicle.plateNumber} now uses the fleet default.`);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : `Unable to restore the fleet default for ${vehicle.plateNumber}.`);
@@ -247,25 +288,47 @@ export default function Settings() {
       key: 'override',
       header: 'Vehicle override (PHP)',
       width: '25%',
-      render: (vehicle) => isAdmin ? <label className="block max-w-64">
-        <span className="sr-only">Threshold override for {vehicle.plateNumber}</span>
-        <input
-          type="number"
-          inputMode="decimal"
-          min="0.01"
-          max={MAX_THRESHOLD}
-          step="0.01"
-          value={vehicleDrafts[vehicle.vehicleId] ?? ''}
-          onChange={(event) => {
-            setVehicleDrafts((current) => ({ ...current, [vehicle.vehicleId]: event.target.value }));
-            setError('');
-            setNotice('');
-          }}
-          disabled={savingVehicleId === vehicle.vehicleId}
-          placeholder="Inherit fleet default"
-          className="min-h-11 w-full rounded-lg border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm tabular-nums text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/20 disabled:opacity-60"
-        />
-      </label> : <span className="text-sm text-[var(--color-text-secondary)]">{vehicle.overrideThreshold == null ? 'None' : formatPhp(vehicle.overrideThreshold)}</span>,
+      render: (vehicle) => isAdmin ? <div className="grid max-w-64 gap-2">
+        <label>
+          <span className="sr-only">Threshold override for {vehicle.plateNumber}</span>
+          <input
+            type="number"
+            inputMode="decimal"
+            min="0.01"
+            max={MAX_THRESHOLD}
+            step="0.01"
+            value={vehicleDrafts[vehicle.vehicleId] ?? ''}
+            onChange={(event) => {
+              setVehicleDrafts((current) => ({ ...current, [vehicle.vehicleId]: event.target.value }));
+              setError('');
+              setNotice('');
+            }}
+            disabled={savingVehicleId === vehicle.vehicleId}
+            placeholder="Inherit fleet default"
+            className="min-h-11 w-full rounded-lg border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm tabular-nums text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/20 disabled:opacity-60"
+          />
+        </label>
+        <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">
+          Override cadence
+          <select
+            aria-label={`Threshold override cadence for ${vehicle.plateNumber}`}
+            value={vehiclePeriodDrafts[vehicle.vehicleId] ?? vehicle.effectiveThresholdPeriod}
+            onChange={(event) => {
+              setVehiclePeriodDrafts((current) => ({ ...current, [vehicle.vehicleId]: event.target.value as MaintenanceCostThresholdPeriod }));
+              setError('');
+              setNotice('');
+            }}
+            disabled={savingVehicleId === vehicle.vehicleId}
+            className="min-h-11 rounded-lg border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-3 text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/20"
+          >
+            <option value="MONTHLY">Monthly</option>
+            <option value="ANNUAL">Annual</option>
+          </select>
+        </label>
+      </div> : <div className="text-sm text-[var(--color-text-secondary)]">
+        <p>{vehicle.overrideThreshold == null ? 'None' : formatPhp(vehicle.overrideThreshold)}</p>
+        {vehicle.overrideThreshold != null && <p className="mt-0.5 text-xs">{vehicle.overrideThresholdPeriod === 'ANNUAL' ? 'Annual' : 'Monthly'}</p>}
+      </div>,
     },
     {
       key: 'effective',
@@ -275,6 +338,7 @@ export default function Settings() {
         <p className="font-semibold tabular-nums text-[var(--color-text-primary)]">{formatPhp(vehicle.effectiveThreshold)}</p>
         <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">
           {vehicle.thresholdSource === 'VEHICLE_OVERRIDE' ? 'Vehicle override' : vehicle.thresholdSource === 'FLEET_DEFAULT' ? 'Fleet default' : 'No threshold set'}
+          {vehicle.effectiveThreshold != null && ` · ${vehicle.effectiveThresholdPeriod === 'ANNUAL' ? 'Annual' : 'Monthly'}`}
         </p>
       </div>,
     },
@@ -287,7 +351,12 @@ export default function Settings() {
         <Button
           type="button"
           size="sm"
-          disabled={savingVehicleId === vehicle.vehicleId || thresholdDraftMatches(vehicleDrafts[vehicle.vehicleId], vehicle.overrideThreshold)}
+          disabled={savingVehicleId === vehicle.vehicleId || thresholdDraftMatches(
+            vehicleDrafts[vehicle.vehicleId],
+            vehicle.overrideThreshold,
+            vehiclePeriodDrafts[vehicle.vehicleId] ?? vehicle.effectiveThresholdPeriod,
+            vehicle.overrideThresholdPeriod,
+          )}
           loading={savingVehicleId === vehicle.vehicleId}
           onClick={() => void saveVehicleThreshold(vehicle)}
           aria-label={`Save threshold override for ${vehicle.plateNumber}`}
@@ -374,6 +443,25 @@ export default function Settings() {
                       className="min-h-11 w-full rounded-lg border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/20"
                     />
                   </label>
+                  {entry.key === 'maintenance_cost_threshold' && (
+                    <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">
+                      Cadence
+                      <select
+                        aria-label="Fleet maintenance cost threshold cadence"
+                        value={fleetPeriodDraft}
+                        onChange={(event) => {
+                          setFleetPeriodDraft(event.target.value as MaintenanceCostThresholdPeriod);
+                          setError('');
+                          setNotice('');
+                        }}
+                        disabled={savingKey === entry.key}
+                        className="min-h-11 rounded-lg border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-3 text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/20"
+                      >
+                        <option value="MONTHLY">Monthly</option>
+                        <option value="ANNUAL">Annual</option>
+                      </select>
+                    </label>
+                  )}
                   <Button
                     type="submit"
                     disabled={savingKey === entry.key}

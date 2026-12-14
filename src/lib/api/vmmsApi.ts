@@ -1,15 +1,14 @@
 import { apiRequest, fetchJSON, useBackend } from "./httpClient";
-import {
-  mockDashboardStats,
-  mockRecentActivity,
-  mockUpcomingMaintenance,
-  mockWorkOrders,
-  mockUsers,
-  mockGarages,
-  mockSystems,
-  getMockChecklistTemplates,
-  saveMockChecklistTemplates,
-} from "../mocks/vmmsMocks";
+import type {
+  ActivityItem,
+  GarageFullRecord,
+  MaintenanceItem,
+  SystemRecord,
+  UserRecord,
+  UserRole,
+  VehicleRecord,
+  VehicleRecordInput,
+} from "../../types/vmms";
 
 export interface VehicleOption {
   id?: string;
@@ -90,20 +89,6 @@ export interface MaintenanceLogEditValues {
   laborCost?: number;
 }
 
-const fallbackVehicleOptions: VehicleOption[] = [
-  { value: "ABC 1234", label: "ABC 1234 - Truck Alpha", status: "AVAILABLE", branchGarageId: "g1" },
-  { value: "DEF 5678", label: "DEF 5678 - Truck Bravo", status: "AVAILABLE", branchGarageId: "g2" },
-  { value: "GHI 9012", label: "GHI 9012 - Truck Charlie", status: "AVAILABLE", branchGarageId: "g3" },
-  { value: "JKL 3456", label: "JKL 3456 - Truck Delta", status: "AVAILABLE", branchGarageId: "g1" },
-  { value: "MNO 7890", label: "MNO 7890 - Truck Echo", status: "AVAILABLE", branchGarageId: "g2" },
-  { value: "PQR 2345", label: "PQR 2345 - Truck Foxtrot", status: "AVAILABLE", branchGarageId: "g3" },
-  { value: "STU 6789", label: "STU 6789 - Truck Golf", status: "AVAILABLE", branchGarageId: "g1" },
-  { value: "VWX 0123", label: "VWX 0123 - Truck Hotel", status: "AVAILABLE", branchGarageId: "g2" },
-  { value: "YZA 4567", label: "YZA 4567 - Truck India", status: "AVAILABLE", branchGarageId: "g3" },
-  { value: "BCD 8901", label: "BCD 8901 - Truck Juliet", status: "AVAILABLE", branchGarageId: "g1" },
-  { value: "EFG 2345", label: "EFG 2345 - Truck Kilo", status: "AVAILABLE", branchGarageId: "g2" },
-  { value: "HU 6789", label: "HU 6789 - Truck Lima", status: "AVAILABLE", branchGarageId: "g3" },
-];
 import {
   AccountType,
   MaintenanceIntervalType,
@@ -118,78 +103,14 @@ import {
 } from "../../types/maintenance";
 import {
   getCalculatedMaintenanceStatus,
-  getNextWorkOrderId,
   isInProgressStatus,
 } from "../utils/workOrders";
 import type {
   ChecklistTemplateName,
   ChecklistItemTemplate,
 } from "../../data/ChecklistData";
-import type {
-  UserRecord,
-  UserRole,
-} from "../mocks/vmmsMocks";
-
-const useMaintenanceScheduleBackend =
-  useBackend && import.meta.env.VITE_USE_BACKEND_MAINTENANCE_SCHEDULES !== "false";
-const localMaintenanceSchedulesKey = "vmmsMaintenanceSchedules:v2";
-const legacyLocalMaintenanceSchedulesKey = "vmmsMaintenanceSchedules";
-
-function parseStoredMaintenanceSchedules(value: string | null) {
-  if (!value) return null;
-
-  try {
-    const parsed = JSON.parse(value);
-    return Array.isArray(parsed) ? (parsed as MaintenanceTask[]) : null;
-  } catch {
-    return null;
-  }
-}
-
-function readLocalMaintenanceSchedules() {
-  if (typeof window === "undefined") return [];
-
-  try {
-    const saved = window.localStorage.getItem(localMaintenanceSchedulesKey);
-    if (!saved) {
-      const legacySchedules = parseStoredMaintenanceSchedules(
-        window.localStorage.getItem(legacyLocalMaintenanceSchedulesKey),
-      );
-
-      if (legacySchedules) {
-        writeLocalMaintenanceSchedules(legacySchedules);
-        return legacySchedules;
-      }
-
-      const initialSchedules = mockWorkOrders.map((workOrder) => ({
-        ...workOrder,
-      }));
-      writeLocalMaintenanceSchedules(initialSchedules);
-      return initialSchedules;
-    }
-
-    return parseStoredMaintenanceSchedules(saved) ?? [];
-  } catch {
-    return [];
-  }
-}
-
-function writeLocalMaintenanceSchedules(schedules: MaintenanceTask[]) {
-  if (typeof window === "undefined") return;
-
-  try {
-    window.localStorage.setItem(
-      localMaintenanceSchedulesKey,
-      JSON.stringify(schedules),
-    );
-  } catch {
-    // ignore local storage failures
-  }
-}
-
-function getNextLocalMaintenanceScheduleId(schedules: MaintenanceTask[]) {
-  return getNextWorkOrderId(schedules);
-}
+const useMaintenanceScheduleBackend = useBackend;
+const vehicleMaintenanceStatus = "UNDER MAINTENANCE";
 
 function normalizeMaintenanceStatusValue(status?: string | null): MaintenanceStatus {
   const normalized = (status ?? "").trim().toLowerCase().replace(/[\s_]+/g, "-");
@@ -342,37 +263,7 @@ function normalizeUserRecord(user: unknown): UserRecord {
   } as UserRecord;
 }
 
-const vehicleMaintenanceStatus = "UNDER MAINTENANCE";
-
-function saveMockVehicleStatus(vehicleId: string, status: string) {
-  try {
-    const storageKey = "mockVehicleStatuses";
-    const savedStatuses = window.localStorage.getItem(storageKey);
-    const statuses = savedStatuses
-      ? (JSON.parse(savedStatuses) as Record<string, string>)
-      : {};
-
-    statuses[vehicleId] = status;
-    window.localStorage.setItem(storageKey, JSON.stringify(statuses));
-  } catch {
-    // ignore mock storage failures
-  }
-}
-
-function loadMockVehicleStatuses() {
-  try {
-    const savedStatuses = window.localStorage.getItem("mockVehicleStatuses");
-    return savedStatuses
-      ? (JSON.parse(savedStatuses) as Record<string, string>)
-      : {};
-  } catch {
-    return {};
-  }
-}
-
 export async function getDashboardStats() {
-  if (!useBackend) return mockDashboardStats;
-
   const [vehicles, schedules] = await Promise.all([
     getVehicles(),
     getMaintenanceSchedules(),
@@ -438,12 +329,46 @@ export async function getDashboardStats() {
   ];
 }
 
-export async function getRecentActivity() {
-  return mockRecentActivity;
+export async function getRecentActivity(): Promise<ActivityItem[]> {
+  const schedules = await getMaintenanceSchedules({ includeDeleted: true });
+  return schedules
+    .filter((schedule) => !schedule.deletedAt)
+    .sort((left, right) => (right.date ?? "").localeCompare(left.date ?? ""))
+    .slice(0, 8)
+    .map((schedule) => ({
+      action: `${schedule.title} work order`,
+      vehicle: schedule.vehicleId,
+      time: schedule.date ?? "",
+      status:
+        schedule.status === MaintenanceStatus.COMPLETED
+          ? "completed"
+          : schedule.status === MaintenanceStatus.IN_PROGRESS
+            ? "in-progress"
+            : schedule.status === MaintenanceStatus.OVERDUE
+              ? "failed"
+              : "scheduled",
+    }));
 }
 
-export async function getUpcomingMaintenance() {
-  return mockUpcomingMaintenance;
+export async function getUpcomingMaintenance(): Promise<MaintenanceItem[]> {
+  const schedules = await getMaintenanceSchedules();
+  return schedules
+    .filter((schedule) =>
+      schedule.status !== MaintenanceStatus.COMPLETED &&
+      schedule.status !== MaintenanceStatus.CANCELLED,
+    )
+    .sort((left, right) =>
+      (left.targetDueDate ?? left.dueDate ?? left.date ?? "").localeCompare(
+        right.targetDueDate ?? right.dueDate ?? right.date ?? "",
+      ),
+    )
+    .slice(0, 8)
+    .map((schedule) => ({
+      vehicle: schedule.vehicleId,
+      task: schedule.title,
+      due: schedule.targetDueDate ?? schedule.dueDate ?? schedule.date ?? "",
+      priority: (schedule.priority ?? MaintenancePriority.MEDIUM).toLowerCase() as MaintenanceItem["priority"],
+    }));
 }
 
 export async function getWorkOrders() {
@@ -451,7 +376,6 @@ export async function getWorkOrders() {
 }
 
 export async function getUsers(): Promise<UserRecord[]> {
-  if (!useBackend) return mockUsers.map((user) => normalizeUserRecord(user));
   const people = await fetchJSON<Array<{
     id: string;
     userId?: string;
@@ -472,15 +396,11 @@ export async function getUsers(): Promise<UserRecord[]> {
     }));
 }
 export async function getGarages(signal?: AbortSignal) {
-  if (!useBackend) return mockGarages.map((g) => ({ ...g }));
-
-  return fetchJSON<{ id: string; name: string }[]>("/garages", { signal });
+  return fetchJSON<{ id: string; name: string; address?: string | null }[]>("/garages", { signal });
 }
 
-export async function getSystems() {
-  if (!useBackend) return mockSystems.map((s) => ({ ...s }));
-
-  return fetchJSON<{ id: string; name: string }[]>("/systems");
+export async function getSystems(): Promise<SystemRecord[]> {
+  return fetchJSON<SystemRecord[]>("/systems");
 }
 
 export interface OutsourcedProviderRecord {
@@ -499,7 +419,6 @@ type OutsourcedProviderMutationRecord = Omit<
 >;
 
 export async function getOutsourcedProviders() {
-  if (!useBackend) return [] as OutsourcedProviderRecord[];
   return fetchJSON<OutsourcedProviderRecord[]>("/config/outsourced-providers");
 }
 
@@ -538,22 +457,6 @@ export async function deleteOutsourcedProvider(id: string) {
 }
 
 export async function updateWorkOrder(task: MaintenanceTask) {
-  if (!useMaintenanceScheduleBackend) {
-    const schedules = readLocalMaintenanceSchedules().map((schedule) =>
-      normalizeMaintenanceTask(schedule, true),
-    );
-    const index = schedules.findIndex((current) => current.id === task.id);
-    const updatedTask = normalizeMaintenanceTask(task, true);
-    if (index >= 0) {
-      schedules[index] = updatedTask;
-      writeLocalMaintenanceSchedules(schedules);
-    }
-    if (isInProgressStatus(updatedTask.status)) {
-      saveMockVehicleStatus(updatedTask.vehicleId, vehicleMaintenanceStatus);
-    }
-    return updatedTask;
-  }
-
   const updatedTask = await updateMaintenanceSchedule(task);
   if (isInProgressStatus(updatedTask.status)) {
     updateVehicleStatus(updatedTask.vehicleId, vehicleMaintenanceStatus).catch(
@@ -570,21 +473,6 @@ export async function updateWorkOrderProgress(
   taskId: string,
   progress: unknown,
 ) {
-  if (!useMaintenanceScheduleBackend) {
-    const schedules = readLocalMaintenanceSchedules().map((schedule) =>
-      normalizeMaintenanceTask(schedule, true),
-    );
-    const index = schedules.findIndex((current) => current.id === taskId);
-    if (index >= 0) {
-      schedules[index] = {
-        ...schedules[index],
-        workOrderProgress: progress,
-      };
-      writeLocalMaintenanceSchedules(schedules);
-    }
-    return { id: taskId, workOrderProgress: progress };
-  }
-
   return fetchJSON<{
     id: string;
     status?: MaintenanceStatus;
@@ -687,10 +575,6 @@ export async function openWorkOrderAttachment(
 }
 
 export async function getChecklistTemplates() {
-  if (!useBackend) {
-    return getMockChecklistTemplates();
-  }
-
   return fetchJSON<Record<ChecklistTemplateName, ChecklistItemTemplate[]>>(
     "/checklists",
   );
@@ -705,12 +589,10 @@ export interface ChecklistTemplateRevision {
 }
 
 export async function getChecklistTemplateRevisions(): Promise<ChecklistTemplateRevision[]> {
-  if (!useBackend) return [];
   return fetchJSON<ChecklistTemplateRevision[]>("/checklists/snapshot");
 }
 
 export async function getChecklistTemplateId(type: string): Promise<string | undefined> {
-  if (!useBackend) return undefined;
   const template = await fetchJSON<{ id: string; items: ChecklistItemTemplate[] } | null>(
     `/checklists/type/${encodeURIComponent(type)}`,
   );
@@ -721,15 +603,14 @@ export async function getChecklistTemplateId(type: string): Promise<string | und
 export async function saveChecklistTemplates(
   templates: Record<ChecklistTemplateName, ChecklistItemTemplate[]>,
 ) {
-  if (!useBackend) {
-    return saveMockChecklistTemplates(templates);
-  }
-
+  const payload = Object.fromEntries(
+    Object.entries(templates).map(([type, items]) => [type, { items }]),
+  );
   return fetchJSON<Record<ChecklistTemplateName, ChecklistItemTemplate[]>>(
     "/checklists/sync",
     {
       method: "POST",
-      body: JSON.stringify(templates),
+      body: JSON.stringify(payload),
     },
   );
 }
@@ -750,7 +631,6 @@ export interface BmsOperationalHandoff {
 }
 
 export async function getBmsOperationalHandoffs(): Promise<BmsOperationalHandoff[]> {
-  if (!useMaintenanceScheduleBackend) return [];
   return fetchJSON<BmsOperationalHandoff[]>("/bms-operational-handoffs/pending");
 }
 
@@ -759,7 +639,7 @@ export async function decideBmsOperationalHandoff(
   decision: "CONFIRMED" | "DISMISSED",
   reason?: string,
 ) {
-  if (!useMaintenanceScheduleBackend) throw new Error("BMS handoff review requires the connected backend.");
+  if (!useMaintenanceScheduleBackend) throw new Error("Pretrip handoff review requires the connected backend.");
   return fetchJSON<BmsOperationalHandoff>(`/bms-operational-handoffs/${encodeURIComponent(id)}/decision`, {
     method: "POST",
     body: JSON.stringify({ decision, reason }),
@@ -842,17 +722,6 @@ export async function getMaintenanceSchedules(options?: {
   const allowedStatuses = options?.statuses?.map((status) => status.trim()).filter(Boolean);
   const includeDeleted = options?.includeDeleted === true;
 
-  if (!useMaintenanceScheduleBackend) {
-    const schedules = readLocalMaintenanceSchedules().map((schedule) =>
-      normalizeMaintenanceTask(schedule, true),
-    );
-    return schedules.filter(
-      (schedule) =>
-        (includeDeleted || !schedule.deletedAt) &&
-        (!allowedStatuses?.length || allowedStatuses.includes(schedule.status)),
-    );
-  }
-
   const queryParams = new URLSearchParams();
   allowedStatuses?.forEach((status) => queryParams.append("status", status));
   if (includeDeleted) queryParams.set("includeDeleted", "true");
@@ -879,7 +748,6 @@ export async function previewMaintenanceSchedulePrediction(
   vehiclePlate: string,
   dueOdometer: number,
 ): Promise<MaintenancePredictionPreview | null> {
-  if (!useMaintenanceScheduleBackend) return null;
   const query = new URLSearchParams({ vehiclePlate, dueOdometer: String(dueOdometer) });
   return fetchJSON<MaintenancePredictionPreview | null>(
     `/maintenance-schedules/predictions/preview?${query.toString()}`,
@@ -889,24 +757,6 @@ export async function previewMaintenanceSchedulePrediction(
 export async function createMaintenanceSchedule(
   schedule: CreateMaintenanceScheduleInput,
 ) {
-  if (!useMaintenanceScheduleBackend) {
-    const schedules = readLocalMaintenanceSchedules();
-    const id = getNextLocalMaintenanceScheduleId(schedules);
-    const createdTask: MaintenanceTask = {
-      ...schedule,
-      date: schedule.date || formatLocalDateText(),
-      status: getCalculatedMaintenanceStatus({
-        ...schedule,
-        date: schedule.date || formatLocalDateText(),
-        status: normalizeMaintenanceStatusValue(schedule.status),
-        id,
-      }),
-      id,
-    };
-    writeLocalMaintenanceSchedules([createdTask, ...schedules]);
-    return createdTask;
-  }
-
   // Backend expects a narrower DTO — only send supported fields
   const payload = {
     timeIntervalValue: schedule.timeIntervalValue,
@@ -942,20 +792,6 @@ export async function createMaintenanceSchedule(
 }
 
 export async function updateMaintenanceSchedule(schedule: MaintenanceTask) {
-  if (!useMaintenanceScheduleBackend) {
-    const schedules = readLocalMaintenanceSchedules();
-    const index = schedules.findIndex(
-      (current) => current.id === schedule.id,
-    );
-    if (index >= 0) {
-      const updatedSchedule = normalizeMaintenanceTask(schedule, true);
-      schedules[index] = updatedSchedule;
-      writeLocalMaintenanceSchedules(schedules);
-      return updatedSchedule;
-    }
-    throw new Error("Maintenance schedule not found");
-  }
-
   const payload = {
     timeIntervalValue: schedule.timeIntervalValue,
     timeIntervalUnit: schedule.timeIntervalUnit,
@@ -996,17 +832,6 @@ export async function updateWorkOrderPriority(
   id: string,
   priority: MaintenancePriority,
 ): Promise<Pick<MaintenanceTask, "id" | "priority">> {
-  if (!useMaintenanceScheduleBackend) {
-    const schedules = readLocalMaintenanceSchedules();
-    const current = schedules.find((schedule) => schedule.id === id);
-    if (!current) throw new Error("Work order not found.");
-    const updated = normalizeMaintenanceTask({ ...current, priority }, true);
-    writeLocalMaintenanceSchedules(
-      schedules.map((schedule) => schedule.id === id ? updated : schedule),
-    );
-    return { id: updated.id, priority: updated.priority };
-  }
-
   const result = await fetchJSON<{ id: string; priority: MaintenancePriority }>(
     `/maintenance-schedules/${encodeURIComponent(id)}/priority`,
     { method: "PATCH", body: JSON.stringify({ priority }) },
@@ -1159,34 +984,12 @@ export async function voidMaintenanceLog(id: string, reason: string) {
 }
 
 export async function deleteMaintenanceSchedule(id: string) {
-  if (!useMaintenanceScheduleBackend) {
-    const schedules = readLocalMaintenanceSchedules();
-    const index = schedules.findIndex((current) => current.id === id);
-    if (index >= 0) {
-      schedules[index] = {
-        ...schedules[index],
-        deletedAt: new Date().toISOString(),
-      };
-      writeLocalMaintenanceSchedules(schedules);
-      return;
-    }
-    throw new Error("Maintenance schedule not found");
-  }
-
   return fetchJSON<void>(`/maintenance-schedules/${encodeURIComponent(id)}`, {
     method: "DELETE",
   });
 }
 
 export async function getVehicles(activeOnly = true, signal?: AbortSignal): Promise<VehicleOption[]> {
-  if (!useBackend) {
-    const statuses = loadMockVehicleStatuses();
-    return fallbackVehicleOptions.map((vehicle) => ({
-      ...vehicle,
-      status: statuses[vehicle.value] ?? vehicle.status,
-    }));
-  }
-
   const vehicles = await fetchJSON<
     Array<{
       id: string;
@@ -1210,11 +1013,6 @@ export async function getVehicles(activeOnly = true, signal?: AbortSignal): Prom
 }
 
 export async function updateVehicleStatus(vehicleId: string, status: string) {
-  if (!useBackend) {
-    saveMockVehicleStatus(vehicleId, status);
-    return { vehicleId, status };
-  }
-
   return fetchJSON<{ vehicleId: string; status: string }>(
     `/vehicles/${encodeURIComponent(vehicleId)}/status`,
     {
@@ -1231,9 +1029,7 @@ export type {
   ChecklistItemTemplate,
 };
 
-// Re-export only the TypeScript types that other modules rely on. We avoid
-// re-exporting runtime mock data values, but keep type aliases so imports
-// across the app continue to work.
+// Re-export the shared VMMS data contracts used by feature modules.
 export type {
   DashboardStat,
   ActivityItem,
@@ -1245,12 +1041,9 @@ export type {
   VehicleRecord,
   VehicleRecordInput,
   GarageFullRecord,
-} from "../mocks/vmmsMocks";
+} from "../../types/vmms";
 
 // ─── Vehicle Management CRUD ───────────────────────────────────────────────
-
-import type { VehicleRecord, VehicleRecordInput, GarageFullRecord } from "../mocks/vmmsMocks";
-import { mockVehicleRecords, mockGarageRecords } from "../mocks/vmmsMocks";
 
 export type VehicleAuditEntry = {
   id: string;
@@ -1287,11 +1080,6 @@ export type UpdateVehicleMaintenanceDefaultsInput = {
   }>;
 };
 
-const mockVehicleMaintenanceDefaults = new Map<
-  string,
-  VehicleMaintenanceDefaults
->();
-
 export type AuditLogRecord = {
   id: string;
   source: "business";
@@ -1310,18 +1098,14 @@ export type AuditLogRecord = {
 };
 
 export async function getAuditLogs(): Promise<AuditLogRecord[]> {
-  if (!useBackend) return [];
   const result = await fetchJSON<{ records?: Omit<AuditLogRecord, "source">[] }>("/audit-logs/business");
   return (result.records ?? []).map((record) => ({ ...record, source: "business" }));
 }
 export async function getVehicleRecords(): Promise<VehicleRecord[]> {
-  if (!useBackend) return [...mockVehicleRecords];
-  const data = await fetchJSON<VehicleRecord[]>("/vehicles");
-  return data;
+  return fetchJSON<VehicleRecord[]>("/vehicles");
 }
 
 export async function getVehicleAuditHistory(vehicleId: string): Promise<VehicleAuditEntry[]> {
-  if (!useBackend) return [];
   return fetchJSON<VehicleAuditEntry[]>(`/vehicles/${encodeURIComponent(vehicleId)}/audit`);
 }
 
@@ -1330,7 +1114,6 @@ export async function getVehicleRepairHistory(
   cursor?: string | null,
   limit = 50,
 ): Promise<{ items: VehicleRepairHistoryItem[]; nextCursor: string | null }> {
-  if (!useBackend) return { items: [], nextCursor: null };
   const params = new URLSearchParams({ limit: String(limit) });
   if (cursor) params.set("cursor", cursor);
   return fetchJSON<{
@@ -1344,17 +1127,6 @@ export async function getVehicleRepairHistory(
 export async function getVehicleMaintenanceDefaults(
   vehicleId: string,
 ): Promise<VehicleMaintenanceDefaults> {
-  if (!useBackend) {
-    return (
-      mockVehicleMaintenanceDefaults.get(vehicleId) ?? {
-        vehicleId,
-        plateNumber: "",
-        baseIntervalKm: null,
-        baseBufferDistanceKm: null,
-        categories: [],
-      }
-    );
-  }
   return fetchJSON<VehicleMaintenanceDefaults>(
     `/vehicles/${encodeURIComponent(vehicleId)}/maintenance-defaults`,
   );
@@ -1364,36 +1136,6 @@ export async function updateVehicleMaintenanceDefaults(
   vehicleId: string,
   input: UpdateVehicleMaintenanceDefaultsInput,
 ): Promise<VehicleMaintenanceDefaults> {
-  if (!useBackend) {
-    const existing = await getVehicleMaintenanceDefaults(vehicleId);
-    const updated = {
-      ...existing,
-      baseIntervalKm: input.baseIntervalKm
-        ? Number(input.baseIntervalKm)
-        : null,
-      baseBufferDistanceKm: input.baseBufferDistanceKm
-        ? Number(input.baseBufferDistanceKm)
-        : null,
-      categories: existing.categories.map((category) => {
-        const override = input.categoryOverrides.find(
-          (item) => item.checklistTemplateId === category.checklistTemplateId,
-        );
-        return override
-          ? {
-              ...category,
-              intervalKm: Number(override.intervalKm),
-              bufferDistanceKm: Number(override.bufferDistanceKm),
-            }
-          : {
-              ...category,
-              intervalKm: null,
-              bufferDistanceKm: null,
-            };
-      }),
-    };
-    mockVehicleMaintenanceDefaults.set(vehicleId, updated);
-    return updated;
-  }
   return fetchJSON<VehicleMaintenanceDefaults>(
     `/vehicles/${encodeURIComponent(vehicleId)}/maintenance-defaults`,
     {
@@ -1406,20 +1148,6 @@ export async function updateVehicleMaintenanceDefaults(
 export async function createVehicleRecord(
   dto: VehicleRecordInput,
 ): Promise<VehicleRecord> {
-  if (!useBackend) {
-    const now = new Date().toISOString();
-    const created: VehicleRecord = {
-      ...dto,
-      id: `vr${Date.now()}`,
-      lastMaintenanceDate: null,
-      status: "AVAILABLE",
-      isActive: true,
-      createdAt: now,
-      updatedAt: now,
-    };
-    mockVehicleRecords.unshift(created);
-    return created;
-  }
   return fetchJSON<VehicleRecord>("/vehicles", {
     method: "POST",
     body: JSON.stringify(dto),
@@ -1518,12 +1246,6 @@ export async function updateVehicleRecord(
   id: string,
   dto: Partial<Omit<VehicleRecord, "id" | "garageId" | "garageName" | "odometer" | "createdAt" | "updatedAt">> & { garageId?: string },
 ): Promise<VehicleRecord> {
-  if (!useBackend) {
-    const idx = mockVehicleRecords.findIndex((v) => v.id === id);
-    if (idx < 0) throw new Error("Vehicle not found");
-    mockVehicleRecords[idx] = { ...mockVehicleRecords[idx], ...dto, updatedAt: new Date().toISOString() };
-    return { ...mockVehicleRecords[idx] };
-  }
   return fetchJSON<VehicleRecord>(`/vehicles/${encodeURIComponent(id)}`, {
     method: "PATCH",
     body: JSON.stringify(dto),
@@ -1537,17 +1259,6 @@ export async function updateVehicleOdometerRecord(
   if (!Number.isSafeInteger(odometer) || odometer < 1 || odometer > 2147483647) {
     throw new Error("Enter a positive whole-number odometer reading.");
   }
-  if (!useBackend) {
-    const idx = mockVehicleRecords.findIndex((vehicle) => vehicle.id === id);
-    if (idx < 0) throw new Error("Vehicle not found.");
-    const current = mockVehicleRecords[idx];
-    if (!current.isActive) throw new Error("Odometer updates are only allowed for active vehicles.");
-    if (odometer < current.odometer) {
-      throw new Error(`Odometer cannot be lower than the current reading (${current.odometer}).`);
-    }
-    mockVehicleRecords[idx] = { ...current, odometer };
-    return { ...mockVehicleRecords[idx] };
-  }
   return fetchJSON<VehicleRecord>(`/vehicles/${encodeURIComponent(id)}/odometer`, {
     method: "PATCH",
     body: JSON.stringify({ odometer }),
@@ -1558,7 +1269,6 @@ export async function getPendingVrmsOdometerReviews(
   cursor?: string,
   signal?: AbortSignal,
 ): Promise<PendingVrmsOdometerReviewPage> {
-  if (!useBackend) return { items: [], nextCursor: null };
   const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
   return fetchJSON<PendingVrmsOdometerReviewPage>(
     `/vehicles/odometer-reviews/pending${query}`,
@@ -1621,7 +1331,6 @@ export async function getPendingVrmsRetirementRequestCountSummary(
 }
 
 export async function getPendingVrmsVehicleRegisterRequests(signal?: AbortSignal): Promise<PendingVrmsVehicleRegisterRequest[]> {
-  if (!useBackend) return [];
   return fetchJSON<PendingVrmsVehicleRegisterRequest[]>(
     '/integrations/vrms/vehicle-register-requests/pending',
     { signal },
@@ -1686,40 +1395,6 @@ export async function dismissVrmsOdometerReview(id: string) {
 export async function bulkUpdateVehicleOdometerRecords(
   items: Array<{ vehicleId: string; odometer: number }>,
 ): Promise<BulkVehicleOdometerUpdateResult> {
-  if (!useBackend) {
-    const results: BulkVehicleOdometerUpdateResult["results"] = [];
-    let updated = 0;
-    let unchanged = 0;
-    let failed = 0;
-
-    for (const item of items) {
-      try {
-        const vehicle = await updateVehicleOdometerRecord(item.vehicleId, item.odometer);
-        const changed = vehicle.odometer === item.odometer;
-        results.push({
-          vehicleId: item.vehicleId,
-          odometer: item.odometer,
-          currentOdometer: vehicle.odometer,
-          status: changed ? "UPDATED" : "UNCHANGED",
-        });
-        if (changed) updated += 1;
-        else unchanged += 1;
-      } catch (error) {
-        const idx = mockVehicleRecords.findIndex((vehicle) => vehicle.id === item.vehicleId);
-        results.push({
-          vehicleId: item.vehicleId,
-          odometer: item.odometer,
-          currentOdometer: idx >= 0 ? mockVehicleRecords[idx].odometer : null,
-          status: "ERROR",
-          message: error instanceof Error ? error.message : "Failed to update odometer.",
-        });
-        failed += 1;
-      }
-    }
-
-    return { updated, unchanged, failed, results };
-  }
-
   return fetchJSON<BulkVehicleOdometerUpdateResult>("/vehicles/odometer/bulk", {
     method: "POST",
     body: JSON.stringify({ items }),
@@ -1727,11 +1402,6 @@ export async function bulkUpdateVehicleOdometerRecords(
 }
 
 export async function deleteVehicleRecord(id: string): Promise<void> {
-  if (!useBackend) {
-    const idx = mockVehicleRecords.findIndex((v) => v.id === id);
-    if (idx >= 0) mockVehicleRecords.splice(idx, 1);
-    return;
-  }
   return fetchJSON<void>(`/vehicles/${encodeURIComponent(id)}`, {
     method: "DELETE",
   });
@@ -1740,19 +1410,12 @@ export async function deleteVehicleRecord(id: string): Promise<void> {
 // ─── Garage Management CRUD ────────────────────────────────────────────────
 
 export async function getGarageRecords(): Promise<GarageFullRecord[]> {
-  if (!useBackend) return [...mockGarageRecords];
   return fetchJSON<GarageFullRecord[]>("/garages");
 }
 
 export async function createGarageRecord(
   dto: Omit<GarageFullRecord, "id" | "createdAt" | "updatedAt">,
 ): Promise<GarageFullRecord> {
-  if (!useBackend) {
-    const now = new Date().toISOString();
-    const created: GarageFullRecord = { ...dto, id: `g${Date.now()}`, createdAt: now, updatedAt: now };
-    mockGarageRecords.unshift(created);
-    return created;
-  }
   return fetchJSON<GarageFullRecord>("/garages", {
     method: "POST",
     body: JSON.stringify(dto),
@@ -1763,12 +1426,6 @@ export async function updateGarageRecord(
   id: string,
   dto: Partial<Omit<GarageFullRecord, "id" | "createdAt" | "updatedAt">>,
 ): Promise<GarageFullRecord> {
-  if (!useBackend) {
-    const idx = mockGarageRecords.findIndex((g) => g.id === id);
-    if (idx < 0) throw new Error("Garage not found");
-    mockGarageRecords[idx] = { ...mockGarageRecords[idx], ...dto, updatedAt: new Date().toISOString() };
-    return { ...mockGarageRecords[idx] };
-  }
   return fetchJSON<GarageFullRecord>(`/garages/${encodeURIComponent(id)}`, {
     method: "PATCH",
     body: JSON.stringify(dto),
@@ -1776,11 +1433,6 @@ export async function updateGarageRecord(
 }
 
 export async function deleteGarageRecord(id: string): Promise<void> {
-  if (!useBackend) {
-    const idx = mockGarageRecords.findIndex((g) => g.id === id);
-    if (idx >= 0) mockGarageRecords.splice(idx, 1);
-    return;
-  }
   return fetchJSON<void>(`/garages/${encodeURIComponent(id)}`, {
     method: "DELETE",
   });

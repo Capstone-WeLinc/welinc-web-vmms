@@ -47,13 +47,21 @@ const FormInput = React.forwardRef<HTMLInputElement, FormInputProps>(
       title,
       inputMode,
       className = '',
+      onChange,
+      onBlur,
+      onInvalid,
+      'aria-describedby': ariaDescribedBy,
+      'aria-invalid': ariaInvalid,
       ...props
     },
     ref
   ) => {
+    const [requiredError, setRequiredError] = React.useState<string | null>(null);
+    const displayError = error || Boolean(requiredError);
+    const displayErrorMessage = errorMessage ?? requiredError;
     const baseInputStyles = 'w-full px-4 py-3 rounded-xl bg-[var(--color-input-bg)] border border-[var(--color-input-border)] text-[var(--color-text-primary)] placeholder-[var(--color-text-secondary)] transition-colors focus:outline-none focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/20';
 
-    const errorStyles = error ? 'border-[var(--color-brand-danger)] focus:border-[var(--color-brand-danger)] focus:ring-[var(--color-brand-danger)]/20' : '';
+    const errorStyles = displayError ? 'border-[var(--color-brand-danger)] focus:border-[var(--color-brand-danger)] focus:ring-[var(--color-brand-danger)]/20' : '';
 
     const inputWrapperStyles = icon ? 'relative flex items-center' : '';
 
@@ -86,11 +94,49 @@ const FormInput = React.forwardRef<HTMLInputElement, FormInputProps>(
               ${inputPaddingAdjustment}
               ${className}
             `.trim()}
-            aria-invalid={error}
-            aria-describedby={error && errorMessage ? `${props.id}-error` : undefined}
+            aria-invalid={displayError || ariaInvalid || undefined}
+            aria-describedby={[
+              ariaDescribedBy,
+              displayErrorMessage ? `${props.id}-error` : undefined,
+            ].filter(Boolean).join(' ') || undefined}
             pattern={validationType ? validationRules[validationType].pattern : pattern}
             title={validationType ? validationRules[validationType].message : title}
             inputMode={validationType ? validationRules[validationType].inputMode : inputMode}
+            onInvalid={(event) => {
+              onInvalid?.(event);
+              if (!props.required || !event.currentTarget.validity.valueMissing) return;
+              event.preventDefault();
+              const labelText = event.currentTarget.labels?.[0]?.textContent ??
+                event.currentTarget.getAttribute('aria-label') ??
+                (typeof label === 'string' ? label : '') ??
+                props.name ??
+                'This field';
+              const fieldName = labelText
+                .replace(/\*/g, '')
+                .replace(/\(optional\)/gi, '')
+                .trim() || 'This field';
+              setRequiredError(`${fieldName} is required.`);
+            }}
+            onChange={(event) => {
+              onChange?.(event);
+              if (props.required && event.currentTarget.value.trim()) {
+                setRequiredError(null);
+              }
+            }}
+            onBlur={(event) => {
+              onBlur?.(event);
+              if (!props.required || event.currentTarget.value.trim()) return;
+              const labelText = event.currentTarget.labels?.[0]?.textContent ??
+                event.currentTarget.getAttribute('aria-label') ??
+                (typeof label === 'string' ? label : '') ??
+                props.name ??
+                'This field';
+              const fieldName = labelText
+                .replace(/\*/g, '')
+                .replace(/\(optional\)/gi, '')
+                .trim() || 'This field';
+              setRequiredError(`${fieldName} is required.`);
+            }}
             {...props}
           />
           {icon && iconPosition === 'right' && (
@@ -100,13 +146,13 @@ const FormInput = React.forwardRef<HTMLInputElement, FormInputProps>(
           )}
         </div>
 
-        {error && errorMessage && (
+        {displayError && displayErrorMessage && (
           <p id={`${props.id}-error`} className="text-xs text-[var(--color-brand-danger)] font-medium">
-            {errorMessage}
+            {displayErrorMessage}
           </p>
         )}
 
-        {!error && helperText && (
+        {!displayError && helperText && (
           <p className="text-xs text-[var(--color-text-secondary)]">
             {helperText}
           </p>

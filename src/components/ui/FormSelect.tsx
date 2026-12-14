@@ -21,6 +21,9 @@ interface FormSelectProps {
   className?: string;
   ariaLabel?: string;
   size?: "default" | "compact";
+  focusHighlight?: boolean;
+  error?: boolean;
+  errorMessage?: string;
 }
 
 export default function FormSelect({
@@ -34,7 +37,13 @@ export default function FormSelect({
   className = "",
   ariaLabel,
   size = "default",
+  focusHighlight = true,
+  error = false,
+  errorMessage,
 }: FormSelectProps) {
+  const [requiredError, setRequiredError] = useState<string | null>(null);
+  const displayError = error || Boolean(requiredError);
+  const displayErrorMessage = errorMessage ?? requiredError;
   const [open, setOpen] = useState(false);
   const generatedId = useId().replace(/:/g, "");
   const rootRef = useRef<HTMLDivElement>(null);
@@ -139,7 +148,14 @@ export default function FormSelect({
         aria-controls={listboxId}
         aria-label={ariaLabel}
         aria-required={required || undefined}
+        aria-invalid={displayError || undefined}
+        aria-describedby={displayErrorMessage ? `${id}-error` : undefined}
         disabled={disabled}
+        onBlur={() => {
+          if (!required || value.trim()) return;
+          const labelText = document.querySelector<HTMLLabelElement>(`label[for="${id}"]`)?.textContent ?? ariaLabel ?? placeholder;
+          setRequiredError(`${labelText.replace(/\*/g, '').trim() || 'This field'} is required.`);
+        }}
         onClick={() => {
           if (disabled || options.length === 0) return;
           if (!open) preparePosition();
@@ -153,13 +169,18 @@ export default function FormSelect({
             setOpen(true);
           }
         }}
-        className={`flex w-full min-w-0 items-center justify-between gap-3 border bg-[var(--color-input-bg)] text-left text-sm text-[var(--color-text-primary)] outline-none transition-colors focus-visible:border-[var(--color-brand-primary)] focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]/15 disabled:cursor-not-allowed disabled:opacity-60 ${size === "compact" ? "h-10 rounded-lg px-3" : "h-11 rounded-xl px-3"} ${className} ${open ? "border-[var(--color-brand-primary)] shadow-[0_0_0_3px_rgba(26,31,110,0.08)]" : "border-[var(--color-input-border)] hover:border-[var(--color-brand-primary)]/50"}`}
+        className={`flex w-full min-w-0 items-center justify-between gap-3 border bg-[var(--color-input-bg)] text-left text-sm text-[var(--color-text-primary)] outline-none transition-colors ${focusHighlight ? "focus-visible:border-[var(--color-brand-primary)] focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]/15" : ""} disabled:cursor-not-allowed disabled:opacity-60 ${size === "compact" ? "h-10 rounded-lg px-3" : "h-11 rounded-xl px-3"} ${className} ${displayError ? "border-[var(--color-brand-danger)]" : ""} ${open ? "border-[var(--color-brand-primary)] shadow-[0_0_0_3px_rgba(26,31,110,0.08)]" : displayError ? "border-[var(--color-brand-danger)]" : "border-[var(--color-input-border)] hover:border-[var(--color-brand-primary)]/50"}`}
       >
         <span className={`min-w-0 truncate ${selectedOption ? "font-medium text-[#141827]" : "font-medium text-[#64748b]"}`}>
           {selectedOption?.label ?? placeholder}
         </span>
         <ChevronDown aria-hidden="true" className={`h-4 w-4 shrink-0 text-[#64748b] transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
+      {displayError && displayErrorMessage && (
+        <p id={`${id}-error`} className="mt-1 text-xs font-medium text-[var(--color-brand-danger)]">
+          {displayErrorMessage}
+        </p>
+      )}
       {open && typeof document !== "undefined" && createPortal(
         <div
           ref={panelRef}
@@ -194,6 +215,7 @@ export default function FormSelect({
                 disabled={option.disabled}
                 onClick={() => {
                   onChange(option.value);
+                  setRequiredError(null);
                   setOpen(false);
                   triggerRef.current?.focus();
                 }}

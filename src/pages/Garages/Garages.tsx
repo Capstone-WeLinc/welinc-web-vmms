@@ -31,7 +31,7 @@ import { buildRecordLifecycleActions } from "../../lib/utils/recordLifecycleActi
 import { useAuthStore } from "../../store/authStore";
 import { canManageVehicles } from "../../lib/utils/permissions";
 
-const emptyForm = () => ({ name: "" });
+const emptyForm = () => ({ name: "", address: "" });
 
 export default function Garages() {
   const currentUser = useAuthStore((state) => state.currentUser);
@@ -51,6 +51,7 @@ export default function Garages() {
   const [modalMode, setModalMode] = useState<"create" | "edit">("create");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm());
+  const [fieldErrors, setFieldErrors] = useState<{ name?: string; address?: string }>({});
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
   const [isSaveConfirmOpen, setIsSaveConfirmOpen] = useState(false);
@@ -132,6 +133,7 @@ export default function Garages() {
   const openCreate = () => {
     if (!canManage || loading || garageLoadError) return;
     setForm(emptyForm());
+    setFieldErrors({});
     setFormError("");
     setModalMode("create");
     setSelectedId(null);
@@ -140,7 +142,8 @@ export default function Garages() {
 
   const openEdit = (g: GarageFullRecord) => {
     if (!canManage || loading || garageLoadError) return;
-    setForm({ name: g.name });
+    setForm({ name: g.name, address: g.address ?? "" });
+    setFieldErrors({});
     setFormError("");
     setModalMode("edit");
     setSelectedId(g.id);
@@ -149,29 +152,33 @@ export default function Garages() {
 
   const handleRequestSave = () => {
     if (!canManage || loading || garageLoadError) return;
+    const errors: { name?: string; address?: string } = {};
+    if (!form.name.trim()) errors.name = "Garage name is required.";
+    if (!form.address.trim()) errors.address = "Garage address is required.";
+    setFieldErrors(errors);
     setFormError("");
-    if (!form.name.trim()) {
-      setFormError("Garage name is required.");
-      return;
-    }
+    if (Object.keys(errors).length > 0) return;
     setIsSaveConfirmOpen(true);
   };
 
   const handleConfirmSave = async () => {
     if (!canManage || loading || garageLoadError) return;
+    const errors: { name?: string; address?: string } = {};
+    if (!form.name.trim()) errors.name = "Garage name is required.";
+    if (!form.address.trim()) errors.address = "Garage address is required.";
+    setFieldErrors(errors);
     setFormError("");
-    if (!form.name.trim()) {
+    if (Object.keys(errors).length > 0) {
       setIsSaveConfirmOpen(false);
-      setFormError("Garage name is required.");
       return;
     }
     setSaving(true);
     try {
       if (modalMode === "create") {
-        await createGarageRecord({ ...form, name: form.name.trim(), isActive: true });
+        await createGarageRecord({ ...form, name: form.name.trim(), address: form.address.trim(), isActive: true });
         showToast("Garage created successfully.");
       } else if (selectedId) {
-        await updateGarageRecord(selectedId, { name: form.name.trim() });
+        await updateGarageRecord(selectedId, { name: form.name.trim(), address: form.address.trim() });
         showToast("Garage updated successfully.");
       }
       setIsSaveConfirmOpen(false);
@@ -265,7 +272,7 @@ export default function Garages() {
     const plates = vehicleAssignmentsAvailable
       ? vehiclesByGarage?.get(garage.id)?.map((vehicle) => vehicle.plateNumber) ?? []
       : [];
-    return [garage.name, ...plates].join(" ").toLowerCase().includes(query);
+    return [garage.name, garage.address ?? "", ...plates].join(" ").toLowerCase().includes(query);
   }).sort((left, right) => {
     if (left.isActive !== right.isActive) return left.isActive ? -1 : 1;
     const leftUpdatedAt = Date.parse(left.updatedAt ?? left.createdAt ?? "");
@@ -292,13 +299,19 @@ export default function Garages() {
     {
       key: "name",
       header: "Garage / Branch",
-      width: "34%",
+      width: "23%",
       render: (garage) => <p className="break-words font-semibold text-[var(--color-text-primary)]">{garage.name}</p>,
+    },
+    {
+      key: "address",
+      header: "Address",
+      width: "34%",
+      render: (garage) => <p className="break-words text-sm text-[var(--color-text-secondary)]">{garage.address || "Address not provided"}</p>,
     },
     {
       key: "vehicles",
       header: "Vehicles",
-      width: "41%",
+      width: "27%",
       render: (garage) => {
         const assigned = vehiclesByGarage?.get(garage.id) ?? [];
         if (vehiclesByGarage === null) {
@@ -321,7 +334,7 @@ export default function Garages() {
     {
       key: "isActive",
       header: "Status",
-      width: "15%",
+      width: "9%",
       align: "center",
       render: (g) => <StatusBadge status={g.isActive ? "Active" : "Inactive"} />,
     },
@@ -331,7 +344,7 @@ export default function Garages() {
     columns.push({
       key: "actions",
       header: "Actions",
-      width: "10%",
+      width: "7%",
       align: "center",
       render: (g) => garageLoadError ? (
         <span className="text-xs text-[#64748b]">Actions unavailable</span>
@@ -403,8 +416,8 @@ export default function Garages() {
           <TableToolbar
             className="!mb-0"
             search={<SearchInput
-              placeholder="Search garages or vehicle plates..."
-              aria-label="Search garages by name or assigned vehicle plate"
+              placeholder="Search garages, addresses, or vehicle plates..."
+              aria-label="Search garages by name, address, or assigned vehicle plate"
               value={search}
               onChange={(event) => { setSearch(event.target.value); setPage(1); }}
               className="w-full max-w-[30rem]"
@@ -499,9 +512,31 @@ export default function Garages() {
             label="Garage Name"
             validationType="alphanumeric"
             required
+            error={Boolean(fieldErrors.name)}
+            errorMessage={fieldErrors.name}
             value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
+            onChange={(e) => {
+              const name = e.target.value;
+              setForm({ ...form, name });
+              if (name.trim()) setFieldErrors((current) => ({ ...current, name: undefined }));
+            }}
             placeholder="e.g. Sta. Rosa Terminal"
+          />
+
+          <FormInput
+            id="garage-address"
+            label="Address"
+            required
+            error={Boolean(fieldErrors.address)}
+            errorMessage={fieldErrors.address}
+            maxLength={500}
+            value={form.address}
+            onChange={(e) => {
+              const address = e.target.value;
+              setForm({ ...form, address });
+              if (address.trim()) setFieldErrors((current) => ({ ...current, address: undefined }));
+            }}
+            placeholder="Street, barangay, city, province, postal code"
           />
 
         </div>

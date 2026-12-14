@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { createPortal } from 'react-dom';
+import DatePicker from './DatePicker';
 import { useFilterPanelPosition } from './filterPanelPosition';
 import { moveTabOutOfPopover } from './dropdownFocus';
 
@@ -12,6 +13,7 @@ interface DatePeriodFilterProps {
   options: DatePeriodOption[];
   onChange: (value: string) => void;
   children?: ReactNode;
+  datePicker?: boolean;
   customRange?: {
     from: string;
     to: string;
@@ -48,6 +50,7 @@ export default function DatePeriodFilter({
   options,
   onChange,
   children,
+  datePicker = false,
   customRange,
 }: DatePeriodFilterProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -193,26 +196,54 @@ export default function DatePeriodFilter({
             {value === 'custom' && customRange && (
               <section className="mt-2 border-t border-[var(--color-divider)] px-1 pt-3" aria-label="Custom date range">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <label className="grid min-w-0 gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">
-                    {customRange.fromLabel ?? 'From'}
-                    <input
-                      aria-label={customRange.fromLabel ?? `${label} start date`}
-                      type="date"
-                      value={customRange.from}
-                      onChange={(event) => customRange.onFromChange(event.target.value)}
-                      className={dateClasses}
-                    />
-                  </label>
-                  <label className="grid min-w-0 gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">
-                    {customRange.toLabel ?? 'To'}
-                    <input
-                      aria-label={customRange.toLabel ?? `${label} end date`}
-                      type="date"
-                      value={customRange.to}
-                      onChange={(event) => customRange.onToChange(event.target.value)}
-                      className={dateClasses}
-                    />
-                  </label>
+                  <div className="grid min-w-0 gap-1">
+                    <label htmlFor={`${dropdownId}-from`} className="text-xs font-semibold text-[var(--color-text-secondary)]">
+                      {customRange.fromLabel ?? 'From'}
+                    </label>
+                    {datePicker ? (
+                      <DatePicker
+                        id={`${dropdownId}-from`}
+                        value={customRange.from}
+                        onChange={customRange.onFromChange}
+                        displayFormat="DD/MM/YYYY"
+                        placeholder="Select start date"
+                        className="w-full"
+                      />
+                    ) : (
+                      <input
+                        id={`${dropdownId}-from`}
+                        aria-label={customRange.fromLabel ?? `${label} start date`}
+                        type="date"
+                        value={customRange.from}
+                        onChange={(event) => customRange.onFromChange(event.target.value)}
+                        className={dateClasses}
+                      />
+                    )}
+                  </div>
+                  <div className="grid min-w-0 gap-1">
+                    <label htmlFor={`${dropdownId}-to`} className="text-xs font-semibold text-[var(--color-text-secondary)]">
+                      {customRange.toLabel ?? 'To'}
+                    </label>
+                    {datePicker ? (
+                      <DatePicker
+                        id={`${dropdownId}-to`}
+                        value={customRange.to}
+                        onChange={customRange.onToChange}
+                        displayFormat="DD/MM/YYYY"
+                        placeholder="Select end date"
+                        className="w-full"
+                      />
+                    ) : (
+                      <input
+                        id={`${dropdownId}-to`}
+                        aria-label={customRange.toLabel ?? `${label} end date`}
+                        type="date"
+                        value={customRange.to}
+                        onChange={(event) => customRange.onToChange(event.target.value)}
+                        className={dateClasses}
+                      />
+                    )}
+                  </div>
                 </div>
               </section>
             )}

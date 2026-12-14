@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 interface ChartTooltipProps {
   title: string;
   detail: string;
+  indicatorColor: string;
   value?: string;
   badge?: string;
   metrics?: { label: string; value: string }[];
@@ -15,7 +16,7 @@ interface ChartTooltipProps {
 }
 
 /** Hover and keyboard tooltip for individual chart data points. */
-export default function ChartTooltip({ title, detail, value, badge, metrics, comparison, children, className = "", style, svg = false }: ChartTooltipProps) {
+export default function ChartTooltip({ title, detail, indicatorColor, value, badge, metrics, comparison, children, className = "", style, svg = false }: ChartTooltipProps) {
   const id = useId();
   const triggerRef = useRef<HTMLDivElement>(null);
   const svgTriggerRef = useRef<SVGGElement>(null);
@@ -100,7 +101,7 @@ export default function ChartTooltip({ title, detail, value, badge, metrics, com
     >
       <div className="flex items-center justify-between gap-3 border-b border-[#e6ebf3] bg-[#f7f9fc] px-4 py-3">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-[#d7a51e]" aria-hidden="true" />
+          <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: indicatorColor }} aria-hidden="true" />
           <span className="truncate text-sm font-bold text-[#101828]">{title}</span>
         </div>
         {badge && <span className="shrink-0 rounded-full bg-[#fff4cc] px-2 py-1 text-[11px] font-bold text-[#72520b]">{badge}</span>}

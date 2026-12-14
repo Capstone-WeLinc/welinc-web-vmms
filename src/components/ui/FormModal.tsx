@@ -35,7 +35,7 @@ export default function FormModal({
       onClose={onClose}
       busy={busy}
       footer={(
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+        <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
           <Button type="button" variant="secondary" onClick={onClose} disabled={busy}>
             {cancelLabel}
           </Button>

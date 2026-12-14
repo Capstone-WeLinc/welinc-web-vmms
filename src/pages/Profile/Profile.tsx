@@ -184,7 +184,7 @@ export default function Profile() {
         <form className="space-y-5" onSubmit={(event) => void saveProfile(event)}>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="profile-name" className="mb-1.5 block text-sm font-medium text-[var(--color-text-primary)]">Full name</label>
+                  <label htmlFor="profile-name" className="mb-1.5 block text-sm font-medium text-[var(--color-text-primary)]">Full name <span className="text-[var(--color-brand-danger)]">*</span></label>
                   <FormInput id="profile-name" value={name} autoComplete="name" validationType="letters" onChange={(event) => setName(event.target.value)} maxLength={120} required disabled={saving || loading} />
                 </div>
                 <div>

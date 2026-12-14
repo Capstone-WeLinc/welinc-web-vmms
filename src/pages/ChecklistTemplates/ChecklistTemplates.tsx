@@ -42,6 +42,10 @@ interface ChecklistItemTemplate {
   expectedResult?: string | null;
   requiresNote?: boolean;
   requiresPhoto?: boolean;
+  measurementLabel?: string | null;
+  measurementUnit?: string | null;
+  measurementMinimum?: number | null;
+  measurementMaximum?: number | null;
 }
 
 const containerClasses = "space-y-6";
@@ -115,7 +119,9 @@ export default function ChecklistTemplates() {
       })
       .finally(() => setTemplatesLoading(false));
     void getChecklistTemplateRevisions()
-      .then((revisions) => setActiveVersions(revisionSummary(revisions)))
+      .then((revisions) => {
+        setActiveVersions(revisionSummary(revisions));
+      })
       .catch(() => setActiveVersions({}));
 
   }, []);
@@ -159,6 +165,10 @@ export default function ChecklistTemplates() {
       expectedResult: "",
       requiresNote: false,
       requiresPhoto: false,
+      measurementLabel: "",
+      measurementUnit: "",
+      measurementMinimum: null,
+      measurementMaximum: null,
     };
     setEditingItems((items) => [...items, newItem]);
     setChecklistPage(Math.ceil((editingItems.length + 1) / itemsPerPage));
@@ -272,7 +282,8 @@ export default function ChecklistTemplates() {
       setDraftPreviousTemplateType(null);
 
       try {
-        setActiveVersions(revisionSummary(await getChecklistTemplateRevisions()));
+        const revisions = await getChecklistTemplateRevisions();
+        setActiveVersions(revisionSummary(revisions));
         setToast({ type: "success", message: `Published a new ${selectedType} checklist version. Existing work orders retain their assigned version.` });
       } catch (error) {
         console.error("Checklist published, but version history could not be refreshed", error);
@@ -424,9 +435,8 @@ export default function ChecklistTemplates() {
       };
 
       setTemplates(nextTemplates);
-      saveChecklistTemplates(nextTemplates).catch((error) => {
-        console.error("Failed to update checklist item", error);
-      });
+      setEditingItems(nextItems);
+      setIsEditingChecklist(true);
     }
 
     setConfirmDeleteItem(null);
@@ -498,8 +508,23 @@ export default function ChecklistTemplates() {
     return (!instruction || Boolean(instruction.trim())) &&
       (!expectedResult || Boolean(expectedResult.trim()));
   });
+  const measurementConfigurationError = (item: ChecklistItemTemplate) => {
+    const hasMeasurement = Boolean(item.measurementLabel?.trim() || item.measurementUnit?.trim() || item.measurementMinimum != null || item.measurementMaximum != null);
+    if (!hasMeasurement) return "";
+    if (!item.measurementLabel?.trim() || !item.measurementUnit?.trim() || (item.measurementMinimum == null && item.measurementMaximum == null)) {
+      return "Enter a measurement name, unit, and at least one limit.";
+    }
+    if ((item.measurementMinimum != null && !Number.isFinite(item.measurementMinimum)) ||
+      (item.measurementMaximum != null && !Number.isFinite(item.measurementMaximum)) ||
+      (item.measurementMinimum != null && item.measurementMaximum != null && item.measurementMinimum > item.measurementMaximum)) {
+      return "Measurement limits are invalid. Minimum must be at or below maximum.";
+    }
+    return "";
+  };
+  const allMeasurementConfigurationsValid = editingItems.every((item) => !measurementConfigurationError(item));
   const canSaveTemplate =
-    hasSelectedTemplate && allChecklistItemsNamed && allOptionalGuidanceValid;
+    hasSelectedTemplate && allChecklistItemsNamed && allOptionalGuidanceValid &&
+    allMeasurementConfigurationsValid;
   const hasTemplateSearch = searchTerm.trim().length > 0;
   const visibleTemplates = Object.keys(templates).filter((type) =>
     type.toLowerCase().includes(searchTerm.trim().toLowerCase()),
@@ -582,7 +607,11 @@ export default function ChecklistTemplates() {
 
           {isAddingType && canManage ? (
             <div className="flex w-full flex-col gap-2 rounded-xl border border-[#d8dee8] bg-white p-3">
+              <label htmlFor="new-template-name" className="text-xs font-semibold text-[#344158]">
+                Type name <span className="text-red-600">*</span>
+              </label>
               <input
+                id="new-template-name"
                 type="text"
                 value={newTypeName}
                 required
@@ -654,7 +683,11 @@ export default function ChecklistTemplates() {
               render: (type) =>
                 editingType === type ? (
                   <div className="grid gap-1">
+                    <label htmlFor="edit-template-name" className="text-xs font-semibold text-[#344158]">
+                      Template type <span className="text-red-600">*</span>
+                    </label>
                     <input
+                      id="edit-template-name"
                       type="text"
                       value={editingTypeValue}
                       required
@@ -909,7 +942,11 @@ export default function ChecklistTemplates() {
                   <div className="min-w-0 flex-1">
                     {isEditingChecklist ? (
                       <>
+                        <label htmlFor={`checklist-item-${item.id}-name`} className="text-xs font-semibold text-[#344158]">
+                          Checklist item name <span className="text-red-600">*</span>
+                        </label>
                         <input
+                          id={`checklist-item-${item.id}-name`}
                           type="text"
                           value={item.text}
                           required
@@ -980,6 +1017,40 @@ export default function ChecklistTemplates() {
                       {item.expectedResult && !item.expectedResult.trim() ? <span id={`checklist-item-${item.id}-expected-error`} className="text-xs font-medium text-red-700">Enter an expected result or clear this optional field.</span> : null}
                       <span id={`checklist-item-${item.id}-expected-limit`} className="text-right text-[11px] font-normal text-[#64748b]">{(item.expectedResult ?? "").length}/{MAX_CHECKLIST_GUIDANCE_LENGTH}</span>
                     </label>
+                    <div className="grid min-w-0 gap-3 lg:col-span-2">
+                      <fieldset className="grid min-w-0 gap-2 rounded-lg border border-[#dde4ef] p-3 sm:grid-cols-2">
+                        <legend className="px-1 text-xs font-semibold text-[#536078]">Optional measurement check</legend>
+                        <label className="grid gap-1 text-xs font-semibold text-[#536078]">
+                          Measurement name
+                          <input value={item.measurementLabel ?? ""} maxLength={100}
+                            onChange={(event) => handleUpdateItem(item.id, { measurementLabel: event.target.value })}
+                            placeholder="e.g., brake pad thickness"
+                            className="h-9 rounded-lg border border-[#cbd3df] bg-white px-3 text-sm font-normal text-[#141827] outline-none focus:border-[#070b45]" />
+                        </label>
+                        <label className="grid gap-1 text-xs font-semibold text-[#536078]">
+                          Unit
+                          <input value={item.measurementUnit ?? ""} maxLength={30}
+                            onChange={(event) => handleUpdateItem(item.id, { measurementUnit: event.target.value })}
+                            placeholder="e.g., mm"
+                            className="h-9 rounded-lg border border-[#cbd3df] bg-white px-3 text-sm font-normal text-[#141827] outline-none focus:border-[#070b45]" />
+                        </label>
+                        <label className="grid gap-1 text-xs font-semibold text-[#536078]">
+                          Minimum
+                          <input type="number" step="any" value={item.measurementMinimum ?? ""}
+                            onChange={(event) => handleUpdateItem(item.id, { measurementMinimum: event.target.value === "" ? null : Number(event.target.value) })}
+                            placeholder="No minimum"
+                            className="h-9 rounded-lg border border-[#cbd3df] bg-white px-3 text-sm font-normal text-[#141827] outline-none focus:border-[#070b45]" />
+                        </label>
+                        <label className="grid gap-1 text-xs font-semibold text-[#536078]">
+                          Maximum
+                          <input type="number" step="any" value={item.measurementMaximum ?? ""}
+                            onChange={(event) => handleUpdateItem(item.id, { measurementMaximum: event.target.value === "" ? null : Number(event.target.value) })}
+                            placeholder="No maximum"
+                            className="h-9 rounded-lg border border-[#cbd3df] bg-white px-3 text-sm font-normal text-[#141827] outline-none focus:border-[#070b45]" />
+                        </label>
+                        {measurementConfigurationError(item) ? <p role="alert" className="text-xs font-medium text-red-700 sm:col-span-2">{measurementConfigurationError(item)}</p> : null}
+                      </fieldset>
+                    </div>
                     <fieldset className="grid min-w-0 gap-2 border-t border-[#edf1f6] pt-3 lg:col-span-2 sm:grid-cols-2">
                       <legend className="text-xs font-semibold text-[#536078]">Required during mechanic execution</legend>
                       <label className={`flex min-w-0 cursor-pointer items-center justify-between gap-4 rounded-xl border px-3 py-2.5 transition-colors ${item.requiresNote ? "border-[#070b45] bg-[#f5f6ff]" : "border-[#dde4ef] bg-white hover:bg-slate-50"}`}>
@@ -1018,6 +1089,7 @@ export default function ChecklistTemplates() {
                   <div className="ml-10 mt-2 space-y-1 text-sm text-[#64748b]">
                     {item.instruction ? <p>{item.instruction}</p> : null}
                     {item.expectedResult ? <p><span className="font-semibold text-[#536078]">Expected:</span> {item.expectedResult}</p> : null}
+                    {item.measurementLabel && item.measurementUnit ? <p><span className="font-semibold text-[#536078]">Measure:</span> {item.measurementLabel} ({item.measurementUnit}); acceptable range {item.measurementMinimum ?? "no minimum"} to {item.measurementMaximum ?? "no maximum"}.</p> : null}
                     {item.requiresNote || item.requiresPhoto ? (
                       <p className="text-xs font-semibold text-[#536078]">
                         Required evidence: {[item.requiresNote ? "note" : null, item.requiresPhoto ? "photo" : null].filter(Boolean).join(" and ")}

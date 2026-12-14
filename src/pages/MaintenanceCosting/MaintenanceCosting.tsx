@@ -76,12 +76,6 @@ const formatSnapshotCurrency = (value: unknown) => {
   return formatCurrency(Number.isFinite(amount) ? amount : 0);
 };
 
-const formatRefreshTime = (value: Date) => new Intl.DateTimeFormat('en-PH', {
-  dateStyle: 'medium',
-  timeStyle: 'short',
-  timeZone: 'Asia/Manila',
-}).format(value);
-
 function CostBreakdownTable({
   title,
   rows,
@@ -162,7 +156,6 @@ export default function MaintenanceCosting() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [stale, setStale] = useState(false);
-  const [lastSuccessfulRefresh, setLastSuccessfulRefresh] = useState<Date | null>(null);
   const [exportingXlsx, setExportingXlsx] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
@@ -201,7 +194,6 @@ export default function MaintenanceCosting() {
       setComparisonData(comparison);
       setAppliedPeriod(type === 'all-time' ? result.period : period);
       setAppliedPeriodType(type);
-      setLastSuccessfulRefresh(new Date());
       setStale(false);
       setDashboardError(null);
     } catch (loadError) {
@@ -247,7 +239,7 @@ export default function MaintenanceCosting() {
     ]);
     return () => {
       setData(result); setComparisonData(comparison);
-      setLastSuccessfulRefresh(new Date()); setStale(false); setDashboardError(null);
+      setStale(false); setDashboardError(null);
     };
   }, {
     ready: !loading && Boolean(data) && !error,
@@ -339,13 +331,15 @@ export default function MaintenanceCosting() {
     setError(null);
     setExportingPdf(true);
     const trucks = selectedTruck ? [selectedTruck] : data.trucks;
-    const headers = ['Truck Plate', 'Make', 'Model', 'Current Garage', 'Completed Maintenance Cost', 'High-Cost Flag', 'Recurring High-Cost Candidate'];
+    const headers = ['Truck Plate', 'Make', 'Model', 'Current Garage', 'Completed Maintenance Cost', 'Effective Threshold (PHP)', 'Threshold Period', 'High-Cost Flag', 'Recurring High-Cost Candidate'];
     const rows = trucks.map((truck) => [
       truck.plateNumber,
       truck.make ?? '',
       truck.model,
       truck.garageName ?? 'Unclassified',
       formatCurrency(truck.totalCost),
+      (truck.effectiveThreshold ?? data.threshold) == null ? '' : formatCurrency(truck.effectiveThreshold ?? data.threshold ?? 0),
+      (truck.effectiveThresholdPeriod ?? data.thresholdPeriod) === 'ANNUAL' ? 'Annual' : 'Monthly',
       truck.flagged ? 'Yes' : 'No',
       truck.recurringHighCost ? 'Yes' : 'No',
     ]);
@@ -410,6 +404,7 @@ export default function MaintenanceCosting() {
               label="Maintenance cost period"
               value={periodType}
               options={COST_PERIOD_OPTIONS}
+              datePicker
               onChange={(value) => {
                 const next = value as MaintenanceCostPeriodType | 'all-time';
                 setPeriodType(next);
@@ -521,24 +516,6 @@ export default function MaintenanceCosting() {
       )}
       {error && <div role="alert" className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
       {loading && <p role="status" className="text-sm text-[var(--color-text-secondary)]">Loading maintenance costs…</p>}
-      {data && lastSuccessfulRefresh && (
-        <section aria-label="Applied report context" className="space-y-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-3 text-sm text-[var(--color-text-secondary)]">
-          <p>
-            Period: {periodLabel}
-            {' · '}
-            {comparisonData && <>Comparison: {comparisonData.period.from} to {comparisonData.period.to}</>}
-            {' · '}
-            Scope: {selectedTruck ? selectedTruck.plateNumber : 'All trucks'}
-          </p>
-          <p>Garage groups use each truck’s current assignment, not its historical assignment at completion.</p>
-          <p>
-            {stale ? 'Stale data. ' : ''}
-            Last successful refresh: {formatRefreshTime(lastSuccessfulRefresh)} (Manila time).
-            {stale && ' Exports are disabled until refresh succeeds.'}
-          </p>
-        </section>
-      )}
-
       {!loading && data && !error && (
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -591,15 +568,7 @@ export default function MaintenanceCosting() {
             </div>
           )}
 
-          <section className="space-y-4" aria-labelledby="maintenance-costs-by-truck-title">
-            <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-5 py-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 id="maintenance-costs-by-truck-title" className="text-base font-bold text-[var(--color-text-primary)]">Maintenance Costs by Truck</h2>
-                  <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Only Chief Mechanic-approved completed records are included. Each truck uses its override when set, otherwise the fleet default.</p>
-                </div>
-              </div>
-            </div>
+          <section className="space-y-4" aria-label="Maintenance costs by truck">
             <TableToolbar
               search={
                 <SearchInput
@@ -684,9 +653,11 @@ export default function MaintenanceCosting() {
                   width: '17%',
                   render: (truck) => {
                     const threshold = truck.effectiveThreshold ?? data.threshold;
+                    const thresholdPeriod = truck.effectiveThresholdPeriod ?? data.thresholdPeriod;
                     const hasOverride = truck.thresholdSource === 'VEHICLE_OVERRIDE' || truck.overrideThreshold != null;
                     return <div>
                       <span className="font-semibold text-[var(--color-text-primary)]">{threshold == null ? 'Not set' : formatCurrency(threshold)}</span>
+                      {threshold != null && <span className="mt-0.5 block text-xs text-[var(--color-text-secondary)]">{thresholdPeriod === 'ANNUAL' ? 'Annual' : 'Monthly'}</span>}
                       <span className="mt-0.5 block text-xs text-[var(--color-text-secondary)]">{hasOverride ? 'Vehicle override' : threshold == null ? 'No threshold' : 'Fleet default'}</span>
                     </div>;
                   },

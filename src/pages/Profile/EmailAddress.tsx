@@ -247,7 +247,7 @@ export default function EmailAddress({ email, emailVerified, pendingEmail, onPen
           <form id="profile-email-details" className="space-y-4" onSubmit={(event) => void startChange(event)}>
             {notice && <p className="text-sm text-[var(--color-text-secondary)]" role="status">{notice}</p>}
             <div>
-              <label htmlFor="profile-new-email" className="mb-1.5 block text-sm font-medium text-[var(--color-text-primary)]">New email address</label>
+              <label htmlFor="profile-new-email" className="mb-1.5 block text-sm font-medium text-[var(--color-text-primary)]">New email address <span className="text-[var(--color-brand-danger)]">*</span></label>
               <FormInput
                 id="profile-new-email"
                 type="email"
@@ -259,7 +259,7 @@ export default function EmailAddress({ email, emailVerified, pendingEmail, onPen
               />
             </div>
             <div>
-              <label htmlFor="profile-email-password" className="mb-1.5 block text-sm font-medium text-[var(--color-text-primary)]">Current password</label>
+              <label htmlFor="profile-email-password" className="mb-1.5 block text-sm font-medium text-[var(--color-text-primary)]">Current password <span className="text-[var(--color-brand-danger)]">*</span></label>
               <FormInput
                 id="profile-email-password"
                 type="password"
@@ -278,7 +278,7 @@ export default function EmailAddress({ email, emailVerified, pendingEmail, onPen
           <form id="profile-email-code" className="space-y-4" onSubmit={(event) => void verifyCode(event)}>
             {notice && <p className="text-sm text-[var(--color-text-secondary)]" role="status">{notice}</p>}
             <div>
-              <label htmlFor="profile-email-code-input" className="mb-1.5 block text-sm font-medium text-[var(--color-text-primary)]">Six-digit code</label>
+              <label htmlFor="profile-email-code-input" className="mb-1.5 block text-sm font-medium text-[var(--color-text-primary)]">Six-digit code <span className="text-[var(--color-brand-danger)]">*</span></label>
               <FormInput
                 id="profile-email-code-input"
                 type="text"

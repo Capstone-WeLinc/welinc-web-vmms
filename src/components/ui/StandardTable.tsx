@@ -410,10 +410,11 @@ export interface FilterSelectProps {
   options: FilterSelectOption[];
   onChange: (value: string) => void;
   disabled?: boolean;
+  focusHighlight?: boolean;
 }
 
 /** Shared labeled select used for page-specific controls inside the filter popover. */
-export function FilterSelect({ label, ariaLabel, value, options, onChange, disabled = false }: FilterSelectProps) {
+export function FilterSelect({ label, ariaLabel, value, options, onChange, disabled = false, focusHighlight = true }: FilterSelectProps) {
   const id = useId();
   return (
     <label htmlFor={id} className="grid min-w-0 gap-1 text-xs font-semibold text-[#344158]">
@@ -426,6 +427,7 @@ export function FilterSelect({ label, ariaLabel, value, options, onChange, disab
         ariaLabel={ariaLabel}
         placeholder={`Select ${label.toLocaleLowerCase()}`}
         size="compact"
+        focusHighlight={focusHighlight}
         options={options.map((option) => ({
           value: option.value,
           label: `${option.label}${option.count === undefined ? "" : ` (${option.count})`}`,

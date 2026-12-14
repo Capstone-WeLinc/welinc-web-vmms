@@ -360,7 +360,6 @@ const MaintenanceSchedulingCombined = () => {
   const [extensionQueueLoading, setExtensionQueueLoading] = useState(false);
   const [extensionQueueError, setExtensionQueueError] = useState("");
   const [extensionReviewingId, setExtensionReviewingId] = useState<string | null>(null);
-  const extensionQueueAutoOpened = useRef(false);
   const [pendingExtensionReview, setPendingExtensionReview] = useState<{
     request: PendingMaintenanceScheduleExtension;
     decision: "APPROVE" | "REJECT";
@@ -478,19 +477,10 @@ const MaintenanceSchedulingCombined = () => {
     try {
       const count = await getPendingMaintenanceScheduleExtensionCount();
       setPendingExtensionCount(count);
-      if (count === 0) {
-        extensionQueueAutoOpened.current = false;
-      } else if (!extensionQueueAutoOpened.current) {
-        extensionQueueAutoOpened.current = true;
-        if (!isExtensionQueueRoute) {
-          setExtensionQueueOpen(true);
-          void loadPendingExtensions();
-        }
-      }
     } catch {
       setPendingExtensionCount(null);
     }
-  }, [canReviewExtensions, isExtensionQueueRoute, loadPendingExtensions]);
+  }, [canReviewExtensions]);
 
   usePageRefresh(async () => {
     const [rows, vehicleRows, garageRows, predictions] = await Promise.all([
@@ -961,6 +951,14 @@ const MaintenanceSchedulingCombined = () => {
         return request ? [{ task, request }] : [];
       })
     : [];
+  const scheduleRequestsLoaded =
+    (!canReviewCancellations || !schedulesLoading) &&
+    (!canReviewExtensions || pendingExtensionCount !== null);
+  const showCancellationRequests =
+    canReviewCancellations && pendingCancellationReviewCount > 0;
+  const showExtensionRequests =
+    canReviewExtensions && (pendingExtensionCount ?? 0) > 0;
+  const hasPendingScheduleRequests = showCancellationRequests || showExtensionRequests;
   const complianceCount = upcomingCount + completedCount;
   const compliance = complianceCount
     ? Math.round((completedCount / complianceCount) * 100)
@@ -1405,7 +1403,7 @@ const MaintenanceSchedulingCombined = () => {
 
       {(canSchedule || isAdmin) && <BmsOperationalHandoffsPanel />}
 
-      {(canReviewCancellations || canReviewExtensions) && (
+      {(canReviewCancellations || canReviewExtensions) && scheduleRequestsLoaded && hasPendingScheduleRequests && (
         <section aria-labelledby="schedule-review-heading" className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-divider)] px-5 py-3">
             <div className="flex items-center gap-3">
@@ -1415,9 +1413,9 @@ const MaintenanceSchedulingCombined = () => {
               <div>
                 <h2 id="schedule-review-heading" className="font-semibold text-[var(--color-text-primary)]">Schedule requests</h2>
                 <p className="text-sm text-[var(--color-text-secondary)]">
-                  {canReviewCancellations && canReviewExtensions
+                  {showCancellationRequests && showExtensionRequests
                     ? "Review cancellation and due-date extension requests."
-                    : canReviewCancellations
+                    : showCancellationRequests
                       ? "Review cancellation requests submitted by Operations."
                       : "Review due-date extension requests from Mechanics and set the new date."}
                 </p>
@@ -1425,7 +1423,7 @@ const MaintenanceSchedulingCombined = () => {
             </div>
           </div>
           <div className={`grid divide-[var(--color-divider)] ${canReviewCancellations && canReviewExtensions ? "divide-y sm:grid-cols-2 sm:divide-x sm:divide-y-0" : "grid-cols-1"}`}>
-            {canReviewCancellations && <button
+            {showCancellationRequests && <button
               type="button"
               aria-expanded={cancellationQueueOpen}
               onClick={() => setCancellationQueueOpen((open) => !open)}
@@ -1440,7 +1438,7 @@ const MaintenanceSchedulingCombined = () => {
                 <span className="text-sm font-semibold text-[var(--color-brand-primary)]">{cancellationQueueOpen ? "Hide" : "Review"}</span>
               </span>
             </button>}
-            {canReviewExtensions && <button
+            {showExtensionRequests && <button
               type="button"
               aria-expanded={extensionQueueOpen || isExtensionQueueRoute}
               onClick={() => {
@@ -1470,7 +1468,7 @@ const MaintenanceSchedulingCombined = () => {
         </section>
       )}
 
-      {isAdmin && cancellationQueueOpen && (
+      {isAdmin && cancellationQueueOpen && pendingCancellationReviewCount > 0 && (
         <section aria-labelledby="cancellation-review-title" className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-divider)] px-5 py-3">
             <div>
@@ -1504,7 +1502,7 @@ const MaintenanceSchedulingCombined = () => {
         </section>
       )}
 
-      {canReviewExtensions && (extensionQueueOpen || isExtensionQueueRoute) && (
+      {canReviewExtensions && (extensionQueueOpen || isExtensionQueueRoute) && pendingExtensionCount !== 0 && (
         <section
           aria-labelledby="schedule-extension-queue-title"
           className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]"
@@ -1580,7 +1578,7 @@ const MaintenanceSchedulingCombined = () => {
                       </td>
                       <td className="w-80 min-w-80 px-3 py-2">
                         <label htmlFor={`extension-review-reason-table-${request.id}`} className="block text-xs font-semibold text-[var(--color-text-secondary)]">
-                          Rejection reason (required to reject)
+                          Rejection reason <span className="text-[var(--color-brand-danger)]">*</span> (required to reject)
                         </label>
                         <textarea
                           id={`extension-review-reason-table-${request.id}`}
@@ -1633,7 +1631,7 @@ const MaintenanceSchedulingCombined = () => {
                       htmlFor={`extension-review-reason-${request.id}`}
                       className="block text-xs font-semibold text-[var(--color-text-secondary)]"
                     >
-                      Rejection reason (required to reject)
+                      Rejection reason <span className="text-[var(--color-brand-danger)]">*</span> (required to reject)
                     </label>
                     <textarea
                       id={`extension-review-reason-${request.id}`}
@@ -1822,10 +1820,11 @@ const MaintenanceSchedulingCombined = () => {
                   setCurrentPage(1);
                 }}
               >
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3">
                   <FilterSelect
                     label="Vehicle"
                     ariaLabel="Filter by vehicle"
+                    focusHighlight={false}
                     options={vehicleOptions}
                     value={vehicleFilter}
                     onChange={(value) => {
@@ -1836,6 +1835,7 @@ const MaintenanceSchedulingCombined = () => {
                   <FilterSelect
                     label="Garage Branch"
                     ariaLabel="Filter by garage branch"
+                    focusHighlight={false}
                     options={branchFilterOptions}
                     value={garageBranchFilter}
                     onChange={(value) => {
@@ -1846,6 +1846,7 @@ const MaintenanceSchedulingCombined = () => {
                   <FilterSelect
                     label="Maintenance Type"
                     ariaLabel="Filter by maintenance type"
+                    focusHighlight={false}
                     options={checklistTemplateOptions}
                     value={checklistTemplateFilter}
                     onChange={(value) => {
@@ -1856,6 +1857,7 @@ const MaintenanceSchedulingCombined = () => {
                   <FilterSelect
                     label="Priority"
                     ariaLabel="Filter by priority"
+                    focusHighlight={false}
                     options={[
                       { value: "All", label: "All Priorities" },
                       ...Object.values(MaintenancePriority).map((priority) => ({
@@ -1872,6 +1874,7 @@ const MaintenanceSchedulingCombined = () => {
                   <FilterSelect
                     label="Sort by"
                     ariaLabel="Sort maintenance schedules"
+                    focusHighlight={false}
                     options={[
                       { value: "UPDATED_DATE_DESC", label: "Updated: Newest, Priority: High to Low" },
                       { value: "CREATED_DATE_DESC", label: "Date Created: Descending" },
@@ -1896,6 +1899,7 @@ const MaintenanceSchedulingCombined = () => {
                   <FilterSelect
                     label="Quick Date"
                     ariaLabel="Filter by quick date range"
+                    focusHighlight={false}
                     options={[
                       { value: "All", label: "All Time" },
                       { value: "Today", label: "Today" },
@@ -2757,7 +2761,7 @@ const MaintenanceSchedulingCombined = () => {
               </span>
               {(pendingAction.action === "request-cancel" || pendingAction.action === "reject-cancel") && (
                 <label className="mt-4 block text-left text-sm">
-                  {pendingAction.action === "request-cancel" ? "Cancellation request reason" : "Rejection reason"} (required)
+                  {pendingAction.action === "request-cancel" ? "Cancellation request reason" : "Rejection reason"} <span className="text-[var(--color-brand-danger)]">*</span>
                   <textarea required maxLength={2000} value={cancellationReason}
                     disabled={actionSaving} onChange={(event) => setCancellationReason(event.target.value)}
                     className="mt-2 block w-full rounded border border-gray-300 p-2" rows={3} />

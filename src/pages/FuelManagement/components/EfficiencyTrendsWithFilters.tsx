@@ -208,6 +208,7 @@ export default function EfficiencyTrendsWithFilters({ vehicles, fillUps, fleetAv
                         svg
                         title={point.label}
                         detail={`${point.efficiency?.toFixed(2)} km/L from ${point.cycles} valid cycles${fleetAvg === null ? '' : `; period average ${fleetAvg.toFixed(2)} km/L`}.`}
+                        indicatorColor="#1a1f6e"
                       >
                         <circle cx={point.x} cy={point.y} r="6" fill="#1a1f6e" stroke="white" strokeWidth="2">
                           <title>{`${point.label}: ${point.efficiency?.toFixed(2)} km/L; ${point.cycles} valid cycles${fleetAvg === null ? '' : `; period average ${fleetAvg.toFixed(2)} km/L`}`}</title>
@@ -285,6 +286,7 @@ export default function EfficiencyTrendsWithFilters({ vehicles, fillUps, fleetAv
                           detail={delta === null
                             ? `Insufficient valid cycles for comparison. ${vehicle.fillUps} valid cycles recorded.`
                             : `${vehicle.avgEfficiency?.toFixed(2)} km/L vs fleet average ${fleetAvg.toFixed(2)} km/L (${delta > 0 ? '+' : ''}${delta.toFixed(2)} km/L; ${percentDifference === null ? 'percentage unavailable' : `${percentDifference > 0 ? '+' : ''}${percentDifference.toFixed(1)}%`}). Based on ${vehicle.fillUps} valid cycles.`}
+                          indicatorColor={delta === null || delta === 0 ? "var(--color-brand-primary)" : delta > 0 ? "#059669" : "#f59e0b"}
                           className="relative h-5 rounded bg-[var(--color-page-bg)]"
                         >
                           <span aria-hidden="true" className="absolute inset-y-0 left-1/2 z-10 w-px bg-slate-500" />

@@ -75,9 +75,14 @@ type VehicleForm = {
   year: string;
   engineType: string;
   truckSizeCategory: string;
+  dimensionLength: string;
+  dimensionWidth: string;
+  dimensionHeight: string;
+  dimensionUnit: string;
   odometer: string;
   garageId: string;
 };
+type VehicleFormErrors = Partial<Record<keyof VehicleForm, string>>;
 
 type VehicleStatusFilter =
   | "ALL"
@@ -119,9 +124,66 @@ const emptyForm = (): VehicleForm => ({
   year: "",
   engineType: "",
   truckSizeCategory: "",
+  dimensionLength: "",
+  dimensionWidth: "",
+  dimensionHeight: "",
+  dimensionUnit: "FT",
   odometer: "",
   garageId: "",
 });
+
+const feetAndInchesPattern = /^(\d+(?:\.\d+)?)\s*['′]\s*(\d+(?:\.\d+)?)\s*(?:"|″)?$/;
+const numericDimensionPattern = /^(?:\d+(?:\.\d+)?|\.\d+)$/;
+
+function parseVehicleDimensions(value: string): Pick<VehicleForm, "dimensionLength" | "dimensionWidth" | "dimensionHeight" | "dimensionUnit"> {
+  const unitAliases: Record<string, string> = {
+    ft: "FT", feet: "FT", m: "M", cm: "CM", in: "IN", inch: "IN", inches: "IN",
+  };
+  const parts = value.trim().replace(/\.$/, "").split(/[x×]/i).map((part) => part.trim());
+  if (parts.length !== 3) return { dimensionLength: "", dimensionWidth: "", dimensionHeight: "", dimensionUnit: "FT" };
+
+  const trailingUnit = parts[2].match(/\s+(ft|feet|m|cm|in|inch|inches)$/i)?.[1];
+  const commonUnit = trailingUnit ? unitAliases[trailingUnit.toLowerCase()] : undefined;
+  const parsed = parts.map((part) => {
+    if (feetAndInchesPattern.test(part)) return { value: part, unit: "FT" };
+    const explicitUnit = part.match(/\s+(ft|feet|m|cm|in|inch|inches)$/i)?.[1];
+    const unit = explicitUnit ? unitAliases[explicitUnit.toLowerCase()] : commonUnit;
+    return {
+      value: explicitUnit ? part.replace(/\s+(ft|feet|m|cm|in|inch|inches)$/i, "").trim() : part,
+      unit,
+    };
+  });
+  const dimensionUnit = parsed[0].unit;
+  if (!dimensionUnit || parsed.some((part) => part.unit !== dimensionUnit)) {
+    return { dimensionLength: "", dimensionWidth: "", dimensionHeight: "", dimensionUnit: "FT" };
+  }
+
+  return {
+    dimensionLength: parsed[0].value,
+    dimensionWidth: parsed[1].value,
+    dimensionHeight: parsed[2].value,
+    dimensionUnit,
+  };
+}
+
+function isPositiveDimension(value: string, unit: string): boolean {
+  const feetAndInches = value.trim().match(feetAndInchesPattern);
+  if (feetAndInches) {
+    const feet = Number(feetAndInches[1]);
+    const inches = Number(feetAndInches[2]);
+    return unit === "FT" && inches < 12 && (feet > 0 || inches > 0);
+  }
+  return numericDimensionPattern.test(value.trim()) && Number(value) > 0;
+}
+
+function serializeVehicleDimensions(form: VehicleForm): string | null {
+  if (![form.dimensionLength, form.dimensionWidth, form.dimensionHeight].some((value) => value.trim())) return null;
+  const withUnit = (value: string) =>
+    feetAndInchesPattern.test(value.trim())
+      ? value.trim()
+      : `${value.trim()} ${form.dimensionUnit}`;
+  return `${withUnit(form.dimensionLength)} x ${withUnit(form.dimensionWidth)} x ${withUnit(form.dimensionHeight)}`;
+}
 
 const vehicleYearOptions = Array.from(
   { length: new Date().getFullYear() + 1 - 1950 + 1 },
@@ -305,6 +367,7 @@ export default function Vehicles() {
   const [maintenanceDefaultsSaveConfirmOpen, setMaintenanceDefaultsSaveConfirmOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [form, setForm] = useState(emptyForm());
+  const [vehicleFieldErrors, setVehicleFieldErrors] = useState<VehicleFormErrors>({});
   const [formError, setFormError] = useState("");
   const [saving, setSaving] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -817,6 +880,7 @@ export default function Vehicles() {
   const openCreate = useCallback(() => {
     if (!canManage || loading || vehicleRecordsStale || garageFiltersStale) return;
     setForm(emptyForm());
+    setVehicleFieldErrors({});
     setFormError("");
     setModalMode("create");
     setSelectedId(null);
@@ -848,10 +912,12 @@ export default function Vehicles() {
       year: v.year == null ? "" : String(v.year),
       engineType: v.engineType ?? "",
       truckSizeCategory: v.truckSizeCategory ?? "",
+      ...parseVehicleDimensions(v.dimensions ?? ""),
       odometer: String(v.odometer),
       garageId: v.garageId ?? "",
     };
     setForm(nextForm);
+    setVehicleFieldErrors({});
     setInitialEditForm(nextForm);
     setFormError("");
     setModalMode("edit");
@@ -868,9 +934,39 @@ export default function Vehicles() {
       "year",
       "engineType",
       "truckSizeCategory",
+      "dimensionLength",
+      "dimensionWidth",
+      "dimensionHeight",
+      "dimensionUnit",
       "garageId",
     ];
     return keys.some((key) => form[key] !== initialEditForm[key]);
+  };
+
+  const updateVehicleFormField = (field: keyof VehicleForm, value: string) => {
+    const updatedForm = { ...form, [field]: value };
+    setForm(updatedForm);
+    const dimensionFields = ["dimensionLength", "dimensionWidth", "dimensionHeight", "dimensionUnit"] as const;
+    const isDimensionField = dimensionFields.includes(field as (typeof dimensionFields)[number]);
+    const fieldIsValid = field === "year"
+      ? Number.isInteger(Number(value)) && Number(value) >= 1
+      : field === "odometer"
+        ? Number.isInteger(Number(value)) && Number(value) >= 0
+        : field === "garageId" || field === "dimensionUnit"
+          ? Boolean(value.trim())
+          : field === "dimensionLength" || field === "dimensionWidth" || field === "dimensionHeight"
+            ? isPositiveDimension(value, updatedForm.dimensionUnit)
+            : Boolean(value.trim());
+
+    setVehicleFieldErrors((current) => {
+      const next = { ...current };
+      if (fieldIsValid) delete next[field];
+      if (isDimensionField && ![updatedForm.dimensionLength, updatedForm.dimensionWidth, updatedForm.dimensionHeight].some((entry) => entry.trim())) {
+        dimensionFields.forEach((dimensionField) => delete next[dimensionField]);
+      }
+      return next;
+    });
+    if (fieldIsValid) setFormError("");
   };
 
   const handleRequestVehicleSave = () => {
@@ -896,16 +992,32 @@ export default function Vehicles() {
   const handleSave = async () => {
     if (!canManage || loading || vehicleRecordsStale || garageFiltersStale) return;
     setFormError("");
-    if (!form.plateNumber.trim()) { setFormError("Plate number is required."); return; }
-    if (!form.make.trim()) { setFormError("Make is required."); return; }
-    if (!form.model.trim()) { setFormError("Model is required."); return; }
+    const fieldErrors: VehicleFormErrors = {};
+    if (!form.plateNumber.trim()) fieldErrors.plateNumber = "Plate number is required.";
+    if (!form.make.trim()) fieldErrors.make = "Make is required.";
+    if (!form.model.trim()) fieldErrors.model = "Model is required.";
     const year = Number(form.year);
-    if (!form.year.trim() || !Number.isInteger(year) || year < 1) { setFormError("Enter a valid vehicle year."); return; }
-    if (!form.engineType.trim()) { setFormError("Engine type is required."); return; }
-    if (!form.truckSizeCategory.trim()) { setFormError("Truck size/category is required."); return; }
+    if (!form.year.trim() || !Number.isInteger(year) || year < 1) fieldErrors.year = "Enter a valid vehicle year.";
+    if (!form.engineType.trim()) fieldErrors.engineType = "Engine type is required.";
+    if (!form.truckSizeCategory.trim()) fieldErrors.truckSizeCategory = "Truck size/category is required.";
+
+    const dimensionValues = [form.dimensionLength, form.dimensionWidth, form.dimensionHeight];
+    if (dimensionValues.some((value) => value.trim())) {
+      const dimensionFields = ["dimensionLength", "dimensionWidth", "dimensionHeight"] as const;
+      const dimensionLabels = ["Length", "Width", "Height"] as const;
+      dimensionFields.forEach((field, index) => {
+        if (!form[field].trim()) fieldErrors[field] = `${dimensionLabels[index]} is required when entering dimensions.`;
+        else if (!isPositiveDimension(form[field], form.dimensionUnit)) fieldErrors[field] = `Enter a valid positive ${dimensionLabels[index].toLowerCase()}.`;
+      });
+      if (!["FT", "IN", "M", "CM"].includes(form.dimensionUnit)) {
+        fieldErrors.dimensionUnit = "Select a dimension unit.";
+      }
+    }
     const odometer = Number(form.odometer);
-    if (modalMode === "create" && (!form.odometer.trim() || !Number.isInteger(odometer) || odometer < 0)) { setFormError("Enter a valid odometer baseline."); return; }
-    if (!form.garageId) { setFormError("Garage branch is required."); return; }
+    if (modalMode === "create" && (!form.odometer.trim() || !Number.isInteger(odometer) || odometer < 0)) fieldErrors.odometer = "Enter a valid odometer baseline.";
+    if (!form.garageId) fieldErrors.garageId = "Garage branch is required.";
+    setVehicleFieldErrors(fieldErrors);
+    if (Object.keys(fieldErrors).length > 0) return;
     setSaving(true);
     try {
       const vehicleInput = {
@@ -915,6 +1027,7 @@ export default function Vehicles() {
         year,
         engineType: form.engineType.trim(),
         truckSizeCategory: form.truckSizeCategory.trim(),
+        dimensions: serializeVehicleDimensions(form),
         garageId: form.garageId,
       };
       if (modalMode === "create") {
@@ -1742,73 +1855,7 @@ export default function Vehicles() {
         subtitle="Manage company trucks and logistics vehicles."
         action={
           <div className="flex flex-wrap items-center justify-end gap-2">
-            {canManage ? (
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <input
-                ref={importInputRef}
-                type="file"
-                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                className="hidden"
-                onChange={handleImportFile}
-              />
-              <input
-                ref={odometerImportInputRef}
-                type="file"
-                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                className="hidden"
-                onChange={handleOdometerImportFile}
-              />
-              <div ref={fleetToolsRef} className="relative">
-                <button
-                  ref={fleetToolsButtonRef}
-                  type="button"
-                  aria-expanded={fleetToolsOpen}
-                  aria-controls="fleet-tools-menu"
-                  onClick={() => setFleetToolsOpen((open) => !open)}
-                  className="flex items-center gap-2 rounded-xl border border-[#c8ced8] bg-white px-4 py-2.5 text-sm font-semibold text-[#141827] transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]"
-                >
-                  Fleet tools
-                  <ChevronDown className={`h-4 w-4 transition-transform ${fleetToolsOpen ? "rotate-180" : ""}`} aria-hidden="true" />
-                </button>
-                {fleetToolsOpen && <div id="fleet-tools-menu" className="absolute right-0 z-30 mt-2 grid w-64 gap-1 rounded-xl border border-[#dde4ef] bg-white p-2 shadow-lg">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFleetToolsOpen(false);
-                      importInputRef.current?.click();
-                    }}
-                    disabled={importing || loading || vehicleRecordsStale || garageFiltersStale}
-                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-[#141827] transition hover:bg-slate-50 disabled:opacity-60"
-                  >
-                    <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
-                    {importing ? "Working…" : "Import vehicles"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFleetToolsOpen(false);
-                      odometerImportInputRef.current?.click();
-                    }}
-                    disabled={importing || loading || vehicleRecordsStale}
-                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-[#141827] transition hover:bg-slate-50 disabled:opacity-60"
-                  >
-                    <Gauge className="h-4 w-4" aria-hidden="true" />
-                    {importing ? "Working…" : "Bulk odometer update"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFleetToolsOpen(false);
-                      openManualBulkOdometer();
-                    }}
-                    disabled={importing || loading || vehicleRecordsStale || manualBulkOdometerSaving || vehicles.length === 0}
-                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-[#141827] transition hover:bg-slate-50 disabled:opacity-60"
-                  >
-                    <Gauge className="h-4 w-4" aria-hidden="true" />
-                    Manual odometer update
-                  </button>
-                </div>}
-              </div>
+            {canManage && (
               <button
                 id="create-vehicle-btn"
                 onClick={openCreate}
@@ -1818,8 +1865,7 @@ export default function Vehicles() {
                 <Plus className="h-4 w-4" />
                 Create Vehicle
               </button>
-            </div>
-            ) : null}
+            )}
           </div>
         }
       />
@@ -2394,7 +2440,75 @@ export default function Vehicles() {
               onChange={(e) => { setSearch(e.target.value); setPage(1); }}
               className="w-full max-w-[30rem]"
             />}
-            actions={<FilterDropdown
+            actions={<div className="flex flex-wrap items-center gap-2">
+              {canManage && <>
+                <input
+                  ref={importInputRef}
+                  type="file"
+                  accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                  className="hidden"
+                  onChange={handleImportFile}
+                />
+                <input
+                  ref={odometerImportInputRef}
+                  type="file"
+                  accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                  className="hidden"
+                  onChange={handleOdometerImportFile}
+                />
+                <div ref={fleetToolsRef} className="relative">
+                  <button
+                    ref={fleetToolsButtonRef}
+                    type="button"
+                    aria-expanded={fleetToolsOpen}
+                    aria-controls="fleet-tools-menu"
+                    onClick={() => setFleetToolsOpen((open) => !open)}
+                    className="flex items-center gap-2 rounded-xl border border-[#c8ced8] bg-white px-4 py-2.5 text-sm font-semibold text-[#141827] transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]"
+                  >
+                    Fleet tools
+                    <ChevronDown className={`h-4 w-4 transition-transform ${fleetToolsOpen ? "rotate-180" : ""}`} aria-hidden="true" />
+                  </button>
+                  {fleetToolsOpen && <div id="fleet-tools-menu" className="absolute right-0 z-30 mt-2 grid w-64 gap-1 rounded-xl border border-[#dde4ef] bg-white p-2 shadow-lg">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFleetToolsOpen(false);
+                        importInputRef.current?.click();
+                      }}
+                      disabled={importing || loading || vehicleRecordsStale || garageFiltersStale}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-[#141827] transition hover:bg-slate-50 disabled:opacity-60"
+                    >
+                      <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
+                      {importing ? "Working…" : "Import vehicles"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFleetToolsOpen(false);
+                        odometerImportInputRef.current?.click();
+                      }}
+                      disabled={importing || loading || vehicleRecordsStale}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-[#141827] transition hover:bg-slate-50 disabled:opacity-60"
+                    >
+                      <Gauge className="h-4 w-4" aria-hidden="true" />
+                      {importing ? "Working…" : "Bulk odometer update"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFleetToolsOpen(false);
+                        openManualBulkOdometer();
+                      }}
+                      disabled={importing || loading || vehicleRecordsStale || manualBulkOdometerSaving || vehicles.length === 0}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-[#141827] transition hover:bg-slate-50 disabled:opacity-60"
+                    >
+                      <Gauge className="h-4 w-4" aria-hidden="true" />
+                      Manual odometer update
+                    </button>
+                  </div>}
+                </div>
+              </>}
+              <FilterDropdown
                 open={showFilters}
                 onToggle={() => { setOpenMenuId(null); setShowFilters((current) => !current); }}
                 statuses={vehicleStatusOptions.map((filter) => filter.value)}
@@ -2454,7 +2568,8 @@ export default function Vehicles() {
                     ]}
                   />
                 </div>
-              </FilterDropdown>}
+              </FilterDropdown>
+            </div>}
           />
         </div>
 
@@ -2500,8 +2615,10 @@ export default function Vehicles() {
             label="Plate Number"
             validationType="plate"
             required
+            error={Boolean(vehicleFieldErrors.plateNumber)}
+            errorMessage={vehicleFieldErrors.plateNumber}
             value={form.plateNumber}
-            onChange={(e) => setForm({ ...form, plateNumber: e.target.value })}
+            onChange={(e) => updateVehicleFormField("plateNumber", e.target.value)}
             placeholder="e.g. ABC-1234"
           />
 
@@ -2510,8 +2627,10 @@ export default function Vehicles() {
             label="Make"
             validationType="letters"
             required
+            error={Boolean(vehicleFieldErrors.make)}
+            errorMessage={vehicleFieldErrors.make}
             value={form.make}
-            onChange={(e) => setForm({ ...form, make: e.target.value })}
+            onChange={(e) => updateVehicleFormField("make", e.target.value)}
             placeholder="e.g. Isuzu"
           />
 
@@ -2520,8 +2639,10 @@ export default function Vehicles() {
             label="Model"
             validationType="alphanumeric"
             required
+            error={Boolean(vehicleFieldErrors.model)}
+            errorMessage={vehicleFieldErrors.model}
             value={form.model}
-            onChange={(e) => setForm({ ...form, model: e.target.value })}
+            onChange={(e) => updateVehicleFormField("model", e.target.value)}
             placeholder="e.g. Elf NKR"
           />
 
@@ -2533,8 +2654,10 @@ export default function Vehicles() {
               <FormSelect
                 id="vehicle-year"
                 required
+                error={Boolean(vehicleFieldErrors.year)}
+                errorMessage={vehicleFieldErrors.year}
                 value={form.year}
-                onChange={(year) => setForm({ ...form, year })}
+                onChange={(year) => updateVehicleFormField("year", year)}
                 placeholder="Select year"
                 options={[
                   ...(form.year && !vehicleYearOptions.includes(Number(form.year))
@@ -2551,8 +2674,10 @@ export default function Vehicles() {
             label="Engine Type"
             validationType="alphanumeric"
             required
+            error={Boolean(vehicleFieldErrors.engineType)}
+            errorMessage={vehicleFieldErrors.engineType}
             value={form.engineType}
-            onChange={(e) => setForm({ ...form, engineType: e.target.value })}
+            onChange={(e) => updateVehicleFormField("engineType", e.target.value)}
             placeholder="e.g. Diesel"
           />
 
@@ -2561,10 +2686,67 @@ export default function Vehicles() {
             label="Truck Size/Category"
             validationType="alphanumeric"
             required
+            error={Boolean(vehicleFieldErrors.truckSizeCategory)}
+            errorMessage={vehicleFieldErrors.truckSizeCategory}
             value={form.truckSizeCategory}
-            onChange={(e) => setForm({ ...form, truckSizeCategory: e.target.value })}
+            onChange={(e) => updateVehicleFormField("truckSizeCategory", e.target.value)}
             placeholder="e.g. Medium Duty"
           />
+
+          <div>
+            <p className="mb-2 text-sm font-semibold text-[var(--color-text-primary)]">Vehicle dimensions (L × W × H)</p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <FormInput
+                id="vehicle-dimension-length"
+                label={<>Length (L){[form.dimensionLength, form.dimensionWidth, form.dimensionHeight].some((value) => value.trim()) && <span className="ml-1 text-[var(--color-brand-danger)]">*</span>}</>}
+                value={form.dimensionLength}
+                error={Boolean(vehicleFieldErrors.dimensionLength)}
+                errorMessage={vehicleFieldErrors.dimensionLength}
+                onChange={(e) => updateVehicleFormField("dimensionLength", e.target.value)}
+                placeholder="e.g. 14 or 7'5\u2033"
+                inputMode="text"
+              />
+              <FormInput
+                id="vehicle-dimension-width"
+                label={<>Width (W){[form.dimensionLength, form.dimensionWidth, form.dimensionHeight].some((value) => value.trim()) && <span className="ml-1 text-[var(--color-brand-danger)]">*</span>}</>}
+                value={form.dimensionWidth}
+                error={Boolean(vehicleFieldErrors.dimensionWidth)}
+                errorMessage={vehicleFieldErrors.dimensionWidth}
+                onChange={(e) => updateVehicleFormField("dimensionWidth", e.target.value)}
+                placeholder="e.g. 6"
+                inputMode="decimal"
+              />
+              <FormInput
+                id="vehicle-dimension-height"
+                label={<>Height (H){[form.dimensionLength, form.dimensionWidth, form.dimensionHeight].some((value) => value.trim()) && <span className="ml-1 text-[var(--color-brand-danger)]">*</span>}</>}
+                value={form.dimensionHeight}
+                error={Boolean(vehicleFieldErrors.dimensionHeight)}
+                errorMessage={vehicleFieldErrors.dimensionHeight}
+                onChange={(e) => updateVehicleFormField("dimensionHeight", e.target.value)}
+                placeholder="e.g. 7"
+                inputMode="decimal"
+              />
+              <div>
+                <label htmlFor="vehicle-dimension-unit" className="mb-1.5 block text-xs font-semibold text-[#344158]">Unit{[form.dimensionLength, form.dimensionWidth, form.dimensionHeight].some((value) => value.trim()) && <span className="ml-1 text-[var(--color-brand-danger)]">*</span>}</label>
+                <FormSelect
+                  id="vehicle-dimension-unit"
+                  required={[form.dimensionLength, form.dimensionWidth, form.dimensionHeight].some((value) => value.trim())}
+                  value={form.dimensionUnit}
+                  error={Boolean(vehicleFieldErrors.dimensionUnit)}
+                  errorMessage={vehicleFieldErrors.dimensionUnit}
+                  onChange={(dimensionUnit) => updateVehicleFormField("dimensionUnit", dimensionUnit)}
+                  placeholder="Select unit"
+                  options={[
+                    { value: "FT", label: "Feet (ft)" },
+                    { value: "IN", label: "Inches (in)" },
+                    { value: "M", label: "Meters (m)" },
+                    { value: "CM", label: "Centimeters (cm)" },
+                  ]}
+                />
+              </div>
+            </div>
+            <p className="mt-2 text-xs text-[var(--color-text-secondary)]">Enter all three values or leave all blank. For feet and inches, enter the length like 7'5″ and select Feet.</p>
+          </div>
 
           <div>
             <label htmlFor="vehicle-garage" className="mb-1.5 block text-xs font-semibold text-[#344158]">
@@ -2573,8 +2755,10 @@ export default function Vehicles() {
             <FormSelect
               id="vehicle-garage"
               required
+              error={Boolean(vehicleFieldErrors.garageId)}
+              errorMessage={vehicleFieldErrors.garageId}
               value={form.garageId}
-              onChange={(garageId) => setForm({ ...form, garageId })}
+              onChange={(garageId) => updateVehicleFormField("garageId", garageId)}
               placeholder="Select a garage branch"
               options={garages.map((garage) => ({ value: garage.id, label: garage.name }))}
             />
@@ -2589,8 +2773,10 @@ export default function Vehicles() {
               max={2147483647}
               step={1}
               required
+              error={Boolean(vehicleFieldErrors.odometer)}
+              errorMessage={vehicleFieldErrors.odometer}
               value={form.odometer}
-              onChange={(e) => setForm({ ...form, odometer: e.target.value })}
+              onChange={(e) => updateVehicleFormField("odometer", e.target.value)}
             />
           )}
 

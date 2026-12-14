@@ -101,6 +101,7 @@ export default function CreateScheduleModal({
   const [vehicleId, setVehicleId] = useState("");
   const [targetDueDate, setTargetDueDate] = useState('');
   const [dueDateTouched, setDueDateTouched] = useState(false);
+  const [saveAttempted, setSaveAttempted] = useState(false);
   const [assignedMechanic, setAssignedMechanic] = useState("");
   const [mechanics, setMechanics] = useState<UserRecord[]>([]);
   const [chiefMechanicId, setChiefMechanicId] = useState("");
@@ -187,6 +188,7 @@ export default function CreateScheduleModal({
       requestAnimationFrame(() => {
         setIntervalFieldTouched(false);
         setDueDateTouched(false);
+        setSaveAttempted(false);
         if (editingTask) {
           setOdometerMileageMode("CUSTOM");
           setOdometerMileageModeTouched(true);
@@ -466,7 +468,7 @@ export default function CreateScheduleModal({
       : targetDueDate < internalStartDate
         ? 'Due date cannot be earlier than the schedule start date.'
         : '';
-  const targetDueDateError = dueDateTouched ? targetDueDateValidationError : '';
+  const targetDueDateError = dueDateTouched || saveAttempted ? targetDueDateValidationError : '';
   const mileageError = odometerDefaultsError || scheduleMileageError({
     vehicleId, title: checklistTemplate, triggerType, odometerReading,
     intervalKm:
@@ -484,8 +486,32 @@ export default function CreateScheduleModal({
     ? mileageError
     : '';
   const showMaintenanceIntervalError =
-    intervalFieldTouched && Boolean(maintenanceIntervalError);
+    (intervalFieldTouched || saveAttempted) && Boolean(maintenanceIntervalError);
   const intervalError = triggerType === MaintenanceTriggerType.TIME ? timeIntervalError(timeIntervalValue, timeIntervalUnit) : '';
+  const vehicleRequiredError = saveAttempted && !vehicleId ? "Select a vehicle." : "";
+  const startingOdometerRequiredError = saveAttempted && !odometerReading.trim()
+    ? vehicleId ? "The selected vehicle has no saved odometer reading." : "Select a vehicle to load its odometer."
+    : "";
+  const accountTypeRequiredError = saveAttempted && !accountType ? "Select an account type." : "";
+  const providerRequiredError = saveAttempted && accountType === AccountType.OUTSOURCED && !outsourcedProvider
+    ? "Select an outsourced provider."
+    : "";
+  const checklistTemplateRequiredError = saveAttempted && !isSelectedTemplateUsable
+    ? "Select a checklist template with available checklist items."
+    : "";
+  const assignedMechanicRequiredError = saveAttempted && !assignedMechanic ? "Select an assigned mechanic." : "";
+  const intervalRequiredError = saveAttempted && triggerType === MaintenanceTriggerType.ODOMETER && !effectiveIntervalKm.trim()
+    ? "Maintenance interval is required."
+    : "";
+  const bufferRequiredError = saveAttempted && triggerType === MaintenanceTriggerType.ODOMETER && !effectiveBufferDistanceKm.trim()
+    ? "Buffer distance is required."
+    : "";
+  const referenceReadingRequiredError = saveAttempted && triggerType === MaintenanceTriggerType.ODOMETER && !startingReferenceReadingKm.trim()
+    ? "Starting reference reading is required."
+    : "";
+  const timeIntervalRequiredError = saveAttempted && triggerType === MaintenanceTriggerType.TIME && !timeIntervalValue.trim()
+    ? "Repeat interval is required."
+    : "";
 
   useEffect(() => {
     if (
@@ -703,6 +729,9 @@ export default function CreateScheduleModal({
   };
 
   const handleSaveSchedule = async () => {
+    setSaveAttempted(true);
+    setDueDateTouched(true);
+    setIntervalFieldTouched(true);
     if (!isFormComplete) return;
 
     // The server also checks persisted Upcoming status (display status may be
@@ -833,7 +862,7 @@ export default function CreateScheduleModal({
             </p>
             <div className="flex items-center justify-end gap-3">
               <Button type="button" variant="secondary" onClick={onClose} disabled={isSaving}>Cancel</Button>
-              <Button type="button" onClick={() => void handleSaveSchedule()} disabled={isSaving || !isFormComplete} loading={isSaving}>
+              <Button type="button" onClick={() => void handleSaveSchedule()} disabled={isSaving} loading={isSaving}>
                 {isSaving ? "Saving…" : submitLabel}
               </Button>
             </div>
@@ -896,7 +925,7 @@ export default function CreateScheduleModal({
               )}
               {triggerType === MaintenanceTriggerType.TIME && (
                 <div>
-                  <label htmlFor="schedule-due-date" className={SCHEDULE_FIELD_LABEL_CLASS}>Due Date *</label>
+                  <label htmlFor="schedule-due-date" className={SCHEDULE_FIELD_LABEL_CLASS}>Due Date <span className="text-[var(--color-brand-danger)]">*</span></label>
                   <input id="schedule-due-date" type="date" required value={targetDueDate}
                     min={internalStartDate}
                     onChange={(event) => {
@@ -938,10 +967,12 @@ export default function CreateScheduleModal({
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label htmlFor="schedule-vehicle" className={SCHEDULE_FIELD_LABEL_CLASS}>
-                  Vehicle *
+                  Vehicle <span className="text-[var(--color-brand-danger)]">*</span>
                 </label>
                 <SearchableSelect
                     id="schedule-vehicle"
+                    required
+                    aria-invalid={Boolean(vehicleRequiredError)}
                     options={availableVehicles.map((vehicle) => ({
                       value: vehicle.value,
                       label: vehicle.label,
@@ -969,13 +1000,14 @@ export default function CreateScheduleModal({
                         : "No vehicles available"
                     }
                     disabled={availableVehicles.length === 0}
-                    className={SCHEDULE_FIELD_CONTROL_CLASS}
+                    className={`${SCHEDULE_FIELD_CONTROL_CLASS} ${vehicleRequiredError ? "border-[var(--color-brand-danger)]" : ""}`}
                   />
+                {vehicleRequiredError && <p role="alert" className="mt-1 text-sm text-[var(--color-brand-danger)]">{vehicleRequiredError}</p>}
               </div>
               <div className="flex gap-4">
                 <div className="flex-1">
                   <label htmlFor="schedule-odometer-reading" className={SCHEDULE_FIELD_LABEL_CLASS}>
-                    Starting odometer (km) *
+                    Starting odometer (km) <span className="text-[var(--color-brand-danger)]">*</span>
                   </label>
                 <input
                     id="schedule-odometer-reading"
@@ -987,15 +1019,17 @@ export default function CreateScheduleModal({
                     placeholder="e.g., 12000"
                     value={odometerReading}
                     disabled
+                    aria-invalid={Boolean(startingOdometerRequiredError)}
                     aria-describedby="schedule-odometer-reading-help"
                     onChange={(e) =>
                       setOdometerReading(
                         e.target.value,
                       )
                     }
-                    className={SCHEDULE_FIELD_CONTROL_CLASS}
+                    className={`${SCHEDULE_FIELD_CONTROL_CLASS} ${startingOdometerRequiredError ? "border-[var(--color-brand-danger)]" : ""}`}
                   />
                   <p id="schedule-odometer-reading-help" className="mt-1 text-xs text-[var(--color-text-secondary)]">Taken from the selected vehicle record. Update the vehicle record if this reading is incorrect.</p>
+                  {startingOdometerRequiredError && <p role="alert" className="mt-1 text-sm text-[var(--color-brand-danger)]">{startingOdometerRequiredError}</p>}
                 </div>
               </div>
 
@@ -1021,7 +1055,7 @@ export default function CreateScheduleModal({
 
               <div>
                 <label htmlFor="schedule-account-type" className={SCHEDULE_FIELD_LABEL_CLASS}>
-                  Account type *
+                  Account type <span className="text-[var(--color-brand-danger)]">*</span>
                 </label>
                 <FormSelect
                   id="schedule-account-type"
@@ -1038,16 +1072,19 @@ export default function CreateScheduleModal({
                   }}
                   placeholder="Select account type"
                   required
+                  error={Boolean(accountTypeRequiredError)}
+                  errorMessage={accountTypeRequiredError}
                 />
               </div>
 
               {accountType === AccountType.OUTSOURCED ? (
                 <div>
                   <label htmlFor="schedule-provider" className="mb-1.5 block text-sm font-medium text-[var(--color-text-secondary)]">
-                    Outsourced company / service provider *
+                    Outsourced company / service provider <span className="text-[var(--color-brand-danger)]">*</span>
                   </label>
                   <SearchableSelect
                     id="schedule-provider"
+                    required
                     options={outsourcedProviders
                       .filter((provider) => provider.isActive || provider.name === outsourcedProvider)
                       .map((provider) => ({
@@ -1057,8 +1094,10 @@ export default function CreateScheduleModal({
                     value={outsourcedProvider}
                     onChange={setOutsourcedProvider}
                     placeholder="Search registered providers"
-                    className={SCHEDULE_FIELD_CONTROL_CLASS}
+                    aria-invalid={Boolean(providerRequiredError)}
+                    className={`${SCHEDULE_FIELD_CONTROL_CLASS} ${providerRequiredError ? "border-[var(--color-brand-danger)]" : ""}`}
                   />
+                  {providerRequiredError && <p role="alert" className="mt-1 text-sm text-[var(--color-brand-danger)]">{providerRequiredError}</p>}
                   {outsourcedProviders.filter((provider) => provider.isActive).length === 0 && (
                     <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Operations must register an active provider before outsourced work can be scheduled.</p>
                   )}
@@ -1225,7 +1264,7 @@ export default function CreateScheduleModal({
                 className="flex h-full flex-col"
               >
                 <label htmlFor="schedule-interval-km" className={SCHEDULE_FIELD_LABEL_CLASS}>
-                  Interval (km) *
+                  Interval (km) <span className="text-[var(--color-brand-danger)]">*</span>
                 </label>
                 <input
                   id="schedule-interval-km"
@@ -1236,18 +1275,18 @@ export default function CreateScheduleModal({
                   required
                   placeholder="e.g., 5000"
                   value={effectiveIntervalKm}
-                  aria-invalid={showMaintenanceIntervalError}
-                  aria-describedby={showMaintenanceIntervalError ? "schedule-interval-km-error" : undefined}
+                  aria-invalid={showMaintenanceIntervalError || Boolean(intervalRequiredError)}
+                  aria-describedby={showMaintenanceIntervalError || intervalRequiredError ? "schedule-interval-km-error" : undefined}
                   onChange={(e) => {
                     setIntervalFieldTouched(true);
                     setIntervalKm(e.target.value)
                   }}
                   disabled={odometerMileageMode === "DEFAULT"}
-                  className={`${SCHEDULE_FIELD_CONTROL_CLASS} ${odometerMileageMode === "DEFAULT" ? "text-[var(--color-text-secondary)]" : ""}`}
+                  className={`${SCHEDULE_FIELD_CONTROL_CLASS} ${showMaintenanceIntervalError || intervalRequiredError ? "border-[var(--color-brand-danger)]" : ""} ${odometerMileageMode === "DEFAULT" ? "text-[var(--color-text-secondary)]" : ""}`}
                 />
-                {showMaintenanceIntervalError && (
+                {(showMaintenanceIntervalError || intervalRequiredError) && (
                   <p id="schedule-interval-km-error" role="alert" className="mt-1 text-sm text-red-600">
-                    {maintenanceIntervalError}
+                    {intervalRequiredError || maintenanceIntervalError}
                   </p>
                 )}
               </div>
@@ -1255,7 +1294,7 @@ export default function CreateScheduleModal({
                 className="flex h-full flex-col"
               >
                 <label htmlFor="schedule-buffer-km" className={SCHEDULE_FIELD_LABEL_CLASS}>
-                  Buffer distance (km) *
+                  Buffer distance (km) <span className="text-[var(--color-brand-danger)]">*</span>
                 </label>
                 <input
                   id="schedule-buffer-km"
@@ -1266,20 +1305,23 @@ export default function CreateScheduleModal({
                   required
                   placeholder="e.g., 500"
                   value={effectiveBufferDistanceKm}
+                  aria-invalid={Boolean(bufferRequiredError)}
+                  aria-describedby={bufferRequiredError ? "schedule-buffer-km-error" : undefined}
                   onChange={(e) =>
                     setBufferDistanceKm(
                       e.target.value,
                     )
                   }
                   disabled={odometerMileageMode === "DEFAULT"}
-                  className={`${SCHEDULE_FIELD_CONTROL_CLASS} ${odometerMileageMode === "DEFAULT" ? "text-[var(--color-text-secondary)]" : ""}`}
+                  className={`${SCHEDULE_FIELD_CONTROL_CLASS} ${bufferRequiredError ? "border-[var(--color-brand-danger)]" : ""} ${odometerMileageMode === "DEFAULT" ? "text-[var(--color-text-secondary)]" : ""}`}
                 />
+                {bufferRequiredError && <p id="schedule-buffer-km-error" role="alert" className="mt-1 text-sm text-[var(--color-brand-danger)]">{bufferRequiredError}</p>}
               </div>
               <div
                 className="flex h-full flex-col"
               >
                 <label htmlFor="schedule-starting-reference-reading" className={SCHEDULE_FIELD_LABEL_CLASS}>
-                  Starting reference reading (km) *
+                  Starting reference reading (km) <span className="text-[var(--color-brand-danger)]">*</span>
                 </label>
                 <input
                   id="schedule-starting-reference-reading"
@@ -1291,19 +1333,19 @@ export default function CreateScheduleModal({
                   placeholder="e.g., 12000"
                   value={startingReferenceReadingKm}
                   disabled
-                  aria-invalid={Boolean(startingReferenceReadingError)}
-                  aria-describedby={startingReferenceReadingError ? "schedule-starting-reference-reading-error" : undefined}
+                  aria-invalid={Boolean(startingReferenceReadingError || referenceReadingRequiredError)}
+                  aria-describedby={startingReferenceReadingError || referenceReadingRequiredError ? "schedule-starting-reference-reading-error" : undefined}
                   onChange={(e) =>
                     setStartingReferenceReadingKm(
                       e.target.value,
                     )
                   }
-                  className={SCHEDULE_FIELD_CONTROL_CLASS}
+                  className={`${SCHEDULE_FIELD_CONTROL_CLASS} ${startingReferenceReadingError || referenceReadingRequiredError ? "border-[var(--color-brand-danger)]" : ""}`}
                 />
                 <p className="mt-1 text-xs text-[var(--color-text-secondary)]">The schedule reference is set from the saved schedule or the vehicle reading.</p>
-                {startingReferenceReadingError && (
+                {(startingReferenceReadingError || referenceReadingRequiredError) && (
                   <p id="schedule-starting-reference-reading-error" role="alert" className="mt-1 text-sm text-red-600">
-                    {startingReferenceReadingError}
+                    {referenceReadingRequiredError || startingReferenceReadingError}
                   </p>
                 )}
               </div>
@@ -1314,12 +1356,13 @@ export default function CreateScheduleModal({
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-[var(--color-text-secondary)]">
-                  Repeat every *
+                  Repeat every <span className="text-[var(--color-brand-danger)]">*</span>
                 </label>
                 <div className="relative">
-                  <input aria-label="Time interval value" type="text" inputMode="numeric" pattern="[0-9]+" title="Enter a whole number of days or months." required
+                  <input aria-label="Time interval value" type="text" inputMode="numeric" pattern="[0-9]+" title="Enter a whole number of days or months." required aria-invalid={Boolean(timeIntervalRequiredError || intervalError)} aria-describedby={timeIntervalRequiredError || intervalError ? "schedule-time-interval-error" : undefined}
                     value={timeIntervalValue} onChange={(event) => setTimeIntervalValue(event.target.value)}
-                    className="mb-2 w-full rounded border border-[var(--color-border)] bg-[var(--color-input-bg)] p-2" />
+                    className={`mb-2 w-full rounded border ${timeIntervalRequiredError || intervalError ? "border-[var(--color-brand-danger)]" : "border-[var(--color-border)]"} bg-[var(--color-input-bg)] p-2`} />
+                  {(timeIntervalRequiredError || intervalError) && <p id="schedule-time-interval-error" role="alert" className="mb-2 text-sm text-[var(--color-brand-danger)]">{timeIntervalRequiredError || intervalError}</p>}
                   <FormSelect
                     id="schedule-time-interval-unit"
                     value={timeIntervalUnit}
@@ -1340,7 +1383,7 @@ export default function CreateScheduleModal({
             )}
             {triggerType === MaintenanceTriggerType.MANUAL && (
               <div className="max-w-xl">
-                <label htmlFor="schedule-due-date" className={SCHEDULE_FIELD_LABEL_CLASS}>Due Date *</label>
+                <label htmlFor="schedule-due-date" className={SCHEDULE_FIELD_LABEL_CLASS}>Due Date <span className="text-[var(--color-brand-danger)]">*</span></label>
                 <DatePicker
                   id="schedule-due-date"
                   value={targetDueDate}
@@ -1402,7 +1445,7 @@ export default function CreateScheduleModal({
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div>
                 <label htmlFor="schedule-checklist-template" className={SCHEDULE_FIELD_LABEL_CLASS}>
-                  Checklist template *
+                  Checklist template <span className="text-[var(--color-brand-danger)]">*</span>
                 </label>
                 <div className="relative">
                   <FormSelect
@@ -1429,12 +1472,14 @@ export default function CreateScheduleModal({
                         ? "No templates with checklist items available"
                         : "Select a checklist template"}
                     required
+                    error={Boolean(checklistTemplateRequiredError)}
+                    errorMessage={checklistTemplateRequiredError}
                   />
                 </div>
               </div>
               <div>
               <label htmlFor="schedule-assigned-mechanic" className={SCHEDULE_FIELD_LABEL_CLASS}>
-                Assigned mechanic *
+                Assigned mechanic <span className="text-[var(--color-brand-danger)]">*</span>
               </label>
               <div
                 className="relative"
@@ -1446,6 +1491,7 @@ export default function CreateScheduleModal({
               >
                 <SearchableSelect
                   id="schedule-assigned-mechanic"
+                  required
                   options={[
                     ...(assignedMechanic && !mechanicExists
                       ? [{ value: assignedMechanic, label: assignedMechanic }]
@@ -1459,8 +1505,10 @@ export default function CreateScheduleModal({
                   disabled={mechanics.length === 0 && !assignedMechanic}
                   onChange={setAssignedMechanic}
                   placeholder={mechanics.length > 0 ? "Search mechanics" : "No mechanics available"}
-                  className={SCHEDULE_FIELD_CONTROL_CLASS}
+                  aria-invalid={Boolean(assignedMechanicRequiredError)}
+                  className={`${SCHEDULE_FIELD_CONTROL_CLASS} ${assignedMechanicRequiredError ? "border-[var(--color-brand-danger)]" : ""}`}
                 />
+                {assignedMechanicRequiredError && <p role="alert" className="mt-1 text-sm text-[var(--color-brand-danger)]">{assignedMechanicRequiredError}</p>}
               </div>
             </div>
 

@@ -125,15 +125,15 @@ function PasswordCard() {
   return (
     <Card title="Change password" subtitle="Use a strong password you do not use elsewhere." icon={<KeyRound className="size-5 text-[var(--color-brand-primary)]" aria-hidden="true" />}>
       <form className="space-y-4" onSubmit={(event) => void save(event)}>
-        <label htmlFor="profile-current-password" className="block text-sm font-medium text-[var(--color-text-primary)]">Current password</label>
+        <label htmlFor="profile-current-password" className="block text-sm font-medium text-[var(--color-text-primary)]">Current password <span className="text-[var(--color-brand-danger)]">*</span></label>
         <FormInput id="profile-current-password" type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required disabled={busy} />
         <div>
-          <label htmlFor="profile-new-password" className="mb-1.5 block text-sm font-medium text-[var(--color-text-primary)]">New password</label>
+          <label htmlFor="profile-new-password" className="mb-1.5 block text-sm font-medium text-[var(--color-text-primary)]">New password <span className="text-[var(--color-brand-danger)]">*</span></label>
           <FormInput id="profile-new-password" type="password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required disabled={busy} />
           <p className="mt-1 text-xs text-[var(--color-text-secondary)]">At least 8 characters, with uppercase and lowercase letters, a number, and a symbol.</p>
         </div>
         <div>
-          <label htmlFor="profile-confirm-password" className="mb-1.5 block text-sm font-medium text-[var(--color-text-primary)]">Confirm new password</label>
+          <label htmlFor="profile-confirm-password" className="mb-1.5 block text-sm font-medium text-[var(--color-text-primary)]">Confirm new password <span className="text-[var(--color-brand-danger)]">*</span></label>
           <FormInput id="profile-confirm-password" type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required disabled={busy} />
         </div>
         {message && <p className={`text-sm ${message.startsWith('Your password') ? 'text-[var(--color-text-secondary)]' : 'text-[var(--color-brand-danger)]'}`} role={message.startsWith('Your password') ? 'status' : 'alert'}>{message}</p>}
@@ -449,7 +449,7 @@ function DeleteAccountCard() {
       >
         <form id="profile-delete-request" className="space-y-4" onSubmit={(event) => void submitRequest(event)}>
           <div>
-            <label htmlFor="profile-delete-password" className="mb-1.5 block text-sm font-medium text-[var(--color-text-primary)]">Current password</label>
+            <label htmlFor="profile-delete-password" className="mb-1.5 block text-sm font-medium text-[var(--color-text-primary)]">Current password <span className="text-[var(--color-brand-danger)]">*</span></label>
             <FormInput id="profile-delete-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required disabled={busy} />
           </div>
           <div>

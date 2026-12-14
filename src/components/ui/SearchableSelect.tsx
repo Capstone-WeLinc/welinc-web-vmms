@@ -25,6 +25,7 @@ export default function SearchableSelect({
   onBlur,
   onFocus,
   onKeyDown,
+  onInvalid,
   className = "",
   id,
   disabled = false,
@@ -34,6 +35,7 @@ export default function SearchableSelect({
   const inputId = id ?? `searchable-select-${generatedId}`;
   const listboxId = `${generatedId}-options`;
   const [query, setQuery] = useState<string | null>(null);
+  const [requiredError, setRequiredError] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -52,6 +54,14 @@ export default function SearchableSelect({
     );
   }
   const invalidQuery = !allowCustomValue && query !== null && query.trim() !== "" && !findOption(query);
+  const displayError = invalidQuery || Boolean(requiredError) || Boolean(inputProps["aria-invalid"]);
+  const displayErrorMessage = requiredError ?? (invalidQuery ? "Select an available option." : null);
+  const requiredFieldMessage = () => {
+    const labelText = inputRef.current?.labels?.[0]?.textContent ??
+      inputProps["aria-label"] ??
+      (typeof inputProps.placeholder === "string" ? inputProps.placeholder : "This field");
+    return `${labelText.replace(/\*/g, '').trim() || "This field"} is required.`;
+  };
   const filteredOptions = useMemo(() => options.filter((option) =>
     !normalizedQuery ||
     option.label.toLocaleLowerCase().includes(normalizedQuery) ||
@@ -104,6 +114,7 @@ export default function SearchableSelect({
     previousValueRef.current = option.value;
     setActiveIndex(Math.max(0, filteredOptions.indexOf(option)));
     onChange(option.value);
+    setRequiredError(null);
   };
 
   const finishTyping = (event?: FocusEvent<HTMLInputElement>) => {
@@ -190,8 +201,12 @@ export default function SearchableSelect({
         autoComplete="off"
         disabled={disabled}
         value={displayValue}
-        className={`min-w-0 pr-10 ${className}`}
-        aria-invalid={invalidQuery || inputProps["aria-invalid"] || undefined}
+        aria-invalid={displayError || undefined}
+        aria-describedby={[
+          inputProps["aria-describedby"],
+          displayErrorMessage ? `${inputId}-error` : undefined,
+        ].filter(Boolean).join(" ") || undefined}
+        className={`min-w-0 pr-10 ${displayError ? "border-[var(--color-brand-danger)] focus:border-[var(--color-brand-danger)]" : ""} ${className}`}
         onClick={() => {
           if (!disabled && !open) {
             preparePosition();
@@ -206,6 +221,13 @@ export default function SearchableSelect({
         onBlur={(event) => {
           if (panelRef.current?.contains(event.relatedTarget as Node | null)) return;
           finishTyping(event);
+          if (inputProps.required && !value.trim()) setRequiredError(requiredFieldMessage());
+        }}
+        onInvalid={(event) => {
+          onInvalid?.(event);
+          if (!inputProps.required || value.trim()) return;
+          event.preventDefault();
+          setRequiredError(requiredFieldMessage());
         }}
         onChange={(event) => {
           const text = event.target.value;
@@ -226,9 +248,15 @@ export default function SearchableSelect({
           setOpen(true);
           const option = findOption(text);
           onChange(allowCustomValue ? text : option?.value ?? "");
+          if (allowCustomValue ? text.trim() : option?.value) setRequiredError(null);
         }}
         onKeyDown={handleKeyDown}
       />
+      {displayErrorMessage && (
+        <p id={`${inputId}-error`} role="alert" className="mt-1 text-xs font-medium text-[var(--color-brand-danger)]">
+          {displayErrorMessage}
+        </p>
+      )}
       <ChevronDown
         aria-hidden="true"
         className={`pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-secondary)] transition-transform ${open ? "rotate-180" : ""}`}

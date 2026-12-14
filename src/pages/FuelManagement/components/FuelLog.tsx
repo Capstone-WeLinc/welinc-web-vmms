@@ -1,5 +1,5 @@
 import type { FuelFillUp } from '../types';
-import { Droplet, Eye, AlertTriangle, Download, FileSpreadsheet } from 'lucide-react';
+import { Droplet, Eye, AlertTriangle, Download, FileSpreadsheet, Settings2 } from 'lucide-react';
 import { useEffect, useState, useMemo } from 'react';
 import { exportRowsToCsv, printRowsAsPdf } from '../../../lib/utils/frontendExport';
 import { exportRowsAsXlsx } from '../../../lib/utils/excelExport';
@@ -91,6 +91,7 @@ interface FuelLogProps {
   onDelete?: (id: string, reason: string) => Promise<void> | void;
   onDownloadReceipt?: (fillUpId: string, name: string) => void;
   onLogFillUp?: () => void;
+  onConfigureStations?: () => void;
   stations?: FuelStation[];
   vehicles?: FuelVehicle[];
   onImportComplete?: () => Promise<void>;
@@ -101,7 +102,7 @@ interface FuelLogProps {
   onFiltersChange?: (filters: FuelLogFilters) => void;
 }
 
-export default function FuelLog({ fillUps = [], loading = false, onDelete, onDownloadReceipt, onLogFillUp, stations = [], vehicles = [], onImportComplete, onExport, exportDisabled = false, initialSearch = '', targetFuelEntryId, onFiltersChange }: FuelLogProps) {
+export default function FuelLog({ fillUps = [], loading = false, onDelete, onDownloadReceipt, onLogFillUp, onConfigureStations, stations = [], vehicles = [], onImportComplete, onExport, exportDisabled = false, initialSearch = '', targetFuelEntryId, onFiltersChange }: FuelLogProps) {
   const [search, setSearch] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [vehicleFilter, setVehicleFilter] = useState('All');
@@ -300,6 +301,16 @@ export default function FuelLog({ fillUps = [], loading = false, onDelete, onDow
               void handleExportCsv();
             }}
           />
+          {onConfigureStations && (
+            <button
+              type="button"
+              onClick={onConfigureStations}
+              className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#070b45] px-4 text-sm font-bold uppercase text-white transition hover:bg-[#11175f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
+            >
+              <Settings2 size={16} aria-hidden="true" />
+              Configure fuel stations
+            </button>
+          )}
           <FilterDropdown
             open={showFilters}
             onToggle={() => setShowFilters((current) => !current)}
@@ -587,8 +598,8 @@ export default function FuelLog({ fillUps = [], loading = false, onDelete, onDow
           <div className="space-y-3 text-left">
             <p>Void {voidTargetIds.length} selected fuel {voidTargetIds.length === 1 ? 'entry' : 'entries'}? The records will remain in the audit history and be excluded from fuel totals and efficiency calculations.</p>
             <label className="block text-sm font-medium">
-              Void reason (required)
-              <textarea required maxLength={2000} rows={3} value={voidReason} disabled={isVoiding} onChange={(event) => setVoidReason(event.target.value)} className="mt-2 block w-full rounded-lg border border-[#c8ced8] bg-white p-3 text-sm outline-none focus:border-[#070b45]" />
+              Void reason <span className="text-[var(--color-brand-danger)]">*</span>
+              <textarea aria-label="Void reason (required)" required maxLength={2000} rows={3} value={voidReason} disabled={isVoiding} onChange={(event) => setVoidReason(event.target.value)} className="mt-2 block w-full rounded-lg border border-[#c8ced8] bg-white p-3 text-sm outline-none focus:border-[#070b45]" />
             </label>
             {voidError && <p role="alert" className="text-sm text-red-700">{voidError}</p>}
           </div>

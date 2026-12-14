@@ -32,7 +32,7 @@ export default function BmsOperationalHandoffs() {
         if (current) setItems(result);
       })
       .catch((reason: unknown) => {
-        if (current) setError(reason instanceof Error ? reason.message : 'BMS handoff reviews could not be loaded.');
+        if (current) setError(reason instanceof Error ? reason.message : 'Pretrip handoffs could not be loaded.');
       })
       .finally(() => {
         if (current) setLoading(false);
@@ -60,9 +60,9 @@ export default function BmsOperationalHandoffs() {
 
   return (
     <div className="space-y-5">
-      <PageHeader icon={ArrowLeftRight} title="BMS handoff reviews" subtitle="Review evidence received from BMS. Acceptance means the item is pending review, not already applied or resolved." />
+      <PageHeader icon={ArrowLeftRight} title="Pretrip handoffs" subtitle="Review fleet evidence and pre-trip defects received from BMS. Confirmation means the item is pending review, not already applied or resolved." />
       {error && <p className="rounded-lg border border-[var(--color-brand-danger)]/30 bg-[var(--color-brand-danger)]/5 p-3 text-sm text-[var(--color-brand-danger)]" role="alert">{error}</p>}
-      {loading ? <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]" role="status"><LoaderCircle className="size-4 animate-spin" />Loading handoffs…</div> : items.length === 0 ? <Card title="No pending reviews"><p className="text-sm text-[var(--color-text-secondary)]">There are no BMS handoff items waiting for Operations.</p></Card> : (
+      {loading ? <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]" role="status"><LoaderCircle className="size-4 animate-spin" />Loading pretrip handoffs…</div> : items.length === 0 ? <Card title="No pending reviews"><p className="text-sm text-[var(--color-text-secondary)]">There are no pretrip handoffs waiting for Operations.</p></Card> : (
         <div className="space-y-4">
           {items.map((item) => {
             const payload = item.payload;
@@ -82,8 +82,8 @@ export default function BmsOperationalHandoffs() {
                   {item.handoffType === 'UTILIZATION_SUMMARY' && <p className="text-sm text-[var(--color-text-secondary)]">This summary is evidence only. It does not update the odometer or change a maintenance schedule.</p>}
                   {canReview ? (
                     <div className="space-y-3 border-t border-[var(--color-divider)] pt-3">
-                      <label className="block text-sm font-medium" htmlFor={`handoff-reason-${item.id}`}>Decision reason</label>
-                      <FormInput id={`handoff-reason-${item.id}`} value={reasons[item.id] ?? ''} onChange={(event) => setReasons((current) => ({ ...current, [item.id]: event.target.value }))} maxLength={1000} placeholder="Enter the review reason" />
+                      <label className="block text-sm font-medium" htmlFor={`handoff-reason-${item.id}`}>Decision reason <span className="text-[var(--color-brand-danger)]">*</span></label>
+                      <FormInput id={`handoff-reason-${item.id}`} value={reasons[item.id] ?? ''} onChange={(event) => setReasons((current) => ({ ...current, [item.id]: event.target.value }))} maxLength={1000} required placeholder="Enter the review reason" />
                       <div className="flex flex-wrap gap-2">
                         <Button type="button" disabled={!reasons[item.id]?.trim() || savingId !== null} loading={savingId === item.id} onClick={() => void decide(item, 'CONFIRMED')}><CheckCircle2 className="mr-1.5 size-4" />Confirm</Button>
                         <Button type="button" variant="secondary" disabled={!reasons[item.id]?.trim() || savingId !== null} onClick={() => void decide(item, 'DISMISSED')}><XCircle className="mr-1.5 size-4" />Dismiss</Button>
