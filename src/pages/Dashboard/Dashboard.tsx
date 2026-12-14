@@ -249,13 +249,12 @@ export default function Dashboard() {
     color: string;
     path: string;
     dataSource: "fleet" | "fuel";
-    hint?: string;
   }> = [
-    { label: "Total Vehicles", value: model.current.totalVehicles, icon: Truck, color: "#2563eb", path: "/vehicles", dataSource: "fleet", hint: "Current fleet scope" },
-    { label: "Vehicles Under Maintenance", value: model.current.vehiclesUnderMaintenance, icon: Wrench, color: "#d97706", path: "/vehicles", dataSource: "fleet", hint: "Fleet status: under maintenance" },
-    { label: "Open Work Orders", value: model.current.activeWorkOrders, icon: ClipboardList, color: maintenanceStatusColors.IN_PROGRESS, path: "/work-orders", dataSource: "fleet", hint: `In progress or awaiting review across ${model.current.activeWorkOrderTrucks} trucks` },
-    { label: "Due Maintenance", value: model.current.due, icon: CalendarClock, color: maintenanceStatusColors.DUE, path: "/maintenance-scheduling", dataSource: "fleet", hint: "Current operational state" },
-    { label: "Overdue Maintenance", value: model.current.overdue, icon: AlertTriangle, color: maintenanceStatusColors.OVERDUE, path: "/maintenance-scheduling", dataSource: "fleet", hint: "Needs immediate attention" },
+    { label: "Total Vehicles", value: model.current.totalVehicles, icon: Truck, color: "#2563eb", path: "/vehicles", dataSource: "fleet" },
+    { label: "Vehicles Under Maintenance", value: model.current.vehiclesUnderMaintenance, icon: Wrench, color: "#d97706", path: "/vehicles", dataSource: "fleet" },
+    { label: "Open Work Orders", value: model.current.activeWorkOrders, icon: ClipboardList, color: maintenanceStatusColors.IN_PROGRESS, path: "/work-orders", dataSource: "fleet" },
+    { label: "Due Maintenance", value: model.current.due, icon: CalendarClock, color: maintenanceStatusColors.DUE, path: "/maintenance-scheduling", dataSource: "fleet" },
+    { label: "Overdue Maintenance", value: model.current.overdue, icon: AlertTriangle, color: maintenanceStatusColors.OVERDUE, path: "/maintenance-scheduling", dataSource: "fleet" },
     ...(canSeeOpsPanels
       ? [{
           label: "Open Fuel Anomalies",
@@ -268,14 +267,9 @@ export default function Dashboard() {
           color: "#b91c1c",
           path: "/fuel-management?period=all&view=anomaly-detection",
           dataSource: "fuel" as const,
-          hint: snapshot?.fuel.loading
-            ? "Loading fuel data"
-            : snapshot?.fuel.error
-              ? "Fuel data unavailable or stale"
-              : `${model.current.openFuelAnomalyVehicles} vehicle(s) affected`,
         }]
       : []),
-    { label: "Awaiting Review", value: model.current.awaitingReview, icon: Timer, color: maintenanceStatusColors.DONE, path: "/work-orders", dataSource: "fleet", hint: "Done, pending review" },
+    { label: "Awaiting Review", value: model.current.awaitingReview, icon: Timer, color: maintenanceStatusColors.DONE, path: "/work-orders", dataSource: "fleet" },
   ];
 
   const loadingCards = canSeeOpsPanels ? 7 : 6;
@@ -333,13 +327,15 @@ export default function Dashboard() {
         <p role="status">{lastUpdated ? "Fleet data updated " + formatDateTime(lastUpdated) + " (Manila)" : loading ? "Loading dashboard..." : "Fleet data unavailable"}</p>
       </div>
 
-      <div className="dashboard-kpi-strip grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:flex xl:flex-nowrap xl:overflow-x-auto xl:pb-2">
+      <div className="dashboard-kpi-strip grid auto-rows-fr grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-7">
         {loading
           ? Array.from({ length: loadingCards }).map((_, index) => (
-              <div key={index} className="min-h-[124px] animate-pulse rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-3 xl:min-w-[128px] xl:flex-1">
-                <div className="h-8 w-8 rounded-lg bg-[var(--color-input-bg)]" />
-                <div className="mt-3 h-5 w-16 rounded bg-[var(--color-input-bg)]" />
-                <div className="mt-2 h-3 w-24 rounded bg-[var(--color-input-bg)]" />
+              <div key={index} className="flex min-h-[96px] animate-pulse items-center gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4">
+                <div className="h-12 w-12 shrink-0 rounded-full bg-[var(--color-input-bg)]" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="h-5 w-3/4 rounded bg-[var(--color-input-bg)]" />
+                  <div className="h-6 w-10 rounded bg-[var(--color-input-bg)]" />
+                </div>
               </div>
             ))
           : summaryCards.map((card) => {
@@ -351,7 +347,6 @@ export default function Dashboard() {
                   value={card.dataSource === "fleet" && unavailable ? "Unavailable" : card.value}
                   icon={<Icon size={20} />}
                   color={card.color}
-                  hint={card.hint}
                   size="compact"
                   onClick={() => navigate(card.path)}
                 />
