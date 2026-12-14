@@ -899,9 +899,8 @@ export default function WorkOrders() {
       currentExecution.done,
   );
   const canEditPartsForItem = (item: ExecutionItem) =>
-    isMechanic ||
-    (canChiefReviewSelectedTask &&
-      (item.status === "changed" || isMechanicReturnedItem(item.id)));
+    canChiefReviewSelectedTask &&
+      (item.status === "changed" || isMechanicReturnedItem(item.id));
   const updateMeasurementValue = (taskId: string, itemId: string, value: string) => {
     setExecutions((previous) => {
       const next = new Map(previous);
@@ -1364,7 +1363,7 @@ export default function WorkOrders() {
   ).length;
   const executionEvidencePendingCount = currentExecution.items.filter((item) =>
     (item.requiresNote && !item.note.trim()) ||
-    (item.requiresPhoto && !item.attachments?.length) ||
+    ((item.requiresPhoto || item.status === "changed") && !item.attachments?.length) ||
     (item.measurementLabel && (!item.measurementValue?.trim() || !Number.isFinite(Number(item.measurementValue)))),
   ).length;
   const canCompleteExecution =
@@ -1663,7 +1662,7 @@ export default function WorkOrders() {
   const serviceOdometerReading = Number(currentExecution.serviceOdometerReading);
   const missingExecutionEvidence = currentExecution.items.filter((item) =>
     (item.requiresNote && !item.note.trim()) ||
-    (item.requiresPhoto && !item.attachments?.length) ||
+    ((item.requiresPhoto || item.status === "changed") && !item.attachments?.length) ||
     (item.measurementLabel && (!item.measurementValue?.trim() || !Number.isFinite(Number(item.measurementValue)))),
   );
   const canSubmitWorkOrder =
@@ -2635,16 +2634,16 @@ export default function WorkOrders() {
             <div className="mb-6 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
               <div className="border-b border-[var(--color-divider)] px-6 py-4">
                 <h3 className="text-lg font-bold text-[var(--color-text-primary)]">
-                  Parts Used, Cost, and Photos
+                  {isMechanic ? "Photos and evidence" : "Parts Used, Cost, and Photos"}
                 </h3>
                 <p className="text-sm text-[var(--color-text-secondary)]">
-                  {isMechanic ? "Review labor, materials, uploads, and supporting documentation." : "Recorded parts, quantities, unit prices, line totals, and supporting files."}
+                  {isMechanic ? "Upload photos and supporting documentation for your work." : "Record parts, quantities, unit prices, line totals, and supporting files."}
                 </p>
               </div>
 
               <div className="divide-y divide-[var(--color-divider)]">
                 {materialItems.map((item) => (
-                  <div key={item.id} className="grid gap-4 px-6 py-4 lg:grid-cols-[1.2fr_1fr_100px_160px_1.2fr]">
+                  <div key={item.id} className={`grid gap-4 px-6 py-4 ${isMechanic ? "lg:grid-cols-[1fr_1.2fr]" : "lg:grid-cols-[1.2fr_1fr_100px_160px_1.2fr]"}`}>
                     <div>
                       <p className="text-sm font-semibold text-[var(--color-text-primary)]">
                         {item.text}
@@ -2657,6 +2656,7 @@ export default function WorkOrders() {
                             : "No part change recorded"}
                       </p>
                     </div>
+                    {!isMechanic && <>
                     <div>
                       <label className="block text-xs font-semibold text-[var(--color-text-secondary)]">
                         Parts Used {item.status === "changed" && <span className="text-[var(--color-brand-danger)]">*</span>}
@@ -2720,6 +2720,7 @@ export default function WorkOrders() {
                         Line total: {formatCurrency(getItemLineTotal(item))}
                       </p>
                     </div>
+                    </>}
                     <div>
                       <label className="block text-xs font-semibold text-[var(--color-text-secondary)]">
                         Photos / Attachments
@@ -2774,10 +2775,10 @@ export default function WorkOrders() {
                     </div>
                   </div>
                 ))}
-                {!materialItems.length && <p className="px-6 py-5 text-sm text-[var(--color-text-secondary)]">No parts or material attachments were recorded.</p>}
+                {!materialItems.length && <p className="px-6 py-5 text-sm text-[var(--color-text-secondary)]">{isMechanic ? "No photos or evidence uploaded." : "No parts or material attachments were recorded."}</p>}
               </div>
 
-              <div className="grid gap-3 border-t border-[var(--color-divider)] bg-[var(--color-input-bg)] px-6 py-4 md:grid-cols-3">
+              {!isMechanic && <div className="grid gap-3 border-t border-[var(--color-divider)] bg-[var(--color-input-bg)] px-6 py-4 md:grid-cols-3">
                 <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4">
                   <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
                     Material subtotal
@@ -2802,7 +2803,7 @@ export default function WorkOrders() {
                     {formatCurrency(workOrderCostTotal)}
                   </p>
                 </div>
-              </div>
+              </div>}
             </div>
           )}
 
