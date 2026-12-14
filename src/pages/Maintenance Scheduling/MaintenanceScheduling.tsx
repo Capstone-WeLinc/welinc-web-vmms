@@ -1824,6 +1824,7 @@ const MaintenanceSchedulingCombined = () => {
                   <FilterSelect
                     label="Vehicle"
                     ariaLabel="Filter by vehicle"
+                    focusHighlight={false}
                     options={vehicleOptions}
                     value={vehicleFilter}
                     onChange={(value) => {
@@ -1834,6 +1835,7 @@ const MaintenanceSchedulingCombined = () => {
                   <FilterSelect
                     label="Garage Branch"
                     ariaLabel="Filter by garage branch"
+                    focusHighlight={false}
                     options={branchFilterOptions}
                     value={garageBranchFilter}
                     onChange={(value) => {
@@ -1844,6 +1846,7 @@ const MaintenanceSchedulingCombined = () => {
                   <FilterSelect
                     label="Maintenance Type"
                     ariaLabel="Filter by maintenance type"
+                    focusHighlight={false}
                     options={checklistTemplateOptions}
                     value={checklistTemplateFilter}
                     onChange={(value) => {
@@ -1854,6 +1857,7 @@ const MaintenanceSchedulingCombined = () => {
                   <FilterSelect
                     label="Priority"
                     ariaLabel="Filter by priority"
+                    focusHighlight={false}
                     options={[
                       { value: "All", label: "All Priorities" },
                       ...Object.values(MaintenancePriority).map((priority) => ({
@@ -1870,6 +1874,7 @@ const MaintenanceSchedulingCombined = () => {
                   <FilterSelect
                     label="Sort by"
                     ariaLabel="Sort maintenance schedules"
+                    focusHighlight={false}
                     options={[
                       { value: "UPDATED_DATE_DESC", label: "Updated: Newest, Priority: High to Low" },
                       { value: "CREATED_DATE_DESC", label: "Date Created: Descending" },
@@ -1894,6 +1899,7 @@ const MaintenanceSchedulingCombined = () => {
                   <FilterSelect
                     label="Quick Date"
                     ariaLabel="Filter by quick date range"
+                    focusHighlight={false}
                     options={[
                       { value: "All", label: "All Time" },
                       { value: "Today", label: "Today" },

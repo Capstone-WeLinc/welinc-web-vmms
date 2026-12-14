@@ -21,6 +21,7 @@ interface FormSelectProps {
   className?: string;
   ariaLabel?: string;
   size?: "default" | "compact";
+  focusHighlight?: boolean;
   error?: boolean;
   errorMessage?: string;
 }
@@ -36,6 +37,7 @@ export default function FormSelect({
   className = "",
   ariaLabel,
   size = "default",
+  focusHighlight = true,
   error = false,
   errorMessage,
 }: FormSelectProps) {
@@ -167,7 +169,7 @@ export default function FormSelect({
             setOpen(true);
           }
         }}
-        className={`flex w-full min-w-0 items-center justify-between gap-3 border bg-[var(--color-input-bg)] text-left text-sm text-[var(--color-text-primary)] outline-none transition-colors focus-visible:border-[var(--color-brand-primary)] focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]/15 disabled:cursor-not-allowed disabled:opacity-60 ${size === "compact" ? "h-10 rounded-lg px-3" : "h-11 rounded-xl px-3"} ${className} ${displayError ? "border-[var(--color-brand-danger)]" : ""} ${open ? "border-[var(--color-brand-primary)] shadow-[0_0_0_3px_rgba(26,31,110,0.08)]" : displayError ? "border-[var(--color-brand-danger)]" : "border-[var(--color-input-border)] hover:border-[var(--color-brand-primary)]/50"}`}
+        className={`flex w-full min-w-0 items-center justify-between gap-3 border bg-[var(--color-input-bg)] text-left text-sm text-[var(--color-text-primary)] outline-none transition-colors ${focusHighlight ? "focus-visible:border-[var(--color-brand-primary)] focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]/15" : ""} disabled:cursor-not-allowed disabled:opacity-60 ${size === "compact" ? "h-10 rounded-lg px-3" : "h-11 rounded-xl px-3"} ${className} ${displayError ? "border-[var(--color-brand-danger)]" : ""} ${open ? "border-[var(--color-brand-primary)] shadow-[0_0_0_3px_rgba(26,31,110,0.08)]" : displayError ? "border-[var(--color-brand-danger)]" : "border-[var(--color-input-border)] hover:border-[var(--color-brand-primary)]/50"}`}
       >
         <span className={`min-w-0 truncate ${selectedOption ? "font-medium text-[#141827]" : "font-medium text-[#64748b]"}`}>
           {selectedOption?.label ?? placeholder}
