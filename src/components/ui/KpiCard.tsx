@@ -21,34 +21,37 @@ export default function KpiCard({
   onClick,
   size = 'default',
 }: KpiCardProps) {
-  const comfortable = size === 'comfortable';
-  const compact = size === 'compact';
+  const sizeClassName = size === 'comfortable'
+    ? 'min-h-[124px] p-5'
+    : size === 'compact'
+      ? 'min-h-[96px] p-4'
+      : 'min-h-[108px] p-4';
   const contents = (
     <>
-      <div className={`flex min-w-0 ${comfortable ? 'min-h-10' : compact ? 'min-h-8 gap-1.5' : 'min-h-9 gap-2'} items-center justify-start`}>
-        <div
-          className={`flex shrink-0 items-center justify-center rounded-lg ${comfortable ? 'h-10 w-10' : compact ? 'h-8 w-8' : 'h-9 w-9'}`}
-          style={{ color, backgroundColor: iconBackgroundColor }}
-          aria-hidden="true"
-        >
-          {icon}
+      <div
+        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full [&>svg]:h-6 [&>svg]:w-6"
+        style={{ color, backgroundColor: iconBackgroundColor }}
+        aria-hidden="true"
+      >
+        {icon}
+      </div>
+      <div className="min-w-0 text-left">
+        <div className="break-words text-sm font-medium leading-5 text-[var(--color-text-secondary)]">
+          {label}
         </div>
-        <div className={`min-w-0 break-words text-left font-bold leading-7 tabular-nums text-[var(--color-text-primary)] ${comfortable ? 'text-2xl sm:text-[1.7rem]' : compact ? 'text-lg sm:text-xl' : 'text-xl sm:text-2xl'}`}>
+        <div className="mt-1 break-words text-[22px] font-bold leading-tight tabular-nums text-[var(--color-text-primary)]">
           {value}
         </div>
+        {hint && (
+          <div className="mt-1 break-words text-xs leading-4 text-[var(--color-text-secondary)]">
+            {hint}
+          </div>
+        )}
       </div>
-      <div className={`mt-2 min-w-0 [overflow-wrap:anywhere] font-bold uppercase tracking-wide text-[var(--color-text-secondary)] ${comfortable ? 'min-h-10 text-sm leading-5' : 'min-h-8 text-xs leading-4'}`}>
-        {label}
-      </div>
-      {hint ? (
-        <div className={`mt-auto pt-1 text-[var(--color-text-secondary)] ${comfortable ? 'min-h-8 text-sm leading-5' : compact ? 'min-h-7 text-[11px] leading-4' : 'min-h-8 text-xs leading-4'}`}>{hint}</div>
-      ) : (
-        <div className={`mt-auto pt-1 ${compact ? 'min-h-7' : 'min-h-8'}`} aria-hidden="true" />
-      )}
     </>
   );
   const cardClassName =
-    `flex h-full w-full flex-col rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] text-left ${comfortable ? 'min-h-[156px] p-5 sm:p-6' : compact ? 'min-h-[124px] min-w-0 p-3 xl:min-w-[128px] xl:flex-1' : 'min-h-[140px] p-4 sm:p-5'}`;
+    `flex h-full w-full min-w-0 items-center gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] text-left shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md ${sizeClassName}`;
 
   if (onClick) {
     return (

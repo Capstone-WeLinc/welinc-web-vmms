@@ -1,5 +1,7 @@
 import { fetchJSON } from './httpClient';
 
+export type MaintenanceCostThresholdPeriod = 'MONTHLY' | 'ANNUAL';
+
 export type MaintenanceCostRecord = {
   id: string;
   workOrderNumber: string;
@@ -21,7 +23,9 @@ export type MaintenanceCostTruck = {
   isActive: boolean;
   totalCost: number;
   overrideThreshold?: number | null;
+  overrideThresholdPeriod?: MaintenanceCostThresholdPeriod | null;
   effectiveThreshold?: number | null;
+  effectiveThresholdPeriod?: MaintenanceCostThresholdPeriod;
   thresholdSource?: 'VEHICLE_OVERRIDE' | 'FLEET_DEFAULT' | 'UNCONFIGURED';
   flagged: boolean;
   recurringHighCost: boolean;
@@ -31,6 +35,7 @@ export type MaintenanceCostTruck = {
 export type MaintenanceCostingDashboard = {
   period: { from: string; to: string };
   threshold: number | null;
+  thresholdPeriod: MaintenanceCostThresholdPeriod;
   totalMaintenanceCosts: number;
   mostCostlyTruck: { vehicleId: string; plateNumber: string; totalCost: number } | null;
   averageCostPerTruck: number;
@@ -46,13 +51,16 @@ export type MaintenanceCostThresholdVehicle = {
   model: string;
   isActive: boolean;
   overrideThreshold: number | null;
+  overrideThresholdPeriod: MaintenanceCostThresholdPeriod | null;
   effectiveThreshold: number | null;
+  effectiveThresholdPeriod: MaintenanceCostThresholdPeriod;
   thresholdSource: 'VEHICLE_OVERRIDE' | 'FLEET_DEFAULT' | 'UNCONFIGURED';
   updatedAt: string | null;
 };
 
 export type MaintenanceCostThresholdSettings = {
   fleetThreshold: number | null;
+  fleetThresholdPeriod: MaintenanceCostThresholdPeriod;
   fleetUpdatedAt: string | null;
   vehicles: MaintenanceCostThresholdVehicle[];
 };
@@ -86,10 +94,10 @@ export async function getAllMaintenanceCostingDashboard() {
   return fetchMaintenanceCostingDashboard('/maintenance-costing?all=true');
 }
 
-export async function updateMaintenanceCostThreshold(threshold: number) {
-  return fetchJSON<{ threshold: number; updatedAt: string }>('/maintenance-costing/threshold', {
+export async function updateMaintenanceCostThreshold(threshold: number, period: MaintenanceCostThresholdPeriod) {
+  return fetchJSON<{ threshold: number; period: MaintenanceCostThresholdPeriod; updatedAt: string }>('/maintenance-costing/threshold', {
     method: 'PATCH',
-    body: JSON.stringify({ threshold }),
+    body: JSON.stringify({ threshold, period }),
   });
 }
 
@@ -102,14 +110,16 @@ export async function getMaintenanceCostThresholdSettings() {
 export async function setVehicleMaintenanceCostThreshold(
   vehicleId: string,
   threshold: number,
+  period: MaintenanceCostThresholdPeriod,
 ) {
   return fetchJSON<{
     vehicleId: string;
     overrideThreshold: number;
+    overrideThresholdPeriod: MaintenanceCostThresholdPeriod;
     updatedAt: string;
   }>(`/maintenance-costing/thresholds/${encodeURIComponent(vehicleId)}`, {
     method: 'PATCH',
-    body: JSON.stringify({ threshold }),
+    body: JSON.stringify({ threshold, period }),
   });
 }
 

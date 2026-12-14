@@ -396,7 +396,7 @@ export async function getUsers(): Promise<UserRecord[]> {
     }));
 }
 export async function getGarages(signal?: AbortSignal) {
-  return fetchJSON<{ id: string; name: string }[]>("/garages", { signal });
+  return fetchJSON<{ id: string; name: string; address?: string | null }[]>("/garages", { signal });
 }
 
 export async function getSystems(): Promise<SystemRecord[]> {
@@ -603,11 +603,14 @@ export async function getChecklistTemplateId(type: string): Promise<string | und
 export async function saveChecklistTemplates(
   templates: Record<ChecklistTemplateName, ChecklistItemTemplate[]>,
 ) {
+  const payload = Object.fromEntries(
+    Object.entries(templates).map(([type, items]) => [type, { items }]),
+  );
   return fetchJSON<Record<ChecklistTemplateName, ChecklistItemTemplate[]>>(
     "/checklists/sync",
     {
       method: "POST",
-      body: JSON.stringify(templates),
+      body: JSON.stringify(payload),
     },
   );
 }
@@ -636,7 +639,7 @@ export async function decideBmsOperationalHandoff(
   decision: "CONFIRMED" | "DISMISSED",
   reason?: string,
 ) {
-  if (!useMaintenanceScheduleBackend) throw new Error("BMS handoff review requires the connected backend.");
+  if (!useMaintenanceScheduleBackend) throw new Error("Pretrip handoff review requires the connected backend.");
   return fetchJSON<BmsOperationalHandoff>(`/bms-operational-handoffs/${encodeURIComponent(id)}/decision`, {
     method: "POST",
     body: JSON.stringify({ decision, reason }),

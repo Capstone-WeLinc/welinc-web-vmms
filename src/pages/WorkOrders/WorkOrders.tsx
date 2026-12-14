@@ -93,6 +93,15 @@ type ExecutionStatus = "checked" | "changed" | "notChecked" | "pending";
 interface ChecklistItemTemplate {
   id: string;
   text: string;
+  instruction?: string | null;
+  expectedResult?: string | null;
+  requiredEvidence?: string | null;
+  requiresNote?: boolean;
+  requiresPhoto?: boolean;
+  measurementLabel?: string | null;
+  measurementUnit?: string | null;
+  measurementMinimum?: number | string | null;
+  measurementMaximum?: number | string | null;
 }
 
 interface ChecklistItem {
@@ -111,6 +120,17 @@ interface ExecutionItem {
   partsUsed?: string;
   partsCost?: string;
   quantity?: string;
+  measurementValue?: string;
+  instruction?: string | null;
+  expectedResult?: string | null;
+  requiredEvidence?: string | null;
+  requiresNote?: boolean;
+  requiresPhoto?: boolean;
+  measurementLabel?: string | null;
+  measurementUnit?: string | null;
+  measurementMinimum?: number | string | null;
+  measurementMaximum?: number | string | null;
+  measurementOutOfRange?: boolean;
   attachments?: WorkOrderAttachment[];
 }
 
@@ -247,6 +267,17 @@ const syncExecutionWithTemplate = (
       partsUsed: existing?.partsUsed ?? "",
       partsCost: existing?.partsCost ?? "",
       quantity: existing?.quantity ?? "1",
+      measurementValue: existing?.measurementValue ?? "",
+      instruction: item.instruction ?? null,
+      expectedResult: item.expectedResult ?? null,
+      requiredEvidence: item.requiredEvidence ?? null,
+      requiresNote: item.requiresNote ?? false,
+      requiresPhoto: item.requiresPhoto ?? false,
+      measurementLabel: item.measurementLabel ?? null,
+      measurementUnit: item.measurementUnit ?? null,
+      measurementMinimum: item.measurementMinimum ?? null,
+      measurementMaximum: item.measurementMaximum ?? null,
+      measurementOutOfRange: existing?.measurementOutOfRange ?? false,
       attachments: existing?.attachments ?? [],
     };
   });
@@ -871,6 +902,18 @@ export default function WorkOrders() {
     isMechanic ||
     (canChiefReviewSelectedTask &&
       (item.status === "changed" || isMechanicReturnedItem(item.id)));
+  const updateMeasurementValue = (taskId: string, itemId: string, value: string) => {
+    setExecutions((previous) => {
+      const next = new Map(previous);
+      const execution = next.get(taskId);
+      if (!execution) return previous;
+      next.set(taskId, {
+        ...execution,
+        items: execution.items.map((item) => item.id === itemId ? { ...item, measurementValue: value } : item),
+      });
+      return next;
+    });
+  };
   const partsSuggestions = useMemo(() => {
     const values = new Map<string, string>();
     for (const task of tasks) {
@@ -1319,9 +1362,15 @@ export default function WorkOrders() {
   const executionPendingCount = currentExecution.items.filter(
     (item) => item.status !== "checked" && item.status !== "changed",
   ).length;
+  const executionEvidencePendingCount = currentExecution.items.filter((item) =>
+    (item.requiresNote && !item.note.trim()) ||
+    (item.requiresPhoto && !item.attachments?.length) ||
+    (item.measurementLabel && (!item.measurementValue?.trim() || !Number.isFinite(Number(item.measurementValue)))),
+  ).length;
   const canCompleteExecution =
     currentExecution.items.length > 0 &&
-    executionPendingCount === 0;
+    executionPendingCount === 0 &&
+    executionEvidencePendingCount === 0;
   const parseCostValue = (value?: string) => {
     if (!value) return 0;
     const parsed = Number(value.replace(/[^\d.-]/g, ""));
@@ -1612,6 +1661,11 @@ export default function WorkOrders() {
         changedPartsCostsComplete
       : Boolean(currentExecution.remarks?.trim()));
   const serviceOdometerReading = Number(currentExecution.serviceOdometerReading);
+  const missingExecutionEvidence = currentExecution.items.filter((item) =>
+    (item.requiresNote && !item.note.trim()) ||
+    (item.requiresPhoto && !item.attachments?.length) ||
+    (item.measurementLabel && (!item.measurementValue?.trim() || !Number.isFinite(Number(item.measurementValue)))),
+  );
   const canSubmitWorkOrder =
     canModifySelectedTask &&
     currentExecution.done &&
@@ -1619,6 +1673,7 @@ export default function WorkOrders() {
     currentExecution.items.every(
       (item) => item.status === "checked" || item.status === "changed",
     ) &&
+    missingExecutionEvidence.length === 0 &&
     Number.isSafeInteger(serviceOdometerReading) &&
     serviceOdometerReading > 0 &&
     Boolean(currentExecution.maintenanceRemarks?.trim());
@@ -2383,6 +2438,18 @@ export default function WorkOrders() {
                         >
                           <div className="text-base font-medium text-[var(--color-text-primary)]">
                             <div>{item.text}</div>
+                            {item.instruction && <p className="mt-1 text-xs font-normal text-[var(--color-text-secondary)]">{item.instruction}</p>}
+                            {item.requiresNote && <p className="mt-1 text-xs font-semibold text-[var(--color-text-secondary)]">A note is required</p>}
+                            {item.requiresPhoto && <p className="mt-1 text-xs font-semibold text-[var(--color-text-secondary)]">Photo evidence is required</p>}
+                            {item.expectedResult && <p className="mt-1 text-xs font-normal text-[var(--color-text-secondary)]">Expected: {item.expectedResult}</p>}
+                            {item.measurementLabel && (
+                              <label className="mt-2 block max-w-xs text-xs font-semibold text-[var(--color-text-secondary)]">
+                                {item.measurementLabel}{item.measurementUnit ? ` (${item.measurementUnit})` : ""}
+                                {item.measurementMinimum != null || item.measurementMaximum != null ? <span className="ml-1 font-normal">Range: {item.measurementMinimum ?? "any"}–{item.measurementMaximum ?? "any"}</span> : null}
+                                <input type="number" step="any" value={item.measurementValue ?? ""} disabled={!canModifySelectedTask || currentExecution.done || !canMechanicStartTask} onChange={(event) => updateMeasurementValue(selectedTask.id, item.id, event.target.value)} className="mt-1 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-2 py-1.5 text-sm font-normal text-[var(--color-text-primary)]" />
+                                {item.measurementOutOfRange && <span className="mt-1 block font-semibold text-rose-700">Outside the specified range. Record as a failed inspection for repair.</span>}
+                              </label>
+                            )}
                           </div>
 
                           {isMechanic && <>
@@ -2534,7 +2601,7 @@ export default function WorkOrders() {
                           <p className="mt-1 text-sm text-rose-700/80">
                             {executionPendingCount > 0
                               ? `${executionPendingCount} item(s) still need proof of check/change.`
-                              : ""}
+                              : `${executionEvidencePendingCount} required note, photo, or measurement value(s) are missing.`}
                           </p>
                         </div>
                       </div>

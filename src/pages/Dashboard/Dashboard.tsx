@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState, type ComponentType } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useMemo, useState, type ComponentType } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowRight,
@@ -14,7 +14,6 @@ import PageHeader, { PageHeaderRefreshButton } from "../../components/PageHeader
 import { ChartTooltip } from "../../components/ui";
 import MaintenanceStatusBadge from "../../components/ui/MaintenanceStatusBadge";
 import KpiCard from "../../components/ui/KpiCard";
-import DatePeriodFilter from "../../components/ui/DatePeriodFilter";
 import { type VmmsDashboardData } from "../../lib/api/dashboardService";
 import { useDashboardData } from "./useDashboardData";
 import { maintenanceStatusColors } from "../../lib/utils/maintenanceStatusPresentation";
@@ -24,26 +23,17 @@ import {
   maintenanceStatusLabels,
 } from "../../types/maintenance";
 import { canEditWorkOrderPriority, canManageSchedules, canSeeVmmsNavigationPath, isMechanicRole } from "../../lib/utils/permissions";
-import { useDatePeriodDefault } from "../../lib/utils/datePeriodDefaults";
 import {
+  DEFAULT_FILTERS,
   buildModel,
   formatDateTime,
   getManilaDateString,
   isDueSoonEligibleStatus,
-  normalizeFilters,
   scopeSchedulesForUser,
   type AttentionItem,
-  type DashboardFilters,
-  type DashboardRange,
 } from "./dashboardModel";
 
 const EMPTY_DATA: VmmsDashboardData = { schedules: [], vehicles: [], garages: [] };
-const DASHBOARD_PERIOD_OPTIONS = [
-  { value: "all", label: "All records" },
-  { value: "today", label: "Today" },
-  { value: "month", label: "This month" },
-  { value: "custom", label: "Custom range" },
-];
 
 function Panel({
   title,
@@ -143,12 +133,7 @@ function QueuePanelAction({ shown, total, to }: { shown: number; total: number; 
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
   const currentUser = useAuthStore((state) => state.currentUser);
-  const datePeriodDefault = useDatePeriodDefault(
-    `vmms-date-period:${currentUser?.id ?? currentUser?.email ?? "guest"}:dashboard`,
-    DASHBOARD_PERIOD_OPTIONS.map((option) => option.value),
-  );
   const isMechanic = isMechanicRole(currentUser);
   const canSeeOpsPanels = canEditWorkOrderPriority(currentUser);
   const canViewSchedulePredictions = canManageSchedules(currentUser);
@@ -167,29 +152,6 @@ export default function Dashboard() {
   const fuelUnavailable = !fuelLoading && !snapshot?.fuel.data;
   const requestsLoading = snapshot?.requests.loading ?? loading;
   const [showAllGarageWorkload, setShowAllGarageWorkload] = useState(false);
-  const filters = useMemo(
-    () => searchParams.has("range")
-      ? normalizeFilters(searchParams.get("range"), searchParams.get("from"), searchParams.get("to"))
-      : normalizeFilters(
-          datePeriodDefault.savedDefault?.value ?? null,
-          datePeriodDefault.savedDefault?.from ?? null,
-          datePeriodDefault.savedDefault?.to ?? null,
-        ),
-    [datePeriodDefault.savedDefault, searchParams],
-  );
-
-  const updateFilters = useCallback(
-    (next: DashboardFilters) => {
-      const params = new URLSearchParams();
-      params.set("range", next.range);
-      if (next.range === "custom") {
-        if (next.from) params.set("from", next.from);
-        if (next.to) params.set("to", next.to);
-      }
-      setSearchParams(params, { replace: true });
-    },
-    [setSearchParams],
-  );
 
   const schedules = useMemo(
     () => scopeSchedulesForUser(data.schedules, currentUser, isMechanic),
@@ -202,9 +164,9 @@ export default function Dashboard() {
         data,
         schedules,
         fuelAnomalies: canSeeOpsPanels ? fuelAnomalies ?? [] : [],
-        filters,
+        filters: DEFAULT_FILTERS,
       }),
-    [canSeeOpsPanels, data, filters, fuelAnomalies, schedules],
+    [canSeeOpsPanels, data, fuelAnomalies, schedules],
   );
 
   const dueSoonSummary = useMemo(() => {
@@ -339,7 +301,7 @@ export default function Dashboard() {
         },
         {
           key: "bms-handoffs",
-          label: "BMS handoffs",
+          label: "Pretrip handoffs",
           count: requestReviewCounts.bmsHandoffs?.handoffs ?? null,
           tone: "bg-blue-50 text-blue-800",
         },
@@ -397,61 +359,8 @@ export default function Dashboard() {
             })}
       </div>
 
-      <Panel title="Period activity" subtitle="Based on recorded work-order dates, not completion dates. Current operations and queues above and below are independent of this period." action={
-          <div className="flex flex-wrap items-center gap-2">
-            <DatePeriodFilter
-              label="Activity period"
-              value={filters.range}
-              options={DASHBOARD_PERIOD_OPTIONS}
-              onChange={(value) => {
-                const next: DashboardFilters = {
-                  ...filters,
-                  range: value as DashboardRange,
-                  ...(value !== "custom" ? { from: "", to: "" } : {}),
-                };
-                updateFilters(next);
-                if (next.range !== "custom") {
-                  datePeriodDefault.saveDefault({ value: next.range });
-                } else if (next.from && next.to && next.from <= next.to) {
-                  datePeriodDefault.saveDefault({ value: next.range, from: next.from, to: next.to });
-                }
-              }}
-              customRange={{
-                from: filters.from,
-                to: filters.to,
-                fromLabel: "From date",
-                toLabel: "To date",
-                onFromChange: (from) => {
-                  const next = { ...filters, from };
-                  updateFilters(next);
-                  if (next.from && next.to && next.from <= next.to) {
-                    datePeriodDefault.saveDefault({ value: next.range, from: next.from, to: next.to });
-                  }
-                },
-                onToChange: (to) => {
-                  const next = { ...filters, to };
-                  updateFilters(next);
-                  if (next.from && next.to && next.from <= next.to) {
-                    datePeriodDefault.saveDefault({ value: next.range, from: next.from, to: next.to });
-                  }
-                },
-              }}
-            />
-          </div>
-      }>
-        <div className="space-y-3 p-5">
-          <p className="text-sm text-[var(--color-text-secondary)]">{model.period.label}</p>
-          {!model.period.isValid ? <p role="alert" className="text-sm text-[var(--color-status-error)]">Choose a valid start and end date.</p> : loading || unavailable ? <p role="status">{loading ? "Loading period activity..." : "Period activity unavailable. Retry loading fleet data."}</p> : (
-            <dl className="grid gap-4 sm:grid-cols-2">
-              <div><dt className="text-sm text-[var(--color-text-secondary)]">Work orders recorded</dt><dd className="text-2xl font-bold tabular-nums">{model.periodActivity.workOrdersInPeriod}</dd></div>
-              <div><dt className="text-sm text-[var(--color-text-secondary)]">Completed work orders recorded in this period</dt><dd className="text-2xl font-bold tabular-nums">{model.periodActivity.completedInPeriodByDate}</dd></div>
-            </dl>
-          )}
-        </div>
-      </Panel>
       {canManageVehicleRequests && snapshot?.requests.error ? <p role="alert" className="rounded-xl border border-[var(--color-border)] p-4 text-sm">{snapshot.requests.error}</p> : null}
       {canManageVehicleRequests && requestsLoading ? <p role="status">Loading requests and reviews...</p> : null}
-      {canManageVehicleRequests && snapshot?.requests.data && !snapshot.requests.loading && !snapshot.requests.error && requestReviewTotal === 0 ? <p className="text-sm text-[var(--color-text-secondary)]">No open requests or reviews.</p> : null}
       {canManageVehicleRequests && requestReviewQueues.length > 0 && (
         <section aria-labelledby="pending-vrms-queues-title" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4 sm:p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -523,7 +432,7 @@ export default function Dashboard() {
       ) : null}
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <Panel loading={loading} unavailable={unavailable} title="Maintenance status breakdown" subtitle="Current status of visible, non-cancelled work orders. The date filter applies to period activity, not this status snapshot.">
+        <Panel loading={loading} unavailable={unavailable} title="Maintenance status breakdown" subtitle="Current status of visible, non-cancelled work orders.">
           <div className="space-y-4 p-5">
             {(() => {
               const total = model.statusBreakdown.reduce((acc, item) => acc + item.count, 0);
@@ -562,6 +471,7 @@ export default function Dashboard() {
                             <ChartTooltip
                               title={maintenanceStatusLabels[status]}
                               detail={`${count} of ${total} non-cancelled visible work orders (${pctOfTotal}%). Bar length is relative to the largest status count (${maxCount}).`}
+                              indicatorColor={color}
                               className="block h-3 w-full"
                             >
                               <div className="h-full w-full overflow-hidden rounded-full bg-[var(--color-input-bg)]">

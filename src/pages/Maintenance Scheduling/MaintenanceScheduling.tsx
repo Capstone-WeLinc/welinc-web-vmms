@@ -360,7 +360,6 @@ const MaintenanceSchedulingCombined = () => {
   const [extensionQueueLoading, setExtensionQueueLoading] = useState(false);
   const [extensionQueueError, setExtensionQueueError] = useState("");
   const [extensionReviewingId, setExtensionReviewingId] = useState<string | null>(null);
-  const extensionQueueAutoOpened = useRef(false);
   const [pendingExtensionReview, setPendingExtensionReview] = useState<{
     request: PendingMaintenanceScheduleExtension;
     decision: "APPROVE" | "REJECT";
@@ -478,19 +477,10 @@ const MaintenanceSchedulingCombined = () => {
     try {
       const count = await getPendingMaintenanceScheduleExtensionCount();
       setPendingExtensionCount(count);
-      if (count === 0) {
-        extensionQueueAutoOpened.current = false;
-      } else if (!extensionQueueAutoOpened.current) {
-        extensionQueueAutoOpened.current = true;
-        if (!isExtensionQueueRoute) {
-          setExtensionQueueOpen(true);
-          void loadPendingExtensions();
-        }
-      }
     } catch {
       setPendingExtensionCount(null);
     }
-  }, [canReviewExtensions, isExtensionQueueRoute, loadPendingExtensions]);
+  }, [canReviewExtensions]);
 
   usePageRefresh(async () => {
     const [rows, vehicleRows, garageRows, predictions] = await Promise.all([
@@ -961,6 +951,14 @@ const MaintenanceSchedulingCombined = () => {
         return request ? [{ task, request }] : [];
       })
     : [];
+  const scheduleRequestsLoaded =
+    (!canReviewCancellations || !schedulesLoading) &&
+    (!canReviewExtensions || pendingExtensionCount !== null);
+  const showCancellationRequests =
+    canReviewCancellations && pendingCancellationReviewCount > 0;
+  const showExtensionRequests =
+    canReviewExtensions && (pendingExtensionCount ?? 0) > 0;
+  const hasPendingScheduleRequests = showCancellationRequests || showExtensionRequests;
   const complianceCount = upcomingCount + completedCount;
   const compliance = complianceCount
     ? Math.round((completedCount / complianceCount) * 100)
@@ -1405,7 +1403,7 @@ const MaintenanceSchedulingCombined = () => {
 
       {(canSchedule || isAdmin) && <BmsOperationalHandoffsPanel />}
 
-      {(canReviewCancellations || canReviewExtensions) && (
+      {(canReviewCancellations || canReviewExtensions) && scheduleRequestsLoaded && hasPendingScheduleRequests && (
         <section aria-labelledby="schedule-review-heading" className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-divider)] px-5 py-3">
             <div className="flex items-center gap-3">
@@ -1415,9 +1413,9 @@ const MaintenanceSchedulingCombined = () => {
               <div>
                 <h2 id="schedule-review-heading" className="font-semibold text-[var(--color-text-primary)]">Schedule requests</h2>
                 <p className="text-sm text-[var(--color-text-secondary)]">
-                  {canReviewCancellations && canReviewExtensions
+                  {showCancellationRequests && showExtensionRequests
                     ? "Review cancellation and due-date extension requests."
-                    : canReviewCancellations
+                    : showCancellationRequests
                       ? "Review cancellation requests submitted by Operations."
                       : "Review due-date extension requests from Mechanics and set the new date."}
                 </p>
@@ -1425,7 +1423,7 @@ const MaintenanceSchedulingCombined = () => {
             </div>
           </div>
           <div className={`grid divide-[var(--color-divider)] ${canReviewCancellations && canReviewExtensions ? "divide-y sm:grid-cols-2 sm:divide-x sm:divide-y-0" : "grid-cols-1"}`}>
-            {canReviewCancellations && <button
+            {showCancellationRequests && <button
               type="button"
               aria-expanded={cancellationQueueOpen}
               onClick={() => setCancellationQueueOpen((open) => !open)}
@@ -1440,7 +1438,7 @@ const MaintenanceSchedulingCombined = () => {
                 <span className="text-sm font-semibold text-[var(--color-brand-primary)]">{cancellationQueueOpen ? "Hide" : "Review"}</span>
               </span>
             </button>}
-            {canReviewExtensions && <button
+            {showExtensionRequests && <button
               type="button"
               aria-expanded={extensionQueueOpen || isExtensionQueueRoute}
               onClick={() => {
@@ -1470,7 +1468,7 @@ const MaintenanceSchedulingCombined = () => {
         </section>
       )}
 
-      {isAdmin && cancellationQueueOpen && (
+      {isAdmin && cancellationQueueOpen && pendingCancellationReviewCount > 0 && (
         <section aria-labelledby="cancellation-review-title" className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-divider)] px-5 py-3">
             <div>
@@ -1504,7 +1502,7 @@ const MaintenanceSchedulingCombined = () => {
         </section>
       )}
 
-      {canReviewExtensions && (extensionQueueOpen || isExtensionQueueRoute) && (
+      {canReviewExtensions && (extensionQueueOpen || isExtensionQueueRoute) && pendingExtensionCount !== 0 && (
         <section
           aria-labelledby="schedule-extension-queue-title"
           className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]"
@@ -1822,7 +1820,7 @@ const MaintenanceSchedulingCombined = () => {
                   setCurrentPage(1);
                 }}
               >
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3">
                   <FilterSelect
                     label="Vehicle"
                     ariaLabel="Filter by vehicle"

@@ -81,6 +81,7 @@ function StatusDonut({ rows }: { rows: { label: string; count: number; color: st
               svg
               title={row.label}
               detail={`${row.count} of ${total} work orders in the selected report period (${((row.count / total) * 100).toFixed(1)}%).`}
+              indicatorColor={row.color}
             >
               <circle
                 cx="96"
@@ -109,6 +110,7 @@ function StatusDonut({ rows }: { rows: { label: string; count: number; color: st
             key={row.label}
             title={row.label}
             detail={`${row.count} of ${total} work orders in the selected report period (${total ? ((row.count / total) * 100).toFixed(1) : "0.0"}%).`}
+            indicatorColor={row.color}
             className="flex min-h-9 w-full items-center justify-between gap-3 rounded-lg px-2 py-1 text-sm transition-colors hover:bg-slate-50 focus-visible:bg-slate-50"
           >
             <span className="flex min-w-0 items-center gap-2">

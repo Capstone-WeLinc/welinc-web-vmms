@@ -99,6 +99,7 @@ export type VehicleRecordInput = Omit<
 export type GarageFullRecord = {
   id: string;
   name: string;
+  address: string | null;
   isActive: boolean;
   createdAt?: string | null;
   updatedAt?: string | null;

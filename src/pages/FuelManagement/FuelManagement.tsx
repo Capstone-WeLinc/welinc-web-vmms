@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Droplet, TrendingUp, AlertTriangle, BarChart3, Settings2 } from 'lucide-react';
-import Button from '../../components/ui/Button';
+import { Droplet, TrendingUp, AlertTriangle, BarChart3 } from 'lucide-react';
 import { FormModal } from '../../components/ui';
 import DatePeriodFilter from '../../components/ui/DatePeriodFilter';
 import KpiCard from '../../components/ui/KpiCard';
@@ -504,6 +503,7 @@ export default function FuelManagement() {
                 label="Fuel period"
                 value={periodType}
                 options={FUEL_PERIOD_OPTIONS}
+                datePicker
                 onChange={(value) => {
                   const next = value as MaintenanceCostPeriodType | 'all';
                   setPeriodType(next);
@@ -547,18 +547,6 @@ export default function FuelManagement() {
                 {periodType === 'annual' && <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">Year<input aria-label="Fuel year" type="number" min="1900" max="9999" value={periodYear} onChange={(event) => setPeriodYear(Number(event.target.value))} className="w-28 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]" /></label>}
               </DatePeriodFilter>
             </div>
-            {canWrite && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="md"
-                icon={<Settings2 size={16} aria-hidden="true" />}
-                onClick={() => setShowStationConfig(true)}
-                className="min-h-11 w-full sm:w-auto"
-              >
-                Configure fuel stations
-              </Button>
-            )}
           </div>
         }
       />
@@ -649,6 +637,7 @@ export default function FuelManagement() {
             onDelete={canWrite ? handleVoid : undefined}
             onDownloadReceipt={canWrite ? handleDownloadReceipt : undefined}
             onLogFillUp={canWrite ? () => setShowLogForm(true) : undefined}
+            onConfigureStations={canWrite ? () => setShowStationConfig(true) : undefined}
             stations={stations}
             vehicles={vehicles}
             onFiltersChange={setFuelLogFilters}

@@ -369,6 +369,7 @@ function StatusBars({ items }: { items: Array<{ status: string; label?: string; 
                 key={item.status}
                 title={item.label}
                 detail={`${item.scheduleCount} schedules (${item.sharePercentage.toFixed(1)}% of ${totalCount} non-cancelled schedules).`}
+                indicatorColor={config.color}
                 className="h-full shrink-0 transition-all duration-300 first:rounded-l-full last:rounded-r-full"
                 style={{ width: `${item.sharePercentage}%`, backgroundColor: config.color }}
               />
@@ -390,6 +391,7 @@ function StatusBars({ items }: { items: Array<{ status: string; label?: string; 
               key={item.status}
               title={item.label}
               detail={`${item.scheduleCount} schedules (${item.sharePercentage.toFixed(1)}% of ${totalCount} non-cancelled schedules).`}
+              indicatorColor={config.color}
               className={`flex items-center justify-between rounded-xl border p-3 ${config.lightBg}`}
             >
               <div className="flex items-center gap-2.5">
@@ -443,6 +445,7 @@ function TrendBars({ items }: { items: Array<{ monthKey: string; scheduledCount?
               <ChartTooltip
                 title={`Scheduled in ${item.monthKey}`}
                 detail={`${scheduled} scheduled · ${completed} completed · ${item.activeCount} in progress · ${item.overdueCount} overdue`}
+                indicatorColor="var(--color-brand-primary)"
                 className="group relative flex h-full w-full flex-col items-center justify-end"
               >
                 <span className="mb-1 text-[10px] font-bold text-[var(--color-brand-primary)] transition-opacity group-hover:opacity-100 sm:opacity-80">
@@ -458,6 +461,7 @@ function TrendBars({ items }: { items: Array<{ monthKey: string; scheduledCount?
               <ChartTooltip
                 title={`Completed in ${item.monthKey}`}
                 detail={`${completed} completed · ${scheduled} scheduled · ${item.activeCount} in progress · ${item.overdueCount} overdue`}
+                indicatorColor="#10b981"
                 className="group relative flex h-full w-full flex-col items-center justify-end"
               >
                 <span className="mb-1 text-[10px] font-bold text-emerald-500 transition-opacity group-hover:opacity-100 sm:opacity-80">

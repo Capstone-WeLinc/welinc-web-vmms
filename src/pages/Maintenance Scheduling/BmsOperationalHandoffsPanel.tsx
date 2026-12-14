@@ -82,7 +82,7 @@ export default function BmsOperationalHandoffsPanel() {
       setSchedules(scheduleRows);
       setError("");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load BMS handoffs.");
+      setError(cause instanceof Error ? cause.message : "Could not load BMS utilization summaries.");
     } finally {
       setLoading(false);
     }
@@ -123,8 +123,8 @@ export default function BmsOperationalHandoffsPanel() {
         </div>
 
         {error && <p role="alert" className="mx-5 mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
-        {loading && <p role="status" className="px-5 py-4 text-sm text-[var(--color-text-secondary)]">Loading BMS handoffs…</p>}
-        {!loading && !error && items.length === 0 && <p role="status" className="px-5 py-4 text-sm text-[var(--color-text-secondary)]">No pending BMS handoffs.</p>}
+        {loading && <p role="status" className="px-5 py-4 text-sm text-[var(--color-text-secondary)]">Loading utilization summaries…</p>}
+        {!loading && !error && items.length === 0 && <p role="status" className="px-5 py-4 text-sm text-[var(--color-text-secondary)]">No pending utilization summaries.</p>}
 
         {!loading && items.length > 0 && (
           <ul className="divide-y divide-[var(--color-divider)] border-t border-[var(--color-divider)]">

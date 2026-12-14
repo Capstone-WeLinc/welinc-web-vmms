@@ -928,6 +928,24 @@ export default function MaintenanceLogs() {
         icon={FileText}
         title="MAINTENANCE LOGS"
         subtitle="Search, filter, and view maintenance history records"
+        action={(
+          <ExportButton
+            open={isExportMenuOpen}
+            onDismiss={() => setIsExportMenuOpen(false)}
+            onToggle={(event) => {
+              event.stopPropagation();
+              setIsExportMenuOpen((current) => !current);
+            }}
+            onPdf={() => {
+              setIsExportMenuOpen(false);
+              handleExportPdf();
+            }}
+            onExcel={() => {
+              setIsExportMenuOpen(false);
+              handleExportExcel();
+            }}
+          />
+        )}
       />
 
       {isAdmin && (
@@ -1036,22 +1054,6 @@ export default function MaintenanceLogs() {
               }}
             />
 
-            <ExportButton
-              open={isExportMenuOpen}
-              onDismiss={() => setIsExportMenuOpen(false)}
-              onToggle={(event) => {
-                event.stopPropagation();
-                setIsExportMenuOpen((current) => !current);
-              }}
-              onPdf={() => {
-                setIsExportMenuOpen(false);
-                handleExportPdf();
-              }}
-              onExcel={() => {
-                setIsExportMenuOpen(false);
-                handleExportExcel();
-              }}
-            />
           </div>
         </div>
 

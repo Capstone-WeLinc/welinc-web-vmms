@@ -345,6 +345,7 @@ export default function FuelReports({ onHeaderActionsChange }: { onHeaderActions
                     { label: "Fuel volume", value: `${Math.round(month.liters).toLocaleString()} L` },
                   ]}
                   detail="Fuel spend for this month in the selected report period."
+                  indicatorColor="var(--color-brand-primary)"
                   comparison={{
                     label: "Share of highest month",
                     percent: monthlyFuelSpendMax > 0 ? (month.cost / monthlyFuelSpendMax) * 100 : 0,

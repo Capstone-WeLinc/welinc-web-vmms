@@ -1855,73 +1855,7 @@ export default function Vehicles() {
         subtitle="Manage company trucks and logistics vehicles."
         action={
           <div className="flex flex-wrap items-center justify-end gap-2">
-            {canManage ? (
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <input
-                ref={importInputRef}
-                type="file"
-                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                className="hidden"
-                onChange={handleImportFile}
-              />
-              <input
-                ref={odometerImportInputRef}
-                type="file"
-                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                className="hidden"
-                onChange={handleOdometerImportFile}
-              />
-              <div ref={fleetToolsRef} className="relative">
-                <button
-                  ref={fleetToolsButtonRef}
-                  type="button"
-                  aria-expanded={fleetToolsOpen}
-                  aria-controls="fleet-tools-menu"
-                  onClick={() => setFleetToolsOpen((open) => !open)}
-                  className="flex items-center gap-2 rounded-xl border border-[#c8ced8] bg-white px-4 py-2.5 text-sm font-semibold text-[#141827] transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]"
-                >
-                  Fleet tools
-                  <ChevronDown className={`h-4 w-4 transition-transform ${fleetToolsOpen ? "rotate-180" : ""}`} aria-hidden="true" />
-                </button>
-                {fleetToolsOpen && <div id="fleet-tools-menu" className="absolute right-0 z-30 mt-2 grid w-64 gap-1 rounded-xl border border-[#dde4ef] bg-white p-2 shadow-lg">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFleetToolsOpen(false);
-                      importInputRef.current?.click();
-                    }}
-                    disabled={importing || loading || vehicleRecordsStale || garageFiltersStale}
-                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-[#141827] transition hover:bg-slate-50 disabled:opacity-60"
-                  >
-                    <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
-                    {importing ? "Working…" : "Import vehicles"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFleetToolsOpen(false);
-                      odometerImportInputRef.current?.click();
-                    }}
-                    disabled={importing || loading || vehicleRecordsStale}
-                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-[#141827] transition hover:bg-slate-50 disabled:opacity-60"
-                  >
-                    <Gauge className="h-4 w-4" aria-hidden="true" />
-                    {importing ? "Working…" : "Bulk odometer update"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setFleetToolsOpen(false);
-                      openManualBulkOdometer();
-                    }}
-                    disabled={importing || loading || vehicleRecordsStale || manualBulkOdometerSaving || vehicles.length === 0}
-                    className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-[#141827] transition hover:bg-slate-50 disabled:opacity-60"
-                  >
-                    <Gauge className="h-4 w-4" aria-hidden="true" />
-                    Manual odometer update
-                  </button>
-                </div>}
-              </div>
+            {canManage && (
               <button
                 id="create-vehicle-btn"
                 onClick={openCreate}
@@ -1931,8 +1865,7 @@ export default function Vehicles() {
                 <Plus className="h-4 w-4" />
                 Create Vehicle
               </button>
-            </div>
-            ) : null}
+            )}
           </div>
         }
       />
@@ -2507,7 +2440,75 @@ export default function Vehicles() {
               onChange={(e) => { setSearch(e.target.value); setPage(1); }}
               className="w-full max-w-[30rem]"
             />}
-            actions={<FilterDropdown
+            actions={<div className="flex flex-wrap items-center gap-2">
+              {canManage && <>
+                <input
+                  ref={importInputRef}
+                  type="file"
+                  accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                  className="hidden"
+                  onChange={handleImportFile}
+                />
+                <input
+                  ref={odometerImportInputRef}
+                  type="file"
+                  accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                  className="hidden"
+                  onChange={handleOdometerImportFile}
+                />
+                <div ref={fleetToolsRef} className="relative">
+                  <button
+                    ref={fleetToolsButtonRef}
+                    type="button"
+                    aria-expanded={fleetToolsOpen}
+                    aria-controls="fleet-tools-menu"
+                    onClick={() => setFleetToolsOpen((open) => !open)}
+                    className="flex items-center gap-2 rounded-xl border border-[#c8ced8] bg-white px-4 py-2.5 text-sm font-semibold text-[#141827] transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]"
+                  >
+                    Fleet tools
+                    <ChevronDown className={`h-4 w-4 transition-transform ${fleetToolsOpen ? "rotate-180" : ""}`} aria-hidden="true" />
+                  </button>
+                  {fleetToolsOpen && <div id="fleet-tools-menu" className="absolute right-0 z-30 mt-2 grid w-64 gap-1 rounded-xl border border-[#dde4ef] bg-white p-2 shadow-lg">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFleetToolsOpen(false);
+                        importInputRef.current?.click();
+                      }}
+                      disabled={importing || loading || vehicleRecordsStale || garageFiltersStale}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-[#141827] transition hover:bg-slate-50 disabled:opacity-60"
+                    >
+                      <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
+                      {importing ? "Working…" : "Import vehicles"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFleetToolsOpen(false);
+                        odometerImportInputRef.current?.click();
+                      }}
+                      disabled={importing || loading || vehicleRecordsStale}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-[#141827] transition hover:bg-slate-50 disabled:opacity-60"
+                    >
+                      <Gauge className="h-4 w-4" aria-hidden="true" />
+                      {importing ? "Working…" : "Bulk odometer update"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFleetToolsOpen(false);
+                        openManualBulkOdometer();
+                      }}
+                      disabled={importing || loading || vehicleRecordsStale || manualBulkOdometerSaving || vehicles.length === 0}
+                      className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-[#141827] transition hover:bg-slate-50 disabled:opacity-60"
+                    >
+                      <Gauge className="h-4 w-4" aria-hidden="true" />
+                      Manual odometer update
+                    </button>
+                  </div>}
+                </div>
+              </>}
+              <FilterDropdown
                 open={showFilters}
                 onToggle={() => { setOpenMenuId(null); setShowFilters((current) => !current); }}
                 statuses={vehicleStatusOptions.map((filter) => filter.value)}
@@ -2567,7 +2568,8 @@ export default function Vehicles() {
                     ]}
                   />
                 </div>
-              </FilterDropdown>}
+              </FilterDropdown>
+            </div>}
           />
         </div>
 

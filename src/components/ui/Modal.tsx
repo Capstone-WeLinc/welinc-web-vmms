@@ -162,6 +162,19 @@ const Modal: React.FC<ModalProps> = ({
     md: 'max-w-md',
     lg: 'max-w-lg',
   };
+  const presentationStyles = presentation === 'slide-over'
+    ? 'sm:w-3/4 sm:max-w-sm'
+    : sizeStyles[size];
+  const headerColorClass = {
+    primary: 'bg-[var(--color-brand-primary)]/10 text-[var(--color-brand-primary)]',
+    danger: 'bg-red-50 text-red-800',
+    warning: 'bg-amber-50 text-amber-900',
+  }[confirmVariant];
+  const closeColorClass = {
+    primary: 'text-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)]/10 hover:text-[var(--color-brand-primary)]',
+    danger: 'text-red-700 hover:bg-red-100 hover:text-red-900',
+    warning: 'text-amber-800 hover:bg-amber-100 hover:text-amber-950',
+  }[confirmVariant];
 
   return createPortal((
     <div
@@ -175,7 +188,7 @@ const Modal: React.FC<ModalProps> = ({
     >
       <div
         ref={dialogRef}
-        className={`modal-content ${sizeStyles[size]} ${presentation === 'slide-over' ? `modal-content--slide-over modal-content--slide-over-${slideOverFrom}` : ''} ${className}`.trim()}
+        className={`modal-content ${presentationStyles} ${presentation === 'slide-over' ? `modal-content--slide-over modal-content--slide-over-${slideOverFrom}` : ''} ${className}`.trim()}
         role={dialogRole}
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
@@ -185,10 +198,10 @@ const Modal: React.FC<ModalProps> = ({
       >
         {/* Header */}
         {title && (
-          <div className="flex shrink-0 items-start justify-between gap-4 border-b border-[var(--color-divider)] px-5 py-4 sm:px-6">
+          <div className={`flex shrink-0 items-start justify-between gap-4 px-6 pt-6 pb-4 pr-16 ${headerColorClass}`}>
             <h2
               id={titleId}
-              className="min-w-0 text-lg font-bold leading-6 text-[var(--color-text-primary)]"
+              className="min-w-0 text-lg font-semibold leading-6 text-[var(--color-text-primary)]"
             >
               {title}
             </h2>
@@ -197,7 +210,7 @@ const Modal: React.FC<ModalProps> = ({
               aria-label={`Close ${typeof title === 'string' ? title : 'dialog'}`}
               disabled={closeDisabled || busy}
               onClick={onClose}
-              className="-mr-2 -mt-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--color-text-secondary)] transition hover:bg-[var(--color-input-bg)] hover:text-[var(--color-text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45] disabled:cursor-not-allowed disabled:opacity-50"
+              className={`absolute top-3 right-3 inline-flex size-10 shrink-0 items-center justify-center rounded-lg outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#070b45] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-card-bg)] disabled:cursor-not-allowed disabled:opacity-50 ${closeColorClass}`}
             >
               <X className="h-5 w-5" aria-hidden="true" />
             </button>}
@@ -206,7 +219,7 @@ const Modal: React.FC<ModalProps> = ({
 
         {/* Content */}
         {(message !== undefined || children !== undefined) && (
-          <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6 ${bodyClassName}`.trim()}>
+          <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 sm:px-6 ${bodyClassName}`.trim()}>
             {message !== undefined && (
               <div id={descriptionId} className="text-sm text-[var(--color-text-secondary)]">
                 {message}
@@ -218,11 +231,13 @@ const Modal: React.FC<ModalProps> = ({
 
         {/* Footer */}
         {(footer !== undefined || onConfirm) && (
-          <div className="shrink-0 border-t border-[var(--color-divider)] px-6 py-4">
+          <div className="shrink-0 border-t border-[var(--color-divider)] px-4 py-4 sm:px-6">
             {footer !== undefined ? (
-              footer
+              <div className="modal-footer-actions flex flex-col-reverse gap-2 md:flex-row md:justify-end">
+                {footer}
+              </div>
             ) : (
-              <div className="flex gap-3 justify-end">
+              <div className="modal-footer-actions flex flex-col-reverse justify-end gap-2 md:flex-row">
                 <Button
                   variant="secondary"
                   onClick={onClose}
