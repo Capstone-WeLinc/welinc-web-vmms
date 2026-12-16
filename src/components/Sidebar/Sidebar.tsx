@@ -77,8 +77,8 @@ const navItems: NavItem[] = [
       { label: "Service Logs", icon: ClipboardList, path: "/maintenance-logs" },
     ],
   },
-  { label: "Fuel Management", icon: Fuel, path: "/fuel-management" },
   { label: "Maintenance Costing", icon: CircleDollarSign, path: "/maintenance-costing" },
+  { label: "Fuel Management", icon: Fuel, path: "/fuel-management" },
   {
     label: "Reports",
     icon: FileBarChart2,

@@ -488,6 +488,12 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
       setIsNotificationsOpen(false);
       navigate(`/fuel-management?${params.toString()}`);
     } else if (target.type === "MAINTENANCE_SCHEDULE") {
+      if (notification.eventCode?.startsWith("MAINTENANCE_LOG_") && target.id) {
+        setIsNotificationsOpen(false);
+        setActionToast("Opening the related maintenance log.");
+        navigate(`/maintenance-logs/${encodeURIComponent(target.id)}`);
+        return;
+      }
       const params = new URLSearchParams();
       if (searchTerm) params.set("search", searchTerm);
       setIsNotificationsOpen(false);

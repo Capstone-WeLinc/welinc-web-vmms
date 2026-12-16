@@ -774,7 +774,7 @@ export default function WorkOrders() {
     const task = cancellationTarget;
     const reason = String(new FormData(event.currentTarget).get("cancellationReason") ?? "").trim();
     if (!task || !reason) {
-      setCancellationError("Enter a reason to cancel this maintenance log.");
+      setCancellationError("Enter a reason to request a void for this maintenance log.");
       return;
     }
 
@@ -783,13 +783,13 @@ export default function WorkOrders() {
     try {
       const cancelled = await cancelMaintenanceLog(task, reason);
       setTasks((current) => current.map((entry) => entry.id === task.id ? { ...entry, ...cancelled } : entry));
-      setToast({ type: "success", message: "Maintenance log cancelled and locked." });
+      setToast({ type: "success", message: "Void request sent. Another Admin must approve it before the maintenance log is voided." });
       setCancellationTarget(null);
       navigate(`/maintenance-logs/${encodeURIComponent(task.id)}`, {
         state: { returnTo: "/work-orders" },
       });
     } catch (error) {
-      setCancellationError(error instanceof Error ? error.message : "Could not cancel maintenance log.");
+      setCancellationError(error instanceof Error ? error.message : "Could not submit the maintenance-log void request.");
     } finally {
       setCancellingTaskId(null);
     }
@@ -3245,9 +3245,9 @@ export default function WorkOrders() {
       )}
       <FormModal
         isOpen={Boolean(cancellationTarget)}
-        title="Cancel maintenance log"
-        message="Enter a reason. The cancelled log will be locked and kept in the history."
-        submitLabel={cancellingTaskId ? "Cancelling…" : "Cancel maintenance log"}
+        title="Request maintenance-log void"
+        message="The log will remain Completed until another Admin approves this request. It will stay in history after approval."
+        submitLabel={cancellingTaskId ? "Submitting…" : "Submit void request"}
         confirmVariant="danger"
         busy={cancellingTaskId === cancellationTarget?.id}
         onSubmit={confirmMaintenanceLogCancellation}
@@ -3261,7 +3261,7 @@ export default function WorkOrders() {
       >
         <div className="space-y-2">
           <label htmlFor="cancellationReason" className="block text-sm font-semibold text-[var(--color-text-primary)]">
-            Cancellation reason <span className="text-[var(--color-brand-danger)]">*</span>
+            Void reason <span className="text-[var(--color-brand-danger)]">*</span>
           </label>
           <textarea
             id="cancellationReason"
@@ -3270,7 +3270,7 @@ export default function WorkOrders() {
             autoFocus
             data-autofocus
             rows={4}
-            maxLength={1000}
+            maxLength={2000}
             className="w-full resize-y rounded-xl border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-4 py-3 text-sm text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)]/20"
             aria-invalid={Boolean(cancellationError)}
             aria-describedby={cancellationError ? "cancellationReason-error" : undefined}

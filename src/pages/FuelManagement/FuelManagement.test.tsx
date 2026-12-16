@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render as renderWithTestingLibrary, screen, waitFor
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import FuelManagement from './FuelManagement';
-import type { FuelFillUp } from './types';
+import type { FuelChangeRequest, FuelFillUp } from './types';
 import {
   getFuelAnomalyAttachment,
   getFuelAnomalies,
@@ -34,7 +34,7 @@ const selectFuelPeriod = async (user: ReturnType<typeof userEvent.setup>, option
 };
 
 vi.mock('../../store/authStore', () => ({
-  useAuthStore: (selector: (state: { currentUser: { role: string } }) => unknown) => selector({ currentUser: { role: authMock.role } }),
+  useAuthStore: (selector: (state: { currentUser: { id: string; email: string; role: string } }) => unknown) => selector({ currentUser: { id: 'admin-user', email: 'admin@example.test', role: authMock.role } }),
 }));
 vi.mock('../../lib/api/httpClient', () => ({ useBackend: true }));
 vi.mock('../../lib/api/fuelService', () => ({
@@ -74,6 +74,22 @@ const fillUps: FuelFillUp[] = [
 ];
 let currentFillUps: FuelFillUp[] = [];
 
+function requestVoidMock(id: string, reason = 'test reason'): FuelChangeRequest {
+  const entry = currentFillUps.find((item) => item.id === id);
+  const request: FuelChangeRequest = {
+    id: `request-${id}`,
+    kind: 'VOID',
+    actorId: authMock.role === 'ADMIN' ? 'admin-user' : 'operations-user',
+    actorEmail: 'operations@example.test',
+    actorRole: authMock.role as 'ADMIN' | 'OPERATIONS',
+    reason,
+    reviewStatus: 'PENDING',
+    createdAt: new Date().toISOString(),
+  };
+  if (entry) entry.changeRequests = [...(entry.changeRequests ?? []), request];
+  return request;
+}
+
 const kpiValue = (label: string) => {
   const labelNode = screen.getAllByText(label, { exact: true })[0];
   return labelNode.closest('article, button')?.querySelector('.tabular-nums')?.textContent ?? '';
@@ -98,11 +114,7 @@ describe('Fuel Management period and log filters', () => {
     vi.mocked(getFuelAnomalyThreshold).mockResolvedValue({ thresholdPercent: 20, updatedAt: null, updatedByEmail: null });
     vi.mocked(getVehicles).mockResolvedValue([]);
     vi.mocked(recordFuelReportExport).mockResolvedValue(undefined);
-    vi.mocked(voidFuelEntry).mockImplementation(async (id) => {
-      const entry = currentFillUps.find((item) => item.id === id);
-      if (entry) entry.isVoided = true;
-      return entry as FuelFillUp;
-    });
+    vi.mocked(voidFuelEntry).mockImplementation(async (id, reason) => requestVoidMock(id, reason));
     vi.mocked(exportRowsAsXlsx).mockReset();
     vi.mocked(printRowsAsPdf).mockClear();
   });
@@ -221,7 +233,7 @@ describe('Fuel Management period and log filters', () => {
     });
   });
 
-  it('voids a fill-up, refreshes totals, and excludes it from later exports', async () => {
+  it('submits a void request and keeps the fill-up active until Admin approval', async () => {
     const user = userEvent.setup();
     authMock.role = 'OPERATIONS';
     render(<FuelManagement />);
@@ -240,29 +252,25 @@ describe('Fuel Management period and log filters', () => {
     });
 
     await user.click(screen.getAllByRole('button', { name: 'Open row actions' })[0]);
-    await user.click(screen.getByRole('menuitem', { name: /^Void$/ }));
+    await user.click(screen.getByRole('menuitem', { name: /^Request void$/ }));
     await user.type(screen.getByLabelText('Void reason (required)'), 'Duplicate fill-up');
-    await user.click(screen.getByRole('button', { name: 'Void 1 Entry' }));
+    await user.click(screen.getByRole('button', { name: 'Request void for 1 fill-up' }));
 
-    await waitFor(() => {
-      expect(voidFuelEntry).toHaveBeenCalledWith('fill-1', 'Duplicate fill-up');
-      expect(kpiValue('Total Fill-ups')).toBe('1');
-      expect(kpiValue('Total Liters')).toBe('30L');
-      expect(kpiValue('Total Fuel Cost')).toContain('1,800');
-    });
+    await waitFor(() => expect(voidFuelEntry).toHaveBeenCalledWith('fill-1', 'Duplicate fill-up'));
+    expect(kpiValue('Total Fill-ups')).toBe('2');
+    expect(kpiValue('Total Liters')).toBe('130L');
+    expect(screen.getByText('VOID REQUEST')).toBeTruthy();
 
     await user.click(screen.getByRole('button', { name: 'Export' }));
     await user.click(screen.getByRole('menuitem', { name: 'PDF' }));
     await waitFor(() => expect(printRowsAsPdf).toHaveBeenCalledTimes(1));
-    expect(vi.mocked(printRowsAsPdf).mock.calls[0][2]).toHaveLength(1);
-    expect(vi.mocked(printRowsAsPdf).mock.calls[0][2][0]).toEqual(expect.arrayContaining(['NDG 5821', '2026-11-10', 30, 'Shell']));
-    expect(vi.mocked(printRowsAsPdf).mock.calls[0][2][0]).not.toEqual(expect.arrayContaining([100, 6000, 'Petron']));
+    expect(vi.mocked(printRowsAsPdf).mock.calls[0][2]).toHaveLength(2);
+    expect(vi.mocked(printRowsAsPdf).mock.calls[0][2].flat()).toEqual(expect.arrayContaining(['NDG 5821', '2026-11-10', 30, 'Shell', 100, 6000, 'Petron']));
     await user.click(screen.getByRole('button', { name: 'Export' }));
     await user.click(screen.getByRole('menuitem', { name: 'Excel' }));
     await waitFor(() => expect(exportRowsAsXlsx).toHaveBeenCalledTimes(1));
-    expect(vi.mocked(exportRowsAsXlsx).mock.calls[0][2]).toHaveLength(2);
-    expect(vi.mocked(exportRowsAsXlsx).mock.calls[0][2][1]).toEqual(expect.arrayContaining(['NDG 5821', '2026-11-10', 30, 'Shell']));
-    expect(vi.mocked(exportRowsAsXlsx).mock.calls[0][2][1]).not.toEqual(expect.arrayContaining([100, 6000, 'Petron']));
+    expect(vi.mocked(exportRowsAsXlsx).mock.calls[0][2]).toHaveLength(3);
+    expect(vi.mocked(exportRowsAsXlsx).mock.calls[0][2].flat()).toEqual(expect.arrayContaining(['NDG 5821', '2026-11-10', 30, 'Shell', 100, 6000, 'Petron']));
 
   });
 
@@ -284,9 +292,9 @@ describe('Fuel Management period and log filters', () => {
     const fuelEntryRequestCount = vi.mocked(getFuelEntries).mock.calls.length;
 
     await user.click(screen.getAllByRole('button', { name: 'Open row actions' })[0]);
-    await user.click(screen.getByRole('menuitem', { name: /^Void$/ }));
+    await user.click(screen.getByRole('menuitem', { name: /^Request void$/ }));
     await user.type(screen.getByLabelText('Void reason (required)'), 'Duplicate fill-up');
-    await user.click(screen.getByRole('button', { name: 'Void 1 Entry' }));
+    await user.click(screen.getByRole('button', { name: 'Request void for 1 fill-up' }));
 
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Void service unavailable.'));
     expect(voidFuelEntry).toHaveBeenCalledWith('fill-1', 'Duplicate fill-up');
@@ -303,9 +311,9 @@ describe('Fuel Management period and log filters', () => {
 
     await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('3'));
     await user.click(screen.getAllByRole('button', { name: 'Open row actions' })[0]);
-    await user.click(screen.getByRole('menuitem', { name: /^Void$/ }));
+    await user.click(screen.getByRole('menuitem', { name: /^Request void$/ }));
 
-    const confirmButton = screen.getByRole('button', { name: 'Void 1 Entry' }) as HTMLButtonElement;
+    const confirmButton = screen.getByRole('button', { name: 'Request void for 1 fill-up' }) as HTMLButtonElement;
     expect(confirmButton.disabled).toBe(true);
     await user.click(confirmButton);
 
@@ -327,35 +335,32 @@ describe('Fuel Management period and log filters', () => {
     const rowCheckboxes = screen.getAllByRole('checkbox');
     await user.click(rowCheckboxes[1]);
     await user.click(rowCheckboxes[2]);
-    await user.click(screen.getByRole('button', { name: 'Void selected' }));
+    await user.click(screen.getByRole('button', { name: 'Request void for selected' }));
     await user.type(screen.getByLabelText('Void reason (required)'), 'Duplicate batch entry');
-    await user.click(screen.getByRole('button', { name: 'Void 2 Entries' }));
+    await user.click(screen.getByRole('button', { name: 'Request void for 2 fill-ups' }));
 
     await waitFor(() => expect(voidFuelEntry).toHaveBeenCalledTimes(2));
     expect(voidFuelEntry).toHaveBeenNthCalledWith(1, 'fill-1', 'Duplicate batch entry');
     expect(voidFuelEntry).toHaveBeenNthCalledWith(2, 'fill-2', 'Duplicate batch entry');
     await waitFor(() => {
-      expect(kpiValue('Total Fill-ups')).toBe('1');
-      expect(kpiValue('Total Liters')).toBe('80L');
-      expect(kpiValue('Total Fuel Cost')).toContain('5,000');
+      expect(kpiValue('Total Fill-ups')).toBe('3');
+      expect(kpiValue('Total Liters')).toBe('210L');
+      expect(kpiValue('Total Fuel Cost')).toContain('12,800');
     });
-    expect(screen.getAllByText('VOID')).toHaveLength(3);
+    expect(screen.getAllByText('VOID REQUEST')).toHaveLength(2);
 
     await user.click(screen.getByRole('button', { name: 'Export' }));
     await user.click(screen.getByRole('menuitem', { name: 'Excel' }));
     await waitFor(() => expect(exportRowsAsXlsx).toHaveBeenCalledTimes(1));
-    expect(vi.mocked(exportRowsAsXlsx).mock.calls[0][2]).toHaveLength(2);
+    expect(vi.mocked(exportRowsAsXlsx).mock.calls[0][2]).toHaveLength(4);
     expect(vi.mocked(exportRowsAsXlsx).mock.calls[0][2][1]).toEqual(expect.arrayContaining(['CAK 9043', '2026-11-11', 80, 'Petron']));
   });
 
-  it('preserves a successful first void and the remaining active data when the next bulk void fails', async () => {
+  it('preserves a successful first void request when the next bulk request fails', async () => {
     const user = userEvent.setup();
     authMock.role = 'OPERATIONS';
-    vi.mocked(voidFuelEntry).mockImplementationOnce(async (id) => {
-      const entry = currentFillUps.find((item) => item.id === id)!;
-      entry.isVoided = true;
-      return entry;
-    }).mockRejectedValueOnce(new Error('Void service unavailable for fill-2.'));
+    vi.mocked(voidFuelEntry).mockImplementationOnce(async (id, reason) => requestVoidMock(id, reason))
+      .mockRejectedValueOnce(new Error('Void service unavailable for fill-2.'));
     render(<FuelManagement />);
 
     await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('3'));
@@ -366,48 +371,42 @@ describe('Fuel Management period and log filters', () => {
     const rowCheckboxes = screen.getAllByRole('checkbox');
     await user.click(rowCheckboxes[1]);
     await user.click(rowCheckboxes[2]);
-    await user.click(screen.getByRole('button', { name: 'Void selected' }));
+    await user.click(screen.getByRole('button', { name: 'Request void for selected' }));
     await user.type(screen.getByLabelText('Void reason (required)'), 'Duplicate batch entry');
-    await user.click(screen.getByRole('button', { name: 'Void 2 Entries' }));
+    await user.click(screen.getByRole('button', { name: 'Request void for 2 fill-ups' }));
 
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Void service unavailable for fill-2.'));
     expect(voidFuelEntry).toHaveBeenNthCalledWith(1, 'fill-1', 'Duplicate batch entry');
     expect(voidFuelEntry).toHaveBeenNthCalledWith(2, 'fill-2', 'Duplicate batch entry');
     await waitFor(() => {
-      expect(kpiValue('Total Fill-ups')).toBe('2');
-      expect(kpiValue('Total Liters')).toBe('110L');
-      expect(kpiValue('Total Fuel Cost')).toContain('6,800');
+      expect(kpiValue('Total Fill-ups')).toBe('3');
+      expect(kpiValue('Total Liters')).toBe('210L');
+      expect(kpiValue('Total Fuel Cost')).toContain('12,800');
     });
     await user.click(screen.getAllByRole('button', { name: 'Cancel' }).at(-1)!);
-    expect(screen.queryByRole('heading', { name: 'Void Fuel Entry' })).toBeNull();
-    expect(kpiValue('Total Fill-ups')).toBe('2');
-    expect(kpiValue('Total Liters')).toBe('110L');
-    expect(screen.getAllByText('VOID')).toHaveLength(2);
+    expect(screen.queryByRole('heading', { name: 'Request void for fuel fill-up' })).toBeNull();
+    expect(kpiValue('Total Fill-ups')).toBe('3');
+    expect(kpiValue('Total Liters')).toBe('210L');
+    expect(screen.getAllByText('VOID REQUEST')).toHaveLength(1);
     const shellRow = screen.getByText('Shell').closest('tr');
     expect(shellRow?.textContent).not.toContain('VOID');
     await user.click(screen.getByRole('button', { name: 'Export' }));
     await user.click(screen.getByRole('menuitem', { name: 'Excel' }));
     await waitFor(() => expect(exportRowsAsXlsx).toHaveBeenCalledTimes(1));
     const remainingRows = vi.mocked(exportRowsAsXlsx).mock.calls[0][2];
-    expect(remainingRows).toHaveLength(3);
+    expect(remainingRows).toHaveLength(4);
     expect(remainingRows[1]).toEqual(expect.arrayContaining(['NDG 5821', '2026-11-10', 30, 'Shell']));
     expect(remainingRows[2]).toEqual(expect.arrayContaining(['CAK 9043', '2026-11-11', 80, 'Petron']));
-    expect(remainingRows.flat()).not.toContain(100);
-    expect(remainingRows.flat()).not.toContain(6000);
+    expect(remainingRows.flat()).toContain(100);
+    expect(remainingRows.flat()).toContain(6000);
   });
 
-  it('retries only the remaining fill-up after a partial bulk-void failure', async () => {
+  it('keeps a pending void request from being selected again after a partial bulk request failure', async () => {
     const user = userEvent.setup();
     authMock.role = 'OPERATIONS';
-    const markVoided = async (id: string) => {
-      const entry = currentFillUps.find((item) => item.id === id)!;
-      entry.isVoided = true;
-      return entry;
-    };
     vi.mocked(voidFuelEntry)
-      .mockImplementationOnce(markVoided)
-      .mockRejectedValueOnce(new Error('Temporary failure on the second entry.'))
-      .mockImplementationOnce(markVoided);
+      .mockImplementationOnce(async (id, reason) => requestVoidMock(id, reason))
+      .mockRejectedValueOnce(new Error('Temporary failure on the second entry.'));
     render(<FuelManagement />);
 
     await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('3'));
@@ -418,26 +417,16 @@ describe('Fuel Management period and log filters', () => {
     const rowCheckboxes = screen.getAllByRole('checkbox');
     await user.click(rowCheckboxes[1]);
     await user.click(rowCheckboxes[2]);
-    await user.click(screen.getByRole('button', { name: 'Void selected' }));
+    await user.click(screen.getByRole('button', { name: 'Request void for selected' }));
     await user.type(screen.getByLabelText('Void reason (required)'), 'Duplicate batch entry');
-    await user.click(screen.getByRole('button', { name: 'Void 2 Entries' }));
+    await user.click(screen.getByRole('button', { name: 'Request void for 2 fill-ups' }));
 
     await waitFor(() => expect(screen.getByRole('alert').textContent).toContain('Temporary failure on the second entry.'));
     expect(voidFuelEntry).toHaveBeenCalledTimes(2);
-    expect(kpiValue('Total Fill-ups')).toBe('2');
-    expect(kpiValue('Total Liters')).toBe('110L');
-    expect(screen.getByRole('button', { name: 'Void 1 Entry' })).toBeTruthy();
-
-    await user.click(screen.getByRole('button', { name: 'Void 1 Entry' }));
-    await waitFor(() => {
-      expect(voidFuelEntry).toHaveBeenCalledTimes(3);
-      expect(kpiValue('Total Fill-ups')).toBe('1');
-      expect(kpiValue('Total Liters')).toBe('80L');
-      expect(kpiValue('Total Fuel Cost')).toContain('5,000');
-    });
+    expect(kpiValue('Total Fill-ups')).toBe('3');
+    expect(kpiValue('Total Liters')).toBe('210L');
     expect(voidFuelEntry).toHaveBeenNthCalledWith(1, 'fill-1', 'Duplicate batch entry');
     expect(voidFuelEntry).toHaveBeenNthCalledWith(2, 'fill-2', 'Duplicate batch entry');
-    expect(voidFuelEntry).toHaveBeenNthCalledWith(3, 'fill-2', 'Duplicate batch entry');
   });
 
   it('cancels bulk-void confirmation without changing entries or calling the API', async () => {
@@ -450,16 +439,16 @@ describe('Fuel Management period and log filters', () => {
     const rowCheckboxes = screen.getAllByRole('checkbox');
     await user.click(rowCheckboxes[1]);
     await user.click(rowCheckboxes[2]);
-    await user.click(screen.getByRole('button', { name: 'Void selected' }));
-    expect(screen.getByRole('heading', { name: 'Void Fuel Entry' })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Request void for selected' }));
+    expect(screen.getByRole('heading', { name: 'Request void for fuel fill-up' })).toBeTruthy();
     await user.click(screen.getAllByRole('button', { name: 'Cancel' }).at(-1)!);
 
-    expect(screen.queryByRole('heading', { name: 'Void Fuel Entry' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Request void for fuel fill-up' })).toBeNull();
     expect(voidFuelEntry).not.toHaveBeenCalled();
     expect(vi.mocked(getFuelEntries).mock.calls).toHaveLength(requestCount);
     expect(kpiValue('Total Fill-ups')).toBe('3');
     expect(kpiValue('Total Liters')).toBe('210L');
-    expect(screen.getByRole('button', { name: 'Void selected' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Request void for selected' })).toBeTruthy();
   });
 
   it('disables voided-row selection and excludes voided entries from select-all', async () => {
@@ -476,29 +465,35 @@ describe('Fuel Management period and log filters', () => {
     await user.click(rowCheckboxes[0]);
     expect(rowCheckboxes.slice(1, 4).every((checkbox) => checkbox.checked)).toBe(true);
     expect(rowCheckboxes[4].checked).toBe(false);
-    await user.click(screen.getByRole('button', { name: 'Void selected' }));
-    expect(screen.getByText(/Void 3 selected records/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Request void for selected' }));
+    expect(screen.getByText(/3 fuel fill-ups selected/)).toBeTruthy();
     await user.type(screen.getByLabelText('Void reason (required)'), 'Approved bulk cleanup');
-    await user.click(screen.getByRole('button', { name: 'Void 3 Entries' }));
+    await user.click(screen.getByRole('button', { name: 'Request void for 3 fill-ups' }));
 
     await waitFor(() => expect(voidFuelEntry).toHaveBeenCalledTimes(3));
     expect(voidFuelEntry).toHaveBeenNthCalledWith(1, 'fill-1', 'Approved bulk cleanup');
     expect(voidFuelEntry).toHaveBeenNthCalledWith(2, 'fill-2', 'Approved bulk cleanup');
     expect(voidFuelEntry).toHaveBeenNthCalledWith(3, 'fill-3', 'Approved bulk cleanup');
     expect(voidFuelEntry).not.toHaveBeenCalledWith('fill-voided', 'Approved bulk cleanup');
-    await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('0'));
+    await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('3'));
+    expect(screen.getAllByText('VOID REQUEST')).toHaveLength(3);
   });
 
-  it('does not expose single-row or bulk void controls to Admin users', async () => {
+  it('allows Admin to request a void and hides review controls for their own request', async () => {
     const user = userEvent.setup();
     authMock.role = 'ADMIN';
     render(<FuelManagement />);
 
     await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('3'));
     expect(document.querySelectorAll('#fuel-log-table input[type="checkbox"]')).toHaveLength(0);
-    expect(screen.queryByRole('button', { name: 'Void selected' })).toBeNull();
     await user.click(screen.getAllByRole('button', { name: 'Open row actions' })[0]);
-    expect(screen.queryByRole('menuitem', { name: /^Void$/ })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: /^Request void$/ })).toBeTruthy();
+    await user.click(screen.getByRole('menuitem', { name: /^Request void$/ }));
+    await user.type(screen.getByLabelText('Void reason (required)'), 'Admin initiated correction');
+    await user.click(screen.getByRole('button', { name: 'Request void for 1 fill-up' }));
+    await waitFor(() => expect(screen.getByText('VOID REQUEST')).toBeTruthy());
+    await user.click(screen.getAllByRole('button', { name: 'Open row actions' })[0]);
+    expect(screen.queryByRole('menuitem', { name: 'Review void request' })).toBeNull();
     expect(screen.getByRole('menuitem', { name: 'View' })).toBeTruthy();
   });
 
