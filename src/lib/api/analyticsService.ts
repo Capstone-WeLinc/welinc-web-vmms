@@ -169,10 +169,17 @@ export interface AnalyticsVehicle {
   riskScore: number | null;
   riskReason?: string;
   riskFactors?: {
-    overdueSchedules: { value: number; points: number; maximumPoints: number };
-    otherActiveSchedules: { value: number; points: number; maximumPoints: number };
-    completionGap: { value: number; points: number; maximumPoints: number };
+    scheduleHealth: { value: string; points: number; maximumPoints: number };
+    unresolvedChecklistFindings: { value: number; points: number; maximumPoints: number };
+    openRepairFollowUp: { value: number; points: number; maximumPoints: number };
+    referralRecurrence: { value: number; recurringItemIds: string[]; points: number; maximumPoints: number };
   };
+  unresolvedFindings?: number;
+  openRepairFollowUps?: number;
+  referralEpisodes12m?: number;
+  recurringItemIds?: string | string[];
+  findingsJson?: string;
+  referralsJson?: string;
   roadworthinessOutlook?: "LOW_RISK" | "REVIEW" | "HOLD" | "NOT_ASSESSED" | string;
   [key: string]: unknown;
 }
@@ -193,6 +200,12 @@ export interface AnalyticsVehicleResponse {
 export interface AnalyticsAlert {
   alertId: string | number;
   scheduleId?: string | number;
+  vehicleId?: string | number;
+  checklistItemId?: string | null;
+  findingNote?: string | null;
+  referralId?: string | null;
+  referralStatus?: string | null;
+  recurrenceCount?: number;
   vehiclePlate: string;
   severity: "HIGH" | "MEDIUM" | "LOW" | string;
   alertType?: string;
