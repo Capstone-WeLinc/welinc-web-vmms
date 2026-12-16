@@ -165,9 +165,15 @@ export interface AnalyticsVehicle {
   completionRate?: number;
   latestMaintenanceDate?: string;
   nextDueDate?: string;
-  riskLevel: "HIGH" | "MEDIUM" | "LOW" | string;
-  riskScore: number;
+  riskLevel: "HIGH" | "MEDIUM" | "LOW" | "NOT_ASSESSED" | string;
+  riskScore: number | null;
   riskReason?: string;
+  riskFactors?: {
+    overdueSchedules: { value: number; points: number; maximumPoints: number };
+    otherActiveSchedules: { value: number; points: number; maximumPoints: number };
+    completionGap: { value: number; points: number; maximumPoints: number };
+  };
+  roadworthinessOutlook?: "LOW_RISK" | "REVIEW" | "HOLD" | "NOT_ASSESSED" | string;
   [key: string]: unknown;
 }
 

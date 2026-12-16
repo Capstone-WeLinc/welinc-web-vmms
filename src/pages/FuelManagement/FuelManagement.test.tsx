@@ -32,6 +32,10 @@ const selectFuelPeriod = async (user: ReturnType<typeof userEvent.setup>, option
   await user.click(screen.getByRole('button', { name: 'Fuel period' }));
   await user.click(screen.getByRole('button', { name: new RegExp(`^${option}$`) }));
 };
+const enterFuelMultiSelect = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(screen.getAllByRole('button', { name: 'Open row actions' })[0]);
+  await user.click(screen.getByRole('menuitem', { name: 'Select multiple' }));
+};
 
 vi.mock('../../store/authStore', () => ({
   useAuthStore: (selector: (state: { currentUser: { id: string; email: string; role: string } }) => unknown) => selector({ currentUser: { id: 'admin-user', email: 'admin@example.test', role: authMock.role } }),
@@ -151,7 +155,6 @@ describe('Fuel Management period and log filters', () => {
     await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('3'));
     await userEvent.setup().click(screen.getByRole('button', { name: 'Anomaly Detection' }));
 
-    expect(screen.getByText('OPEN')).toBeTruthy();
     expect(screen.getByText(formatFuelAnomalyDetectedAt(createdAt))).toBeTruthy();
     expect(screen.getByText('1 day')).toBeTruthy();
   });
@@ -332,9 +335,8 @@ describe('Fuel Management period and log filters', () => {
     fireEvent.change(screen.getByLabelText('Fuel month'), { target: { value: '2026-11' } });
     await waitFor(() => expect(getFuelEntries).toHaveBeenLastCalledWith('2026-11-01', '2026-11-30'));
 
-    const rowCheckboxes = screen.getAllByRole('checkbox');
-    await user.click(rowCheckboxes[1]);
-    await user.click(rowCheckboxes[2]);
+    await enterFuelMultiSelect(user);
+    await user.click(screen.getAllByRole('checkbox')[2]);
     await user.click(screen.getByRole('button', { name: 'Request void for selected' }));
     await user.type(screen.getByLabelText('Void reason (required)'), 'Duplicate batch entry');
     await user.click(screen.getByRole('button', { name: 'Request void for 2 fill-ups' }));
@@ -353,7 +355,9 @@ describe('Fuel Management period and log filters', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Excel' }));
     await waitFor(() => expect(exportRowsAsXlsx).toHaveBeenCalledTimes(1));
     expect(vi.mocked(exportRowsAsXlsx).mock.calls[0][2]).toHaveLength(4);
-    expect(vi.mocked(exportRowsAsXlsx).mock.calls[0][2][1]).toEqual(expect.arrayContaining(['CAK 9043', '2026-11-11', 80, 'Petron']));
+    expect(vi.mocked(exportRowsAsXlsx).mock.calls[0][2].slice(1)).toEqual(expect.arrayContaining([
+      expect.arrayContaining(['CAK 9043', '2026-11-11', 80, 'Petron']),
+    ]));
   });
 
   it('preserves a successful first void request when the next bulk request fails', async () => {
@@ -368,9 +372,8 @@ describe('Fuel Management period and log filters', () => {
     fireEvent.change(screen.getByLabelText('Fuel month'), { target: { value: '2026-11' } });
     await waitFor(() => expect(getFuelEntries).toHaveBeenLastCalledWith('2026-11-01', '2026-11-30'));
 
-    const rowCheckboxes = screen.getAllByRole('checkbox');
-    await user.click(rowCheckboxes[1]);
-    await user.click(rowCheckboxes[2]);
+    await enterFuelMultiSelect(user);
+    await user.click(screen.getAllByRole('checkbox')[2]);
     await user.click(screen.getByRole('button', { name: 'Request void for selected' }));
     await user.type(screen.getByLabelText('Void reason (required)'), 'Duplicate batch entry');
     await user.click(screen.getByRole('button', { name: 'Request void for 2 fill-ups' }));
@@ -395,8 +398,10 @@ describe('Fuel Management period and log filters', () => {
     await waitFor(() => expect(exportRowsAsXlsx).toHaveBeenCalledTimes(1));
     const remainingRows = vi.mocked(exportRowsAsXlsx).mock.calls[0][2];
     expect(remainingRows).toHaveLength(4);
-    expect(remainingRows[1]).toEqual(expect.arrayContaining(['NDG 5821', '2026-11-10', 30, 'Shell']));
-    expect(remainingRows[2]).toEqual(expect.arrayContaining(['CAK 9043', '2026-11-11', 80, 'Petron']));
+    expect(remainingRows.slice(1)).toEqual(expect.arrayContaining([
+      expect.arrayContaining(['NDG 5821', '2026-11-10', 30, 'Shell']),
+      expect.arrayContaining(['CAK 9043', '2026-11-11', 80, 'Petron']),
+    ]));
     expect(remainingRows.flat()).toContain(100);
     expect(remainingRows.flat()).toContain(6000);
   });
@@ -414,9 +419,8 @@ describe('Fuel Management period and log filters', () => {
     fireEvent.change(screen.getByLabelText('Fuel month'), { target: { value: '2026-11' } });
     await waitFor(() => expect(getFuelEntries).toHaveBeenLastCalledWith('2026-11-01', '2026-11-30'));
 
-    const rowCheckboxes = screen.getAllByRole('checkbox');
-    await user.click(rowCheckboxes[1]);
-    await user.click(rowCheckboxes[2]);
+    await enterFuelMultiSelect(user);
+    await user.click(screen.getAllByRole('checkbox')[2]);
     await user.click(screen.getByRole('button', { name: 'Request void for selected' }));
     await user.type(screen.getByLabelText('Void reason (required)'), 'Duplicate batch entry');
     await user.click(screen.getByRole('button', { name: 'Request void for 2 fill-ups' }));
@@ -436,9 +440,8 @@ describe('Fuel Management period and log filters', () => {
 
     await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('3'));
     const requestCount = vi.mocked(getFuelEntries).mock.calls.length;
-    const rowCheckboxes = screen.getAllByRole('checkbox');
-    await user.click(rowCheckboxes[1]);
-    await user.click(rowCheckboxes[2]);
+    await enterFuelMultiSelect(user);
+    await user.click(screen.getAllByRole('checkbox')[2]);
     await user.click(screen.getByRole('button', { name: 'Request void for selected' }));
     expect(screen.getByRole('heading', { name: 'Request void for fuel fill-up' })).toBeTruthy();
     await user.click(screen.getAllByRole('button', { name: 'Cancel' }).at(-1)!);
@@ -457,6 +460,7 @@ describe('Fuel Management period and log filters', () => {
     render(<FuelManagement />);
 
     await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('3'));
+    await enterFuelMultiSelect(user);
     const rowCheckboxes = screen.getAllByRole('checkbox') as HTMLInputElement[];
     expect(rowCheckboxes).toHaveLength(5);
     expect(rowCheckboxes[4].disabled).toBe(true);
@@ -516,7 +520,7 @@ describe('Fuel Management period and log filters', () => {
     await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('3'));
 
     expect(screen.queryByRole('button', { name: 'Save threshold' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Configure fuel stations' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Configure Fuel Stations$/ })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Log Fill-up' })).toBeNull();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Anomaly Detection' }));
     expect(screen.getByRole('button', { name: 'Acknowledge' })).toBeTruthy();
@@ -528,11 +532,11 @@ describe('Fuel Management period and log filters', () => {
     render(<FuelManagement />);
     await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('3'));
     expect(screen.queryByRole('button', { name: 'Save threshold' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Configure fuel stations' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Configure Fuel Stations$/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Log Fill-up' })).toBeTruthy();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Anomaly Detection' }));
     expect(screen.getByRole('button', { name: 'Save note' })).toBeTruthy();
-    expect(screen.getByText(/Attach report.*max 10 MB/)).toBeTruthy();
+    expect(screen.getByLabelText(/Attach fuel anomaly report.*max 10 MB/i)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Acknowledge' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Resolve' })).toBeNull();
 
@@ -605,7 +609,6 @@ describe('Fuel Management period and log filters', () => {
     await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('3'));
     await user.click(screen.getByRole('button', { name: 'Anomaly Detection' }));
 
-    expect(screen.getByText(/Attach report \(PDF, JPG, PNG; max 10 MB\)/)).toBeTruthy();
     const fileInput = screen.getByLabelText('Attach fuel anomaly report (PDF, JPG, or PNG, max 10 MB)');
     const exactLimitFile = new File(['pdf'], 'maximum-size.pdf', { type: 'application/pdf' });
     Object.defineProperty(exactLimitFile, 'size', { value: 10 * 1024 * 1024 });

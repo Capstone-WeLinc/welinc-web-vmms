@@ -1735,7 +1735,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
             <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
               <div>
                 <h3 className="text-base font-semibold text-[var(--color-text-primary)]">Vehicle Maintenance KPI & Risk Assessment Matrix</h3>
-                <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Risk scores and completion rates use analytics history; open and overdue schedule counts use live VMMS status.</p>
+                <p className="mt-1 max-w-3xl text-xs leading-relaxed text-[var(--color-text-secondary)]">A maintenance-history signal for prioritizing review, not a physical inspection or legal roadworthiness certification. Scores use analytics history; open and overdue schedule counts use live VMMS status.</p>
               </div>
 
               {/* Filters */}
@@ -1756,6 +1756,18 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
               </div>
             </div>
 
+            <div className="mt-5 flex flex-col gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-sm font-semibold text-[var(--color-text-primary)]">How the risk score is calculated</p>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-secondary)]">Overdue schedules add up to 70 points; other active schedules add up to 15; incomplete maintenance history adds up to 15. Higher scores mean more maintenance follow-up is needed.</p>
+              </div>
+              <div className="flex shrink-0 flex-wrap gap-2 text-xs font-semibold" aria-label="Risk score ranges">
+                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-emerald-800">Low: 0–39</span>
+                <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-amber-800">Medium: 40–70</span>
+                <span className="rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-rose-800">High: 71–100</span>
+              </div>
+            </div>
+
             {/* Vehicle Grid */}
             <div className="mt-6 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
               {filteredVehicles.map((v) => {
@@ -1771,6 +1783,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                 const liveOverdueCount = liveCounts?.[MaintenanceStatus.OVERDUE]
                   ?? (liveVehicleStatusCounts ? 0 : null);
                 const riskLevel = String(v.riskLevel).toUpperCase();
+                const outlook = String(v.roadworthinessOutlook ?? (riskLevel === "NOT_ASSESSED" ? "NOT_ASSESSED" : "REVIEW")).toUpperCase();
                 let borderClass = "border-[var(--color-border)]";
                 let badgeVariant: "danger" | "warning" | "success" = "success";
                 if (riskLevel === "HIGH") {
@@ -1779,7 +1792,17 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                 } else if (riskLevel === "MEDIUM") {
                   borderClass = "border-amber-500/40 bg-amber-500/5";
                   badgeVariant = "warning";
+                } else if (riskLevel === "NOT_ASSESSED") {
+                  badgeVariant = "warning";
                 }
+                const outlookStyle = outlook === "HOLD"
+                  ? "border-rose-200 bg-rose-50 text-rose-800"
+                  : outlook === "REVIEW"
+                    ? "border-amber-200 bg-amber-50 text-amber-800"
+                    : outlook === "LOW_RISK"
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                      : "border-slate-200 bg-slate-50 text-slate-700";
+                const factors = v.riskFactors;
 
                 return (
                   <div key={String(v.vehicleId ?? v.plateNumber)} className={`rounded-xl border p-4 transition-all ${borderClass}`}>
@@ -1789,15 +1812,35 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                         <p className="text-xs text-[var(--color-text-secondary)]">{v.vehicleModel ?? "Standard Vehicle"}</p>
                       </div>
                       <div className="text-right">
-                        <Badge variant={badgeVariant}>{riskLevel} RISK</Badge>
-                        <p className="mt-1 text-xs font-semibold text-[var(--color-text-secondary)]">Score: {v.riskScore ?? 0}/100</p>
+                        <Badge variant={badgeVariant}>{riskLevel === "NOT_ASSESSED" ? "NOT ASSESSED" : `${riskLevel} RISK`}</Badge>
+                        <p className="mt-1 text-xs font-semibold tabular-nums text-[var(--color-text-secondary)]">Score: {v.riskScore == null ? "—" : `${v.riskScore}/100`}</p>
                       </div>
+                    </div>
+
+                    <div className={`mt-3 flex items-center justify-between gap-2 rounded-lg border px-3 py-2 ${outlookStyle}`}>
+                      <span className="text-xs font-semibold">Roadworthiness outlook</span>
+                      <span className="text-xs font-bold">{outlook === "LOW_RISK" ? "Low maintenance risk" : outlook === "NOT_ASSESSED" ? "Not assessed" : outlook}</span>
                     </div>
 
                     <div className="mt-3 rounded-lg border border-[var(--color-border)]/60 bg-[var(--color-card-bg)] p-3 text-xs leading-relaxed text-[var(--color-text-secondary)]">
                       <span className="font-semibold text-[var(--color-text-primary)]">Reason: </span>
-                      {v.riskReason ?? "No immediate maintenance risk recorded."}
+                      {v.riskReason ?? (riskLevel === "NOT_ASSESSED" ? "No maintenance history is available to calculate a score." : "No immediate maintenance risk recorded.")}
                     </div>
+
+                    {factors && (
+                      <dl className="mt-3 space-y-2" aria-label="Risk score factors">
+                        {[
+                          { label: "Overdue schedules", factor: factors.overdueSchedules, suffix: "" },
+                          { label: "Other active schedules", factor: factors.otherActiveSchedules, suffix: "" },
+                          { label: "Completion gap", factor: factors.completionGap, suffix: "%" },
+                        ].map(({ label, factor, suffix }) => (
+                          <div key={label} className="flex items-center justify-between gap-3 text-xs">
+                            <dt className="text-[var(--color-text-secondary)]">{label}: <span className="font-medium text-[var(--color-text-primary)]">{formatValue(factor.value)}{suffix}</span></dt>
+                            <dd className="shrink-0 font-semibold tabular-nums text-[var(--color-text-primary)]">+{factor.points} <span className="font-normal text-[var(--color-text-secondary)]">/ {factor.maximumPoints} pts</span></dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
 
                     <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
                       <div className="rounded-lg bg-[var(--color-input-bg)] p-2">
