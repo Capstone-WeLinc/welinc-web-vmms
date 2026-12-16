@@ -15,7 +15,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useBackend } from '../../lib/api/httpClient';
 import { getMaintenanceCostPeriod, type MaintenanceCostHalf, type MaintenanceCostPeriodType } from '../../lib/utils/maintenanceCostingPeriod';
 import { getVehicles, retryWorkOrderRepairReferral } from '../../lib/api/vmmsApi';
-import { acknowledgeFuelAnomaly, createFuelEntry, createFuelStation, getFuelAnomalies, getFuelAnomalyAttachment, getFuelEntries, getFuelReceiptAttachment, getFuelStations, recordFuelReportExport, referFuelAnomalyForRepair, requestFuelEntryEdit, reviewFuelChangeRequest, updateFuelEntry, updateFuelAnomaly, updateFuelStation, uploadFuelAnomalyAttachment, voidFuelEntry, type FuelAnomalyRecord, type FuelFillUpInput, type FuelReportExportFilters, type FuelStation, type FuelStationManagement, type FuelStationUpdate, type FuelVehicle } from '../../lib/api/fuelService';
+import { acknowledgeFuelAnomaly, createFuelEntry, createFuelStation, getFuelAnomalies, getFuelAnomalyAttachment, getFuelEntries, getFuelReceiptAttachment, getFuelStations, recordFuelReportExport, referFuelAnomalyForRepair, reviewFuelChangeRequest, updateFuelAnomaly, updateFuelStation, uploadFuelAnomalyAttachment, voidFuelEntry, type FuelAnomalyRecord, type FuelFillUpInput, type FuelReportExportFilters, type FuelStation, type FuelStationManagement, type FuelStationUpdate, type FuelVehicle } from '../../lib/api/fuelService';
 import type { FuelFillUp } from './types';
 import { excludeVoidedFuelFillUps, filterFuelFillUps, formatFuelEntryDate, summarizeFuelEfficiency, type FuelLogFilters } from './fuelReportData';
 import {
@@ -85,7 +85,6 @@ export default function FuelManagement() {
   const [anomalyPage, setAnomalyPage] = useState(1);
   const [anomalyPageSize, setAnomalyPageSize] = useState(5);
   const [showLogForm, setShowLogForm] = useState(false);
-  const [editingFuelEntry, setEditingFuelEntry] = useState<{ fillUp: FuelFillUp; requestId: string } | null>(null);
   const [showStationConfig, setShowStationConfig] = useState(false);
   const [fillUps, setFillUps] = useState<FuelFillUp[]>([]);
   const [stations, setStations] = useState<FuelStation[]>([]);
@@ -262,7 +261,7 @@ export default function FuelManagement() {
     };
   }, {
     ready: canView && !loading && !pageError && Boolean(initialPeriod),
-    paused: Boolean(showLogForm || editingFuelEntry || showStationConfig || anomalyFormTarget || fuelExporting || referringAnomalyId || retryingReferralId || savingAnomalyForm),
+    paused: Boolean(showLogForm || showStationConfig || anomalyFormTarget || fuelExporting || referringAnomalyId || retryingReferralId || savingAnomalyForm),
     pageKey: JSON.stringify([initialPeriod, appliedPeriod, targetFilterKey]),
   });
 
@@ -285,19 +284,8 @@ export default function FuelManagement() {
     await voidFuelEntry(id, reason); await refresh();
   };
 
-  const handleRequestEdit = async (id: string, reason: string) => {
-    await requestFuelEntryEdit(id, reason); await refresh();
-  };
-
   const handleReviewFuelChange = async (id: string, requestId: string, decision: 'APPROVE' | 'REJECT', reason?: string) => {
     await reviewFuelChangeRequest(id, requestId, decision, reason); await refresh();
-  };
-
-  const handleEditFuelEntry = async (requestId: string, input: FuelFillUpInput) => {
-    if (!editingFuelEntry) return;
-    await updateFuelEntry(editingFuelEntry.fillUp.id, requestId, input);
-    await refresh();
-    setEditingFuelEntry(null);
   };
 
   const handleAdd = async (input: FuelFillUpInput, receipt?: File) => {
@@ -710,9 +698,7 @@ export default function FuelManagement() {
             loading={loading}
             exportDisabled={loading || Boolean(pageError) || fuelExporting}
             onVoid={canWrite || canAcknowledge ? handleVoid : undefined}
-            onRequestEdit={canWrite ? handleRequestEdit : undefined}
             onReviewRequest={canAcknowledge ? handleReviewFuelChange : undefined}
-            onEdit={canWrite ? (fillUp, requestId) => setEditingFuelEntry({ fillUp, requestId }) : undefined}
             isAdmin={canAcknowledge}
             currentUserId={currentUserId}
             onDownloadReceipt={canWrite ? handleDownloadReceipt : undefined}
@@ -893,17 +879,6 @@ export default function FuelManagement() {
         <LogFuelFillUp
           onClose={() => setShowLogForm(false)}
           onAdd={handleAdd}
-          onCreateStation={handleAddStation}
-          vehicles={vehicles}
-          stations={stations}
-        />
-      )}
-      {editingFuelEntry && (
-        <LogFuelFillUp
-          initialEntry={editingFuelEntry.fillUp}
-          requestId={editingFuelEntry.requestId}
-          onClose={() => setEditingFuelEntry(null)}
-          onEdit={handleEditFuelEntry}
           onCreateStation={handleAddStation}
           vehicles={vehicles}
           stations={stations}

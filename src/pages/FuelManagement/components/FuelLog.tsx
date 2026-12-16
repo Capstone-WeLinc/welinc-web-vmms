@@ -88,9 +88,7 @@ interface FuelLogProps {
   fillUps: FuelFillUp[];
   loading?: boolean;
   onVoid?: (id: string, reason: string) => Promise<void> | void;
-  onRequestEdit?: (id: string, reason: string) => Promise<void> | void;
   onReviewRequest?: (id: string, requestId: string, decision: 'APPROVE' | 'REJECT', reason?: string) => Promise<void> | void;
-  onEdit?: (fillUp: FuelFillUp, requestId: string) => void;
   isAdmin?: boolean;
   currentUserId?: string;
   onDownloadReceipt?: (fillUpId: string, name: string) => void;
@@ -106,7 +104,7 @@ interface FuelLogProps {
   onFiltersChange?: (filters: FuelLogFilters) => void;
 }
 
-export default function FuelLog({ fillUps = [], loading = false, onVoid, onRequestEdit, onReviewRequest, onEdit, isAdmin = false, currentUserId, onDownloadReceipt, onLogFillUp, stations = [], vehicles = [], onImportComplete, onExport, onExportActionsChange, exportDisabled = false, initialSearch = '', targetFuelEntryId, onFiltersChange }: FuelLogProps) {
+export default function FuelLog({ fillUps = [], loading = false, onVoid, onReviewRequest, isAdmin = false, currentUserId, onDownloadReceipt, onLogFillUp, stations = [], vehicles = [], onImportComplete, onExport, onExportActionsChange, exportDisabled = false, initialSearch = '', targetFuelEntryId, onFiltersChange }: FuelLogProps) {
   const [search, setSearch] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [vehicleFilter, setVehicleFilter] = useState('All');
@@ -122,10 +120,6 @@ export default function FuelLog({ fillUps = [], loading = false, onVoid, onReque
   const [voidReason, setVoidReason] = useState('');
   const [voidError, setVoidError] = useState('');
   const [isVoiding, setIsVoiding] = useState(false);
-  const [editRequestTarget, setEditRequestTarget] = useState<FuelFillUp | null>(null);
-  const [editRequestReason, setEditRequestReason] = useState('');
-  const [editRequestError, setEditRequestError] = useState('');
-  const [requestingEdit, setRequestingEdit] = useState(false);
   const [reviewTarget, setReviewTarget] = useState<{ fillUp: FuelFillUp; request: FuelChangeRequest } | null>(null);
   const [reviewDecision, setReviewDecision] = useState<'APPROVE' | 'REJECT'>('APPROVE');
   const [reviewReason, setReviewReason] = useState('');
@@ -236,23 +230,6 @@ export default function FuelLog({ fillUps = [], loading = false, onVoid, onReque
       setVoidError(error instanceof Error ? error.message : 'Unable to submit the selected void requests.');
     } finally {
       setIsVoiding(false);
-    }
-  };
-
-  const confirmEditRequest = async () => {
-    const reason = editRequestReason.trim();
-    if (!reason) { setEditRequestError('A reason is required to request an edit.'); return; }
-    if (!editRequestTarget || !onRequestEdit || requestingEdit) return;
-    setRequestingEdit(true);
-    setEditRequestError('');
-    try {
-      await onRequestEdit(editRequestTarget.id, reason);
-      setEditRequestTarget(null);
-      setEditRequestReason('');
-    } catch (error) {
-      setEditRequestError(error instanceof Error ? error.message : 'Unable to request a fuel-entry edit.');
-    } finally {
-      setRequestingEdit(false);
     }
   };
 
@@ -558,15 +535,7 @@ export default function FuelLog({ fillUps = [], loading = false, onVoid, onReque
               align: 'center',
               render: (fillUp) => {
                 const requests = fillUp.changeRequests ?? [];
-                const pendingRequest = requests.find((request) => request.reviewStatus === 'PENDING');
-                const activeEditRequest = requests.find((request) =>
-                  request.kind === 'EDIT' &&
-                  request.reviewStatus === 'APPROVED' &&
-                  !request.consumedAt &&
-                  Boolean(request.activatedAt) &&
-                  Date.now() - Date.parse(request.activatedAt ?? '') < 15 * 60 * 1000,
-                );
-                const currentUserEditRequest = activeEditRequest?.actorId === currentUserId;
+                const pendingVoidRequest = requests.find((request) => request.kind === 'VOID' && request.reviewStatus === 'PENDING');
                 return <ActionMenu
                   open={openActionMenuId === fillUp.id}
                   onDismiss={() => setOpenActionMenuId(null)}
@@ -603,23 +572,7 @@ export default function FuelLog({ fillUps = [], loading = false, onVoid, onReque
                           onDownloadReceipt?.(fillUp.id, fillUp.receipt.name);
                       },
                     }] : []),
-                    ...(!fillUp.isVoided && onRequestEdit && !pendingRequest && !activeEditRequest ? [{
-                      label: 'Request edit',
-                      onClick: () => {
-                        setOpenActionMenuId(null);
-                        setEditRequestTarget(fillUp);
-                        setEditRequestReason('');
-                        setEditRequestError('');
-                      },
-                    }] : []),
-                    ...(currentUserEditRequest && activeEditRequest && onEdit ? [{
-                      label: 'Edit unlocked fill-up',
-                      onClick: () => {
-                        setOpenActionMenuId(null);
-                        onEdit(fillUp, activeEditRequest.id);
-                      },
-                    }] : []),
-                    ...(!fillUp.isVoided && onVoid && !pendingRequest && !activeEditRequest ? [{
+                    ...(!fillUp.isVoided && onVoid && !pendingVoidRequest ? [{
                       label: 'Request void',
                       danger: true,
                       onClick: () => {
@@ -627,12 +580,12 @@ export default function FuelLog({ fillUps = [], loading = false, onVoid, onReque
                         openVoidConfirmation([fillUp.id]);
                       },
                     }] : []),
-                    ...(isAdmin && currentUserId && onReviewRequest && pendingRequest && pendingRequest.actorId !== currentUserId ? [
+                    ...(isAdmin && currentUserId && onReviewRequest && pendingVoidRequest && pendingVoidRequest.actorId !== currentUserId ? [
                       {
-                        label: pendingRequest.kind === 'VOID' ? 'Review void request' : 'Review edit request',
+                        label: 'Review void request',
                         onClick: () => {
                           setOpenActionMenuId(null);
-                          setReviewTarget({ fillUp, request: pendingRequest });
+                          setReviewTarget({ fillUp, request: pendingVoidRequest });
                           setReviewDecision('APPROVE');
                           setReviewReason('');
                           setReviewError('');
@@ -720,29 +673,8 @@ export default function FuelLog({ fillUps = [], loading = false, onVoid, onReque
         onCancel={() => { if (!isVoiding) setVoidTargetIds([]); }}
       />
       <ConfirmationModal
-        isOpen={editRequestTarget !== null}
-        title="Request fuel fill-up edit"
-        variant="primary"
-        confirmLabel={requestingEdit ? 'Submitting…' : 'Submit edit request'}
-        busy={requestingEdit}
-        confirmDisabled={!editRequestReason.trim()}
-        message={(
-          <div className="space-y-3 text-left">
-            <p>An Admin must approve this request before the fill-up can be edited. If approved, you will have 15 minutes to make one audited correction.</p>
-            <p className="font-semibold">{editRequestTarget?.vehicleName} · {formatFuelEntryDate(editRequestTarget?.date ?? '')}</p>
-            <label className="block text-sm font-medium">
-              Edit reason <span className="text-[var(--color-brand-danger)]">*</span>
-              <textarea aria-label="Edit reason (required)" required maxLength={2000} rows={3} value={editRequestReason} disabled={requestingEdit} onChange={(event) => setEditRequestReason(event.target.value)} className="mt-2 block w-full rounded-lg border border-[#c8ced8] bg-white p-3 text-sm outline-none focus:border-[#070b45]" />
-            </label>
-            {editRequestError && <p role="alert" className="text-sm text-red-700">{editRequestError}</p>}
-          </div>
-        )}
-        onConfirm={() => { void confirmEditRequest(); }}
-        onCancel={() => { if (!requestingEdit) setEditRequestTarget(null); }}
-      />
-      <ConfirmationModal
         isOpen={reviewTarget !== null}
-        title={reviewTarget?.request.kind === 'VOID' ? 'Review fuel void request' : 'Review fuel edit request'}
+        title="Review fuel void request"
         variant={reviewDecision === 'REJECT' ? 'danger' : 'primary'}
         confirmLabel={reviewingRequest ? 'Saving…' : reviewDecision === 'APPROVE' ? 'Approve request' : 'Reject request'}
         busy={reviewingRequest}
@@ -750,9 +682,7 @@ export default function FuelLog({ fillUps = [], loading = false, onVoid, onReque
         message={(
           <div className="space-y-3 text-left">
             <p>{reviewDecision === 'APPROVE'
-              ? reviewTarget?.request.kind === 'VOID'
-                ? 'Approval voids the fill-up and excludes it from fuel totals and efficiency calculations. It remains in the audit history.'
-                : 'Approval grants Operations a 15-minute edit window. The fill-up remains unchanged until the correction is saved.'
+              ? 'Approval voids the fill-up and excludes it from fuel totals and efficiency calculations. It remains in the audit history.'
               : 'Reject this request? The existing fuel record remains unchanged.'}</p>
             <p className="font-semibold">{reviewTarget?.fillUp.vehicleName} · {formatFuelEntryDate(reviewTarget?.fillUp.date ?? '')}</p>
             <p className="whitespace-pre-wrap text-sm">Request reason: {reviewTarget?.request.reason}</p>

@@ -19,14 +19,10 @@ import {
   type FuelStation,
   type FuelVehicle,
 } from '../../../lib/api/fuelService';
-import type { FuelFillUp } from '../types';
 
 interface Props {
   onClose?: () => void;
   onAdd?: (input: FuelFillUpInput, receipt?: File) => Promise<void> | void;
-  initialEntry?: FuelFillUp;
-  requestId?: string;
-  onEdit?: (requestId: string, input: FuelFillUpInput) => Promise<void> | void;
   onCreateStation: (name: string) => Promise<FuelStation>;
   vehicles: FuelVehicle[];
   stations: FuelStation[];
@@ -79,23 +75,23 @@ function ReviewHint({ field }: { field: FuelReceiptSuggestion<unknown> }) {
   );
 }
 
-export default function LogFuelFillUp({ onClose, onAdd, initialEntry, requestId, onEdit, onCreateStation, vehicles, stations }: Props) {
+export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicles, stations }: Props) {
   const today = localDateValue(new Date());
   const fileInputRef = useRef<HTMLInputElement>(null);
   const scanControllerRef = useRef<AbortController | null>(null);
   const receiptPreviewUrlRef = useRef<string | null>(null);
   const [form, setForm] = useState<FuelEntryForm>(() => ({
-    vehicleId: initialEntry?.vehicleId ?? '',
-    stationId: initialEntry?.stationId ?? '',
-    date: initialEntry?.date ?? today,
-    poNumber: initialEntry?.poNumber ?? '',
-    liters: initialEntry ? String(initialEntry.liters) : '',
-    pricePerLiter: initialEntry ? String(initialEntry.pricePerLiter) : '',
-    siNumber: initialEntry?.siNumber ?? '',
-    product: initialEntry?.product ?? '',
-    odometer: initialEntry ? String(initialEntry.odometer) : '',
-    filledBy: initialEntry?.filledBy ?? '',
-    isFullTank: initialEntry?.isFullTank ?? null,
+    vehicleId: '',
+    stationId: '',
+    date: today,
+    poNumber: '',
+    liters: '',
+    pricePerLiter: '',
+    siNumber: '',
+    product: '',
+    odometer: '',
+    filledBy: '',
+    isFullTank: null,
   }));
   const [error, setError] = useState('');
   const [scanError, setScanError] = useState('');
@@ -106,7 +102,7 @@ export default function LogFuelFillUp({ onClose, onAdd, initialEntry, requestId,
   const [receiptPreview, setReceiptPreview] = useState('');
   const [scanResult, setScanResult] = useState<FuelReceiptScanResult | null>(null);
   const [scanStatus, setScanStatus] = useState('');
-  const [stationSearch, setStationSearch] = useState(initialEntry?.station ?? '');
+  const [stationSearch, setStationSearch] = useState('');
   const total = Number(form.liters || 0) * Number(form.pricePerLiter || 0);
   const printedTotal = scanResult?.printedTotal.value;
   const totalMismatch =
@@ -278,8 +274,6 @@ export default function LogFuelFillUp({ onClose, onAdd, initialEntry, requestId,
     setConfirmSaveOpen(false);
     setError('');
     try {
-      if (initialEntry && !matchingStation && !selectedStation)
-        throw new Error('Select a registered fuel station for this correction.');
       const station = matchingStation ?? selectedStation ?? await onCreateStation(stationNameInput);
       const input = {
         ...form,
@@ -289,8 +283,7 @@ export default function LogFuelFillUp({ onClose, onAdd, initialEntry, requestId,
         odometer: Number(form.odometer),
         isFullTank,
       };
-      if (initialEntry && requestId) await onEdit?.(requestId, input);
-      else await onAdd?.(input, receiptFile ?? undefined);
+      await onAdd?.(input, receiptFile ?? undefined);
       onClose?.();
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Unable to save the fuel entry. Please try again.');
@@ -302,7 +295,7 @@ export default function LogFuelFillUp({ onClose, onAdd, initialEntry, requestId,
   return (
     <Modal
       isOpen
-      ariaLabel={initialEntry ? 'Edit fuel fill-up' : 'Log fuel fill-up'}
+      ariaLabel="Log fuel fill-up"
       onClose={closeForm}
       size="lg"
       className="!max-w-3xl !h-[min(92dvh,56rem)] !p-0"
@@ -322,10 +315,10 @@ export default function LogFuelFillUp({ onClose, onAdd, initialEntry, requestId,
             </span>
             <div>
               <h2 id="log-fuel-fill-up-title" className="text-lg font-bold text-[var(--color-text-primary)]">
-                {initialEntry ? 'Edit fuel fill-up' : 'Log fuel fill-up'}
+                Log fuel fill-up
               </h2>
               <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-                {initialEntry ? 'Make the approved correction. Saving records the change and relocks the entry.' : 'Scan a receipt or enter the fill-up manually.'}
+                Scan a receipt or enter the fill-up manually.
               </p>
             </div>
           </div>
@@ -342,7 +335,7 @@ export default function LogFuelFillUp({ onClose, onAdd, initialEntry, requestId,
 
         <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
           <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4 sm:p-6">
-            {!initialEntry && <section
+            <section
               aria-busy={scanning}
               className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-page-bg)] p-4 sm:p-5"
             >
@@ -419,7 +412,7 @@ export default function LogFuelFillUp({ onClose, onAdd, initialEntry, requestId,
                   <span>{scanError}</span>
                 </div>
               )}
-            </section>}
+            </section>
 
             <fieldset disabled={scanning || saving} className="min-w-0 space-y-4 border-0 p-0">
               <div>
@@ -678,7 +671,7 @@ export default function LogFuelFillUp({ onClose, onAdd, initialEntry, requestId,
                 className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--color-brand-primary)] px-5 text-sm font-semibold text-white hover:bg-[var(--color-brand-dark)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed"
               >
                 {saving && <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />}
-                {saving ? 'Saving…' : initialEntry ? 'Save approved correction' : 'Save fuel entry'}
+                {saving ? 'Saving…' : 'Save fuel entry'}
               </button>
             </div>
           </footer>
@@ -686,10 +679,10 @@ export default function LogFuelFillUp({ onClose, onAdd, initialEntry, requestId,
       </section>
       <ConfirmationModal
         isOpen={confirmSaveOpen}
-        title={initialEntry ? 'Save approved correction?' : 'Save fuel fill-up?'}
+        title="Save fuel fill-up?"
         message={(
           <div className="space-y-2 text-left">
-            <p>{initialEntry ? 'This saves the approved correction and records the before-and-after values in the audit history.' : 'This records a fuel expense in the vehicle’s fuel history.'}</p>
+            <p>This records a fuel expense in the vehicle’s fuel history.</p>
             <p className="font-semibold">{vehicles.find((vehicle) => vehicle.id === form.vehicleId)?.plateNumber ?? 'Selected vehicle'}</p>
             <p>{form.liters || '0'} L × ₱{Number(form.pricePerLiter || 0).toFixed(2)}/L = ₱{total.toFixed(2)}</p>
             <p>Date: {form.date} · Station: {displayedStation?.name ?? stationNameInput ?? 'Not selected'}</p>
@@ -698,7 +691,7 @@ export default function LogFuelFillUp({ onClose, onAdd, initialEntry, requestId,
             )}
           </div>
         )}
-        confirmLabel={saving ? 'Saving…' : initialEntry ? 'Save correction' : 'Save fuel entry'}
+        confirmLabel={saving ? 'Saving…' : 'Save fuel entry'}
         busy={saving}
         onConfirm={() => void confirmSave()}
         onCancel={() => {

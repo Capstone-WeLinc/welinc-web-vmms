@@ -1,4 +1,4 @@
-import { ArrowLeft, Ban, CalendarDays, Car, CircleDollarSign, ClipboardCheck, KeyRound, Pencil, ShieldCheck, Wrench } from "lucide-react";
+import { ArrowLeft, Ban, CalendarDays, Car, CircleDollarSign, ClipboardCheck, ShieldCheck, Wrench } from "lucide-react";
 import type { ReactNode } from "react";
 import { DetailField as LabelValue, DetailGrid, DetailSection, MaintenanceStatusBadge } from "../../../components/ui";
 import WorkOrderAttachmentPreview from "../../../components/WorkOrderAttachmentPreview";
@@ -83,12 +83,9 @@ export interface MaintenanceLogDetail {
 }
 
 export type MaintenanceLogAction =
-  | "unlock"
   | "void"
   | "approve-void"
-  | "reject-void"
-  | "approve-unlock"
-  | "reject-unlock";
+  | "reject-void";
 
 interface ViewPageProps {
   log: MaintenanceLogDetail;
@@ -101,7 +98,6 @@ interface ViewPageProps {
     log: MaintenanceLogDetail,
     requestId?: string,
   ) => void;
-  onEdit: (log: MaintenanceLogDetail) => void;
 }
 
 const formatCurrency = (value: number) =>
@@ -224,26 +220,15 @@ export default function MaintenanceLogDetailsPage({
   currentUserId,
   onBack,
   onAction,
-  onEdit,
 }: ViewPageProps) {
   const pendingVoid = log.cancellationRequests.find(
     (request) => request.reviewStatus === "PENDING",
   );
-  const pendingUnlock = log.unlockRequests.find(
-    (request) => request.reviewStatus === "PENDING",
-  );
-  const activeUnlock = log.unlockRequests.some(
-    (request) => request.reviewStatus === "APPROVED" && !request.consumedAt,
-  );
-  const closed = log.status === "Completed" || log.status === "Cancelled" || log.status === "Voided";
   const canReviewVoid = Boolean(
     isAdmin && currentUserId && pendingVoid && pendingVoid.actorId !== currentUserId,
   );
-  const canRequestUnlock = Boolean(isOperations && log.isFormalLog && closed && !pendingVoid && !pendingUnlock && !activeUnlock);
-  const canRequestVoid = Boolean((isOperations || isAdmin) && log.isFormalLog && log.status === "Completed" && !pendingVoid && !pendingUnlock);
-  const canEditUnlocked = Boolean(isOperations && log.isFormalLog && activeUnlock);
-  const canReviewUnlock = Boolean(isAdmin && log.isFormalLog && pendingUnlock);
-  const hasAvailableActions = canRequestUnlock || canRequestVoid || canEditUnlocked || canReviewUnlock || Boolean(canReviewVoid && log.isFormalLog);
+  const canRequestVoid = Boolean((isOperations || isAdmin) && log.isFormalLog && log.status === "Completed" && !pendingVoid);
+  const hasAvailableActions = canRequestVoid || Boolean(canReviewVoid && log.isFormalLog);
   const statusBadge = getLogStatusBadge(log.status);
   const ClassIcon = log.class === "Repair" ? Wrench : ShieldCheck;
 
@@ -304,18 +289,12 @@ export default function MaintenanceLogDetailsPage({
         </div>
       </header>
 
-      {(pendingVoid || pendingUnlock) && (
+      {pendingVoid && (
         <section className="grid gap-3 sm:grid-cols-2" aria-label="Pending maintenance log requests">
           {pendingVoid && (
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-4" role="status">
               <p className="text-sm font-semibold text-amber-950">Void request awaiting Admin review</p>
               <p className="mt-1 text-sm text-amber-900">Requested by {pendingVoid.actorName}. {pendingVoid.reason}</p>
-            </div>
-          )}
-          {pendingUnlock && (
-            <div className="rounded-xl border border-blue-200 bg-blue-50 p-4" role="status">
-              <p className="text-sm font-semibold text-blue-950">Unlock request awaiting Admin review</p>
-              <p className="mt-1 text-sm text-blue-900">Requested by {pendingUnlock.actorName}. {pendingUnlock.reason}</p>
             </div>
           )}
         </section>
@@ -324,33 +303,13 @@ export default function MaintenanceLogDetailsPage({
       <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4 sm:p-5" aria-label="Maintenance log actions">
         <div className="mb-3">
           <h2 className="text-sm font-bold text-[var(--color-text-primary)]">Available actions</h2>
-          <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">Actions follow the log review and correction workflow.</p>
+          <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">Logs are read-only; available actions are limited to void requests and review.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-        {canRequestUnlock && (
-          <ActionButton onClick={() => onAction("unlock", log)}>
-            <KeyRound size={16} aria-hidden="true" /> Request unlock
-          </ActionButton>
-        )}
         {canRequestVoid && (
           <ActionButton danger onClick={() => onAction("void", log)}>
             <Ban size={16} aria-hidden="true" /> Request void
           </ActionButton>
-        )}
-        {canEditUnlocked && (
-          <ActionButton onClick={() => onEdit(log)}>
-            <Pencil size={16} aria-hidden="true" /> Edit unlocked log
-          </ActionButton>
-        )}
-        {canReviewUnlock && pendingUnlock && (
-          <>
-            <ActionButton onClick={() => onAction("approve-unlock", log, pendingUnlock.id)}>
-              <KeyRound size={16} aria-hidden="true" /> Approve unlock
-            </ActionButton>
-            <ActionButton danger onClick={() => onAction("reject-unlock", log, pendingUnlock.id)}>
-              <Ban size={16} aria-hidden="true" /> Reject unlock
-            </ActionButton>
-          </>
         )}
         {canReviewVoid && log.isFormalLog && pendingVoid && (
           <>
@@ -367,7 +326,7 @@ export default function MaintenanceLogDetailsPage({
             Your void request is waiting for another Admin to review it.
           </p>
         )}
-        {!hasAvailableActions && !pendingVoid && !pendingUnlock && (
+        {!hasAvailableActions && !pendingVoid && (
           <p className="w-full text-sm text-[var(--color-text-secondary)]">
             {isOperations || isAdmin ? "No actions are currently available for this log." : "This record is read-only for your role."}
           </p>
