@@ -22,6 +22,24 @@ export interface FuelFillUp {
   fuelClassification?: string;
   receipt?: { id: string; name: string; contentType: string; createdAt: string } | null;
   anomaly?: { id: string; status: string; severity?: string; note?: string | null; acknowledgedAt?: string | null } | null;
+  changeRequests?: FuelChangeRequest[];
+}
+
+export interface FuelChangeRequest {
+  id: string;
+  kind: 'EDIT' | 'VOID';
+  actorId: string;
+  actorEmail: string;
+  actorRole: 'ADMIN' | 'OPERATIONS';
+  reason: string;
+  reviewStatus: 'PENDING' | 'APPROVED' | 'REJECTED';
+  reviewedById?: string | null;
+  reviewedByEmail?: string | null;
+  reviewReason?: string | null;
+  reviewedAt?: string | null;
+  activatedAt?: string | null;
+  consumedAt?: string | null;
+  createdAt: string;
 }
 
 export interface VehicleEfficiency {

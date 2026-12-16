@@ -14,7 +14,6 @@ const optionalRows: Array<{
   label: string;
   description: string;
   emailKey: OptionalNotificationPreferenceKey;
-  pushKey: OptionalNotificationPreferenceKey;
   preference: keyof VmmsNotificationPreferences['optional'];
 }> = [
   {
@@ -23,8 +22,15 @@ const optionalRows: Array<{
     label: 'Scheduled reports',
     description: 'Daily or monthly fleet reports for management accounts.',
     emailKey: 'scheduledReportEmail',
-    pushKey: 'scheduledReportPush',
     preference: 'scheduledReport',
+  },
+  {
+    kind: 'optional',
+    group: 'Requests and reviews',
+    label: 'Web workflow requests and review decisions',
+    description: 'Email for work-order reviews, schedule cancellations, maintenance log changes, and fuel log edit or void requests. These updates remain in the VMMS inbox and are not sent as mobile push notifications.',
+    emailKey: 'webReviewEmail',
+    preference: 'webReview',
   },
   {
     kind: 'optional',
@@ -32,7 +38,6 @@ const optionalRows: Array<{
     label: 'System announcements',
     description: 'VMMS-wide notices when an announcement is published.',
     emailKey: 'systemAnnouncementEmail',
-    pushKey: 'systemAnnouncementPush',
     preference: 'systemAnnouncement',
   },
 ];
@@ -49,12 +54,11 @@ const requiredRows = [
 
 const defaultPreferences: Partial<Record<OptionalNotificationPreferenceKey, boolean>> = {
   scheduledReportEmail: false,
-  scheduledReportPush: false,
   systemAnnouncementEmail: false,
-  systemAnnouncementPush: false,
+  webReviewEmail: false,
 };
 
-const groupOrder = ['Maintenance', 'Fuel', 'Fleet operations', 'Reports', 'System'];
+const groupOrder = ['Maintenance', 'Fuel', 'Fleet operations', 'Requests and reviews', 'Reports', 'System'];
 function getNotificationGroups(role?: string) {
   const visibleRequiredRows = requiredRows.filter((row) =>
     row.group !== 'Fuel' || role === 'ADMIN' || role === 'OPERATIONS',
@@ -155,15 +159,12 @@ export default function NotificationPreferencesPanel({ userId, role, onBack, onC
   };
 
   const emailAvailable = currentPreferences?.delivery.emailAvailable ?? false;
-  const pushDeviceRegistered = currentPreferences?.delivery.pushDeviceRegistered ?? false;
-  const channelColumns = emailAvailable && pushDeviceRegistered
-    ? 'grid-cols-[minmax(0,1fr)_repeat(3,2.75rem)]'
-    : emailAvailable || pushDeviceRegistered
-      ? 'grid-cols-[minmax(0,1fr)_repeat(2,2.75rem)]'
-      : 'grid-cols-[minmax(0,1fr)_2.75rem]';
+  const channelColumns = emailAvailable
+    ? 'grid-cols-[minmax(0,1fr)_repeat(2,2.75rem)]'
+    : 'grid-cols-[minmax(0,1fr)_2.75rem]';
   const hasCustomPreferences = optionalRows.some(({ preference }) => {
     const value = currentPreferences?.optional[preference];
-    return value?.email || value?.push;
+    return value?.email;
   });
 
   const content = (
@@ -176,7 +177,6 @@ export default function NotificationPreferencesPanel({ userId, role, onBack, onC
             <h3 className="min-w-0 text-xs font-semibold text-[var(--color-text-secondary)]">{group}</h3>
             <span aria-hidden="true" className="text-center text-xs text-[var(--color-text-secondary)]">Bell</span>
             {emailAvailable && <span aria-hidden="true" className="text-center text-xs text-[var(--color-text-secondary)]">Email</span>}
-            {pushDeviceRegistered && <span aria-hidden="true" className="text-center text-xs text-[var(--color-text-secondary)]">Push</span>}
           </div>
           <ul className="flex min-w-0 flex-col">
             {rows.map((row) => {
@@ -188,13 +188,10 @@ export default function NotificationPreferencesPanel({ userId, role, onBack, onC
                 <span className="flex justify-center pt-0.5"><PreferenceSwitch label={`Inbox for ${row.label.toLowerCase()}`} checked disabled={true} onChange={() => undefined} /></span>
                 {row.kind === 'optional' ? <>
                   {emailAvailable && <span className="flex justify-center pt-0.5"><PreferenceSwitch label={`Email for ${row.label.toLowerCase()}`} checked={currentPreferences?.optional[row.preference].email ?? false} disabled={loading || saving !== null || !currentPreferences} onChange={(enabled) => void change(row.emailKey, enabled)} /></span>}
-                  {pushDeviceRegistered && <span className="flex justify-center pt-0.5"><PreferenceSwitch label={`Push for ${row.label.toLowerCase()}`} checked={currentPreferences?.optional[row.preference].push ?? false} disabled={loading || saving !== null || !currentPreferences} onChange={(enabled) => void change(row.pushKey, enabled)} /></span>}
                 </> : row.delivery === 'inApp' ? <>
-                  {emailAvailable && <span className="pt-1 text-center text-xs text-[var(--color-text-secondary)]">Inbox only</span>}
-                  {pushDeviceRegistered && <span className="pt-1 text-center text-xs text-[var(--color-text-secondary)]">Inbox only</span>}
+                  {emailAvailable && <span className="pt-1 text-center text-xs text-[var(--color-text-secondary)]">Optional email below</span>}
                 </> : <>
                   {emailAvailable && <span className="flex justify-center pt-0.5"><PreferenceSwitch label={`Email for ${row.label.toLowerCase()}`} checked disabled onChange={() => undefined} /></span>}
-                  {pushDeviceRegistered && <span className="flex justify-center pt-0.5"><PreferenceSwitch label={`Push for ${row.label.toLowerCase()}`} checked disabled onChange={() => undefined} /></span>}
                 </>}
               </li>;
             })}

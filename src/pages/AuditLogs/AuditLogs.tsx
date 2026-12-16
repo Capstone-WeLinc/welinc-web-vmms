@@ -2,11 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ScrollText } from "lucide-react";
 import PageHeader from "../../components/PageHeader/PageHeader";
 import { DataTable, FilterDropdown, FilterSelect, SearchInput } from "../../components/ui/StandardTable";
+import { Pagination } from "../../components/ui/Pagination";
 import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
 import { getAuditLogs, type AuditLogRecord } from "../../lib/api/vmmsApi";
+import { getManilaDateKey } from "../../lib/utils/reportDateRange";
 
 const dateTime = (value: string) => new Date(value).toLocaleString("en-PH", {
-  dateStyle: "medium", timeStyle: "short",
+  dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila",
 });
 
 const DETAIL_LABELS: Record<string, string> = {
@@ -74,11 +76,43 @@ function humanizeValue(value: string) {
 }
 
 function actionLabel(action: string) {
+  const labels: Record<string, string> = {
+    CREATED: "Fuel fill-up recorded",
+    EDIT_REQUESTED: "Fuel log edit requested",
+    EDIT_APPROVED: "Fuel log edit approved",
+    EDIT_REJECTED: "Fuel log edit rejected",
+    EDITED: "Fuel log edited",
+    VOID_REQUESTED: "Fuel log void requested",
+    VOID_APPROVED: "Fuel log void approved",
+    VOID_REJECTED: "Fuel log void rejected",
+    ANOMALY_DETECTED: "Fuel anomaly detected",
+    ANOMALY_ACKNOWLEDGED: "Fuel anomaly acknowledged",
+    ANOMALY_RESOLVED: "Fuel anomaly resolved",
+    ANOMALY_NOTE: "Fuel anomaly note added",
+    ANOMALY_ATTACHMENT: "Fuel anomaly attachment added",
+    REPORT_EXPORTED: "Fuel report exported",
+    COST_THRESHOLD_CHANGED: "Maintenance cost threshold changed",
+    COSTING_EXPORTED: "Maintenance costing report exported",
+    SCHEDULE_APPROVED: "Schedule cancellation approved",
+    SCHEDULE_REJECTED: "Schedule cancellation rejected",
+    SCHEDULE_RESCHEDULED: "Maintenance schedule rescheduled",
+    SCHEDULE_EXTENSION_REQUESTED: "Schedule date extension requested",
+    SCHEDULE_EXTENSION_APPROVED: "Schedule date extension approved",
+    SCHEDULE_EXTENSION_REJECTED: "Schedule date extension rejected",
+  };
+  if (labels[action]) return labels[action];
   if (action.startsWith("LOG_FIELD_")) return "Maintenance log updated";
   if (action.startsWith("LOG_EDIT_")) {
     return `Maintenance log edit ${humanizeValue(action.slice("LOG_EDIT_".length))}`;
   }
   return humanizeValue(action);
+}
+
+function actionTone(action: string) {
+  if (/REJECT|VOIDED/.test(action)) return "border-red-200 bg-red-50 text-red-800";
+  if (/APPROVED|RESOLVED|EDITED/.test(action)) return "border-emerald-200 bg-emerald-50 text-emerald-800";
+  if (/REQUESTED|DETECTED/.test(action)) return "border-amber-200 bg-amber-50 text-amber-900";
+  return "border-[var(--color-border)] bg-[var(--color-page-bg)] text-[var(--color-text-primary)]";
 }
 
 function displayDetail(key: string, value: unknown) {
@@ -162,6 +196,10 @@ export default function AuditLogs() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
   const [showFilters, setShowFilters] = useState(false);
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
   const [records, setRecords] = useState<AuditLogRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
@@ -194,17 +232,27 @@ export default function AuditLogs() {
 
   const filteredRecords = useMemo(() => {
     const query = search.trim().toLocaleLowerCase();
-    return records.filter((record) =>
-      (category === "all" || record.category === category) &&
-      (!query || [record.actor, record.action, record.entity, record.details,
-      record.previousValue, record.newValue, "Business"]
-        .some((value) => value?.toLocaleLowerCase().includes(query))),
-    );
-  }, [records, search, category]);
+    return records
+      .filter((record) => {
+        const entryDate = getManilaDateKey(record.createdAt) ?? "";
+        return (category === "all" || record.category === category) &&
+          (!dateFrom || entryDate >= dateFrom) &&
+          (!dateTo || entryDate <= dateTo) &&
+          (!query || [record.actor, record.action, record.entity, record.details,
+            record.previousValue, record.newValue, "Business"]
+            .some((value) => value?.toLocaleLowerCase().includes(query)));
+      })
+      .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
+  }, [records, search, category, dateFrom, dateTo]);
+  const totalPages = Math.max(1, Math.ceil(filteredRecords.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const paginatedRecords = filteredRecords.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const firstVisibleRecord = filteredRecords.length ? (currentPage - 1) * pageSize + 1 : 0;
+  const lastVisibleRecord = Math.min(currentPage * pageSize, filteredRecords.length);
 
   return (
     <div className="mx-auto min-w-0 max-w-7xl">
-      <PageHeader title="Audit Logs" subtitle="Review VMMS business activity." icon={ScrollText} />
+      <PageHeader title="Audit Logs" subtitle="Track vehicle, fuel, and maintenance changes, reviews, and exports." icon={ScrollText} />
 
       <section className="min-w-0 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
         <div className="flex flex-col gap-3 border-b border-[var(--color-border)] p-4 md:flex-row md:items-center md:justify-between">
@@ -213,9 +261,9 @@ export default function AuditLogs() {
               id="audit-search"
               aria-label="Search audit logs"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              onClear={() => setSearch("")}
-              placeholder="Search actor, action, or record..."
+              onChange={(event) => { setSearch(event.target.value); setPage(1); }}
+              onClear={() => { setSearch(""); setPage(1); }}
+              placeholder="Search actor, action, record, or details..."
             />
           </div>
           <FilterDropdown
@@ -224,20 +272,20 @@ export default function AuditLogs() {
             statuses={[]}
             selectedStatuses={[]}
             onStatusChange={() => {}}
-            dateFrom=""
-            dateTo=""
-            onDateFromChange={() => {}}
-            onDateToChange={() => {}}
-            onClear={() => setCategory("all")}
+            dateFrom={dateFrom}
+            dateTo={dateTo}
+            onDateFromChange={(value) => { setDateFrom(value); setPage(1); }}
+            onDateToChange={(value) => { setDateTo(value); setPage(1); }}
+            onClear={() => { setCategory("all"); setDateFrom(""); setDateTo(""); setPage(1); }}
             showStatuses={false}
-            showDateRange={false}
-            activeCount={category === "all" ? 0 : 1}
+            showDateRange
+            activeCount={(category === "all" ? 0 : 1) + (dateFrom || dateTo ? 1 : 0)}
           >
             <FilterSelect
               label="Category"
               ariaLabel="Filter by audit category"
               value={category}
-              onChange={setCategory}
+              onChange={(value) => { setCategory(value); setPage(1); }}
               options={[
                 { value: "all", label: "All categories" },
                 { value: "vehicle", label: "Vehicles" },
@@ -261,15 +309,15 @@ export default function AuditLogs() {
         ) : (
           <div className="min-w-0">
             <DataTable<AuditLogRecord>
-              data={filteredRecords}
+              data={paginatedRecords}
               getRowKey={(record) => record.id}
               minWidth="1120px"
               containerClassName="min-w-0 overflow-x-auto overscroll-x-contain"
               columns={[
                 { key: "date", header: "Date and time", width: "170px", render: (record) => <span className="whitespace-nowrap text-[var(--color-text-secondary)]">{dateTime(record.createdAt)}</span> },
-                { key: "type", header: "Type", width: "130px", render: (record) => <span className="capitalize">{record.category.replaceAll("_", " ")}</span> },
+                { key: "type", header: "Type", width: "150px", render: (record) => <span className="inline-flex rounded-full border border-[var(--color-border)] bg-[var(--color-page-bg)] px-2.5 py-1 text-xs font-semibold capitalize text-[var(--color-text-secondary)]">{record.category.replaceAll("_", " ")}</span> },
                 { key: "actor", header: "Actor", width: "150px", render: (record) => <span className="break-words">{record.actor}</span> },
-                { key: "action", header: "Action", width: "150px", render: (record) => <span className="break-words font-medium">{actionLabel(record.action)}</span> },
+                { key: "action", header: "Action", width: "210px", render: (record) => <span className={`inline-flex max-w-full rounded-full border px-2.5 py-1 text-xs font-semibold ${actionTone(record.action)}`}>{actionLabel(record.action)}</span> },
                 { key: "record", header: "Record", width: "160px", render: (record) => <span className="break-words font-medium">{record.entity}</span> },
                 {
                   key: "details",
@@ -316,8 +364,19 @@ export default function AuditLogs() {
             />
           </div>
         )}
-        <div className="border-t border-[var(--color-border)] px-4 py-3 text-xs text-[var(--color-text-secondary)]">
-          {filteredRecords.length} business events loaded.
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-border)] px-4 py-3">
+          <p className="text-xs text-[var(--color-text-secondary)]">
+            Showing {firstVisibleRecord}–{lastVisibleRecord} of {filteredRecords.length} business events ({records.length} loaded).
+          </p>
+          <Pagination
+            page={currentPage}
+            totalPages={totalPages}
+            totalItems={filteredRecords.length}
+            pageSize={pageSize}
+            pageSizeOptions={[10, 25, 50]}
+            onPageChange={setPage}
+            onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+          />
         </div>
       </section>
     </div>

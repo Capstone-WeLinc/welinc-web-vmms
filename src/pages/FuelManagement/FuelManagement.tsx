@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useLocation } from 'react-router-dom';
-import { Droplet, TrendingUp, AlertTriangle, BarChart3 } from 'lucide-react';
+import { Droplet, TrendingUp, AlertTriangle, BarChart3, Settings2 } from 'lucide-react';
 import { FormModal } from '../../components/ui';
 import DatePeriodFilter from '../../components/ui/DatePeriodFilter';
 import KpiCard from '../../components/ui/KpiCard';
 import { Pagination } from '../../components/ui/Pagination';
-import { FilterDropdown } from '../../components/ui/StandardTable';
+import { ExportButton, FilterDropdown } from '../../components/ui/StandardTable';
 import PageHeader from '../../components/PageHeader/PageHeader';
 import FuelLog from './components/FuelLog';
 import EfficiencyTrendsWithFilters from './components/EfficiencyTrendsWithFilters';
@@ -15,7 +15,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useBackend } from '../../lib/api/httpClient';
 import { getMaintenanceCostPeriod, type MaintenanceCostHalf, type MaintenanceCostPeriodType } from '../../lib/utils/maintenanceCostingPeriod';
 import { getVehicles, retryWorkOrderRepairReferral } from '../../lib/api/vmmsApi';
-import { acknowledgeFuelAnomaly, createFuelEntry, createFuelStation, getFuelAnomalies, getFuelAnomalyAttachment, getFuelEntries, getFuelReceiptAttachment, getFuelStations, recordFuelReportExport, referFuelAnomalyForRepair, updateFuelAnomaly, updateFuelStation, uploadFuelAnomalyAttachment, voidFuelEntry, type FuelAnomalyRecord, type FuelFillUpInput, type FuelReportExportFilters, type FuelStation, type FuelStationManagement, type FuelStationUpdate, type FuelVehicle } from '../../lib/api/fuelService';
+import { acknowledgeFuelAnomaly, createFuelEntry, createFuelStation, getFuelAnomalies, getFuelAnomalyAttachment, getFuelEntries, getFuelReceiptAttachment, getFuelStations, recordFuelReportExport, referFuelAnomalyForRepair, reviewFuelChangeRequest, updateFuelAnomaly, updateFuelStation, uploadFuelAnomalyAttachment, voidFuelEntry, type FuelAnomalyRecord, type FuelFillUpInput, type FuelReportExportFilters, type FuelStation, type FuelStationManagement, type FuelStationUpdate, type FuelVehicle } from '../../lib/api/fuelService';
 import type { FuelFillUp } from './types';
 import { excludeVoidedFuelFillUps, filterFuelFillUps, formatFuelEntryDate, summarizeFuelEfficiency, type FuelLogFilters } from './fuelReportData';
 import {
@@ -25,6 +25,7 @@ import {
 import { getManilaDateKey, getManilaReportDateRange } from '../../lib/utils/reportDateRange';
 import { useDatePeriodDefault } from '../../lib/utils/datePeriodDefaults';
 import { usePageRefresh } from '../../lib/hooks/usePageRefresh';
+import type { FuelReportExportActions, RegisterFuelReportExportActions } from '../FuelReports/fuelReportExport';
 
 type Tab = 'fuel-log' | 'efficiency-trends' | 'anomaly-detection';
 type AnomalyStatusFilter = 'OPEN' | 'RESOLVED' | 'ALL';
@@ -93,6 +94,8 @@ export default function FuelManagement() {
   const [pageError, setPageError] = useState('');
   const [loading, setLoading] = useState(canView);
   const [fuelExporting, setFuelExporting] = useState(false);
+  const [fuelLogExportActions, setFuelLogExportActions] = useState<FuelReportExportActions | null>(null);
+  const [isFuelLogExportMenuOpen, setIsFuelLogExportMenuOpen] = useState(false);
   const [referringAnomalyId, setReferringAnomalyId] = useState<string | null>(null);
   const [retryingReferralId, setRetryingReferralId] = useState<string | null>(null);
   const [anomalyFormTarget, setAnomalyFormTarget] = useState<{
@@ -101,6 +104,9 @@ export default function FuelManagement() {
   } | null>(null);
   const [anomalyFormError, setAnomalyFormError] = useState('');
   const [savingAnomalyForm, setSavingAnomalyForm] = useState(false);
+  const registerFuelLogExportActions = useCallback<RegisterFuelReportExportActions>((actions) => {
+    setFuelLogExportActions(actions);
+  }, []);
 
   const manilaToday = getManilaDateKey(new Date())!;
   const [manilaYear, manilaMonth] = manilaToday.split('-').map(Number);
@@ -131,6 +137,26 @@ export default function FuelManagement() {
   const [appliedPeriod, setAppliedPeriod] = useState(() => initialPeriod ?? currentMonthPeriod());
   const appliedFrom = appliedPeriod.from;
   const appliedTo = appliedPeriod.to;
+  const authorizeFuelLogExport = useCallback(async (format: 'csv' | 'excel' | 'pdf' | 'print', filters: FuelReportExportFilters) => {
+    if (fuelExporting) return false;
+    setPageError('');
+    setFuelExporting(true);
+    try {
+      await recordFuelReportExport({
+        format,
+        from: appliedFrom,
+        to: appliedTo,
+        view: 'FUEL_LOG',
+        filters: { periodPreset: periodType.toUpperCase(), ...filters },
+      });
+      return true;
+    } catch (error) {
+      setPageError(error instanceof Error ? error.message : 'Unable to authorize the fuel report export.');
+      return false;
+    } finally {
+      setFuelExporting(false);
+    }
+  }, [appliedFrom, appliedTo, fuelExporting, periodType]);
 
   const tabs = [
     { id: 'fuel-log' as const, label: 'Fuel Log', icon: Droplet },
@@ -256,6 +282,10 @@ export default function FuelManagement() {
 
   const handleVoid = async (id: string, reason: string) => {
     await voidFuelEntry(id, reason); await refresh();
+  };
+
+  const handleReviewFuelChange = async (id: string, requestId: string, decision: 'APPROVE' | 'REJECT', reason?: string) => {
+    await reviewFuelChangeRequest(id, requestId, decision, reason); await refresh();
   };
 
   const handleAdd = async (input: FuelFillUpInput, receipt?: File) => {
@@ -547,6 +577,39 @@ export default function FuelManagement() {
                 {periodType === 'annual' && <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">Year<input aria-label="Fuel year" type="number" min="1900" max="9999" value={periodYear} onChange={(event) => setPeriodYear(Number(event.target.value))} className="w-28 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]" /></label>}
               </DatePeriodFilter>
             </div>
+            {activeTab === 'fuel-log' && (
+              <ExportButton
+                disabled={!fuelLogExportActions || fuelLogExportActions.disabled || fuelExporting}
+                open={isFuelLogExportMenuOpen}
+                onDismiss={() => setIsFuelLogExportMenuOpen(false)}
+                onToggle={(event) => {
+                  event.stopPropagation();
+                  setIsFuelLogExportMenuOpen((current) => !current);
+                }}
+                onPdf={() => {
+                  setIsFuelLogExportMenuOpen(false);
+                  fuelLogExportActions?.onPdf();
+                }}
+                onExcel={() => {
+                  setIsFuelLogExportMenuOpen(false);
+                  void fuelLogExportActions?.onExcel();
+                }}
+                onCsv={() => {
+                  setIsFuelLogExportMenuOpen(false);
+                  void fuelLogExportActions?.onCsv();
+                }}
+              />
+            )}
+            {activeTab === 'fuel-log' && canWrite && (
+              <button
+                type="button"
+                onClick={() => setShowStationConfig(true)}
+                className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#070b45] px-4 text-sm font-semibold text-white transition hover:bg-[#11175f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2"
+              >
+                <Settings2 size={16} aria-hidden="true" />
+                Configure Fuel Stations
+              </button>
+            )}
           </div>
         }
       />
@@ -594,7 +657,7 @@ export default function FuelManagement() {
       {/* Tabs Layout */}
       <div className="flex flex-wrap items-center">
         <div
-          className="inline-flex max-w-full overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] p-1"
+          className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] p-1"
           role="group"
           aria-label="Fuel management views"
         >
@@ -608,10 +671,10 @@ export default function FuelManagement() {
                 aria-label={tab.label}
                 aria-pressed={isActive}
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-lg border px-3 py-2 text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-warning)] ${
+                className={`inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-lg border px-3 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2 ${
                   isActive
-                    ? "border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)] text-white"
-                    : "border-transparent text-[var(--color-text-secondary)] hover:bg-[var(--color-card-bg-hover)] hover:text-[var(--color-text-primary)]"
+                    ? "border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)] text-white shadow-sm"
+                    : "border-transparent text-[var(--color-text-secondary)] hover:bg-[var(--color-card-bg)] hover:text-[var(--color-text-primary)]"
                 }`}
               >
                 <Icon className="mr-2 h-4 w-4" strokeWidth={1.8} />
@@ -634,39 +697,23 @@ export default function FuelManagement() {
             fillUps={fillUps}
             loading={loading}
             exportDisabled={loading || Boolean(pageError) || fuelExporting}
-            onDelete={canWrite ? handleVoid : undefined}
+            onVoid={canWrite || canAcknowledge ? handleVoid : undefined}
+            onReviewRequest={canAcknowledge ? handleReviewFuelChange : undefined}
+            isAdmin={canAcknowledge}
+            currentUserId={currentUserId}
             onDownloadReceipt={canWrite ? handleDownloadReceipt : undefined}
             onLogFillUp={canWrite ? () => setShowLogForm(true) : undefined}
-            onConfigureStations={canWrite ? () => setShowStationConfig(true) : undefined}
             stations={stations}
             vehicles={vehicles}
             onFiltersChange={setFuelLogFilters}
+            onExportActionsChange={registerFuelLogExportActions}
             onImportComplete={canWrite ? handleImportComplete : undefined}
             initialSearch={targetSearch}
             targetFuelEntryId={targetRecordId
               ? fillUps.find((entry) => entry.id === targetRecordId)?.id ??
                 anomalies.find((anomaly) => anomaly.id === targetRecordId)?.fillUp.id
               : undefined}
-            onExport={async (format, filters: FuelReportExportFilters) => {
-              if (fuelExporting) return false;
-              setPageError('');
-              setFuelExporting(true);
-              try {
-                await recordFuelReportExport({
-                  format,
-                  from: appliedFrom,
-                  to: appliedTo,
-                  view: 'FUEL_LOG',
-                  filters: { periodPreset: periodType.toUpperCase(), ...filters },
-                });
-                return true;
-              } catch (error) {
-                setPageError(error instanceof Error ? error.message : 'Unable to authorize the fuel report export.');
-                return false;
-              } finally {
-                setFuelExporting(false);
-              }
-            }}
+            onExport={authorizeFuelLogExport}
           />
         </div>
         {activeTab === 'efficiency-trends' && (
@@ -675,9 +722,9 @@ export default function FuelManagement() {
           </div>
         )}
         {activeTab === 'anomaly-detection' && <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-5 py-4 shadow-sm">
             <div>
-              <h2 className="font-semibold text-[var(--color-text-primary)]">Anomaly review</h2>
+              <h2 className="text-lg font-bold text-[var(--color-text-primary)]">Anomaly review</h2>
               <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Findings are matched by fuel entry date for {periodLabel.toLowerCase()}.</p>
             </div>
             <FilterDropdown open={showAnomalyFilters} onToggle={() => setShowAnomalyFilters((current) => !current)} statuses={[]} selectedStatuses={[]} onStatusChange={() => {}} dateFrom="" dateTo="" onDateFromChange={() => {}} onDateToChange={() => {}} onClear={() => { setAnomalyStatusFilter('ALL'); setAnomalyPage(1); setShowAnomalyFilters(false); }} showStatuses={false} showDateRange={false} activeCount={anomalyStatusFilter === 'ALL' ? 0 : 1}>
@@ -692,50 +739,50 @@ export default function FuelManagement() {
           const ageDays = getFuelAnomalyAgeDays(record.createdAt);
           const percentageDrop = record.rollingAverage > 0 ? Math.max(0, (1 - record.efficiency / record.rollingAverage) * 100) : null;
           return (
-            <article key={record.id} className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-divider)] px-3 py-2">
+            <article key={record.id} className={`overflow-hidden rounded-xl border border-[var(--color-border)] border-l-4 bg-[var(--color-card-bg)] shadow-sm ${record.severity === 'CRITICAL' ? 'border-l-[var(--color-brand-danger)]' : record.severity === 'ESCALATED' ? 'border-l-[var(--color-brand-warning)]' : 'border-l-[var(--color-brand-primary)]'}`}>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-divider)] bg-[var(--color-card-bg)] px-5 py-4">
                 <div className="min-w-0">
-                  <h3 className="font-semibold text-[var(--color-text-primary)]">{anomaly.vehicleName}</h3>
-                  <p className="text-xs text-[var(--color-text-secondary)]">{anomaly.model || 'Vehicle model unavailable'}</p>
+                  <h3 className="text-base font-bold text-[var(--color-text-primary)]">{anomaly.vehicleName}</h3>
+                  <p className="mt-0.5 text-sm text-[var(--color-text-secondary)]">{anomaly.model || 'Vehicle model unavailable'}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  {record.severity !== record.status && <span className="rounded-full border border-[var(--color-brand-danger)]/25 bg-[var(--color-brand-danger)]/10 px-2 py-0.5 text-xs font-semibold text-[var(--color-brand-danger)]">{record.severity}</span>}
-                  <span className="rounded-full border border-[var(--color-brand-warning)]/25 bg-[var(--color-brand-warning)]/10 px-2 py-0.5 text-xs font-semibold text-[var(--color-brand-warning)]">{record.status}</span>
+                  {record.severity !== record.status && <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold ${record.severity === 'CRITICAL' ? 'border-[var(--color-brand-danger)]/25 bg-[var(--color-brand-danger)]/10 text-[var(--color-brand-danger)]' : 'border-[var(--color-brand-warning)]/30 bg-[var(--color-brand-warning)]/10 text-[var(--color-brand-warning)]'}`}>{record.severity === 'CRITICAL' ? 'Critical' : 'Escalated'}</span>}
+                  <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-bold ${record.status === 'RESOLVED' ? 'border-[var(--color-brand-success)]/25 bg-[var(--color-brand-success)]/10 text-[var(--color-brand-success)]' : 'border-[var(--color-brand-warning)]/30 bg-[var(--color-brand-warning)]/10 text-[var(--color-brand-warning)]'}`}>{record.status === 'RESOLVED' ? 'Resolved' : 'Open'}</span>
                 </div>
               </div>
-              <div className="grid gap-2 p-3 sm:grid-cols-2 xl:grid-cols-4">
-                <div className="rounded-md bg-[var(--color-input-bg)] px-2.5 py-2">
-                  <p className="text-[11px] font-medium text-[var(--color-text-secondary)]">Fuel efficiency</p>
-                  <p className="mt-0.5 text-sm font-semibold tabular-nums text-[var(--color-text-primary)]">{anomaly.efficiency.toFixed(1)} km/L</p>
+              <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4 sm:p-5">
+                <div className="rounded-lg border border-[var(--color-divider)] bg-[var(--color-page-bg)]/60 px-3.5 py-3">
+                  <p className="text-xs font-medium text-[var(--color-text-secondary)]">Fuel efficiency</p>
+                  <p className="mt-1 text-base font-bold tabular-nums text-[var(--color-text-primary)]">{anomaly.efficiency.toFixed(1)} <span className="text-sm font-semibold">km/L</span></p>
                 </div>
-                <div className="rounded-md bg-[var(--color-input-bg)] px-2.5 py-2">
-                  <p className="text-[11px] font-medium text-[var(--color-text-secondary)]">Vehicle baseline</p>
-                  <p className="mt-0.5 text-sm font-semibold tabular-nums text-[var(--color-text-primary)]">{anomaly.fleetAvg.toFixed(1)} km/L</p>
+                <div className="rounded-lg border border-[var(--color-divider)] bg-[var(--color-page-bg)]/60 px-3.5 py-3">
+                  <p className="text-xs font-medium text-[var(--color-text-secondary)]">Vehicle baseline</p>
+                  <p className="mt-1 text-base font-bold tabular-nums text-[var(--color-text-primary)]">{anomaly.fleetAvg.toFixed(1)} <span className="text-sm font-semibold">km/L</span></p>
                 </div>
-                <div className="rounded-md bg-[var(--color-input-bg)] px-2.5 py-2">
-                  <p className="text-[11px] font-medium text-[var(--color-text-secondary)]">Change from baseline</p>
-                  <p className="mt-0.5 text-sm font-semibold tabular-nums text-[var(--color-text-primary)]">{percentageDrop === null ? 'Unavailable' : `${percentageDrop.toFixed(1)}% lower`}</p>
+                <div className="rounded-lg border border-[var(--color-brand-danger)]/20 bg-[var(--color-brand-danger)]/5 px-3.5 py-3">
+                  <p className="text-xs font-medium text-[var(--color-text-secondary)]">Change from baseline</p>
+                  <p className="mt-1 text-base font-bold tabular-nums text-[var(--color-brand-danger)]">{percentageDrop === null ? 'Unavailable' : `${percentageDrop.toFixed(1)}% lower`}</p>
                 </div>
-                <div className="rounded-md bg-[var(--color-input-bg)] px-2.5 py-2">
-                  <p className="text-[11px] font-medium text-[var(--color-text-secondary)]">Detection rule</p>
-                  <p className="mt-0.5 text-sm font-semibold text-[var(--color-text-primary)]">{record.thresholdPercent == null ? 'Threshold unavailable' : `${record.thresholdPercent}% below baseline`}</p>
-                  <p className="text-[11px] text-[var(--color-text-secondary)]">{record.baselineSamples == null ? 'Baseline sample count unavailable' : `Based on ${record.baselineSamples} prior cycle${record.baselineSamples === 1 ? '' : 's'}`}</p>
+                <div className="rounded-lg border border-[var(--color-divider)] bg-[var(--color-page-bg)]/60 px-3.5 py-3">
+                  <p className="text-xs font-medium text-[var(--color-text-secondary)]">Detection rule</p>
+                  <p className="mt-1 text-sm font-bold text-[var(--color-text-primary)]">{record.thresholdPercent == null ? 'Threshold unavailable' : `${record.thresholdPercent}% below baseline`}</p>
+                  <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">{record.baselineSamples == null ? 'Baseline sample count unavailable' : `Based on ${record.baselineSamples} prior cycle${record.baselineSamples === 1 ? '' : 's'}`}</p>
                 </div>
-                <div className="rounded-md bg-[var(--color-input-bg)] px-2.5 py-2">
-                  <p className="text-[11px] font-medium text-[var(--color-text-secondary)]">Fuel entry date</p>
-                  <p className="mt-0.5 text-sm font-semibold text-[var(--color-text-primary)]">{formatFuelEntryDate(record.fillUp.entryDate)}</p>
+                <div className="rounded-lg border border-[var(--color-divider)] bg-[var(--color-page-bg)]/60 px-3.5 py-3">
+                  <p className="text-xs font-medium text-[var(--color-text-secondary)]">Fuel entry date</p>
+                  <p className="mt-1 text-sm font-bold text-[var(--color-text-primary)]">{formatFuelEntryDate(record.fillUp.entryDate)}</p>
                 </div>
-                <div className="rounded-md bg-[var(--color-input-bg)] px-2.5 py-2">
-                  <p className="text-[11px] font-medium text-[var(--color-text-secondary)]">Detected on</p>
-                  <p className="mt-0.5 text-sm font-semibold text-[var(--color-text-primary)]">{formatFuelAnomalyDetectedAt(record.createdAt)}</p>
+                <div className="rounded-lg border border-[var(--color-divider)] bg-[var(--color-page-bg)]/60 px-3.5 py-3">
+                  <p className="text-xs font-medium text-[var(--color-text-secondary)]">Detected on</p>
+                  <p className="mt-1 text-sm font-bold text-[var(--color-text-primary)]">{formatFuelAnomalyDetectedAt(record.createdAt)}</p>
                 </div>
-                <div className="rounded-md bg-[var(--color-input-bg)] px-2.5 py-2">
-                  <p className="text-[11px] font-medium text-[var(--color-text-secondary)]">Age</p>
-                  <p className="mt-0.5 text-sm font-semibold text-[var(--color-text-primary)]">{ageDays === null ? 'Unavailable' : `${ageDays} ${ageDays === 1 ? 'day' : 'days'}`}</p>
+                <div className="rounded-lg border border-[var(--color-divider)] bg-[var(--color-page-bg)]/60 px-3.5 py-3">
+                  <p className="text-xs font-medium text-[var(--color-text-secondary)]">Age</p>
+                  <p className="mt-1 text-sm font-bold text-[var(--color-text-primary)]">{ageDays === null ? 'Unavailable' : `${ageDays} ${ageDays === 1 ? 'day' : 'days'}`}</p>
                 </div>
-                <div className="rounded-md bg-[var(--color-input-bg)] px-2.5 py-2 sm:col-span-2 xl:col-span-4">
-                  <p className="text-[11px] font-medium text-[var(--color-text-secondary)]">Resolution note</p>
-                  <p className="mt-0.5 whitespace-pre-wrap text-sm text-[var(--color-text-primary)]">{record.note || 'No resolution note recorded.'}</p>
+                <div className="rounded-lg border border-[var(--color-divider)] bg-[var(--color-page-bg)]/60 px-3.5 py-3 sm:col-span-2 xl:col-span-4">
+                  <p className="text-xs font-semibold text-[var(--color-text-secondary)]">Resolution note</p>
+                  <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-[var(--color-text-primary)]">{record.note || 'No resolution note recorded.'}</p>
                 </div>
                 {Boolean(record.attachments?.length) && <div className="sm:col-span-2 xl:col-span-4">
                   <p className="text-[11px] font-medium text-[var(--color-text-secondary)]">Attachments</p>
@@ -755,13 +802,13 @@ export default function FuelManagement() {
                 </div>
                 }
               </div>
-              <div className="flex flex-wrap items-center gap-2 border-t border-[var(--color-divider)] bg-[var(--color-input-bg)]/50 px-3 py-2">
+              <div className="flex flex-wrap items-center gap-2 border-t border-[var(--color-divider)] bg-[var(--color-page-bg)]/50 px-5 py-3">
                 {canRefer && !record.repairReferral && (
                   <button
                     type="button"
                     disabled={referringAnomalyId !== null}
                     onClick={() => void handleReferAnomalyForRepair(record.id)}
-                    className="rounded-lg border px-2.5 py-1.5 text-sm disabled:opacity-60"
+                    className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 py-2 text-sm font-semibold text-[var(--color-text-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {referringAnomalyId === record.id ? 'Referring…' : 'Refer for repair'}
                   </button>
@@ -779,7 +826,7 @@ export default function FuelManagement() {
                     type="button"
                     disabled={retryingReferralId !== null}
                     onClick={() => void handleRetryFuelReferral(record.repairReferral!.id)}
-                    className="rounded-lg border px-2.5 py-1.5 text-sm disabled:opacity-60"
+                    className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 py-2 text-sm font-semibold text-[var(--color-text-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {retryingReferralId === record.repairReferral.id ? 'Retrying…' : 'Retry referral'}
                   </button>
@@ -788,10 +835,12 @@ export default function FuelManagement() {
                   <button type="button" onClick={() => {
                     setAnomalyFormTarget({ mode: 'note', anomaly: record });
                     setAnomalyFormError('');
-                  }} className="rounded-lg border px-2.5 py-1.5 text-sm">Save note</button>
+                  }} className="rounded-lg bg-[var(--color-brand-primary)] px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2">Save note</button>
                   {(record.severity === 'ESCALATED' || record.severity === 'CRITICAL') && (
-                    <label className="cursor-pointer rounded-lg border px-2.5 py-1.5 text-sm">Attach report (PDF, JPG, PNG; max 10 MB)
-                      <input aria-label="Attach fuel anomaly report (PDF, JPG, or PNG, max 10 MB)" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" className="hidden" onChange={(event) => {
+                    <label className="inline-flex cursor-pointer items-center rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 py-2 text-sm font-semibold text-[var(--color-text-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-within:ring-2 focus-within:ring-[var(--color-brand-primary)]">
+                      Attach report
+                      <span className="sr-only"> (PDF, JPG, or PNG; max 10 MB)</span>
+                      <input aria-label="Attach fuel anomaly report (PDF, JPG, or PNG, max 10 MB)" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" className="sr-only" onChange={(event) => {
                         const file = event.target.files?.[0];
                         event.currentTarget.value = '';
                         if (file) void handleAnomalyReportUpload(record.id, file);
@@ -802,14 +851,14 @@ export default function FuelManagement() {
                     <button onClick={async () => {
                       try { await updateFuelAnomaly(record.id); await refresh(); }
                       catch (error) { setPageError(error instanceof Error ? error.message : 'Unable to resolve anomaly.'); }
-                    }} className="rounded-lg border px-2.5 py-1.5 text-sm">Resolve</button>
+                    }} className="rounded-lg border border-[var(--color-brand-success)]/30 bg-[var(--color-brand-success)]/10 px-3.5 py-2 text-sm font-semibold text-[var(--color-brand-success)] transition hover:bg-[var(--color-brand-success)]/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-success)]">Resolve</button>
                   )}
                 </>}
                 {canAcknowledge && record.severity === 'CRITICAL' && !record.acknowledgedAt && (
                   <button type="button" onClick={() => {
                     setAnomalyFormTarget({ mode: 'acknowledge', anomaly: record });
                     setAnomalyFormError('');
-                  }} className="rounded-lg border px-3 py-2 text-sm">Acknowledge</button>
+                  }} className="rounded-lg bg-[var(--color-brand-danger)] px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-danger)] focus-visible:ring-offset-2">Acknowledge</button>
                 )}
               </div>
             </article>

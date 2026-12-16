@@ -1,23 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { Ban, ClipboardCheck, Eye, FileText, KeyRound, Pencil, Trash2 } from "lucide-react";
+import { Ban, ClipboardCheck, Eye, FileText, KeyRound, ListChecks, ShieldCheck, Wrench } from "lucide-react";
 import PageHeader from "../../components/PageHeader/PageHeader";
 import MaintenanceLogDetailsPage, {
   type MaintenanceLogAction,
   type MaintenanceLogDetail,
 } from "./components/ViewModal";
-import EditModal from "./components/EditModal";
 import { getCurrentUser } from "../../lib/api/authService";
 import type { UserRecord } from "../../lib/api/authService";
 import {
   getMaintenanceSchedules,
   reviewMaintenanceScheduleCancellation,
-  reviewMaintenanceLogUnlock,
-  unlockMaintenanceLog,
-  updateMaintenanceLog,
   voidMaintenanceLog,
-  deleteMaintenanceSchedule,
-  type MaintenanceLogEditValues,
 } from "../../lib/api/maintenanceService";
 import type { MaintenanceTask } from "../../lib/api/maintenanceService";
 import { getVehicles, type VehicleOption } from "../../lib/api/vehicleService";
@@ -26,29 +20,29 @@ import { isMechanicRole } from "../../lib/utils/permissions";
 import { standaloneTypographyStyles } from "../../lib/utils/standaloneTypography";
 import {
   MaintenanceStatus as MaintenanceStatusEnum,
-  maintenanceStatusLabels,
 } from "../../types/maintenance";
 import {
   ActionMenu,
   ConfirmationModal,
   DataTable,
+  DatePeriodFilter,
   ExportButton,
   FilterDropdown,
+  MaintenanceStatusBadge,
   Pagination,
   SearchInput,
-  StatusBadge,
   ToastNotification,
-  checkboxClasses,
 } from "../../components/ui";
 import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
+import { getMaintenanceCostPeriod, type MaintenanceCostHalf, type MaintenanceCostPeriodType } from "../../lib/utils/maintenanceCostingPeriod";
+import { getManilaDateKey } from "../../lib/utils/reportDateRange";
 
 type MaintenanceClass = "Preventive" | "Repair";
-type MaintenanceStatus = "Completed" | "Cancelled" | "Flagged";
+type MaintenanceStatus = "Completed" | "Cancelled" | "Voided" | "Flagged";
 
 interface MaintenanceLog extends MaintenanceLogDetail {
   id: string;
   cancellations: NonNullable<MaintenanceTask["cancellations"]>;
-  maintenanceLogUnlockRequests: NonNullable<MaintenanceTask["maintenanceLogUnlockRequests"]>;
 }
 
 interface ToastState {
@@ -57,19 +51,36 @@ interface ToastState {
 }
 
 type LogConfirmation = {
-  action: "unlock" | "delete" | "void" | "bulk-void" | "approve-void" | "reject-void" | "approve-unlock" | "reject-unlock";
+  action: "void" | "bulk-void" | "approve-void" | "reject-void";
   log: MaintenanceLog;
   requestId?: string;
   logIds?: string[];
 };
 
-type PendingReviewFilter = "all" | "void" | "unlock" | null;
+type PendingReviewFilter = "all" | "void" | null;
 
-const logStatusOptions: MaintenanceStatus[] = ["Completed", "Cancelled", "Flagged"];
+const MAINTENANCE_PERIOD_OPTIONS = [
+  { value: "monthly", label: "Monthly" },
+  { value: "bimonthly", label: "Every 2 months" },
+  { value: "semiannual", label: "Semi-annually" },
+  { value: "annual", label: "Annually" },
+  { value: "custom", label: "Custom range" },
+  { value: "all", label: "All records" },
+];
+
+const logStatusOptions: MaintenanceStatus[] = ["Completed", "Cancelled", "Voided", "Flagged"];
 const statusOptions = [...logStatusOptions];
 
 const formatCurrency = (value: number) => `₱${value.toLocaleString()}`;
 const formatOdometer = (value: number) => `${value.toLocaleString()} km`;
+const formatTitleCase = (value?: string | null) =>
+  (value ?? "").trim().replace(/[_]+/g, " ").toLocaleLowerCase().replace(/(^|[\s-])([a-z])/g, (_match, separator: string, letter: string) => `${separator}${letter.toLocaleUpperCase()}`);
+const formatAccountType = (value?: string | null) => {
+  if (!value) return "N/A";
+  if (value === "IN_HOUSE") return "In-house";
+  if (value === "OUTSOURCED") return "Outsourced";
+  return formatTitleCase(value);
+};
 
 const getPendingVoidRequest = (log: MaintenanceLog) =>
   log.cancellations.find((entry) => entry.reviewStatus === "PENDING");
@@ -77,8 +88,7 @@ const getPendingVoidRequest = (log: MaintenanceLog) =>
 const isVoidRequestEligible = (log: MaintenanceLog) =>
   log.isFormalLog &&
   log.status === "Completed" &&
-  !getPendingVoidRequest(log) &&
-  !log.maintenanceLogUnlockRequests.some((request) => request.reviewStatus === "PENDING");
+  !getPendingVoidRequest(log);
 
 const normalizeStatus = (status?: string): MaintenanceStatus | null => {
   const normalized = status?.trim().toUpperCase().replace(/[\s-]+/g, "_");
@@ -192,9 +202,16 @@ const mapScheduleToLog = (
   const status = normalizeStatus(task.status);
   if (!status || (!task.logNumber?.trim() && status !== "Cancelled")) return null;
   const isFormalLog = Boolean(task.logNumber?.trim());
+  const cancellations = task.cancellations ?? [];
+  const isVoidedLog = isFormalLog && cancellations.some(
+    (request) => request.reviewStatus === "APPROVED" && request.previousStatus === "COMPLETED",
+  );
   const relatedPlateNumber = (
     task as MaintenanceTask & { vehicle?: { plateNumber?: string } }
   ).vehicle?.plateNumber;
+  const relatedVehicle = vehicles.find((vehicle) =>
+    vehicle.id === task.vehicleId || vehicle.value === task.vehicleId || vehicle.plateNumber === task.vehicleId,
+  );
   const progress = readProgress(task);
   const checklist = uniqueProgressItems(progress?.inspectionItems ?? progress?.checklist ?? []);
   const execution = progress?.execution;
@@ -296,26 +313,27 @@ const mapScheduleToLog = (
   return {
     id: task.id,
     isFormalLog,
-    maintenanceLogUnlockRequests: task.maintenanceLogUnlockRequests ?? [],
     logNumber: task.logNumber?.trim() || task.workOrderNumber || "Cancelled Schedule",
     workOrderNumber: task.workOrderNumber || "Not recorded",
-    cancellations: task.cancellations ?? [],
+    cancellations,
     plateNo:
       relatedPlateNumber || getVehiclePlateNumber(task.vehicleId, vehicles),
+    vehicleModel: relatedVehicle?.model ? formatTitleCase(relatedVehicle.model) : undefined,
     workOrder: task.title || "Untitled work order",
     class: classifyMaintenance(progress?.maintenanceClass),
     date: task.date || "",
     startedAt: task.startedAt ?? null,
     completedAt: task.completedAt ?? null,
-    garage: task.garageId ? garageNames[task.garageId] ?? task.garageId : "Unassigned",
-    accountType: task.accountType || "N/A",
+    garage: formatTitleCase(task.garageId ? garageNames[task.garageId] ?? task.garageId : "Unassigned"),
+    accountType: formatAccountType(task.accountType),
+    outsourcedProvider: task.accountType === "OUTSOURCED" ? formatTitleCase(task.outsourcedProvider) : undefined,
     triggerType: task.triggerType || "MANUAL",
     intervalKm: task.intervalKm || "N/A",
     bufferDistanceKm: task.bufferDistanceKm || "N/A",
     odometerReading: serviceOdometerReading,
     laborCost: laborSubtotal,
     partsCost: partsSubtotal,
-    status,
+    status: isVoidedLog && status === "Cancelled" ? "Voided" : status,
     mechanic: task.assignedDriver || "Unassigned",
     chiefMechanic: progress?.chiefMechanic?.trim() || task.chiefMechanic?.trim() || "Not assigned",
     checklistCompleted: checklist.filter((item) => item.status && item.status !== "pending").length,
@@ -337,13 +355,15 @@ const mapScheduleToLog = (
 };
 
 const ClassBadge = ({ value }: { value: MaintenanceClass }) => {
-  const classes =
-    value === "Repair"
-      ? "border-[#b50000] bg-[#ff8f94] text-[#8f1212]"
-      : "border-[#313a9f] bg-[#a9b5ff] text-[#111957]";
+  const isRepair = value === "Repair";
+  const Icon = isRepair ? Wrench : ShieldCheck;
+  const classes = isRepair
+    ? "border-amber-200 bg-amber-50 text-amber-800"
+    : "border-emerald-200 bg-emerald-50 text-emerald-800";
 
   return (
-    <span className={`inline-flex min-w-[104px] shrink-0 justify-center whitespace-nowrap rounded-full border-2 px-2.5 py-1 text-xs font-bold uppercase ${classes}`}>
+    <span className={`inline-flex min-w-[112px] items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1.5 text-xs font-semibold shadow-sm ${classes}`}>
+      <Icon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={2} />
       {value}
     </span>
   );
@@ -358,6 +378,7 @@ export default function MaintenanceLogs() {
     selectedStatuses?: string[];
     dateFrom?: string;
     dateTo?: string;
+    periodType?: MaintenanceCostPeriodType | "all";
     currentPage?: number;
     itemsPerPage?: number;
     reviewFilter?: PendingReviewFilter;
@@ -379,14 +400,19 @@ export default function MaintenanceLogs() {
   });
   const [dateFrom, setDateFrom] = useState(preservedListState?.dateFrom ?? "");
   const [dateTo, setDateTo] = useState(preservedListState?.dateTo ?? "");
-  const [editingLog, setEditingLog] = useState<MaintenanceLog | null>(null);
-  const [pendingEditChanges, setPendingEditChanges] = useState<MaintenanceLogEditValues | null>(null);
+  const manilaToday = getManilaDateKey(new Date())!;
+  const [periodYear, setPeriodYear] = useState(Number(manilaToday.slice(0, 4)));
+  const [periodMonth, setPeriodMonth] = useState(Number(manilaToday.slice(5, 7)));
+  const [twoMonthBlock, setTwoMonthBlock] = useState(Math.floor((Number(manilaToday.slice(5, 7)) - 1) / 2) + 1);
+  const [periodHalf, setPeriodHalf] = useState<MaintenanceCostHalf>(Number(manilaToday.slice(5, 7)) < 7 ? "first" : "second");
+  const [periodType, setPeriodType] = useState<MaintenanceCostPeriodType | "all">(() =>
+    preservedListState?.periodType ?? (preservedListState?.dateFrom || preservedListState?.dateTo ? "custom" : "all"),
+  );
   const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
   const [pendingLogConfirmation, setPendingLogConfirmation] = useState<LogConfirmation | null>(null);
   const [logActionReason, setLogActionReason] = useState("");
   const [logActionError, setLogActionError] = useState("");
   const [isSavingLogAction, setIsSavingLogAction] = useState(false);
-  const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -394,6 +420,20 @@ export default function MaintenanceLogs() {
   const [itemsPerPage, setItemsPerPage] = useState(preservedListState?.itemsPerPage ?? 10);
   const [reviewFilter, setReviewFilter] = useState<PendingReviewFilter>(preservedListState?.reviewFilter ?? null);
   const [selectedLogIds, setSelectedLogIds] = useState<string[]>([]);
+  const [selectionMode, setSelectionMode] = useState(false);
+  const applyCalculatedPeriod = (
+    type: Exclude<MaintenanceCostPeriodType, "custom">,
+    year = periodYear,
+    month = periodMonth,
+    half = periodHalf,
+    twoMonth = twoMonthBlock,
+  ) => {
+    const range = getMaintenanceCostPeriod(type, year, month, half, dateFrom, dateTo, twoMonth);
+    if (!range) return;
+    setDateFrom(range.from);
+    setDateTo(range.to);
+    setCurrentPage(1);
+  };
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -425,10 +465,7 @@ export default function MaintenanceLogs() {
   const pendingVoidReviewCount = isAdmin
     ? logs.filter((log) => log.isFormalLog && Boolean(getPendingVoidRequest(log))).length
     : 0;
-  const pendingUnlockReviewCount = isAdmin
-    ? logs.filter((log) => log.isFormalLog && log.maintenanceLogUnlockRequests.some((request) => request.reviewStatus === "PENDING")).length
-    : 0;
-  const pendingReviewCount = pendingVoidReviewCount + pendingUnlockReviewCount;
+  const pendingReviewCount = pendingVoidReviewCount;
 
   useEffect(() => {
     // Reset action reason and validation state whenever the confirmation target changes.
@@ -439,69 +476,17 @@ export default function MaintenanceLogs() {
 
   const showToast = (nextToast: ToastState) => setToast(nextToast);
 
-  const handleUnlock = async (log: MaintenanceLog, reason: string) => {
-    const unlock = await unlockMaintenanceLog(log.id, reason);
-    const updatedLog = {
-      ...log,
-      maintenanceLogUnlockRequests: [...log.maintenanceLogUnlockRequests, unlock],
-      unlockRequests: [...log.unlockRequests, unlock],
-    };
-    setLogs((current) => current.map((entry) => entry.id === log.id ? updatedLog : entry));
-    setPendingLogConfirmation(null);
-    showToast({ type: "success", message: "Unlock request sent to Admin for approval." });
-  };
-
-  const handleReviewUnlock = async (log: MaintenanceLog, requestId: string, decision: "APPROVE" | "REJECT", reason?: string) => {
-    const review = await reviewMaintenanceLogUnlock(log.id, requestId, decision, reason);
-    setLogs((current) => current.map((entry) => entry.id === log.id ? {
-      ...entry,
-      maintenanceLogUnlockRequests: entry.maintenanceLogUnlockRequests?.map((request) => request.id === requestId
-        ? { ...request, ...review } : request),
-      unlockRequests: entry.unlockRequests.map((request) => request.id === requestId
-        ? { ...request, ...review } : request),
-    } : entry));
-    setPendingLogConfirmation(null);
-    showToast({ type: "success", message: decision === "APPROVE" ? "Unlock approved. Operations has 15 minutes to make the audited correction." : "Unlock request rejected." });
-  };
-
-  const handleSaveEdit = async (changes: MaintenanceLogEditValues): Promise<boolean> => {
-    if (!editingLog) return false;
-    setIsSavingEdit(true);
-    try {
-      const updated = await updateMaintenanceLog(editingLog.id, changes);
-      const updatedLog: MaintenanceLog = {
-        ...editingLog,
-        class: changes.maintenanceClass === "REPAIR" ? "Repair" : changes.maintenanceClass === "PREVENTIVE" ? "Preventive" : editingLog.class,
-        remarks: changes.maintenanceRemarks ?? editingLog.remarks,
-        odometerReading: changes.serviceOdometerReading ?? editingLog.odometerReading,
-        laborCost: updated.laborCost,
-        partsCost: updated.partsCost,
-        cost: updated.totalCost,
-      };
-      setLogs((current) => current.map((log) => log.id === updatedLog.id ? updatedLog : log));
-      setEditingLog(null);
-      showToast({ type: "success", message: "Maintenance log saved, audited, and relocked." });
-      return true;
-    } catch (error) {
-      showToast({ type: "error", message: error instanceof Error ? error.message : "Could not save maintenance-log changes." });
-      return false;
-    } finally {
-      setIsSavingEdit(false);
-    }
-  };
-
-  const confirmSaveEdit = async () => {
-    if (!pendingEditChanges || isSavingEdit) return;
-    const saved = await handleSaveEdit(pendingEditChanges);
-    if (saved) setPendingEditChanges(null);
-  };
-
   const handleVoidLog = async (log: MaintenanceLog, reason: string) => {
     const requested = await voidMaintenanceLog(log.id, reason);
     const updatedLog = { ...log, status: normalizeStatus(requested.status) ?? log.status, cancellations: requested.cancellations ?? log.cancellations, cancellationRequests: requested.cancellations ?? log.cancellationRequests };
     setLogs((current) => current.map((entry) => entry.id === log.id ? updatedLog : entry));
     setPendingLogConfirmation(null);
-    showToast({ type: "success", message: "Void request sent. The log remains Completed until an Admin approves it." });
+    showToast({
+      type: "success",
+      message: isAdmin
+        ? "Void request sent. Another Admin must approve it."
+        : "Void request sent. The log remains Completed until an Admin approves it.",
+    });
   };
 
   const handleBulkVoidLogs = async (logIds: string[], reason: string) => {
@@ -530,14 +515,6 @@ export default function MaintenanceLogs() {
     });
   };
 
-  const handleDeleteLog = async (log: MaintenanceLog) => {
-    await deleteMaintenanceSchedule(log.id);
-    setLogs((current) => current.filter((entry) => entry.id !== log.id));
-    setPendingLogConfirmation(null);
-    navigate("/maintenance-logs", { replace: true, state: { maintenanceLogsListState: currentListState } });
-    showToast({ type: "success", message: "Maintenance log deleted." });
-  };
-
   const handleReviewVoidRequest = async (
     log: MaintenanceLog,
     requestId: string,
@@ -556,7 +533,7 @@ export default function MaintenanceLogs() {
     showToast({
       type: "success",
       message: decision === "APPROVE"
-        ? "Void approved. The log is now Cancelled and excluded from completed cost totals."
+        ? "Void approved. The log is now Voided and excluded from completed cost totals."
         : "Void request rejected. The log remains Completed.",
     });
   };
@@ -564,26 +541,20 @@ export default function MaintenanceLogs() {
   const confirmLogAction = () => {
     if (!pendingLogConfirmation || isSavingLogAction) return;
     const { action, log, requestId, logIds } = pendingLogConfirmation;
-    const needsReason = ["unlock", "void", "bulk-void", "reject-void", "reject-unlock"].includes(action);
+    const needsReason = ["void", "bulk-void", "reject-void"].includes(action);
     if (needsReason && !logActionReason.trim()) {
       setLogActionError("A reason is required.");
       return;
     }
-    if ((action === "approve-void" || action === "reject-void" || action === "approve-unlock" || action === "reject-unlock") && !requestId) return;
+    if ((action === "approve-void" || action === "reject-void") && !requestId) return;
 
     setIsSavingLogAction(true);
     setLogActionError("");
-    const operation = action === "unlock"
-      ? handleUnlock(log, logActionReason)
-      : action === "void"
-        ? handleVoidLog(log, logActionReason)
-        : action === "bulk-void"
-          ? handleBulkVoidLogs(logIds ?? [], logActionReason)
-        : action === "delete"
-          ? handleDeleteLog(log)
-          : action === "approve-unlock" || action === "reject-unlock"
-            ? handleReviewUnlock(log, requestId!, action === "approve-unlock" ? "APPROVE" : "REJECT", action === "reject-unlock" ? logActionReason : undefined)
-            : handleReviewVoidRequest(
+    const operation = action === "void"
+      ? handleVoidLog(log, logActionReason)
+      : action === "bulk-void"
+        ? handleBulkVoidLogs(logIds ?? [], logActionReason)
+        : handleReviewVoidRequest(
               log,
               requestId!,
               action === "approve-void" ? "APPROVE" : "REJECT",
@@ -626,7 +597,7 @@ export default function MaintenanceLogs() {
       setGarageNames(Object.fromEntries(garages.map((garage) => [garage.id, garage.name])));
       setLogVehicles(vehicles);
     };
-  }, { ready: !isLoading, paused: Boolean(isSavingLogAction || isSavingEdit || editingLog || pendingLogConfirmation) });
+  }, { ready: !isLoading, paused: Boolean(isSavingLogAction || pendingLogConfirmation) });
 
   useEffect(() => {
     // Load the combined schedule and supporting records when this page opens.
@@ -671,7 +642,6 @@ export default function MaintenanceLogs() {
   );
   const activeFilterCount =
     selectedStatuses.length +
-    (dateFrom || dateTo ? 1 : 0) +
     (reviewFilter ? 1 : 0);
 
   const filteredLogs = useMemo(() => {
@@ -694,10 +664,8 @@ export default function MaintenanceLogs() {
       const matchesDateFrom = !dateFrom || log.date >= dateFrom;
       const matchesDateTo = !dateTo || log.date <= dateTo;
       const hasPendingVoid = log.isFormalLog && Boolean(getPendingVoidRequest(log));
-      const hasPendingUnlock = log.isFormalLog && log.maintenanceLogUnlockRequests.some((request) => request.reviewStatus === "PENDING");
       const matchesReview = !reviewFilter || (
-        reviewFilter === "all" ? hasPendingVoid || hasPendingUnlock :
-        reviewFilter === "void" ? hasPendingVoid : hasPendingUnlock
+        reviewFilter === "all" || reviewFilter === "void" ? hasPendingVoid : false
       );
 
       return matchesSearch && matchesStatus && matchesDateFrom && matchesDateTo && matchesReview;
@@ -734,6 +702,7 @@ export default function MaintenanceLogs() {
     selectedStatuses,
     dateFrom,
     dateTo,
+    periodType,
     currentPage,
     itemsPerPage,
     reviewFilter,
@@ -757,15 +726,14 @@ export default function MaintenanceLogs() {
   const activePage = Math.min(currentPage, totalPages);
   const startIndex = (activePage - 1) * itemsPerPage;
   const paginatedLogs = filteredLogs.slice(startIndex, startIndex + itemsPerPage);
-  const hasActiveApprovedUnlock = (log: MaintenanceLog) => log.maintenanceLogUnlockRequests.some((request) =>
-    request.reviewStatus === "APPROVED" && !request.consumedAt && Boolean(request.activatedAt) &&
-    new Date(request.activatedAt!).getTime() <= Date.now() &&
-    new Date(request.activatedAt!).getTime() + 15 * 60 * 1000 > Date.now(),
-  );
-  const reviewUnlockRequest = pendingLogConfirmation?.requestId
-    ? pendingLogConfirmation.log.maintenanceLogUnlockRequests.find((request) => request.id === pendingLogConfirmation.requestId)
-    : undefined;
-
+  const selectablePageLogs = paginatedLogs.filter((log) => selectableLogs.some((item) => item.id === log.id));
+  const selectablePageIds = selectablePageLogs.map((log) => log.id);
+  const allSelectablePageRowsSelected = selectablePageIds.length > 0 && selectablePageIds.every((id) => selectedLogIds.includes(id));
+  const someSelectablePageRowsSelected = selectablePageIds.some((id) => selectedLogIds.includes(id));
+  const leaveSelectionMode = () => {
+    setSelectionMode(false);
+    setSelectedLogIds([]);
+  };
   useEffect(() => {
     // Clamp pagination after filtering changes the number of available pages.
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -907,6 +875,7 @@ export default function MaintenanceLogs() {
             log={viewingLog}
             isAdmin={isAdmin}
             isOperations={isOperations}
+            currentUserId={currentUser?.id}
             onBack={() => {
               const returnTo = (location.state as { returnTo?: string } | null)?.returnTo;
               navigate(returnTo || "/maintenance-logs", {
@@ -914,7 +883,6 @@ export default function MaintenanceLogs() {
               });
             }}
             onAction={handleDetailAction}
-            onEdit={(log) => setEditingLog(log as MaintenanceLog)}
           />
         ) : (
           <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-8 text-center">
@@ -929,22 +897,104 @@ export default function MaintenanceLogs() {
         title="MAINTENANCE LOGS"
         subtitle="Search, filter, and view maintenance history records"
         action={(
-          <ExportButton
-            open={isExportMenuOpen}
-            onDismiss={() => setIsExportMenuOpen(false)}
-            onToggle={(event) => {
-              event.stopPropagation();
-              setIsExportMenuOpen((current) => !current);
-            }}
-            onPdf={() => {
-              setIsExportMenuOpen(false);
-              handleExportPdf();
-            }}
-            onExcel={() => {
-              setIsExportMenuOpen(false);
-              handleExportExcel();
-            }}
-          />
+          <div className="flex max-w-full flex-wrap items-center justify-end gap-3">
+            <DatePeriodFilter
+              label="Maintenance period"
+              value={periodType}
+              options={MAINTENANCE_PERIOD_OPTIONS}
+              datePicker
+              onChange={(value) => {
+                const next = value as MaintenanceCostPeriodType | "all";
+                setPeriodType(next);
+                if (next === "all") {
+                  setDateFrom("");
+                  setDateTo("");
+                  setCurrentPage(1);
+                } else if (next !== "custom") {
+                  applyCalculatedPeriod(next);
+                }
+              }}
+              customRange={{
+                from: dateFrom,
+                to: dateTo,
+                onFromChange: (value) => {
+                  setDateFrom(value);
+                  setCurrentPage(1);
+                },
+                onToChange: (value) => {
+                  setDateTo(value);
+                  setCurrentPage(1);
+                },
+              }}
+            >
+              {periodType === "monthly" && (
+                <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">Month
+                  <input
+                    aria-label="Maintenance month"
+                    type="month"
+                    value={`${periodYear}-${String(periodMonth).padStart(2, "0")}`}
+                    onChange={(event) => {
+                      const [year, month] = event.target.value.split("-").map(Number);
+                      if (year && month) {
+                        setPeriodYear(year);
+                        setPeriodMonth(month);
+                        applyCalculatedPeriod("monthly", year, month);
+                      }
+                    }}
+                    className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]"
+                  />
+                </label>
+              )}
+              {periodType === "bimonthly" && <>
+                <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">Two-month period
+                  <select
+                    aria-label="Maintenance two-month period"
+                    value={twoMonthBlock}
+                    onChange={(event) => {
+                      const next = Number(event.target.value);
+                      setTwoMonthBlock(next);
+                      applyCalculatedPeriod("bimonthly", periodYear, periodMonth, periodHalf, next);
+                    }}
+                    className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]"
+                  >
+                    <option value={1}>Jan-Feb</option><option value={2}>Mar-Apr</option><option value={3}>May-Jun</option><option value={4}>Jul-Aug</option><option value={5}>Sep-Oct</option><option value={6}>Nov-Dec</option>
+                  </select>
+                </label>
+                <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">Year
+                  <input aria-label="Maintenance year" type="number" min="1900" max="9999" value={periodYear} onChange={(event) => { const next = Number(event.target.value); setPeriodYear(next); applyCalculatedPeriod("bimonthly", next); }} className="w-28 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]" />
+                </label>
+              </>}
+              {periodType === "semiannual" && <>
+                <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">Half-year
+                  <select aria-label="Maintenance half-year" value={periodHalf} onChange={(event) => { const next = event.target.value as MaintenanceCostHalf; setPeriodHalf(next); applyCalculatedPeriod("semiannual", periodYear, periodMonth, next); }} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]"><option value="first">First half (Jan-Jun)</option><option value="second">Second half (Jul-Dec)</option></select>
+                </label>
+                <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">Year
+                  <input aria-label="Maintenance year" type="number" min="1900" max="9999" value={periodYear} onChange={(event) => { const next = Number(event.target.value); setPeriodYear(next); applyCalculatedPeriod("semiannual", next); }} className="w-28 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]" />
+                </label>
+              </>}
+              {periodType === "annual" && (
+                <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">Year
+                  <input aria-label="Maintenance year" type="number" min="1900" max="9999" value={periodYear} onChange={(event) => { const next = Number(event.target.value); setPeriodYear(next); applyCalculatedPeriod("annual", next); }} className="w-28 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]" />
+                </label>
+              )}
+            </DatePeriodFilter>
+            <ExportButton
+              open={isExportMenuOpen}
+              onDismiss={() => setIsExportMenuOpen(false)}
+              onToggle={(event) => {
+                event.stopPropagation();
+                setIsExportMenuOpen((current) => !current);
+              }}
+              onPdf={() => {
+                setIsExportMenuOpen(false);
+                handleExportPdf();
+              }}
+              onExcel={() => {
+                setIsExportMenuOpen(false);
+                handleExportExcel();
+              }}
+            />
+          </div>
         )}
       />
 
@@ -969,7 +1019,6 @@ export default function MaintenanceLogs() {
             {([
               { filter: "all" as const, label: "All pending", count: pendingReviewCount, detail: "Review queue", Icon: ClipboardCheck },
               { filter: "void" as const, label: "Void requests", count: pendingVoidReviewCount, detail: "Cancel a completed log", Icon: Ban },
-              { filter: "unlock" as const, label: "Unlock requests", count: pendingUnlockReviewCount, detail: "Reopen a locked log", Icon: KeyRound },
             ]).map(({ filter, label, count, detail, Icon }) => {
               const selected = reviewFilter === filter;
               return (
@@ -983,6 +1032,7 @@ export default function MaintenanceLogs() {
                     setSelectedStatuses([]);
                     setDateFrom("");
                     setDateTo("");
+                    setPeriodType("all");
                     setCurrentPage(1);
                   }}
                   className={`group flex min-w-0 items-center justify-between gap-3 rounded-lg border px-3 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2 ${selected ? "border-[var(--color-brand-primary)] bg-[var(--color-input-bg)]" : "border-[var(--color-border)] hover:bg-[var(--color-input-bg)]"}`}
@@ -1035,6 +1085,7 @@ export default function MaintenanceLogs() {
               }}
               dateFrom={dateFrom}
               dateTo={dateTo}
+              showDateRange={false}
               activeCount={activeFilterCount}
               statusCounts={statusCounts}
               onDateFromChange={(value) => {
@@ -1049,6 +1100,7 @@ export default function MaintenanceLogs() {
                 setSelectedStatuses([]);
                 setDateFrom("");
                 setDateTo("");
+                setPeriodType("all");
                 setReviewFilter(null);
                 setCurrentPage(1);
               }}
@@ -1057,13 +1109,19 @@ export default function MaintenanceLogs() {
           </div>
         </div>
 
-        {isOperations && selectedLogIds.length > 0 && (
-          <div className="mb-4 flex flex-col gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+        {isOperations && selectionMode && (
+          <div className="mb-4 flex flex-col gap-3 rounded-xl border border-[#cbd2ff] bg-[#f5f6ff] px-4 py-3 sm:flex-row sm:items-center sm:justify-between" role="region" aria-label="Maintenance log selection actions">
             <div>
-              <p className="text-sm font-semibold text-amber-950">
-                {selectedLogIds.length} maintenance {selectedLogIds.length === 1 ? "log" : "logs"} selected
+              <p className="text-sm font-semibold text-[#070b45]">
+                {selectedLogIds.length > 0
+                  ? `${selectedLogIds.length} maintenance ${selectedLogIds.length === 1 ? "log" : "logs"} selected`
+                  : "Select maintenance logs"}
               </p>
-              <p className="mt-0.5 text-sm text-amber-900">Submit a void request for each. Records remain completed until Admin review.</p>
+              <p className="mt-0.5 text-sm text-[var(--color-text-secondary)]">
+                {selectedLogIds.length > 0
+                  ? "Submit a void request for each. Records remain completed until Admin review."
+                  : "Choose eligible completed logs using the checkboxes. You can select records across pages."}
+              </p>
             </div>
             <div className="flex shrink-0 flex-wrap gap-2">
               <button
@@ -1074,16 +1132,25 @@ export default function MaintenanceLogs() {
                   if (!firstLog) return;
                   setPendingLogConfirmation({ action: "bulk-void", log: firstLog, logIds: selectedLogs.map((log) => log.id) });
                 }}
-                className="rounded-lg bg-[#070b45] px-3 py-2 text-sm font-semibold text-white transition hover:bg-[#151b4f] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#070b45] focus-visible:ring-offset-2"
+                disabled={selectedLogIds.length === 0}
+                className="rounded-lg bg-[#070b45] px-3 py-2 text-sm font-semibold text-white transition hover:bg-[#151b4f] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#070b45] focus-visible:ring-offset-2"
               >
                 Request void for selected
               </button>
               <button
                 type="button"
                 onClick={() => setSelectedLogIds([])}
-                className="rounded-lg border border-[var(--color-border)] bg-white px-3 py-2 text-sm font-semibold text-[var(--color-text-primary)] transition hover:bg-[var(--color-input-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2"
+                disabled={selectedLogIds.length === 0}
+                className="rounded-lg border border-[var(--color-border)] bg-white px-3 py-2 text-sm font-semibold text-[var(--color-text-primary)] transition hover:bg-[var(--color-input-bg)] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2"
               >
                 Clear selection
+              </button>
+              <button
+                type="button"
+                onClick={leaveSelectionMode}
+                className="rounded-lg border border-[var(--color-border)] bg-white px-3 py-2 text-sm font-semibold text-[var(--color-text-primary)] transition hover:bg-[var(--color-input-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2"
+              >
+                Done
               </button>
             </div>
           </div>
@@ -1093,7 +1160,10 @@ export default function MaintenanceLogs() {
           <DataTable
             data={paginatedLogs}
             getRowKey={(log) => log.id}
-            getRowClassName={(log) => selectedLogIds.includes(log.id) ? "bg-[var(--color-brand-primary)]/5" : ""}
+            getRowClassName={(log) => [
+              selectedLogIds.includes(log.id) ? "bg-[#f0f2ff] shadow-[inset_4px_0_0_#070b45]" : "",
+              selectionMode && isVoidRequestEligible(log) ? "hover:bg-[#f7f8ff]" : "",
+            ].filter(Boolean).join(" ")}
             loading={isLoading}
             onRowClick={(log) => {
               setOpenActionMenuId(null);
@@ -1114,41 +1184,50 @@ export default function MaintenanceLogs() {
               </div>
             }
             columns={[
-            ...(isOperations ? [{
+            ...(isOperations && selectionMode ? [{
               key: "select",
+              align: "center" as const,
               header: (
-                <input
-                  type="checkbox"
-                  aria-label="Select all eligible maintenance logs"
-                  className={checkboxClasses}
-                  disabled={selectableLogs.length === 0}
-                  checked={selectableLogs.length > 0 && selectableLogs.every((log) => selectedLogIds.includes(log.id))}
-                  onChange={(event) => {
-                    if (event.target.checked) {
-                      setSelectedLogIds(selectableLogs.map((log) => log.id));
-                    } else {
-                      setSelectedLogIds([]);
-                    }
-                  }}
-                />
+                <label className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg transition hover:bg-white/10" title="Select eligible maintenance logs on this page">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all eligible maintenance logs on this page"
+                    aria-checked={someSelectablePageRowsSelected && !allSelectablePageRowsSelected ? "mixed" : allSelectablePageRowsSelected}
+                    ref={(input) => {
+                      if (input) input.indeterminate = someSelectablePageRowsSelected && !allSelectablePageRowsSelected;
+                    }}
+                    className="h-5 w-5 cursor-pointer rounded border-slate-300 accent-[#070b45] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-45"
+                    disabled={selectablePageIds.length === 0}
+                    checked={allSelectablePageRowsSelected}
+                    onChange={(event) => {
+                      if (event.target.checked) {
+                        setSelectedLogIds((current) => Array.from(new Set([...current, ...selectablePageIds])));
+                      } else {
+                        setSelectedLogIds((current) => current.filter((id) => !selectablePageIds.includes(id)));
+                      }
+                    }}
+                  />
+                </label>
               ),
-              width: "4%",
+              width: "56px",
               render: (log: MaintenanceLog) => (
-                <input
-                  type="checkbox"
-                  aria-label={`Select ${log.logNumber}, ${log.plateNo}`}
-                  className={checkboxClasses}
-                  checked={selectedLogIds.includes(log.id)}
-                  disabled={!isVoidRequestEligible(log)}
-                  onClick={(event) => event.stopPropagation()}
-                  onChange={(event) => {
-                    if (event.target.checked) {
-                      setSelectedLogIds((current) => current.includes(log.id) ? current : [...current, log.id]);
-                    } else {
-                      setSelectedLogIds((current) => current.filter((id) => id !== log.id));
-                    }
-                  }}
-                />
+                <label className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg transition hover:bg-[#eef0ff]" onClick={(event) => event.stopPropagation()} title={`Select ${log.logNumber}, ${log.plateNo}`}>
+                  <input
+                    type="checkbox"
+                    aria-label={`Select ${log.logNumber}, ${log.plateNo}`}
+                    className="h-5 w-5 cursor-pointer rounded border-slate-300 accent-[#070b45] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#070b45]/20 disabled:cursor-not-allowed disabled:opacity-40"
+                    checked={selectedLogIds.includes(log.id)}
+                    disabled={!isVoidRequestEligible(log)}
+                    onClick={(event) => event.stopPropagation()}
+                    onChange={(event) => {
+                      if (event.target.checked) {
+                        setSelectedLogIds((current) => current.includes(log.id) ? current : [...current, log.id]);
+                      } else {
+                        setSelectedLogIds((current) => current.filter((id) => id !== log.id));
+                      }
+                    }}
+                  />
+                </label>
               ),
             }] : []),
             {
@@ -1161,7 +1240,12 @@ export default function MaintenanceLogs() {
               key: "plateNo",
               header: "Plate No.",
               width: "8%",
-              render: (log) => <span className="font-medium">{log.plateNo}</span>,
+              render: (log) => (
+                <div className="min-w-0">
+                  <span className="font-medium">{log.plateNo}</span>
+                  {log.vehicleModel && <span className="block break-words text-xs text-[var(--color-text-secondary)]">{log.vehicleModel}</span>}
+                </div>
+              ),
             },
             {
               key: "workOrder",
@@ -1188,12 +1272,15 @@ export default function MaintenanceLogs() {
               width: "9%",
               render: (log) => (
                 <div className="flex min-w-0 max-w-full flex-col items-start gap-1">
-                  <StatusBadge
+                  <MaintenanceStatusBadge
                     status={
                       log.status === "Completed"
-                        ? maintenanceStatusLabels[MaintenanceStatusEnum.COMPLETED]
-                        : log.status
+                        ? MaintenanceStatusEnum.COMPLETED
+                        : log.status === "Flagged"
+                          ? MaintenanceStatusEnum.OVERDUE
+                          : MaintenanceStatusEnum.CANCELLED
                     }
+                    label={formatTitleCase(log.status)}
                   />
                   {getPendingVoidRequest(log) && (
                     <span className="max-w-full break-words text-xs font-medium text-amber-700">Void awaiting Admin approval</span>
@@ -1222,6 +1309,15 @@ export default function MaintenanceLogs() {
                     setOpenActionMenuId((current) => current === log.id ? null : log.id);
                   }}
                   items={[
+                    ...(!selectionMode && isOperations && isVoidRequestEligible(log) ? [{
+                      label: "Select multiple",
+                      icon: ListChecks,
+                      onClick: () => {
+                        setOpenActionMenuId(null);
+                        setSelectedLogIds([log.id]);
+                        setSelectionMode(true);
+                      },
+                    }] : []),
                     {
                       label: "View",
                       icon: Eye,
@@ -1230,21 +1326,11 @@ export default function MaintenanceLogs() {
                         openLogDetails(log);
                       },
                     },
-                    ...(log.isFormalLog && isOperations && !getPendingVoidRequest(log) && !log.maintenanceLogUnlockRequests.some((request) => request.reviewStatus === "PENDING") && !hasActiveApprovedUnlock(log) && (log.status === "Completed" || log.status === "Cancelled")
-                      ? [{
-                          label: "Request Unlock",
-                          icon: KeyRound,
-                          onClick: () => {
-                            setOpenActionMenuId(null);
-                            setPendingLogConfirmation({ action: "unlock", log });
-                          },
-                        }]
-                      : []),
-                    ...(log.isFormalLog && isOperations && !getPendingVoidRequest(log) && (log.status === "Completed" || log.status === "Cancelled")
+                    ...(log.isFormalLog && (isOperations || isAdmin) && !getPendingVoidRequest(log) && (log.status === "Completed" || log.status === "Cancelled" || log.status === "Voided")
                       ? [
-                          ...(log.status !== "Cancelled" && !log.maintenanceLogUnlockRequests.some((request) => request.reviewStatus === "PENDING")
+                          ...(log.status === "Completed"
                             ? [{
-                                label: "Void",
+                                label: "Request void",
                                 icon: Ban,
                                 danger: true,
                                 onClick: () => {
@@ -1253,22 +1339,9 @@ export default function MaintenanceLogs() {
                                 },
                               }]
                             : []),
-                          ...(hasActiveApprovedUnlock(log) ? [{
-                            label: "Edit",
-                            icon: Pencil,
-                            onClick: () => {
-                              setOpenActionMenuId(null);
-                              setEditingLog(log);
-                            },
-                          }] : []),
                         ]
                       : []),
-                    ...(log.isFormalLog && isAdmin && log.maintenanceLogUnlockRequests?.some((request) => request.reviewStatus === "PENDING")
-                      ? [
-                          { label: "Approve Unlock Request", icon: KeyRound, onClick: () => { setOpenActionMenuId(null); const request = log.maintenanceLogUnlockRequests?.find((item) => item.reviewStatus === "PENDING"); if (request) setPendingLogConfirmation({ action: "approve-unlock", log, requestId: request.id }); } },
-                          { label: "Reject Unlock Request", icon: Ban, danger: true, onClick: () => { setOpenActionMenuId(null); const request = log.maintenanceLogUnlockRequests?.find((item) => item.reviewStatus === "PENDING"); if (request) setPendingLogConfirmation({ action: "reject-unlock", log, requestId: request.id }); } },
-                        ] : []),
-                    ...(log.isFormalLog && isAdmin && getPendingVoidRequest(log)
+                    ...(log.isFormalLog && isAdmin && getPendingVoidRequest(log) && currentUser && getPendingVoidRequest(log)?.actorId !== currentUser.id
                       ? [
                           {
                             label: "Approve Void Request",
@@ -1297,17 +1370,6 @@ export default function MaintenanceLogs() {
                           },
                         ]
                       : []),
-                    ...(log.isFormalLog && isAdmin && !getPendingVoidRequest(log)
-                      ? [{
-                          label: "Delete",
-                          icon: Trash2,
-                          danger: true,
-                          onClick: () => {
-                            setOpenActionMenuId(null);
-                            setPendingLogConfirmation({ action: "delete", log });
-                          },
-                        }]
-                      : []),
                   ]}
                 />
               ),
@@ -1335,75 +1397,33 @@ export default function MaintenanceLogs() {
       <ConfirmationModal
         isOpen={Boolean(pendingLogConfirmation)}
         busy={isSavingLogAction}
-        title={
-          pendingLogConfirmation?.action === "unlock" ? "Request Maintenance Log Unlock"
-            : pendingLogConfirmation?.action === "delete" ? "Delete Maintenance Log"
-              : pendingLogConfirmation?.action === "void" ? "Request Log Void"
-              : pendingLogConfirmation?.action === "bulk-void" ? "Request Multiple Log Voids"
-              : pendingLogConfirmation?.action === "approve-void" ? "Approve Log Void"
-                : pendingLogConfirmation?.action === "approve-unlock" ? "Approve Log Unlock"
-                  : pendingLogConfirmation?.action === "reject-unlock" ? "Reject Log Unlock Request"
-                    : "Reject Log Void Request"
-        }
-        variant={pendingLogConfirmation?.action === "unlock" || pendingLogConfirmation?.action === "approve-void" || pendingLogConfirmation?.action === "approve-unlock" ? "primary" : "danger"}
-        confirmDisabled={
-          (pendingLogConfirmation?.action === "unlock" || pendingLogConfirmation?.action === "void" || pendingLogConfirmation?.action === "bulk-void" || pendingLogConfirmation?.action === "reject-void" || pendingLogConfirmation?.action === "reject-unlock") &&
-          !logActionReason.trim()
-        }
-        confirmLabel={
-          pendingLogConfirmation?.action === "unlock" ? "Request Unlock"
-            : pendingLogConfirmation?.action === "delete" ? "Delete Log"
-              : pendingLogConfirmation?.action === "void" ? "Submit Void Request"
-              : pendingLogConfirmation?.action === "bulk-void" ? `Submit ${pendingLogConfirmation.logIds?.length ?? 0} Void Requests`
-              : pendingLogConfirmation?.action === "approve-void" ? "Approve Void"
-                : pendingLogConfirmation?.action === "approve-unlock" ? "Approve Unlock"
-                  : "Reject Request"
-        }
+        title={pendingLogConfirmation?.action === "void" ? "Request Log Void"
+          : pendingLogConfirmation?.action === "bulk-void" ? "Request Multiple Log Voids"
+            : pendingLogConfirmation?.action === "approve-void" ? "Approve Log Void"
+              : pendingLogConfirmation?.action === "reject-void" ? "Reject Log Void Request"
+                : "Review Log Void Request"}
+        variant={pendingLogConfirmation?.action === "approve-void" ? "primary" : "danger"}
+        confirmDisabled={Boolean(pendingLogConfirmation && ["void", "bulk-void", "reject-void"].includes(pendingLogConfirmation.action) && !logActionReason.trim())}
+        confirmLabel={pendingLogConfirmation?.action === "void" ? "Submit Void Request"
+          : pendingLogConfirmation?.action === "bulk-void" ? `Submit ${pendingLogConfirmation.logIds?.length ?? 0} Void Requests`
+            : pendingLogConfirmation?.action === "approve-void" ? "Approve Void"
+              : "Reject Void Request"}
         message={pendingLogConfirmation ? (
           <div className="space-y-3 text-left">
-            <p>
-              {pendingLogConfirmation.action === "unlock"
-                ? "Request Admin approval to unlock this log for an audited correction? The edit window starts only after approval."
-                : pendingLogConfirmation.action === "delete"
-                  ? "Remove this log from active maintenance history? The record will be soft-deleted, not physically erased."
-                  : pendingLogConfirmation.action === "void"
-                    ? "Submit this completed log for Admin void approval? It remains Completed and included in completed cost totals until approved."
-                    : pendingLogConfirmation.action === "bulk-void"
-                      ? `Submit void requests for ${pendingLogConfirmation.logIds?.length ?? 0} selected completed logs? Each remains Completed and included in cost totals until an Admin reviews its request.`
-                    : pendingLogConfirmation.action === "approve-void"
-                      ? "Approve voiding this log? It will be retained as Cancelled and excluded from completed maintenance cost totals."
-                      : pendingLogConfirmation.action === "approve-unlock"
-                        ? "Approve this Operations request? It will create a 15-minute edit window after approval."
-                        : pendingLogConfirmation.action === "reject-unlock"
-                          ? "Reject this unlock request? The maintenance log will remain locked."
-                          : "Reject this void request? The log will remain Completed."}
-            </p>
+            <p>{pendingLogConfirmation.action === "void"
+              ? "Submit this completed log for Admin void approval? It remains Completed and included in completed cost totals until approved."
+              : pendingLogConfirmation.action === "bulk-void"
+                ? `Submit void requests for ${pendingLogConfirmation.logIds?.length ?? 0} selected completed logs? Each remains Completed and included in cost totals until an Admin reviews its request.`
+                : pendingLogConfirmation.action === "approve-void"
+                  ? "Approve voiding this log? It will be retained with Voided status and excluded from completed maintenance cost totals."
+                  : "Reject this void request? The log will remain Completed."}</p>
             <p className="font-semibold">{pendingLogConfirmation.action === "bulk-void" ? `${pendingLogConfirmation.logIds?.length ?? 0} selected maintenance logs` : `${pendingLogConfirmation.log.logNumber} — ${pendingLogConfirmation.log.plateNo}`}</p>
-            {(pendingLogConfirmation.action === "approve-unlock" || pendingLogConfirmation.action === "reject-unlock") && reviewUnlockRequest && (
-              <dl className="grid gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm sm:grid-cols-2">
-                <div><dt className="text-slate-500">Requested by</dt><dd className="font-medium text-slate-900">{reviewUnlockRequest.actorName}</dd></div>
-                <div>
-                  <dt className="text-slate-500">Requested</dt>
-                  <dd className="font-medium text-slate-900">{reviewUnlockRequest.createdAt ? new Intl.DateTimeFormat("en-PH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Manila" }).format(new Date(reviewUnlockRequest.createdAt)) : "Time unavailable"}</dd>
-                </div>
-                <div className="sm:col-span-2"><dt className="text-slate-500">Operations reason</dt><dd className="mt-0.5 whitespace-pre-wrap break-words text-slate-800">{reviewUnlockRequest.reason}</dd></div>
-              </dl>
-            )}
-            {(pendingLogConfirmation.action === "unlock" || pendingLogConfirmation.action === "void" || pendingLogConfirmation.action === "bulk-void" || pendingLogConfirmation.action === "reject-void" || pendingLogConfirmation.action === "reject-unlock") && (
+            {(pendingLogConfirmation.action === "void" || pendingLogConfirmation.action === "bulk-void" || pendingLogConfirmation.action === "reject-void") && (
               <label className="block text-sm font-medium">
-                {pendingLogConfirmation.action === "unlock" ? "Operations unlock request reason"
-                  : pendingLogConfirmation.action === "bulk-void" ? "Operations void reason for selected logs"
-                    : pendingLogConfirmation.action === "void" ? "Operations void reason"
+                {pendingLogConfirmation.action === "bulk-void" ? "Operations void reason for selected logs"
+                  : pendingLogConfirmation.action === "void" ? "Operations void reason"
                     : "Admin rejection reason"} <span className="text-[var(--color-brand-danger)]">*</span>
-                <textarea
-                  required
-                  maxLength={2000}
-                  rows={3}
-                  value={logActionReason}
-                  disabled={isSavingLogAction}
-                  onChange={(event) => setLogActionReason(event.target.value)}
-                  className="mt-2 block w-full rounded-lg border border-[#c8ced8] bg-white p-3 text-sm outline-none focus:border-[#070b45]"
-                />
+                <textarea required maxLength={2000} rows={3} value={logActionReason} disabled={isSavingLogAction} onChange={(event) => setLogActionReason(event.target.value)} className="mt-2 block w-full rounded-lg border border-[#c8ced8] bg-white p-3 text-sm outline-none focus:border-[#070b45]" />
               </label>
             )}
             {logActionError && <p role="alert" className="text-sm text-red-700">{logActionError}</p>}
@@ -1411,36 +1431,6 @@ export default function MaintenanceLogs() {
         ) : ""}
         onConfirm={confirmLogAction}
         onCancel={() => { if (!isSavingLogAction) setPendingLogConfirmation(null); }}
-      />
-
-      <EditModal
-        key={editingLog?.id ?? "closed"}
-        log={editingLog}
-        isSaving={isSavingEdit}
-        onClose={() => { if (!isSavingEdit) setEditingLog(null); }}
-        onSave={async (changes) => {
-          setPendingEditChanges(changes);
-        }}
-      />
-      <ConfirmationModal
-        isOpen={pendingEditChanges !== null}
-        busy={isSavingEdit}
-        title="Save audited maintenance log correction?"
-        message={pendingEditChanges && editingLog ? (
-          <div className="space-y-2 text-left">
-            <p>This updates a completed service record. The correction will be audited and the log relocked.</p>
-            <p className="font-semibold">{editingLog.logNumber} · {editingLog.plateNo}</p>
-            <p>Maintenance type: {pendingEditChanges.maintenanceClass === "REPAIR" ? "Repair" : "Preventive"}</p>
-            <p>Odometer at service: {pendingEditChanges.serviceOdometerReading?.toLocaleString()} km</p>
-            <p>Labor cost: {formatCurrency(pendingEditChanges.laborCost ?? editingLog.laborCost)} · Parts cost: {formatCurrency(editingLog.partsCost)}</p>
-            <p>Total maintenance cost: {formatCurrency((pendingEditChanges.laborCost ?? editingLog.laborCost) + editingLog.partsCost)}</p>
-          </div>
-        ) : ""}
-        confirmLabel={isSavingEdit ? "Saving correction…" : "Save correction"}
-        onConfirm={() => void confirmSaveEdit()}
-        onCancel={() => {
-          if (!isSavingEdit) setPendingEditChanges(null);
-        }}
       />
     </div>
   );

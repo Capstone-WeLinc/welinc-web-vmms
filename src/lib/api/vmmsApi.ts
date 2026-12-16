@@ -15,6 +15,7 @@ export interface VehicleOption {
   value: string;
   label: string;
   plateNumber?: string;
+  model?: string;
   status?: string;
   odometer?: number;
   branchGarageId?: string | null;
@@ -1006,6 +1007,7 @@ export async function getVehicles(activeOnly = true, signal?: AbortSignal): Prom
     value: vehicle.plateNumber,
     label: `${vehicle.plateNumber} - ${vehicle.model}`,
     plateNumber: vehicle.plateNumber,
+    model: vehicle.model,
     status: vehicle.status,
     odometer: vehicle.odometer,
     branchGarageId: vehicle.garageId,

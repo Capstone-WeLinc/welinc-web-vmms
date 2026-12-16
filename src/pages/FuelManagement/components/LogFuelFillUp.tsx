@@ -36,6 +36,7 @@ type FuelEntryForm = {
   vehicleId: string;
   stationId: string;
   date: string;
+  poNumber: string;
   liters: string;
   pricePerLiter: string;
   siNumber: string;
@@ -79,10 +80,11 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
   const fileInputRef = useRef<HTMLInputElement>(null);
   const scanControllerRef = useRef<AbortController | null>(null);
   const receiptPreviewUrlRef = useRef<string | null>(null);
-  const [form, setForm] = useState<FuelEntryForm>({
+  const [form, setForm] = useState<FuelEntryForm>(() => ({
     vehicleId: '',
     stationId: '',
     date: today,
+    poNumber: '',
     liters: '',
     pricePerLiter: '',
     siNumber: '',
@@ -90,7 +92,7 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
     odometer: '',
     filledBy: '',
     isFullTank: null,
-  });
+  }));
   const [error, setError] = useState('');
   const [scanError, setScanError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -273,14 +275,15 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
     setError('');
     try {
       const station = matchingStation ?? selectedStation ?? await onCreateStation(stationNameInput);
-      await onAdd?.({
+      const input = {
         ...form,
         stationId: station.id,
         liters: Number(form.liters),
         pricePerLiter: Number(form.pricePerLiter),
         odometer: Number(form.odometer),
         isFullTank,
-      }, receiptFile ?? undefined);
+      };
+      await onAdd?.(input, receiptFile ?? undefined);
       onClose?.();
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : 'Unable to save the fuel entry. Please try again.');
@@ -545,6 +548,19 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
                   {scanResult && <span className="mt-1 block"><ReviewHint field={scanResult.pricePerLiter} /></span>}
                 </label>
 
+                <label htmlFor="fuel-po-number" className="text-sm font-medium text-[var(--color-text-primary)]">
+                  PO number <span className="font-normal text-[var(--color-text-secondary)]">(Optional)</span>
+                  <input
+                    id="fuel-po-number"
+                    maxLength={100}
+                    pattern="[\\p{L}\\p{M}\\p{N} #,/.:_()â€™'\\-]+"
+                    title="Use letters and numbers with common invoice-reference separators."
+                    className={fieldClass}
+                    value={form.poNumber}
+                    onChange={(event) => set('poNumber', event.target.value)}
+                  />
+                </label>
+
                 <label htmlFor="fuel-product" className="text-sm font-medium text-[var(--color-text-primary)]">
                   Product <span className="font-normal text-[var(--color-text-secondary)]">(Optional)</span>
                   <input
@@ -655,7 +671,7 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
                 className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--color-brand-primary)] px-5 text-sm font-semibold text-white hover:bg-[var(--color-brand-dark)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed"
               >
                 {saving && <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />}
-                {saving ? 'Saving fuel entry…' : 'Save fuel entry'}
+                {saving ? 'Saving…' : 'Save fuel entry'}
               </button>
             </div>
           </footer>

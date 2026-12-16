@@ -227,25 +227,31 @@ export default function EfficiencyTrendsWithFilters({ vehicles, fillUps, fleetAv
       </section>
 
       <section aria-labelledby="efficiency-vehicle-title" className="space-y-4">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 id="efficiency-vehicle-title" className="text-lg font-semibold text-[var(--color-text-primary)]">Vehicle efficiency vs fleet</h2>
-            <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Bars show each vehicle&apos;s difference from the same-period, liters-weighted fleet average.</p>
+        <div className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+            <div>
+              <h2 id="efficiency-vehicle-title" className="text-base font-bold text-[var(--color-text-primary)]">Vehicle efficiency vs fleet</h2>
+              <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Bars show each vehicle&apos;s difference from the same-period, liters-weighted fleet average.</p>
+            </div>
+            <FilterDropdown open={showTrendFilters} onToggle={() => setShowTrendFilters((current) => !current)} statuses={[]} selectedStatuses={[]} onStatusChange={() => {}} dateFrom="" dateTo="" onDateFromChange={() => {}} onDateToChange={() => {}} onClear={() => { setTrendFilter('all'); setShowTrendFilters(false); }} showStatuses={false} showDateRange={false} activeCount={trendFilter === 'all' ? 0 : 1}>
+              <label className="block text-sm font-semibold text-[#141827]" htmlFor="fuel-efficiency-trend-filter">Compare with fleet average</label>
+              <select id="fuel-efficiency-trend-filter" value={trendFilter} onChange={(event) => { setTrendFilter(event.target.value as typeof trendFilter); setVehiclePage(1); }} className="mt-2 h-11 w-full rounded-lg border border-[var(--color-border)] bg-white px-3 text-sm text-[var(--color-text-primary)]">
+                <option value="all">All vehicles</option><option value="above">At or above average</option><option value="below">Below average</option>
+              </select>
+            </FilterDropdown>
           </div>
-          <FilterDropdown open={showTrendFilters} onToggle={() => setShowTrendFilters((current) => !current)} statuses={[]} selectedStatuses={[]} onStatusChange={() => {}} dateFrom="" dateTo="" onDateFromChange={() => {}} onDateToChange={() => {}} onClear={() => { setTrendFilter('all'); setShowTrendFilters(false); }} showStatuses={false} showDateRange={false} activeCount={trendFilter === 'all' ? 0 : 1}>
-            <label className="block text-sm font-semibold text-[#141827]" htmlFor="fuel-efficiency-trend-filter">Compare with fleet average</label>
-            <select id="fuel-efficiency-trend-filter" value={trendFilter} onChange={(event) => { setTrendFilter(event.target.value as typeof trendFilter); setVehiclePage(1); }} className="mt-2 h-11 w-full rounded-lg border border-[var(--color-border)] bg-white px-3 text-sm text-[var(--color-text-primary)]">
-              <option value="all">All vehicles</option><option value="above">At or above average</option><option value="below">Below average</option>
-            </select>
-          </FilterDropdown>
+          <div className="border-t border-[var(--color-divider)] px-5 py-3">
+            <div className="w-full sm:max-w-md">
+              <SearchInput
+                aria-label="Search vehicles"
+                value={search}
+                onChange={(event) => { setSearch(event.target.value); setVehiclePage(1); }}
+                onClear={() => { setSearch(''); setVehiclePage(1); }}
+                placeholder="Search by name, plate, or model"
+              />
+            </div>
+          </div>
         </div>
-        <SearchInput
-          aria-label="Search vehicles"
-          value={search}
-          onChange={(event) => { setSearch(event.target.value); setVehiclePage(1); }}
-          onClear={() => { setSearch(''); setVehiclePage(1); }}
-          placeholder="Search by name, plate, or model"
-        />
         {!filteredVehicles.length ? (
           <p role="status" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5 text-sm text-[var(--color-text-secondary)]">No vehicles match this comparison.</p>
         ) : (

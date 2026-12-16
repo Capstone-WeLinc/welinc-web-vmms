@@ -568,7 +568,11 @@ export default function MaintenanceCosting() {
             </div>
           )}
 
-          <section className="space-y-4" aria-label="Maintenance costs by truck">
+          <section className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]" aria-labelledby="maintenance-costs-by-truck-title">
+            <div className="border-b border-[var(--color-divider)] px-5 py-4">
+              <h2 id="maintenance-costs-by-truck-title" className="text-base font-bold text-[var(--color-text-primary)]">Maintenance costs by truck</h2>
+            </div>
+            <div className="space-y-4 px-5 pb-5 pt-4">
             <TableToolbar
               search={
                 <SearchInput
@@ -677,6 +681,7 @@ export default function MaintenanceCosting() {
             {filteredTrucks.length > 0 && <div className="rounded-b-xl border-x border-b border-[var(--color-border)] bg-[var(--color-card-bg)] px-5">
               <Pagination page={currentTruckPage} totalPages={truckTotalPages} totalItems={filteredTrucks.length} pageSize={truckPageSize} onPageChange={setTruckPage} onPageSizeChange={(size) => { setTruckPageSize(size); setTruckPage(1); }} />
             </div>}
+            </div>
           </section>
 
           {selectedTruck && (

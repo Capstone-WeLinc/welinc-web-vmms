@@ -531,6 +531,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
   const [showVehicleRiskFilters, setShowVehicleRiskFilters] = useState(false);
   const [vehicleSearch, setVehicleSearch] = useState("");
   const [alertSeverityFilter, setAlertSeverityFilter] = useState<"ALL" | "HIGH" | "MEDIUM" | "LOW">("ALL");
+  const [alertTypeFilter, setAlertTypeFilter] = useState("ALL");
   const [showAlertFilters, setShowAlertFilters] = useState(false);
 
   const initialLoadStarted = useRef(false);
@@ -906,8 +907,9 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
     if (alertSeverityFilter !== "ALL") {
       list = list.filter((a) => String(a.severity).toUpperCase() === alertSeverityFilter);
     }
+    if (alertTypeFilter !== "ALL") list = list.filter((a) => a.alertType === alertTypeFilter);
     return list;
-  }, [alerts, alertSeverityFilter]);
+  }, [alerts, alertSeverityFilter, alertTypeFilter]);
 
   const printCleanAnalyticsReport = (isPdfOnly: boolean) => {
     if (!fullReport) {
@@ -1732,27 +1734,41 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
       {hasLoaded && activeTab === "vehicles" && (
         <div className="space-y-4">
           <Card className="p-6">
-            <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div>
               <div>
                 <h3 className="text-base font-semibold text-[var(--color-text-primary)]">Vehicle Maintenance KPI & Risk Assessment Matrix</h3>
-                <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Risk scores and completion rates use analytics history; open and overdue schedule counts use live VMMS status.</p>
+                <p className="mt-1 max-w-3xl text-xs leading-relaxed text-[var(--color-text-secondary)]">An operational maintenance follow-up signal, not a physical inspection or legal roadworthiness certification. Scores include schedule health, unresolved checklist findings, open repair follow-up, and verified repeat referrals.</p>
               </div>
 
-              {/* Filters */}
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <SearchInput
                   aria-label="Search vehicles by plate or model"
                   value={vehicleSearch}
                   onChange={(event) => setVehicleSearch(event.target.value)}
                   onClear={() => setVehicleSearch("")}
                   placeholder="Search plate or model..."
+                  className="sm:w-96"
                 />
-                <FilterDropdown open={showVehicleRiskFilters} onToggle={() => setShowVehicleRiskFilters((current) => !current)} statuses={[]} selectedStatuses={[]} onStatusChange={() => {}} dateFrom="" dateTo="" onDateFromChange={() => {}} onDateToChange={() => {}} onClear={() => { setVehicleRiskFilter("ALL"); setShowVehicleRiskFilters(false); }} showStatuses={false} showDateRange={false} activeCount={vehicleRiskFilter === "ALL" ? 0 : 1}>
-                  <label className="block text-sm font-semibold text-[#141827]" htmlFor="analytics-vehicle-risk-filter">Risk level</label>
-                  <select id="analytics-vehicle-risk-filter" value={vehicleRiskFilter} onChange={(event) => setVehicleRiskFilter(event.target.value as typeof vehicleRiskFilter)} className="mt-2 h-11 w-full rounded-lg border border-[var(--color-border)] bg-white px-3 text-sm text-[var(--color-text-primary)]">
-                    <option value="ALL">All risk levels</option><option value="HIGH">High risk</option><option value="MEDIUM">Medium risk</option><option value="LOW">Low risk</option>
-                  </select>
-                </FilterDropdown>
+                <div className="flex justify-end">
+                  <FilterDropdown open={showVehicleRiskFilters} onToggle={() => setShowVehicleRiskFilters((current) => !current)} statuses={[]} selectedStatuses={[]} onStatusChange={() => {}} dateFrom="" dateTo="" onDateFromChange={() => {}} onDateToChange={() => {}} onClear={() => { setVehicleRiskFilter("ALL"); setShowVehicleRiskFilters(false); }} showStatuses={false} showDateRange={false} activeCount={vehicleRiskFilter === "ALL" ? 0 : 1}>
+                    <label className="block text-sm font-semibold text-[#141827]" htmlFor="analytics-vehicle-risk-filter">Risk level</label>
+                    <select id="analytics-vehicle-risk-filter" value={vehicleRiskFilter} onChange={(event) => setVehicleRiskFilter(event.target.value as typeof vehicleRiskFilter)} className="mt-2 h-11 w-full rounded-lg border border-[var(--color-border)] bg-white px-3 text-sm text-[var(--color-text-primary)]">
+                      <option value="ALL">All risk levels</option><option value="HIGH">High risk</option><option value="MEDIUM">Medium risk</option><option value="LOW">Low risk</option>
+                    </select>
+                  </FilterDropdown>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-5 flex flex-col gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-sm font-semibold text-[var(--color-text-primary)]">How the risk score is calculated</p>
+                <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-secondary)]">Schedule health contributes up to 50 points, unresolved failed checklist items up to 25, open repair follow-up up to 10, and verified repeat repair referrals up to 15. Repeated referral attempts do not count as new episodes. A low score does not certify that a vehicle is roadworthy.</p>
+              </div>
+              <div className="flex shrink-0 flex-wrap gap-2 text-xs font-semibold" aria-label="Risk score ranges">
+                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-emerald-800">Low: 0–39</span>
+                <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-amber-800">Medium: 40–70</span>
+                <span className="rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-rose-800">High: 71–100</span>
               </div>
             </div>
 
@@ -1771,6 +1787,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                 const liveOverdueCount = liveCounts?.[MaintenanceStatus.OVERDUE]
                   ?? (liveVehicleStatusCounts ? 0 : null);
                 const riskLevel = String(v.riskLevel).toUpperCase();
+                const outlook = String(v.roadworthinessOutlook ?? (riskLevel === "NOT_ASSESSED" ? "NOT_ASSESSED" : "REVIEW")).toUpperCase();
                 let borderClass = "border-[var(--color-border)]";
                 let badgeVariant: "danger" | "warning" | "success" = "success";
                 if (riskLevel === "HIGH") {
@@ -1779,7 +1796,17 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                 } else if (riskLevel === "MEDIUM") {
                   borderClass = "border-amber-500/40 bg-amber-500/5";
                   badgeVariant = "warning";
+                } else if (riskLevel === "NOT_ASSESSED") {
+                  badgeVariant = "warning";
                 }
+                const outlookStyle = outlook === "HOLD"
+                  ? "border-rose-200 bg-rose-50 text-rose-800"
+                  : outlook === "REVIEW"
+                    ? "border-amber-200 bg-amber-50 text-amber-800"
+                    : outlook === "LOW_RISK"
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                      : "border-slate-200 bg-slate-50 text-slate-700";
+                const factors = v.riskFactors;
 
                 return (
                   <div key={String(v.vehicleId ?? v.plateNumber)} className={`rounded-xl border p-4 transition-all ${borderClass}`}>
@@ -1789,15 +1816,36 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                         <p className="text-xs text-[var(--color-text-secondary)]">{v.vehicleModel ?? "Standard Vehicle"}</p>
                       </div>
                       <div className="text-right">
-                        <Badge variant={badgeVariant}>{riskLevel} RISK</Badge>
-                        <p className="mt-1 text-xs font-semibold text-[var(--color-text-secondary)]">Score: {v.riskScore ?? 0}/100</p>
+                        <Badge variant={badgeVariant}>{riskLevel === "NOT_ASSESSED" ? "NOT ASSESSED" : `${riskLevel} RISK`}</Badge>
+                        <p className="mt-1 text-xs font-semibold tabular-nums text-[var(--color-text-secondary)]">Score: {v.riskScore == null ? "—" : `${v.riskScore}/100`}</p>
                       </div>
+                    </div>
+
+                    <div className={`mt-3 flex items-center justify-between gap-2 rounded-lg border px-3 py-2 ${outlookStyle}`}>
+                      <span className="text-xs font-semibold">Maintenance follow-up outlook</span>
+                      <span className="text-right text-xs font-bold">{outlook === "LOW_RISK" ? "Low maintenance risk" : outlook === "NOT_ASSESSED" ? "Not assessed" : outlook}<span className="block text-[10px] font-normal">Internal review only</span></span>
                     </div>
 
                     <div className="mt-3 rounded-lg border border-[var(--color-border)]/60 bg-[var(--color-card-bg)] p-3 text-xs leading-relaxed text-[var(--color-text-secondary)]">
                       <span className="font-semibold text-[var(--color-text-primary)]">Reason: </span>
-                      {v.riskReason ?? "No immediate maintenance risk recorded."}
+                      {v.riskReason ?? (riskLevel === "NOT_ASSESSED" ? "No maintenance history is available to calculate a score." : "No immediate maintenance risk recorded.")}
                     </div>
+
+                    {factors && (
+                      <dl className="mt-3 space-y-2" aria-label="Risk score factors">
+                        {[
+                          { label: "Schedule health", factor: factors.scheduleHealth, detail: factors.scheduleHealth.value },
+                          { label: "Unresolved failed checklist items", factor: factors.unresolvedChecklistFindings, detail: `${factors.unresolvedChecklistFindings.value} active finding(s)` },
+                          { label: "Open repair follow-up", factor: factors.openRepairFollowUp, detail: factors.openRepairFollowUp.value ? "Awaiting closure and verification" : "None open" },
+                          { label: "Repeat repair referrals · 12 months", factor: factors.referralRecurrence, detail: `${factors.referralRecurrence.value} verified episode(s)${factors.referralRecurrence.recurringItemIds.length ? ` · recurring items ${factors.referralRecurrence.recurringItemIds.join(", ")}` : ""}` },
+                        ].map(({ label, factor, detail }) => (
+                          <div key={label} className="flex items-center justify-between gap-3 text-xs">
+                            <dt className="text-[var(--color-text-secondary)]">{label}: <span className="font-medium text-[var(--color-text-primary)]">{detail}</span></dt>
+                            <dd className="shrink-0 font-semibold tabular-nums text-[var(--color-text-primary)]">+{factor.points} <span className="font-normal text-[var(--color-text-secondary)]">/ {factor.maximumPoints} pts</span></dd>
+                          </div>
+                        ))}
+                      </dl>
+                    )}
 
                     <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
                       <div className="rounded-lg bg-[var(--color-input-bg)] p-2">
@@ -1839,10 +1887,19 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
               </div>
 
               {/* Severity Filter Pills */}
-              <FilterDropdown open={showAlertFilters} onToggle={() => setShowAlertFilters((current) => !current)} statuses={[]} selectedStatuses={[]} onStatusChange={() => {}} dateFrom="" dateTo="" onDateFromChange={() => {}} onDateToChange={() => {}} onClear={() => { setAlertSeverityFilter("ALL"); setShowAlertFilters(false); }} showStatuses={false} showDateRange={false} activeCount={alertSeverityFilter === "ALL" ? 0 : 1}>
+              <FilterDropdown open={showAlertFilters} onToggle={() => setShowAlertFilters((current) => !current)} statuses={[]} selectedStatuses={[]} onStatusChange={() => {}} dateFrom="" dateTo="" onDateFromChange={() => {}} onDateToChange={() => {}} onClear={() => { setAlertSeverityFilter("ALL"); setAlertTypeFilter("ALL"); setShowAlertFilters(false); }} showStatuses={false} showDateRange={false} activeCount={(alertSeverityFilter === "ALL" ? 0 : 1) + (alertTypeFilter === "ALL" ? 0 : 1)}>
                 <label className="block text-sm font-semibold text-[#141827]" htmlFor="analytics-alert-severity-filter">Severity</label>
                 <select id="analytics-alert-severity-filter" value={alertSeverityFilter} onChange={(event) => setAlertSeverityFilter(event.target.value as typeof alertSeverityFilter)} className="mt-2 h-11 w-full rounded-lg border border-[var(--color-border)] bg-white px-3 text-sm text-[var(--color-text-primary)]">
-                  <option value="ALL">All severities ({alerts?.alerts?.length ?? 0})</option><option value="HIGH">High</option><option value="MEDIUM">Medium</option><option value="LOW">Low</option>
+                  <option value="ALL">All severities</option><option value="HIGH">High</option><option value="MEDIUM">Medium</option><option value="LOW">Low</option>
+                </select>
+                <label className="mt-4 block text-sm font-semibold text-[#141827]" htmlFor="analytics-alert-type-filter">Alert type</label>
+                <select id="analytics-alert-type-filter" value={alertTypeFilter} onChange={(event) => setAlertTypeFilter(event.target.value)} className="mt-2 h-11 w-full rounded-lg border border-[var(--color-border)] bg-white px-3 text-sm text-[var(--color-text-primary)]">
+                  <option value="ALL">All alert types</option>
+                  <option value="OVERDUE_MAINTENANCE">Overdue maintenance</option>
+                  <option value="DUE_SOON">Due soon</option>
+                  <option value="FAILED_CHECKLIST">Failed checklist</option>
+                  <option value="REPAIR_REFERRAL">Repair referral</option>
+                  <option value="REPEAT_REPAIR">Repeat repair</option>
                 </select>
               </FilterDropdown>
             </div>
@@ -1863,7 +1920,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                           <Badge variant={badgeVariant}>{severity}</Badge>
                           {alert.alertType && (
                             <span className="rounded bg-[var(--color-input-bg)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-text-secondary)]">
-                              {alert.alertType}
+                              {String(alert.alertType).replaceAll("_", " ")}
                             </span>
                           )}
                         </div>
@@ -1875,6 +1932,17 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                         {alert.dueDate && <p className="mt-1">Due Date: {formatDate(alert.dueDate)}</p>}
                       </div>
                     </div>
+
+                    {(alert.checklistItemId || alert.findingNote || alert.referralId || alert.referralStatus || (Number(alert.recurrenceCount) > 0)) && (
+                      <div className="mt-3 grid gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] p-3 text-xs sm:grid-cols-2">
+                        {alert.checklistItemId && <p><span className="font-semibold text-[var(--color-text-primary)]">Checklist item:</span> {alert.checklistItemId}</p>}
+                        {alert.findingNote && <p><span className="font-semibold text-[var(--color-text-primary)]">Finding:</span> {alert.findingNote}</p>}
+                        {alert.referralId && <p><span className="font-semibold text-[var(--color-text-primary)]">Repair referral:</span> {alert.referralId}</p>}
+                        {alert.referralStatus && <p><span className="font-semibold text-[var(--color-text-primary)]">Repair status:</span> {String(alert.referralStatus).replaceAll("_", " ")}</p>}
+                        {Number(alert.recurrenceCount) > 0 && <p><span className="font-semibold text-[var(--color-text-primary)]">Verified repair episodes · 12 months:</span> {alert.recurrenceCount}</p>}
+                        {alert.scheduleId && <p><a className="font-semibold text-[var(--color-brand-primary)] underline underline-offset-2" href={`/work-orders?schedule=${encodeURIComponent(String(alert.scheduleId))}`}>Open work order · {alert.scheduleId}</a></p>}
+                      </div>
+                    )}
 
                     <div className="mt-3 flex items-center justify-between rounded-lg bg-[var(--color-input-bg)] p-3 text-xs">
                       <span className="text-[var(--color-text-secondary)]">

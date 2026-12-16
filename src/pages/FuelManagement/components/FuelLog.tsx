@@ -1,6 +1,7 @@
 import type { FuelFillUp } from '../types';
-import { Droplet, Eye, AlertTriangle, Download, FileSpreadsheet, Settings2 } from 'lucide-react';
-import { useEffect, useState, useMemo } from 'react';
+import type { FuelChangeRequest } from '../types';
+import { Droplet, Eye, Download, FileSpreadsheet, ListChecks } from 'lucide-react';
+import { useCallback, useEffect, useState, useMemo } from 'react';
 import { exportRowsToCsv, printRowsAsPdf } from '../../../lib/utils/frontendExport';
 import { exportRowsAsXlsx } from '../../../lib/utils/excelExport';
 import ViewFuelLogModal from './ViewFuelLogModal';
@@ -12,12 +13,11 @@ import {
   ActionMenu,
   ConfirmationModal,
   DataTable,
-  ExportButton,
   Pagination,
   SearchInput,
   FilterDropdown,
-  checkboxClasses,
 } from "../../../components/ui";
+import type { RegisterFuelReportExportActions } from '../../FuelReports/fuelReportExport';
 
 interface InputFieldProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label: string;
@@ -81,28 +81,30 @@ function SelectField({ label, id, options, className, ...props }: SelectFieldPro
 const containerClasses = 'space-y-4';
 const searchRowClasses = 'flex flex-col gap-4 md:flex-row md:items-end md:justify-between';
 const actionsGroupClasses = 'flex flex-wrap gap-2 shrink-0';
-const actionButtonBase = 'flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition-all duration-200 active:scale-95 cursor-pointer';
-const actionButtonFilter = `${actionButtonBase} rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] text-[var(--color-text-secondary)] hover:bg-[var(--color-card-bg-hover)] hover:text-[var(--color-text-primary)]`;
-const successActionButton = `${actionButtonBase} rounded-xl border border-[var(--color-brand-primary)]/20 bg-[var(--color-brand-primary)]/15 text-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)]/25`;
+const actionButtonBase = 'inline-flex h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold transition-all duration-200 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2';
+const actionButtonFilter = `${actionButtonBase} border border-[var(--color-border)] bg-[var(--color-card-bg)] text-[var(--color-brand-primary)] hover:bg-[var(--color-card-bg-hover)] hover:text-[var(--color-text-primary)]`;
 
 interface FuelLogProps {
   fillUps: FuelFillUp[];
   loading?: boolean;
-  onDelete?: (id: string, reason: string) => Promise<void> | void;
+  onVoid?: (id: string, reason: string) => Promise<void> | void;
+  onReviewRequest?: (id: string, requestId: string, decision: 'APPROVE' | 'REJECT', reason?: string) => Promise<void> | void;
+  isAdmin?: boolean;
+  currentUserId?: string;
   onDownloadReceipt?: (fillUpId: string, name: string) => void;
   onLogFillUp?: () => void;
-  onConfigureStations?: () => void;
   stations?: FuelStation[];
   vehicles?: FuelVehicle[];
   onImportComplete?: () => Promise<void>;
   onExport?: (format: 'csv' | 'excel' | 'pdf' | 'print', filters: FuelReportExportFilters) => Promise<boolean>;
+  onExportActionsChange: RegisterFuelReportExportActions;
   exportDisabled?: boolean;
   initialSearch?: string;
   targetFuelEntryId?: string;
   onFiltersChange?: (filters: FuelLogFilters) => void;
 }
 
-export default function FuelLog({ fillUps = [], loading = false, onDelete, onDownloadReceipt, onLogFillUp, onConfigureStations, stations = [], vehicles = [], onImportComplete, onExport, exportDisabled = false, initialSearch = '', targetFuelEntryId, onFiltersChange }: FuelLogProps) {
+export default function FuelLog({ fillUps = [], loading = false, onVoid, onReviewRequest, isAdmin = false, currentUserId, onDownloadReceipt, onLogFillUp, stations = [], vehicles = [], onImportComplete, onExport, onExportActionsChange, exportDisabled = false, initialSearch = '', targetFuelEntryId, onFiltersChange }: FuelLogProps) {
   const [search, setSearch] = useState('');
   const [showFilters, setShowFilters] = useState(false);
   const [vehicleFilter, setVehicleFilter] = useState('All');
@@ -112,12 +114,17 @@ export default function FuelLog({ fillUps = [], loading = false, onDelete, onDow
   const [showImport, setShowImport] = useState(false);
   const [selectedViewRecord, setSelectedViewRecord] = useState<FuelFillUp | null>(null);
   const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null);
-  const [isExportMenuOpen, setIsExportMenuOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [selectionMode, setSelectionMode] = useState(false);
   const [voidTargetIds, setVoidTargetIds] = useState<string[]>([]);
   const [voidReason, setVoidReason] = useState('');
   const [voidError, setVoidError] = useState('');
   const [isVoiding, setIsVoiding] = useState(false);
+  const [reviewTarget, setReviewTarget] = useState<{ fillUp: FuelFillUp; request: FuelChangeRequest } | null>(null);
+  const [reviewDecision, setReviewDecision] = useState<'APPROVE' | 'REJECT'>('APPROVE');
+  const [reviewReason, setReviewReason] = useState('');
+  const [reviewError, setReviewError] = useState('');
+  const [reviewingRequest, setReviewingRequest] = useState(false);
 
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
@@ -135,7 +142,10 @@ export default function FuelLog({ fillUps = [], loading = false, onDelete, onDow
   const filteredFillUps = useMemo(() => {
     return filterFuelFillUps(fillUps, { search, vehicleId: vehicleFilter, date: dateFilter, station: stationFilter });
   }, [fillUps, search, vehicleFilter, dateFilter, stationFilter]);
-  const selectableFillUps = useMemo(() => filteredFillUps.filter((fillUp) => !fillUp.isVoided), [filteredFillUps]);
+  const selectableFillUps = useMemo(() => filteredFillUps.filter((fillUp) =>
+    !fillUp.isVoided &&
+    !fillUp.changeRequests?.some((request) => request.kind === 'VOID' && request.reviewStatus === 'PENDING')
+  ), [filteredFillUps]);
 
   useEffect(() => {
     // Keep the parent filter state synchronized with this panel's controls.
@@ -153,6 +163,14 @@ export default function FuelLog({ fillUps = [], loading = false, onDelete, onDow
   const totalPages = Math.ceil(filteredFillUps.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
   const paginatedFillUps = filteredFillUps.slice(startIndex, startIndex + itemsPerPage);
+  const selectablePageFillUps = paginatedFillUps.filter((fillUp) => selectableFillUps.some((item) => item.id === fillUp.id));
+  const selectablePageIds = selectablePageFillUps.map((fillUp) => fillUp.id);
+  const allSelectablePageRowsSelected = selectablePageIds.length > 0 && selectablePageIds.every((id) => selectedIds.includes(id));
+  const someSelectablePageRowsSelected = selectablePageIds.some((id) => selectedIds.includes(id));
+  const leaveSelectionMode = () => {
+    setSelectionMode(false);
+    setSelectedIds([]);
+  };
 
   useEffect(() => {
     // Apply a notification link's filters after the route changes.
@@ -196,22 +214,42 @@ export default function FuelLog({ fillUps = [], loading = false, onDelete, onDow
 
   const confirmVoid = async () => {
     const reason = voidReason.trim();
-    if (!reason) { setVoidError('A reason is required to void fuel entries.'); return; }
-    if (!onDelete || !voidTargetIds.length || isVoiding) return;
+    if (!reason) { setVoidError('A reason is required to request a fuel-entry void.'); return; }
+    if (!onVoid || !voidTargetIds.length || isVoiding) return;
     setIsVoiding(true);
     setVoidError('');
     try {
       for (const id of voidTargetIds) {
-        await onDelete(id, reason);
+        await onVoid(id, reason);
         setVoidTargetIds((current) => current.filter((targetId) => targetId !== id));
         setSelectedIds((current) => current.filter((selectedId) => selectedId !== id));
       }
       setSelectedIds((current) => current.filter((id) => !voidTargetIds.includes(id)));
       setVoidTargetIds([]);
     } catch (error) {
-      setVoidError(error instanceof Error ? error.message : 'Unable to void the selected fuel entries.');
+      setVoidError(error instanceof Error ? error.message : 'Unable to submit the selected void requests.');
     } finally {
       setIsVoiding(false);
+    }
+  };
+
+  const confirmReviewRequest = async () => {
+    if (!reviewTarget || !onReviewRequest || reviewingRequest) return;
+    const reason = reviewReason.trim();
+    if (reviewDecision === 'REJECT' && !reason) {
+      setReviewError('A rejection reason is required.');
+      return;
+    }
+    setReviewingRequest(true);
+    setReviewError('');
+    try {
+      await onReviewRequest(reviewTarget.fillUp.id, reviewTarget.request.id, reviewDecision, reason || undefined);
+      setReviewTarget(null);
+      setReviewReason('');
+    } catch (error) {
+      setReviewError(error instanceof Error ? error.message : 'Unable to review this request.');
+    } finally {
+      setReviewingRequest(false);
     }
   };
 
@@ -223,35 +261,41 @@ export default function FuelLog({ fillUps = [], loading = false, onDelete, onDow
   useEffect(() => {
     const closeActionMenu = () => {
       setOpenActionMenuId(null);
-      setIsExportMenuOpen(false);
     };
     document.addEventListener('click', closeActionMenu);
     return () => document.removeEventListener('click', closeActionMenu);
   }, []);
 
-  const exportFilters: FuelReportExportFilters = {
+  const exportFilters = useMemo<FuelReportExportFilters>(() => ({
     ...(vehicleFilter !== 'All' ? { vehicleId: vehicleFilter } : {}),
     ...(dateFilter ? { entryDate: dateFilter } : {}),
     searchApplied: Boolean(search.trim()),
     stationFilterApplied: Boolean(stationFilter.trim()),
-  };
-  const handleExportXLSX = async () => {
-    const rows = buildFuelLogExportRows(filteredFillUps);
-    if (rows.length === 0) return;
+  }), [dateFilter, search, stationFilter, vehicleFilter]);
+  const exportRows = useMemo(() => buildFuelLogExportRows(filteredFillUps), [filteredFillUps]);
+  const handleExportXLSX = useCallback(async () => {
+    if (exportRows.length === 0) return;
     if (!(await (onExport?.('excel', exportFilters) ?? Promise.resolve(true)))) return;
-    exportRowsAsXlsx(`fuel_log_${formatFuelExportDate(new Date())}.xlsx`, 'Fuel Log', [fuelLogExportHeaders, ...rows]);
-  };
+    exportRowsAsXlsx(`fuel_log_${formatFuelExportDate(new Date())}.xlsx`, 'Fuel Log', [fuelLogExportHeaders, ...exportRows]);
+  }, [exportFilters, exportRows, onExport]);
 
-  const handleExportPDF = () => {
-    const rows = buildFuelLogExportRows(filteredFillUps);
-    if (rows.length === 0) return;
-    printRowsAsPdf('Fuel Log', fuelLogExportHeaders, rows, undefined, () => onExport?.('pdf', exportFilters) ?? Promise.resolve(true));
-  };
-  const handleExportCsv = async () => {
-    const rows = buildFuelLogExportRows(filteredFillUps);
-    if (rows.length === 0 || !(await (onExport?.('csv', exportFilters) ?? Promise.resolve(true)))) return;
-    exportRowsToCsv(`fuel_log_${formatFuelExportDate(new Date())}.csv`, fuelLogExportHeaders, rows);
-  };
+  const handleExportPDF = useCallback(() => {
+    if (exportRows.length === 0) return;
+    printRowsAsPdf('Fuel Log', fuelLogExportHeaders, exportRows, undefined, () => onExport?.('pdf', exportFilters) ?? Promise.resolve(true));
+  }, [exportFilters, exportRows, onExport]);
+  const handleExportCsv = useCallback(async () => {
+    if (exportRows.length === 0 || !(await (onExport?.('csv', exportFilters) ?? Promise.resolve(true)))) return;
+    exportRowsToCsv(`fuel_log_${formatFuelExportDate(new Date())}.csv`, fuelLogExportHeaders, exportRows);
+  }, [exportFilters, exportRows, onExport]);
+
+  useEffect(() => {
+    onExportActionsChange({
+      disabled: exportDisabled || exportRows.length === 0,
+      onPdf: handleExportPDF,
+      onExcel: handleExportXLSX,
+      onCsv: handleExportCsv,
+    });
+  }, [exportDisabled, exportRows.length, handleExportCsv, handleExportPDF, handleExportXLSX, onExportActionsChange]);
 
   return (
     <div className={containerClasses}>
@@ -269,46 +313,15 @@ export default function FuelLog({ fillUps = [], loading = false, onDelete, onDow
         </div>
         <div className={actionsGroupClasses}>
           {onLogFillUp && (
-            <button type="button" onClick={onLogFillUp} className={successActionButton}>
+            <button type="button" onClick={onLogFillUp} className={actionButtonFilter}>
               <Droplet size={16} strokeWidth={1.8} />
               Log Fill-up
             </button>
           )}
           {onImportComplete && (
             <button type="button" onClick={() => setShowImport(true)} className={actionButtonFilter}>
-              <FileSpreadsheet size={16} strokeWidth={1.8} />
+              <FileSpreadsheet className="text-[var(--color-brand-primary)]" size={16} strokeWidth={1.8} />
               Import Statement
-            </button>
-          )}
-          <ExportButton
-            disabled={exportDisabled || selectableFillUps.length === 0}
-            open={isExportMenuOpen}
-            onDismiss={() => setIsExportMenuOpen(false)}
-            onToggle={(event) => {
-                event.stopPropagation();
-                setIsExportMenuOpen((current) => !current);
-              }}
-            onPdf={() => {
-              setIsExportMenuOpen(false);
-              handleExportPDF();
-            }}
-            onExcel={() => {
-              setIsExportMenuOpen(false);
-              void handleExportXLSX();
-            }}
-            onCsv={() => {
-              setIsExportMenuOpen(false);
-              void handleExportCsv();
-            }}
-          />
-          {onConfigureStations && (
-            <button
-              type="button"
-              onClick={onConfigureStations}
-              className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#070b45] px-4 text-sm font-bold uppercase text-white transition hover:bg-[#11175f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
-            >
-              <Settings2 size={16} aria-hidden="true" />
-              Configure fuel stations
             </button>
           )}
           <FilterDropdown
@@ -359,29 +372,44 @@ export default function FuelLog({ fillUps = [], loading = false, onDelete, onDow
         </div>
       </div>
 
-      {onDelete && selectedIds.length > 0 && (
-        <div className="mb-4 rounded-xl border border-[var(--color-brand-danger)]/30 bg-[var(--color-brand-danger)]/10 p-4 animate-fadeIn">
-          <div className="flex items-start gap-3">
-            <AlertTriangle className="w-5 h-5 text-[var(--color-brand-danger)] shrink-0 mt-0.5" />
-            <div className="flex-1">
-              <p className="text-sm font-bold text-[var(--color-brand-danger)]">
-                Void {selectedIds.length} selected record{selectedIds.length > 1 ? 's' : ''}? A reason is required and the entries will remain in the audit history.
-              </p>
-            </div>
-            <div className="flex gap-2 shrink-0">
-              <button
-                onClick={() => openVoidConfirmation(selectedIds)}
-                className="font-medium rounded-lg transition-all duration-200 active:scale-95 focus:outline-none bg-[var(--color-brand-danger)] hover:bg-[var(--color-brand-danger)]/90 text-white border border-[var(--color-brand-danger)] px-3 py-1.5 text-xs cursor-pointer"
-              >
-                Void selected
-              </button>
-              <button
-                onClick={() => setSelectedIds([])}
-                className="font-medium rounded-lg transition-all duration-200 active:scale-95 focus:outline-none bg-[var(--color-card-bg)] hover:bg-[var(--color-card-bg-hover)] text-[var(--color-text-secondary)] border border-[var(--color-border)] px-3 py-1.5 text-xs cursor-pointer"
-              >
-                Cancel
-              </button>
-            </div>
+      {onVoid && selectionMode && (
+        <div className="mb-4 flex flex-col gap-3 rounded-xl border border-[#cbd2ff] bg-[#f5f6ff] px-4 py-3 sm:flex-row sm:items-center sm:justify-between" role="region" aria-label="Fuel log selection actions">
+          <div>
+            <p className="text-sm font-semibold text-[#070b45]">
+              {selectedIds.length > 0
+                ? `${selectedIds.length} fuel fill-up${selectedIds.length === 1 ? '' : 's'} selected`
+                : 'Select fuel fill-ups'}
+            </p>
+            <p className="mt-0.5 text-sm text-[var(--color-text-secondary)]">
+              {selectedIds.length > 0
+                ? 'Submit a void request for each. Records remain active until Admin review.'
+                : 'Choose eligible rows using the checkboxes. You can select records across pages.'}
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => openVoidConfirmation(selectedIds)}
+              disabled={selectedIds.length === 0}
+              className="rounded-lg bg-[#070b45] px-3 py-2 text-sm font-semibold text-white transition hover:bg-[#151b4f] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#070b45] focus-visible:ring-offset-2"
+            >
+              Request void for selected
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedIds([])}
+              disabled={selectedIds.length === 0}
+              className="rounded-lg border border-[var(--color-border)] bg-white px-3 py-2 text-sm font-semibold text-[var(--color-text-primary)] transition hover:bg-[var(--color-input-bg)] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2"
+            >
+              Clear selection
+            </button>
+            <button
+              type="button"
+              onClick={leaveSelectionMode}
+              className="rounded-lg border border-[var(--color-border)] bg-white px-3 py-2 text-sm font-semibold text-[var(--color-text-primary)] transition hover:bg-[var(--color-input-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2"
+            >
+              Done
+            </button>
           </div>
         </div>
       )}
@@ -392,46 +420,60 @@ export default function FuelLog({ fillUps = [], loading = false, onDelete, onDow
           data={paginatedFillUps}
           loading={loading}
           getRowKey={(fillUp) => fillUp.id}
-          getRowClassName={(fillUp) => fillUp.id === targetFuelEntryId
-            ? 'fuel-entry-target-row bg-[var(--color-brand-warning)]/10 outline outline-1 outline-[var(--color-brand-warning)]'
-            : ''}
+          onRowClick={handleView}
+          getRowClassName={(fillUp) => [
+            fillUp.id === targetFuelEntryId ? 'fuel-entry-target-row bg-[var(--color-brand-warning)]/10 outline outline-1 outline-[var(--color-brand-warning)]' : '',
+            selectedIds.includes(fillUp.id) ? 'bg-[#f0f2ff] shadow-[inset_4px_0_0_#070b45]' : '',
+            selectionMode && !fillUp.isVoided && !fillUp.changeRequests?.some((request) => request.kind === 'VOID' && request.reviewStatus === 'PENDING') ? 'hover:bg-[#f7f8ff]' : '',
+          ].filter(Boolean).join(' ')}
           minWidth="1120px"
           emptyMessage="No records found matching your filters."
           columns={[
-            ...(onDelete ? [{
+            ...(onVoid && selectionMode ? [{
               key: 'select',
+              align: 'center' as const,
               header: (
-                <input
-                  type="checkbox"
-                  className={checkboxClasses}
-                  disabled={selectableFillUps.length === 0}
-                  checked={selectableFillUps.length > 0 && selectableFillUps.every((fillUp) => selectedIds.includes(fillUp.id))}
-                  onChange={e => {
-                    if (e.target.checked) {
-                      setSelectedIds(selectableFillUps.map((fillUp) => fillUp.id));
-                    } else {
-                      setSelectedIds([]);
-                    }
-                  }}
-                />
+                <label className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg transition hover:bg-white/10" title="Select eligible fill-ups on this page">
+                  <input
+                    type="checkbox"
+                    aria-label="Select eligible fuel fill-ups on this page"
+                    aria-checked={someSelectablePageRowsSelected && !allSelectablePageRowsSelected ? 'mixed' : allSelectablePageRowsSelected}
+                    ref={(input) => {
+                      if (input) input.indeterminate = someSelectablePageRowsSelected && !allSelectablePageRowsSelected;
+                    }}
+                    className="h-5 w-5 cursor-pointer rounded border-slate-300 accent-[#070b45] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-45"
+                    disabled={selectablePageIds.length === 0}
+                    checked={allSelectablePageRowsSelected}
+                    onChange={e => {
+                      if (e.target.checked) {
+                        setSelectedIds((current) => Array.from(new Set([...current, ...selectablePageIds])));
+                      } else {
+                        setSelectedIds((current) => current.filter((id) => !selectablePageIds.includes(id)));
+                      }
+                    }}
+                  />
+                </label>
               ),
-              width: '4%',
+              width: '56px',
               render: (fillUp: FuelFillUp) => (
-                <input
-                  type="checkbox"
-                  className={checkboxClasses}
-                  checked={selectedIds.includes(fillUp.id)}
-                  disabled={Boolean(fillUp.isVoided)}
-                  onClick={(event) => event.stopPropagation()}
-                  onChange={e => {
-                    if (fillUp.isVoided) return;
-                    if (e.target.checked) {
-                      setSelectedIds(prev => [...prev, fillUp.id]);
-                    } else {
-                      setSelectedIds(prev => prev.filter(id => id !== fillUp.id));
-                    }
-                  }}
-                />
+                <label className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg transition hover:bg-[#eef0ff]" onClick={(event) => event.stopPropagation()} title={`Select ${fillUp.vehicleName || fillUp.vehicleId}`}>
+                  <input
+                    type="checkbox"
+                    aria-label={`Select fuel fill-up for ${fillUp.vehicleName || fillUp.vehicleId}`}
+                    className="h-5 w-5 cursor-pointer rounded border-slate-300 accent-[#070b45] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#070b45]/20 disabled:cursor-not-allowed disabled:opacity-40"
+                    checked={selectedIds.includes(fillUp.id)}
+                    disabled={Boolean(fillUp.isVoided || fillUp.changeRequests?.some((request) => request.kind === 'VOID' && request.reviewStatus === 'PENDING'))}
+                    onClick={(event) => event.stopPropagation()}
+                    onChange={e => {
+                      if (fillUp.isVoided) return;
+                      if (e.target.checked) {
+                        setSelectedIds(prev => prev.includes(fillUp.id) ? prev : [...prev, fillUp.id]);
+                      } else {
+                        setSelectedIds(prev => prev.filter(id => id !== fillUp.id));
+                      }
+                    }}
+                  />
+                </label>
               ),
             }] : []),
             {
@@ -458,7 +500,7 @@ export default function FuelLog({ fillUps = [], loading = false, onDelete, onDow
                 );
               },
             },
-            { key: 'date', header: 'Date / Status', width: '15%', render: (fillUp) => <span>{formatFuelEntryDate(fillUp.date)}{fillUp.isVoided && <strong className="ml-2 text-red-600">VOID</strong>}<small className="block text-xs">{fillUp.isFullTank ? 'Full tank' : 'Partial'} · {fillUp.isVoided ? 'Excluded' : fillUp.fuelClassification}</small></span> },
+            { key: 'date', header: 'Date / Status', width: '15%', render: (fillUp) => <span>{formatFuelEntryDate(fillUp.date)}{fillUp.isVoided && <strong className="ml-2 text-red-600">VOID</strong>}{fillUp.changeRequests?.filter((request) => request.reviewStatus === 'PENDING').map((request) => <strong key={request.id} className="ml-2 text-amber-700">{request.kind} REQUEST</strong>)}<small className="block text-xs">{fillUp.isFullTank ? 'Full tank' : 'Partial'} · {fillUp.isVoided ? 'Excluded' : fillUp.fuelClassification}</small></span> },
             { key: 'liters', header: 'Liters', width: '8%', render: (fillUp) => <span className="font-sans tabular-nums">{fillUp.liters}L</span> },
             { key: 'price', header: 'Price/L', width: '8%', render: (fillUp) => <span className="font-sans tabular-nums">₱{fillUp.pricePerLiter?.toFixed(2)}</span> },
             { key: 'total', header: 'Total Cost', width: '10%', render: (fillUp) => <span className="font-bold font-sans tabular-nums">₱{fillUp.totalCost?.toLocaleString()}</span> },
@@ -491,8 +533,10 @@ export default function FuelLog({ fillUps = [], loading = false, onDelete, onDow
               header: 'Actions',
               width: '7%',
               align: 'center',
-              render: (fillUp) => (
-                <ActionMenu
+              render: (fillUp) => {
+                const requests = fillUp.changeRequests ?? [];
+                const pendingVoidRequest = requests.find((request) => request.kind === 'VOID' && request.reviewStatus === 'PENDING');
+                return <ActionMenu
                   open={openActionMenuId === fillUp.id}
                   onDismiss={() => setOpenActionMenuId(null)}
                   onToggle={(event) => {
@@ -502,6 +546,15 @@ export default function FuelLog({ fillUps = [], loading = false, onDelete, onDow
                     );
                   }}
                   items={[
+                    ...(!selectionMode && onVoid && selectableFillUps.some((item) => item.id === fillUp.id) ? [{
+                      label: 'Select multiple',
+                      icon: ListChecks,
+                      onClick: () => {
+                        setOpenActionMenuId(null);
+                        setSelectedIds([fillUp.id]);
+                        setSelectionMode(true);
+                      },
+                    }] : []),
                     {
                       label: 'View',
                       icon: Eye,
@@ -519,17 +572,29 @@ export default function FuelLog({ fillUps = [], loading = false, onDelete, onDow
                           onDownloadReceipt?.(fillUp.id, fillUp.receipt.name);
                       },
                     }] : []),
-                    ...(!fillUp.isVoided && onDelete ? [{
-                      label: 'Void',
+                    ...(!fillUp.isVoided && onVoid && !pendingVoidRequest ? [{
+                      label: 'Request void',
                       danger: true,
                       onClick: () => {
                         setOpenActionMenuId(null);
                         openVoidConfirmation([fillUp.id]);
                       },
                     }] : []),
+                    ...(isAdmin && currentUserId && onReviewRequest && pendingVoidRequest && pendingVoidRequest.actorId !== currentUserId ? [
+                      {
+                        label: 'Review void request',
+                        onClick: () => {
+                          setOpenActionMenuId(null);
+                          setReviewTarget({ fillUp, request: pendingVoidRequest });
+                          setReviewDecision('APPROVE');
+                          setReviewReason('');
+                          setReviewError('');
+                        },
+                      },
+                    ] : []),
                   ]}
-                />
-              ),
+                />;
+              },
             },
           ]}
         />
@@ -589,14 +654,14 @@ export default function FuelLog({ fillUps = [], loading = false, onDelete, onDow
       )}
       <ConfirmationModal
         isOpen={voidTargetIds.length > 0}
-        title="Void Fuel Entry"
+        title="Request void for fuel fill-up"
         variant="danger"
-        confirmLabel={isVoiding ? 'Voiding...' : `Void ${voidTargetIds.length} ${voidTargetIds.length === 1 ? 'Entry' : 'Entries'}`}
+        confirmLabel={isVoiding ? 'Submitting...' : `Request void for ${voidTargetIds.length} ${voidTargetIds.length === 1 ? 'fill-up' : 'fill-ups'}`}
         busy={isVoiding}
         confirmDisabled={!voidReason.trim()}
         message={(
           <div className="space-y-3 text-left">
-            <p>Void {voidTargetIds.length} selected fuel {voidTargetIds.length === 1 ? 'entry' : 'entries'}? The records will remain in the audit history and be excluded from fuel totals and efficiency calculations.</p>
+            <p>Request to void {voidTargetIds.length} selected fuel {voidTargetIds.length === 1 ? 'fill-up' : 'fill-ups'}? Each entry remains active and included in calculations until {isAdmin ? 'another Admin' : 'an Admin'} approves the request.</p>
             <label className="block text-sm font-medium">
               Void reason <span className="text-[var(--color-brand-danger)]">*</span>
               <textarea aria-label="Void reason (required)" required maxLength={2000} rows={3} value={voidReason} disabled={isVoiding} onChange={(event) => setVoidReason(event.target.value)} className="mt-2 block w-full rounded-lg border border-[#c8ced8] bg-white p-3 text-sm outline-none focus:border-[#070b45]" />
@@ -606,6 +671,37 @@ export default function FuelLog({ fillUps = [], loading = false, onDelete, onDow
         )}
         onConfirm={() => { void confirmVoid(); }}
         onCancel={() => { if (!isVoiding) setVoidTargetIds([]); }}
+      />
+      <ConfirmationModal
+        isOpen={reviewTarget !== null}
+        title="Review fuel void request"
+        variant={reviewDecision === 'REJECT' ? 'danger' : 'primary'}
+        confirmLabel={reviewingRequest ? 'Saving…' : reviewDecision === 'APPROVE' ? 'Approve request' : 'Reject request'}
+        busy={reviewingRequest}
+        confirmDisabled={reviewDecision === 'REJECT' && !reviewReason.trim()}
+        message={(
+          <div className="space-y-3 text-left">
+            <p>{reviewDecision === 'APPROVE'
+              ? 'Approval voids the fill-up and excludes it from fuel totals and efficiency calculations. It remains in the audit history.'
+              : 'Reject this request? The existing fuel record remains unchanged.'}</p>
+            <p className="font-semibold">{reviewTarget?.fillUp.vehicleName} · {formatFuelEntryDate(reviewTarget?.fillUp.date ?? '')}</p>
+            <p className="whitespace-pre-wrap text-sm">Request reason: {reviewTarget?.request.reason}</p>
+            <label className="block text-sm font-medium">
+              Decision
+              <select aria-label="Fuel request decision" value={reviewDecision} disabled={reviewingRequest} onChange={(event) => setReviewDecision(event.target.value as 'APPROVE' | 'REJECT')} className="mt-2 block min-h-10 w-full rounded-lg border border-[#c8ced8] bg-white px-3 text-sm">
+                <option value="APPROVE">Approve</option>
+                <option value="REJECT">Reject</option>
+              </select>
+            </label>
+            {reviewDecision === 'REJECT' && <label className="block text-sm font-medium">
+              Rejection reason <span className="text-[var(--color-brand-danger)]">*</span>
+              <textarea aria-label="Rejection reason (required)" required maxLength={2000} rows={3} value={reviewReason} disabled={reviewingRequest} onChange={(event) => setReviewReason(event.target.value)} className="mt-2 block w-full rounded-lg border border-[#c8ced8] bg-white p-3 text-sm outline-none focus:border-[#070b45]" />
+            </label>}
+            {reviewError && <p role="alert" className="text-sm text-red-700">{reviewError}</p>}
+          </div>
+        )}
+        onConfirm={() => { void confirmReviewRequest(); }}
+        onCancel={() => { if (!reviewingRequest) setReviewTarget(null); }}
       />
     </div>
   );

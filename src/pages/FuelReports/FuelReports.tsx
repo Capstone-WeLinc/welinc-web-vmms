@@ -367,13 +367,13 @@ export default function FuelReports({ onHeaderActionsChange }: { onHeaderActions
       <section className="min-w-0 space-y-6" aria-label="Fuel report details">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <p className="text-sm text-[var(--color-text-secondary)]">Fuel cost and anomaly reporting for the selected period: {fuelReportPeriodLabel}.</p>
-          <div className="flex flex-wrap gap-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] p-1" role="group" aria-label="Fuel reports">
+          <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] p-1" role="group" aria-label="Fuel reports">
             {([
               ["fleet-wide", "Fleet-wide cost"],
               ["per-vehicle", "Per-vehicle summary"],
               ["anomaly-log", "Anomaly logs"],
             ] as const).map(([tab, label]) => (
-              <button key={tab} type="button" aria-pressed={fuelReportTab === tab} onClick={() => { if (fuelReportTab !== tab) { setFuelExportActions(null); setFuelReportTab(tab); setIsFuelExportMenuOpen(false); } }} className={`${fuelReportTab === tab ? "bg-[var(--color-brand-primary)] text-white" : "text-[var(--color-text-secondary)]"} whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium`}>
+              <button key={tab} type="button" aria-pressed={fuelReportTab === tab} onClick={() => { if (fuelReportTab !== tab) { setFuelExportActions(null); setFuelReportTab(tab); setIsFuelExportMenuOpen(false); } }} className={`inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-lg border px-3 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2 ${fuelReportTab === tab ? "border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)] text-white shadow-sm" : "border-transparent text-[var(--color-text-secondary)] hover:bg-[var(--color-card-bg)] hover:text-[var(--color-text-primary)]"}`}>
                 {label}
               </button>
             ))}
@@ -382,26 +382,32 @@ export default function FuelReports({ onHeaderActionsChange }: { onHeaderActions
 
         <div className="min-h-[15.625rem] min-w-0 pt-2">
           {fuelReportTab === "fleet-wide" && (
-            <div className="space-y-3">
-              <h3 className="text-base font-bold text-[var(--color-text-primary)]">Fleet-wide fuel costs</h3>
-              <FleetWideFuelReport fillUps={filteredFuelFillUps} loading={fuelLoading} exportDisabled={fuelReportUnavailable || fuelExporting} onExport={authorizeFleetWideExport} onExportActionsChange={registerFuelExportActions} />
-            </div>
+            <section className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]" aria-labelledby="fleet-wide-fuel-costs-title">
+              <div className="border-b border-[var(--color-divider)] px-5 py-4">
+                <h3 id="fleet-wide-fuel-costs-title" className="text-base font-bold text-[var(--color-text-primary)]">Fleet-wide fuel costs</h3>
+              </div>
+              <div className="px-5 pb-5 pt-4">
+                <FleetWideFuelReport fillUps={filteredFuelFillUps} loading={fuelLoading} exportDisabled={fuelReportUnavailable || fuelExporting} onExport={authorizeFleetWideExport} onExportActionsChange={registerFuelExportActions} />
+              </div>
+            </section>
           )}
           {fuelReportTab === "per-vehicle" && (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="text-base font-bold text-[var(--color-text-primary)]">Fuel cost by vehicle</h3>
+            <section className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]" aria-labelledby="fuel-cost-by-vehicle-title">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-divider)] px-5 py-4">
+                <h3 id="fuel-cost-by-vehicle-title" className="text-base font-bold text-[var(--color-text-primary)]">Fuel cost by vehicle</h3>
                 <div className="rounded bg-[var(--color-card-bg-hover)] px-2 py-0.5 font-sans tabular-nums text-xs text-[var(--color-text-secondary)]">{fuelReportPeriodLabel}</div>
               </div>
-              <FuelCostSummary fillUps={filteredFuelFillUps} loading={fuelLoading} exportDisabled={fuelReportUnavailable || fuelExporting} onExport={authorizePerVehicleExport} onExportActionsChange={registerFuelExportActions} />
-            </div>
+              <div className="px-5 pb-5 pt-4">
+                <FuelCostSummary fillUps={filteredFuelFillUps} loading={fuelLoading} exportDisabled={fuelReportUnavailable || fuelExporting} onExport={authorizePerVehicleExport} onExportActionsChange={registerFuelExportActions} />
+              </div>
+            </section>
           )}
           {fuelReportTab === "anomaly-log" && (
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h3 className="text-base font-bold text-[var(--color-text-primary)]">Fuel anomaly log</h3>
+            <section className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]" aria-labelledby="fuel-anomaly-log-title">
+              <div className="border-b border-[var(--color-divider)] px-5 py-4">
+                <h3 id="fuel-anomaly-log-title" className="text-base font-bold text-[var(--color-text-primary)]">Fuel anomaly log</h3>
               </div>
-              <div className="w-full min-w-0 max-w-full overflow-hidden">
+              <div className="w-full min-w-0 max-w-full overflow-hidden px-5 pb-5 pt-4">
               <DataTable
                 data={fuelAnomalies}
                 loading={fuelLoading}
@@ -431,7 +437,7 @@ export default function FuelReports({ onHeaderActionsChange }: { onHeaderActions
                 ]}
               />
               </div>
-            </div>
+            </section>
           )}
         </div>
       </section>

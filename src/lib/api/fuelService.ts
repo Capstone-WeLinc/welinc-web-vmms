@@ -1,5 +1,5 @@
 import { apiRequest, fetchJSON } from './httpClient';
-import type { FuelFillUp } from '../../pages/FuelManagement/types';
+import type { FuelChangeRequest, FuelFillUp } from '../../pages/FuelManagement/types';
 
 export type FuelStation = { id: string; name: string };
 export type FuelStationManagement = FuelStation & { isActive: boolean };
@@ -224,7 +224,10 @@ export const createFuelEntry = (input: FuelFillUpInput, receipt?: File) => {
   return apiRequest<FuelFillUp>('/fuel/with-receipt', { method: 'POST', body: form });
 };
 export const getFuelReceiptAttachment = (fillUpId: string) => apiRequest<Blob>(`/fuel/${fillUpId}/receipt`);
-export const voidFuelEntry = (id: string, reason: string) => fetchJSON<FuelFillUp>(`/fuel/${id}/void`, { method: 'POST', body: { reason } as unknown as BodyInit });
+export const voidFuelEntry = (id: string, reason: string) => fetchJSON<FuelChangeRequest>(`/fuel/${id}/void`, { method: 'POST', body: { reason } as unknown as BodyInit });
+export const requestFuelEntryEdit = (id: string, reason: string) => fetchJSON<FuelChangeRequest>(`/fuel/${id}/edit-request`, { method: 'POST', body: { reason } as unknown as BodyInit });
+export const reviewFuelChangeRequest = (id: string, requestId: string, decision: 'APPROVE' | 'REJECT', reason?: string) => fetchJSON<FuelFillUp>(`/fuel/${id}/change-requests/${requestId}/review`, { method: 'POST', body: { decision, reason } as unknown as BodyInit });
+export const updateFuelEntry = (id: string, requestId: string, input: FuelFillUpInput) => fetchJSON<FuelFillUp>(`/fuel/${id}/edit`, { method: 'PATCH', body: { ...input, requestId } as unknown as BodyInit });
 export const getFuelAnomalies = (from?: string, to?: string, signal?: AbortSignal) => {
   const query = new URLSearchParams();
   if (from) query.set('from', from);

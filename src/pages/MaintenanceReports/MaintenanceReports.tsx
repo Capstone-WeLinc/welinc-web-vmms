@@ -30,7 +30,6 @@ import { getScheduledFleetReports, type ScheduledFleetReport } from "../../lib/a
 import { exportRowsAsXlsx } from "../../lib/utils/excelExport";
 import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
 import { exportRowsToCsv, printRowsAsPdf } from "../../lib/utils/frontendExport";
-import { isInProgressWorkOrder } from "../../lib/utils/workOrders";
 import { getEffectiveMaintenanceStatus } from "../../lib/utils/maintenanceStatusCounts";
 import {
   getManilaDateKey,
@@ -47,13 +46,12 @@ import { useDatePeriodDefault } from "../../lib/utils/datePeriodDefaults";
 type ReportTab = "maintenance" | "fuel";
 
 const taskDate = (task: MaintenanceTask) => new Date(task.startReferenceDate || task.date || 0);
-type UpcomingSort =
-  | "date-desc"
-  | "date-asc"
-  | "vehicle-asc"
-  | "vehicle-desc"
-  | "status-asc"
-  | "status-desc";
+const upcomingDueTimestamp = (task: MaintenanceTask) => {
+  const dueDate = task.startReferenceDate || task.date;
+  if (!dueDate) return Number.POSITIVE_INFINITY;
+  const timestamp = new Date(dueDate).getTime();
+  return Number.isFinite(timestamp) ? timestamp : Number.POSITIVE_INFINITY;
+};
 
 function StatusDonut({ rows }: { rows: { label: string; count: number; color: string }[] }) {
   const total = rows.reduce((sum, row) => sum + row.count, 0);
@@ -148,9 +146,7 @@ export default function MaintenanceReports() {
   const [completedServicePage, setCompletedServicePage] = useState(1);
   const [completedServicePageSize, setCompletedServicePageSize] = useState(10);
   const [upcomingSearch, setUpcomingSearch] = useState("");
-  const [upcomingSort, setUpcomingSort] = useState<UpcomingSort>("date-desc");
   const [upcomingFilterOpen, setUpcomingFilterOpen] = useState(false);
-  const [upcomingStatusFilters, setUpcomingStatusFilters] = useState<string[]>([]);
   const [upcomingVehicleFilter, setUpcomingVehicleFilter] = useState("All");
   const [upcomingMechanicFilter, setUpcomingMechanicFilter] = useState("All");
   const [upcomingDateFrom, setUpcomingDateFrom] = useState("");
@@ -320,15 +316,9 @@ export default function MaintenanceReports() {
       MaintenanceStatus.DUE,
       MaintenanceStatus.OVERDUE,
     ];
-    const activeStatuses: MaintenanceStatus[] = [
-      MaintenanceStatus.DUE,
-      MaintenanceStatus.IN_PROGRESS,
-      MaintenanceStatus.OVERDUE,
-    ];
     const upcoming = filteredReportSchedules
       .filter((task) => upcomingStatuses.includes(task.status))
       .sort((left, right) => taskDate(left).getTime() - taskDate(right).getTime());
-    const active = filteredReportSchedules.filter((task) => activeStatuses.includes(task.status));
     const inProgressOrders = data.schedules.filter(
       (task) => task.status === MaintenanceStatus.IN_PROGRESS,
     );
@@ -373,7 +363,6 @@ export default function MaintenanceReports() {
     return {
       upcoming,
       upcomingThisWeek,
-      active,
       inProgressCount: inProgressOrders.length,
       completedRecordCount: completedServices.length,
       maintenanceAvailability,
@@ -381,20 +370,14 @@ export default function MaintenanceReports() {
     };
   }, [completedServices.length, data.schedules, data.vehicles, filteredReportSchedules, scheduleStatusOdometerByVehicle]);
 
+  const upcomingMaintenance = useMemo(
+    () => report.upcoming.filter((task) => task.status === MaintenanceStatus.UPCOMING),
+    [report.upcoming],
+  );
+
   const filteredUpcoming = useMemo(() => {
     const query = upcomingSearch.trim().toLowerCase();
-    const includesInProgress = upcomingStatusFilters.includes(
-      maintenanceStatusLabels[MaintenanceStatus.IN_PROGRESS],
-    );
-    const upcomingRows = includesInProgress
-      ? [
-          ...report.upcoming,
-          ...report.active.filter(
-            (task) => task.status === MaintenanceStatus.IN_PROGRESS,
-          ),
-        ]
-      : report.upcoming;
-    const rows = upcomingRows.filter((task) => {
+    const rows = upcomingMaintenance.filter((task) => {
       const vehicle = vehicleById.get(task.vehicleId);
       const displayVehicle = vehicle?.plateNumber ?? vehicle?.value ?? task.vehicleId;
       const date = task.startReferenceDate || task.date || "";
@@ -403,13 +386,6 @@ export default function MaintenanceReports() {
         displayVehicle.toLowerCase().includes(query) ||
         task.title.toLowerCase().includes(query) ||
         (task.assignedDriver || "").toLowerCase().includes(query);
-      const matchesStatus =
-        upcomingStatusFilters.length === 0 ||
-        upcomingStatusFilters.includes(maintenanceStatusLabels[task.status]) ||
-        (upcomingStatusFilters.includes(
-          maintenanceStatusLabels[MaintenanceStatus.IN_PROGRESS],
-        ) &&
-          isInProgressWorkOrder(task));
       const matchesVehicle =
         upcomingVehicleFilter === "All" || displayVehicle === upcomingVehicleFilter;
       const matchesMechanic =
@@ -418,62 +394,34 @@ export default function MaintenanceReports() {
       const matchesDateFrom = !upcomingDateFrom || date >= upcomingDateFrom;
       const matchesDateTo = !upcomingDateTo || date <= upcomingDateTo;
 
-      return matchesSearch && matchesStatus && matchesVehicle && matchesMechanic && matchesDateFrom && matchesDateTo;
+      return matchesSearch && matchesVehicle && matchesMechanic && matchesDateFrom && matchesDateTo;
     });
 
-    return rows.sort((left, right) => {
-      if (upcomingSort === "date-asc") return taskDate(left).getTime() - taskDate(right).getTime();
-      if (upcomingSort === "vehicle-asc" || upcomingSort === "vehicle-desc") {
-        const leftVehicle = vehicleById.get(left.vehicleId)?.plateNumber ?? left.vehicleId;
-        const rightVehicle = vehicleById.get(right.vehicleId)?.plateNumber ?? right.vehicleId;
-        return leftVehicle.localeCompare(rightVehicle) * (upcomingSort === "vehicle-asc" ? 1 : -1);
-      }
-      if (upcomingSort === "status-asc" || upcomingSort === "status-desc") {
-        return maintenanceStatusLabels[left.status].localeCompare(maintenanceStatusLabels[right.status]) *
-          (upcomingSort === "status-asc" ? 1 : -1);
-      }
-      return taskDate(right).getTime() - taskDate(left).getTime();
-    });
-  }, [report.active, report.upcoming, upcomingDateFrom, upcomingDateTo, upcomingMechanicFilter, upcomingSearch, upcomingSort, upcomingStatusFilters, upcomingVehicleFilter, vehicleById]);
+    return rows.sort((left, right) => upcomingDueTimestamp(left) - upcomingDueTimestamp(right));
+  }, [upcomingDateFrom, upcomingDateTo, upcomingMaintenance, upcomingMechanicFilter, upcomingSearch, upcomingVehicleFilter, vehicleById]);
 
   const upcomingVehicleOptions = useMemo(
     () => [
       "All",
       ...Array.from(
         new Set(
-          report.upcoming.map((task) => {
+          upcomingMaintenance.map((task) => {
             const vehicle = vehicleById.get(task.vehicleId);
             return vehicle?.plateNumber ?? vehicle?.value ?? task.vehicleId;
           }),
         ),
       ).sort(),
     ],
-    [report.upcoming, vehicleById],
+    [upcomingMaintenance, vehicleById],
   );
   const upcomingMechanicOptions = useMemo(
-    () => ["All", ...Array.from(new Set(report.upcoming.map((task) => task.assignedDriver || "Unassigned"))).sort()],
-    [report.upcoming],
-  );
-  const upcomingStatusOptions = ["Upcoming", "Due", "Overdue", "In Progress", "Completed", "Cancelled"];
-  const upcomingStatusBase = [
-    ...report.upcoming,
-    ...report.active.filter(isInProgressWorkOrder),
-  ].filter((task, index, rows) => rows.findIndex((candidate) => candidate.id === task.id) === index);
-  const upcomingStatusCounts = Object.fromEntries(
-    upcomingStatusOptions.map((status) => [
-      status,
-      upcomingStatusBase.filter((task) =>
-        maintenanceStatusLabels[task.status] === status ||
-        (status === maintenanceStatusLabels[MaintenanceStatus.IN_PROGRESS] && isInProgressWorkOrder(task)),
-      ).length,
-    ]),
+    () => ["All", ...Array.from(new Set(upcomingMaintenance.map((task) => task.assignedDriver || "Unassigned"))).sort()],
+    [upcomingMaintenance],
   );
   const upcomingActiveFilterCount =
-    upcomingStatusFilters.length +
     (upcomingVehicleFilter !== "All" ? 1 : 0) +
     (upcomingMechanicFilter !== "All" ? 1 : 0) +
-    (upcomingDateFrom || upcomingDateTo ? 1 : 0) +
-    (upcomingSort !== "date-desc" ? 1 : 0);
+    (upcomingDateFrom || upcomingDateTo ? 1 : 0);
 
   const upcomingTotalPages = Math.max(1, Math.ceil(filteredUpcoming.length / upcomingPageSize));
   const paginatedUpcoming = filteredUpcoming.slice(
@@ -849,7 +797,7 @@ export default function MaintenanceReports() {
       <section className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
         <div className="border-b border-[var(--color-divider)] px-5 py-4">
           <h2 className="text-base font-bold text-[var(--color-text-primary)]">Upcoming Maintenance</h2>
-          <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Prioritized maintenance schedule</p>
+          <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Upcoming schedules, ordered by the closest due date.</p>
         </div>
         <div className="px-5 pb-5 pt-4">
           <TableToolbar
@@ -867,12 +815,9 @@ export default function MaintenanceReports() {
               <FilterDropdown
                 open={upcomingFilterOpen}
                 onToggle={() => setUpcomingFilterOpen((current) => !current)}
-                statuses={upcomingStatusOptions}
-                selectedStatuses={upcomingStatusFilters}
-                onStatusChange={(statuses) => {
-                  setUpcomingStatusFilters(statuses);
-                  setUpcomingPage(1);
-                }}
+                statuses={[]}
+                selectedStatuses={[]}
+                onStatusChange={() => {}}
                 dateFrom={upcomingDateFrom}
                 dateTo={upcomingDateTo}
                 onDateFromChange={(value) => {
@@ -884,34 +829,17 @@ export default function MaintenanceReports() {
                   setUpcomingPage(1);
                 }}
                 onClear={() => {
-                  setUpcomingStatusFilters([]);
                   setUpcomingVehicleFilter("All");
                   setUpcomingMechanicFilter("All");
                   setUpcomingDateFrom("");
                   setUpcomingDateTo("");
-                  setUpcomingSort("date-desc");
                   setUpcomingPage(1);
                   setUpcomingFilterOpen(false);
                 }}
-                legendTitle="Upcoming Maintenance Legend"
+                showStatuses={false}
+                showDateRange
                 activeCount={upcomingActiveFilterCount}
-                statusCounts={upcomingStatusCounts}
               >
-                <div className="grid gap-3">
-                  <FilterSelect
-                    label="Sort by"
-                    ariaLabel="Sort upcoming maintenance"
-                    value={upcomingSort}
-                    onChange={(value) => { setUpcomingSort(value as UpcomingSort); setUpcomingPage(1); }}
-                    options={[
-                      { value: "date-desc", label: "Date: Newest" },
-                      { value: "date-asc", label: "Date: Oldest" },
-                      { value: "vehicle-asc", label: "Vehicle: A to Z" },
-                      { value: "vehicle-desc", label: "Vehicle: Z to A" },
-                      { value: "status-asc", label: "Status: A to Z" },
-                      { value: "status-desc", label: "Status: Z to A" },
-                    ]}
-                  />
                 <div className="grid gap-3 sm:grid-cols-2">
                   <FilterSelect
                     label="Vehicle"
@@ -940,7 +868,6 @@ export default function MaintenanceReports() {
                     }))}
                   />
                 </div>
-                </div>
               </FilterDropdown>
             }
           />
@@ -948,7 +875,7 @@ export default function MaintenanceReports() {
             data={paginatedUpcoming}
             getRowKey={(task) => task.id}
             minWidth="760px"
-            emptyMessage={upcomingSearch || upcomingStatusFilters.length || upcomingVehicleFilter !== "All" || upcomingMechanicFilter !== "All" || upcomingDateFrom || upcomingDateTo
+            emptyMessage={upcomingSearch || upcomingVehicleFilter !== "All" || upcomingMechanicFilter !== "All" || upcomingDateFrom || upcomingDateTo
               ? "No upcoming maintenance matches the current filters."
               : "No upcoming maintenance found for this period."}
             columns={[
@@ -970,7 +897,7 @@ export default function MaintenanceReports() {
               },
               {
                 key: "date",
-                header: "Date",
+                header: "Due date",
                 width: "18%",
                 render: (task) => task.startReferenceDate || task.date || "Not scheduled",
               },

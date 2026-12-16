@@ -98,6 +98,7 @@ export interface MaintenanceTask {
   cancellations?: {
     id: string;
     actorId: string;
+    actorRole?: string | null;
     actorName: string;
     actorEmail: string;
     reason: string;
