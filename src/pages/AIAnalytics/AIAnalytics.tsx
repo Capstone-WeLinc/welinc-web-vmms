@@ -1732,27 +1732,29 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
       {hasLoaded && activeTab === "vehicles" && (
         <div className="space-y-4">
           <Card className="p-6">
-            <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div>
               <div>
                 <h3 className="text-base font-semibold text-[var(--color-text-primary)]">Vehicle Maintenance KPI & Risk Assessment Matrix</h3>
                 <p className="mt-1 max-w-3xl text-xs leading-relaxed text-[var(--color-text-secondary)]">A maintenance-history signal for prioritizing review, not a physical inspection or legal roadworthiness certification. Scores use analytics history; open and overdue schedule counts use live VMMS status.</p>
               </div>
 
-              {/* Filters */}
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <SearchInput
                   aria-label="Search vehicles by plate or model"
                   value={vehicleSearch}
                   onChange={(event) => setVehicleSearch(event.target.value)}
                   onClear={() => setVehicleSearch("")}
                   placeholder="Search plate or model..."
+                  className="sm:w-96"
                 />
-                <FilterDropdown open={showVehicleRiskFilters} onToggle={() => setShowVehicleRiskFilters((current) => !current)} statuses={[]} selectedStatuses={[]} onStatusChange={() => {}} dateFrom="" dateTo="" onDateFromChange={() => {}} onDateToChange={() => {}} onClear={() => { setVehicleRiskFilter("ALL"); setShowVehicleRiskFilters(false); }} showStatuses={false} showDateRange={false} activeCount={vehicleRiskFilter === "ALL" ? 0 : 1}>
-                  <label className="block text-sm font-semibold text-[#141827]" htmlFor="analytics-vehicle-risk-filter">Risk level</label>
-                  <select id="analytics-vehicle-risk-filter" value={vehicleRiskFilter} onChange={(event) => setVehicleRiskFilter(event.target.value as typeof vehicleRiskFilter)} className="mt-2 h-11 w-full rounded-lg border border-[var(--color-border)] bg-white px-3 text-sm text-[var(--color-text-primary)]">
-                    <option value="ALL">All risk levels</option><option value="HIGH">High risk</option><option value="MEDIUM">Medium risk</option><option value="LOW">Low risk</option>
-                  </select>
-                </FilterDropdown>
+                <div className="flex justify-end">
+                  <FilterDropdown open={showVehicleRiskFilters} onToggle={() => setShowVehicleRiskFilters((current) => !current)} statuses={[]} selectedStatuses={[]} onStatusChange={() => {}} dateFrom="" dateTo="" onDateFromChange={() => {}} onDateToChange={() => {}} onClear={() => { setVehicleRiskFilter("ALL"); setShowVehicleRiskFilters(false); }} showStatuses={false} showDateRange={false} activeCount={vehicleRiskFilter === "ALL" ? 0 : 1}>
+                    <label className="block text-sm font-semibold text-[#141827]" htmlFor="analytics-vehicle-risk-filter">Risk level</label>
+                    <select id="analytics-vehicle-risk-filter" value={vehicleRiskFilter} onChange={(event) => setVehicleRiskFilter(event.target.value as typeof vehicleRiskFilter)} className="mt-2 h-11 w-full rounded-lg border border-[var(--color-border)] bg-white px-3 text-sm text-[var(--color-text-primary)]">
+                      <option value="ALL">All risk levels</option><option value="HIGH">High risk</option><option value="MEDIUM">Medium risk</option><option value="LOW">Low risk</option>
+                    </select>
+                  </FilterDropdown>
+                </div>
               </div>
             </div>
 

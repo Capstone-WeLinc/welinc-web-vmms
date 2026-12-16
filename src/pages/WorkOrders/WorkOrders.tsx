@@ -4,6 +4,7 @@ import {
   Wrench,
   AlertTriangle,
   ChevronLeft,
+  Check,
   CheckCircle2,
 } from "lucide-react";
 
@@ -888,7 +889,6 @@ export default function WorkOrders() {
   const isReturnedWorkOrder = [
     "Rejected",
     "Returned",
-    "For Repair",
   ].includes(
     selectedWorkOrderProgress?.workflowStatus ?? "",
   );
@@ -1678,6 +1678,92 @@ export default function WorkOrders() {
     Number.isSafeInteger(serviceOdometerReading) &&
     serviceOdometerReading > 0 &&
     Boolean(currentExecution.maintenanceRemarks?.trim());
+  const workOrderIsCompleted = selectedTask?.status === MaintenanceStatus.COMPLETED;
+  const workOrderIsCancelled = selectedTask?.status === MaintenanceStatus.CANCELLED;
+  const workOrderIsReferredToRepair =
+    Boolean(selectedTask?.repairReferral) ||
+    selectedWorkOrderProgress?.workflowStatus === "For Repair";
+  const repairReferralStatus = selectedTask?.repairReferral?.status;
+  const linkedRepairStatus = selectedTask && liveRepairTicket &&
+    liveRepairTicket.scheduleId === selectedTask.id
+    ? liveRepairTicket.status
+    : selectedTask?.repairReferral?.repairStatus;
+  const repairHandoffDetail = !selectedTask?.repairReferral
+    ? "Repair referral is being prepared"
+    : repairReferralStatus === "QUEUED"
+      ? "Queued for VRMS"
+      : repairReferralStatus === "SENT"
+        ? "Sent to VRMS; awaiting acceptance"
+        : repairReferralStatus === "FAILED"
+          ? "Delivery failed; referral needs attention"
+          : repairReferralStatus === "REJECTED"
+            ? "VRMS rejected the referral"
+            : repairReferralStatus === "CANCELLED"
+              ? "Repair handoff cancelled; follow-up needed"
+              : linkedRepairStatus
+                ? `Accepted by VRMS; repair status: ${linkedRepairStatus.replace(/_/g, " ")}`
+                : "Accepted by VRMS; repair is in progress";
+  const workOrderIsSubmitted = Boolean(
+    selectedTask &&
+      (isDoneStatus(selectedTask.status) ||
+        ["Submitted", "In Review", "For Review", "For Verification", "Done", "Approved"].includes(
+          selectedWorkOrderProgress?.workflowStatus ?? "",
+        )),
+  );
+  const workOrderHasStarted = Boolean(
+    selectedTask &&
+      (isInProgressStatus(selectedTask.status) ||
+        isDoneStatus(selectedTask.status) ||
+        workOrderIsCompleted ||
+        workOrderIsReferredToRepair ||
+        isReturnedWorkOrder ||
+        currentExecution.done ||
+        currentExecution.items.some((item) => item.status !== "pending")),
+  );
+  const executionChecklistComplete =
+    currentExecution.items.length > 0 &&
+    executionPendingCount === 0 &&
+    executionEvidencePendingCount === 0 &&
+    Number.isSafeInteger(serviceOdometerReading) &&
+    serviceOdometerReading > 0 &&
+    Boolean(currentExecution.maintenanceRemarks?.trim());
+  const executionStepComplete =
+    !isReturnedWorkOrder &&
+    !workOrderIsReferredToRepair &&
+    currentExecution.done &&
+    executionChecklistComplete;
+  const workOrderTrackCurrent = workOrderIsCompleted
+    ? 4
+    : isReturnedWorkOrder
+      ? 1
+      : workOrderIsSubmitted
+        ? 2
+        : workOrderHasStarted
+          ? 1
+          : 0;
+  const workOrderTrackIsOffPath = workOrderIsCancelled || workOrderIsReferredToRepair;
+  const executionItemsCompleted = currentExecution.items.length - executionPendingCount;
+  const inspectionHistory = selectedWorkOrderProgress?.inspectionHistory ?? [];
+  const latestInspectionReview = inspectionHistory[inspectionHistory.length - 1];
+  const workOrderProgressMessage = workOrderIsCancelled || workOrderIsReferredToRepair
+    ? ""
+    : isReturnedWorkOrder
+      ? latestInspectionReview?.remarks
+        ? `Sent back by the Chief Mechanic: ${latestInspectionReview.remarks}`
+        : "Sent back by the Chief Mechanic. Review requested changes and resubmit."
+      : workOrderIsCompleted
+        ? "Work order reviewed and completed."
+        : workOrderIsSubmitted
+          ? "Submitted; waiting for Chief Mechanic review."
+          : executionStepComplete
+            ? "Execution is complete and ready for Chief Mechanic review."
+            : !workOrderHasStarted
+              ? canMechanicStartTask
+                ? "Ready to start when you are."
+                : "Waiting for schedule eligibility."
+              : currentExecution.items.length === 0
+                ? "Execution checklist is not available yet."
+                : `${executionItemsCompleted} of ${currentExecution.items.length} execution items complete${executionEvidencePendingCount > 0 ? `; ${executionEvidencePendingCount} evidence item${executionEvidencePendingCount === 1 ? "" : "s"} needed` : ""}`;
   const setExecutionDone = (taskId: string, done: boolean) => {
     if (!canModifySelectedTask) return;
 
@@ -1837,24 +1923,6 @@ export default function WorkOrders() {
         title="WORK ORDERS"
         subtitle="Complete your assigned tasks and vehicle checklists"
       />
-
-      <section
-        aria-label="Work order execution flow"
-        className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-3"
-      >
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-          <span className="shrink-0 text-xs font-bold uppercase tracking-wide text-[var(--color-text-secondary)]">
-            Execution flow
-          </span>
-          <ol className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium text-[var(--color-text-primary)]">
-            <li>Start eligible work</li>
-            <li aria-hidden="true" className="text-[var(--color-text-secondary)]">›</li>
-            <li>Record work and checklist</li>
-            <li aria-hidden="true" className="text-[var(--color-text-secondary)]">›</li>
-            <li>Submit for review</li>
-          </ol>
-        </div>
-      </section>
 
       {!selectedTask ? (
         <section className="overflow-visible">
@@ -2176,6 +2244,104 @@ export default function WorkOrders() {
               </div>
           </section>
 
+          <section
+            className="mb-6 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5"
+            aria-labelledby="work-order-progress-title"
+            aria-live="polite"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <h2 id="work-order-progress-title" className="text-base font-bold text-[var(--color-text-primary)]">
+                Work progress
+              </h2>
+              {workOrderTrackIsOffPath && (
+                <span className={`rounded-full px-3 py-1 text-xs font-semibold ${workOrderIsCancelled ? "bg-[var(--color-input-bg)] text-[var(--color-text-secondary)]" : "bg-amber-100 text-amber-800"}`}>
+                  {workOrderIsCancelled ? "Cancelled" : "Sent to repair"}
+                </span>
+              )}
+            </div>
+
+            {workOrderTrackIsOffPath ? (
+              <div className="mt-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-4 py-3">
+                <p className="text-sm font-semibold text-[var(--color-text-primary)]">
+                  {workOrderIsCancelled ? "This work order was cancelled." : repairHandoffDetail}
+                </p>
+              </div>
+            ) : (
+              <ol
+                className="mt-5 grid grid-cols-4"
+                aria-label="Work order progress steps"
+                role="list"
+              >
+                {["To start", "In progress", "Chief review", "Completed"].map((label, index) => {
+                  const isComplete = index < workOrderTrackCurrent;
+                  const isCurrent = index === workOrderTrackCurrent;
+                  const stepIsReturned = isCurrent && isReturnedWorkOrder;
+                  const stepNote = index === 1 && currentExecution.items.length > 0
+                    ? `${executionItemsCompleted}/${currentExecution.items.length} items`
+                    : "";
+
+                  return (
+                    <li
+                      key={label}
+                      className="relative flex min-w-0 flex-col items-center gap-1.5 px-1 text-center"
+                      aria-current={isCurrent ? "step" : undefined}
+                    >
+                      {index > 0 && (
+                        <span
+                          aria-hidden="true"
+                          className={`absolute left-0 right-1/2 top-[9px] h-0.5 ${isComplete || isCurrent ? "bg-[var(--color-brand-primary)]" : "bg-[var(--color-border)]"}`}
+                        />
+                      )}
+                      {index < 3 && (
+                        <span
+                          aria-hidden="true"
+                          className={`absolute left-1/2 right-0 top-[9px] h-0.5 ${isComplete ? "bg-[var(--color-brand-primary)]" : "bg-[var(--color-border)]"}`}
+                        />
+                      )}
+                      <span className={`relative z-10 flex h-5 w-5 items-center justify-center rounded-full border-2 ${
+                        isComplete
+                          ? "border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)] text-white"
+                          : isCurrent
+                            ? stepIsReturned
+                              ? "border-amber-600 bg-[var(--color-card-bg)]"
+                              : "border-[var(--color-brand-primary)] bg-[var(--color-card-bg)]"
+                            : "border-[var(--color-border)] bg-[var(--color-card-bg)]"
+                      }`}>
+                        {isComplete ? (
+                          <Check size={12} strokeWidth={3.4} aria-hidden="true" />
+                        ) : isCurrent ? (
+                          <span className={`h-2 w-2 rounded-full ${stepIsReturned ? "bg-amber-600" : "bg-[var(--color-brand-primary)]"}`} />
+                        ) : null}
+                      </span>
+                      <span className={`max-w-full text-xs font-semibold leading-4 sm:text-sm ${
+                        isCurrent
+                          ? stepIsReturned
+                            ? "text-amber-800"
+                            : "text-[var(--color-brand-primary)]"
+                          : isComplete
+                            ? "text-[var(--color-text-primary)]"
+                            : "text-[var(--color-text-secondary)]"
+                      }`}>
+                        {stepIsReturned ? "Sent back" : label}
+                      </span>
+                      {stepNote && (
+                        <span className="text-[11px] leading-4 text-[var(--color-text-secondary)]">
+                          {stepNote}
+                        </span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+
+            {workOrderProgressMessage && (
+              <p className={`mt-4 text-sm leading-5 ${isReturnedWorkOrder ? "text-amber-800" : "text-[var(--color-text-secondary)]"}`}>
+                {workOrderProgressMessage}
+              </p>
+            )}
+          </section>
+
           {selectedTask.repairReferral && (
             <section
               className="mb-6 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5"
@@ -2426,7 +2592,7 @@ export default function WorkOrders() {
                       {currentExecution.items.map((item) => (
                         <div
                           key={item.id}
-                          className={`grid $                          {isMechanic ? "grid-cols-[minmax(12rem,1fr)_64px_64px_minmax(10rem,1.1fr)_88px]" : "grid-cols-[minmax(12rem,1fr)_minmax(10rem,1.1fr)_88px]"} items-center gap-2 px-3 py-3 transition-colors duration-200 ${
+                          className={`grid ${isMechanic ? "grid-cols-[minmax(12rem,1fr)_64px_64px_minmax(10rem,1.1fr)_88px]" : "grid-cols-[minmax(12rem,1fr)_minmax(10rem,1.1fr)_88px]"} items-center gap-2 px-3 py-3 transition-colors duration-200 ${
                             item.status === "notChecked"
                               ? "bg-amber-500/10"
                               : item.status === "changed"
