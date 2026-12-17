@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { AlertCircle, CheckCircle2, LoaderCircle, Settings2 } from 'lucide-react';
 import PageHeader from '../../components/PageHeader/PageHeader';
 import Button from '../../components/ui/Button';
@@ -18,6 +18,7 @@ import {
   updateSettingsCatalog,
   type SettingsCatalogEntry,
 } from '../../lib/api/settingsService';
+import NumberCodingCalendarSection from './NumberCodingCalendarSection';
 
 const formatValue = (entry: SettingsCatalogEntry) => {
   if (entry.effectiveValue == null) return 'Not set';
@@ -42,6 +43,7 @@ const formatPhp = (value: number | null | undefined) => value == null
     }).format(value);
 
 const MAX_THRESHOLD = 9999999999.99;
+type SettingsTab = 'fleet' | 'vehicles' | 'number-coding';
 
 const thresholdDraftMatches = (
   draft: string | undefined,
@@ -58,6 +60,7 @@ const thresholdDraftMatches = (
 export default function Settings() {
   const currentUser = useAuthStore((state) => state.currentUser);
   const isAdmin = currentUser?.role === 'ADMIN';
+  const [activeTab, setActiveTab] = useState<SettingsTab>('fleet');
   const [entries, setEntries] = useState<SettingsCatalogEntry[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [thresholdSettings, setThresholdSettings] = useState<MaintenanceCostThresholdSettings | null>(null);
@@ -274,6 +277,26 @@ export default function Settings() {
     });
   }, [thresholdSettings?.vehicles, vehicleScope, vehicleSearch]);
 
+  const settingsTabs: { id: SettingsTab; label: string }[] = [
+    { id: 'fleet', label: 'Fleet thresholds' },
+    { id: 'vehicles', label: 'Vehicle overrides' },
+    ...(isAdmin ? [{ id: 'number-coding' as const, label: 'Number coding' }] : []),
+  ];
+
+  const selectAdjacentTab = (event: KeyboardEvent<HTMLButtonElement>) => {
+    if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+    event.preventDefault();
+    const currentIndex = settingsTabs.findIndex((tab) => tab.id === activeTab);
+    const nextIndex = event.key === 'Home'
+      ? 0
+      : event.key === 'End'
+        ? settingsTabs.length - 1
+        : (currentIndex + (event.key === 'ArrowRight' ? 1 : -1) + settingsTabs.length) % settingsTabs.length;
+    const nextTab = settingsTabs[nextIndex];
+    setActiveTab(nextTab.id);
+    document.getElementById(`settings-tab-${nextTab.id}`)?.focus();
+  };
+
   const vehicleColumns: DataTableColumn<MaintenanceCostThresholdVehicle>[] = [
     {
       key: 'vehicle',
@@ -378,7 +401,7 @@ export default function Settings() {
       <PageHeader
         icon={Settings2}
         title="Settings"
-        subtitle="Manage fleet-wide thresholds and vehicle-specific exceptions."
+        subtitle="Manage fleet thresholds, vehicle overrides, and official number-coding dates."
       />
 
       {error && (
@@ -394,6 +417,28 @@ export default function Settings() {
         </div>
       )}
 
+      <nav className="-mb-2 overflow-x-auto border-b border-[var(--color-border)]" role="tablist" aria-label="Settings categories" aria-orientation="horizontal">
+        <div className="flex min-w-max gap-6 sm:gap-8">
+          {settingsTabs.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              id={`settings-tab-${tab.id}`}
+              role="tab"
+              aria-controls={`settings-panel-${tab.id}`}
+              aria-selected={activeTab === tab.id}
+              tabIndex={activeTab === tab.id ? 0 : -1}
+              onClick={() => setActiveTab(tab.id)}
+              onKeyDown={selectAdjacentTab}
+              className={`inline-flex min-h-12 items-center border-b-2 px-1 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--color-brand-primary)] ${activeTab === tab.id ? 'border-[var(--color-brand-primary)] text-[var(--color-brand-primary)]' : 'border-transparent text-[var(--color-text-secondary)] hover:border-[var(--color-border)] hover:text-[var(--color-text-primary)]'}`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      <section id="settings-panel-fleet" role="tabpanel" aria-labelledby="settings-tab-fleet" tabIndex={0} hidden={activeTab !== 'fleet'} className="space-y-6">
       {loading ? (
         <div role="status" className="flex min-h-40 items-center justify-center gap-2 text-sm text-[var(--color-text-secondary)]">
           <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
@@ -485,8 +530,10 @@ export default function Settings() {
           ))}
         </div>
       )}
+      </section>
 
-      {thresholdSettings && (
+      <section id="settings-panel-vehicles" role="tabpanel" aria-labelledby="settings-tab-vehicles" tabIndex={0} hidden={activeTab !== 'vehicles'} className="space-y-6">
+      {thresholdSettings ? (
         <section aria-labelledby="vehicle-threshold-heading" className="space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
@@ -524,6 +571,20 @@ export default function Settings() {
             minWidth="940px"
             emptyMessage={thresholdSettings.vehicles.length === 0 ? 'No vehicles are available for threshold settings.' : 'No vehicles match this search and filter.'}
           />
+        </section>
+      ) : loading ? (
+        <div role="status" className="flex min-h-40 items-center justify-center gap-2 text-sm text-[var(--color-text-secondary)]">
+          <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
+          Loading vehicle thresholds…
+        </div>
+      ) : (
+        <p className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-8 text-center text-sm text-[var(--color-text-secondary)]">Vehicle threshold settings are unavailable.</p>
+      )}
+      </section>
+
+      {isAdmin && currentUser && (
+        <section id="settings-panel-number-coding" role="tabpanel" aria-labelledby="settings-tab-number-coding" tabIndex={0} hidden={activeTab !== 'number-coding'}>
+          <NumberCodingCalendarSection currentAdminId={currentUser.id} />
         </section>
       )}
     </div>

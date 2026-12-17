@@ -12,6 +12,7 @@ const handoffTitle = {
   TRIP_ODOMETER: 'Completed-trip odometer evidence',
   UTILIZATION_SUMMARY: 'Utilization summary',
   PRE_TRIP_DEFECT: 'Pre-trip inspection defect',
+  POST_TRIP_DEFECT: 'Post-trip inspection defect',
 } as const;
 
 export default function BmsOperationalHandoffs() {
@@ -32,7 +33,7 @@ export default function BmsOperationalHandoffs() {
         if (current) setItems(result);
       })
       .catch((reason: unknown) => {
-        if (current) setError(reason instanceof Error ? reason.message : 'Pretrip handoffs could not be loaded.');
+        if (current) setError(reason instanceof Error ? reason.message : 'Trip handoffs could not be loaded.');
       })
       .finally(() => {
         if (current) setLoading(false);
@@ -60,9 +61,9 @@ export default function BmsOperationalHandoffs() {
 
   return (
     <div className="space-y-5">
-      <PageHeader icon={ArrowLeftRight} title="Pretrip handoffs" subtitle="Review fleet evidence and pre-trip defects received from BMS. Confirmation means the item is pending review, not already applied or resolved." />
+      <PageHeader icon={ArrowLeftRight} title="Trip handoffs" subtitle="Review trip and fleet evidence received from BMS. Confirmation means the item is pending review, not already applied or resolved." />
       {error && <p className="rounded-lg border border-[var(--color-brand-danger)]/30 bg-[var(--color-brand-danger)]/5 p-3 text-sm text-[var(--color-brand-danger)]" role="alert">{error}</p>}
-      {loading ? <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]" role="status"><LoaderCircle className="size-4 animate-spin" />Loading pretrip handoffs…</div> : items.length === 0 ? <Card title="No pending reviews"><p className="text-sm text-[var(--color-text-secondary)]">There are no pretrip handoffs waiting for Operations.</p></Card> : (
+      {loading ? <div className="flex items-center gap-2 text-sm text-[var(--color-text-secondary)]" role="status"><LoaderCircle className="size-4 animate-spin" />Loading trip handoffs…</div> : items.length === 0 ? <Card title="No pending reviews"><p className="text-sm text-[var(--color-text-secondary)]">There are no trip handoffs waiting for Operations.</p></Card> : (
         <div className="space-y-4">
           {items.map((item) => {
             const payload = item.payload;
@@ -79,6 +80,13 @@ export default function BmsOperationalHandoffs() {
                     const severity = typeof itemRecord.severity === 'string' ? itemRecord.severity : 'Unspecified';
                     return <li key={`${code}-${index}`}>{code} · {severity}</li>;
                   })}</ul></div>}
+                  {(item.handoffType === 'PRE_TRIP_DEFECT' || item.handoffType === 'POST_TRIP_DEFECT') && <dl className="grid gap-2 text-sm sm:grid-cols-2">
+                    <div><dt className="font-semibold">Inspection ID</dt><dd className="break-all text-[var(--color-text-secondary)]">{String(payload.inspectionId ?? 'Not provided')}</dd></div>
+                    <div><dt className="font-semibold">Completed trip</dt><dd className="break-all text-[var(--color-text-secondary)]">{String(payload.tripId ?? 'Not provided')}</dd></div>
+                    <div><dt className="font-semibold">Checklist version</dt><dd className="text-[var(--color-text-secondary)]">{String(payload.checklistVersion ?? 'Not provided')}</dd></div>
+                    <div><dt className="font-semibold">Inspection completed</dt><dd className="text-[var(--color-text-secondary)]">{String(payload.completedAt ?? 'Not provided')}</dd></div>
+                  </dl>}
+                  {(item.handoffType === 'PRE_TRIP_DEFECT' || item.handoffType === 'POST_TRIP_DEFECT') && <p className="text-sm text-[var(--color-text-secondary)]">Reviewing this report does not clear BMS dispatch holds or automatically change VMMS vehicle, schedule, odometer, or work-order state.</p>}
                   {item.handoffType === 'UTILIZATION_SUMMARY' && <p className="text-sm text-[var(--color-text-secondary)]">This summary is evidence only. It does not update the odometer or change a maintenance schedule.</p>}
                   {canReview ? (
                     <div className="space-y-3 border-t border-[var(--color-divider)] pt-3">

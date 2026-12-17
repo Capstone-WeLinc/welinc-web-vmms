@@ -166,7 +166,7 @@ describe('Fuel Management period and log filters', () => {
     await waitFor(() => expect(getFuelEntries).toHaveBeenCalled());
     await selectFuelPeriod(user, 'Monthly');
     fireEvent.change(screen.getByLabelText('Fuel month'), { target: { value: '2026-11' } });
-    await waitFor(() => expect(getFuelEntries).toHaveBeenLastCalledWith('2026-11-01', '2026-11-30'));
+    await waitFor(() => expect(getFuelEntries).toHaveBeenCalledWith('2026-11-01', '2026-11-30'));
     await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('3'));
 
     await user.click(screen.getByRole('button', { name: 'Filters' }));

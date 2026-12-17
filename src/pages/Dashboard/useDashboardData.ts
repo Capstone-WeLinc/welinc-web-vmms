@@ -91,8 +91,8 @@ export function useDashboardData(scope: string, fuelEnabled: boolean, prediction
   const registration = useDashboardResource<PendingQueueCountSummary>(scope, loadRegistration, requestsEnabled, attempt, "Truck registration");
   const retirement = useDashboardResource<PendingQueueCountSummary>(scope, loadRetirement, requestsEnabled, attempt, "VRMS retirement");
   const odometer = useDashboardResource<PendingQueueCountSummary>(scope, loadOdometer, requestsEnabled, attempt, "Odometer review");
-  const bmsHandoffs = useDashboardResource<BmsQueueCounts>(scope, loadBmsHandoffs, requestsEnabled, attempt, "Pretrip handoffs");
-  const requestErrors = [[registration.error, "Truck registration"], [retirement.error, "VRMS retirement"], [odometer.error, "Odometer review"], [bmsHandoffs.error, "Pretrip handoffs"]].flatMap(([message, label]) => message ? [label] : []);
+  const bmsHandoffs = useDashboardResource<BmsQueueCounts>(scope, loadBmsHandoffs, requestsEnabled, attempt, "Trip handoffs");
+  const requestErrors = [[registration.error, "Truck registration"], [retirement.error, "VRMS retirement"], [odometer.error, "Odometer review"], [bmsHandoffs.error, "Trip handoffs"]].flatMap(([message, label]) => message ? [label] : []);
   const requests: Resource<{ registration: PendingQueueCountSummary | null; retirement: PendingQueueCountSummary | null; odometer: PendingQueueCountSummary | null; bmsHandoffs: BmsQueueCounts | null }> = {
     data: requestsEnabled ? { registration: registration.data, retirement: retirement.data, odometer: odometer.data, bmsHandoffs: bmsHandoffs.data } : null,
     error: requestErrors.length ? `These review counts could not be updated: ${requestErrors.join(", ")}.` : null,

@@ -48,7 +48,7 @@ const requiredRows = [
   { kind: 'required' as const, delivery: 'inApp' as const, group: 'Maintenance', label: 'Cancellation and log requests', description: 'Schedule cancellation, completed-log void, and log-unlock requests and review outcomes.' },
   { kind: 'required' as const, delivery: 'inApp' as const, group: 'Maintenance', label: 'Work-order review updates', description: 'Mechanic submissions and Chief Mechanic review decisions stay in the VMMS inbox.' },
   { kind: 'required' as const, delivery: 'required' as const, group: 'Fuel', label: 'Fuel anomaly alerts and escalations', description: 'Anomaly notices and staged fuel escalations for Admin and Operations.' },
-  { kind: 'required' as const, delivery: 'required' as const, group: 'Fleet operations', label: 'Pretrip handoffs', description: 'Pre-trip defect and related fleet review events sent to eligible Admin and Operations recipients.' },
+  { kind: 'required' as const, delivery: 'required' as const, group: 'Fleet operations', label: 'Trip handoffs', description: 'Trip and related fleet review events sent to eligible Admin and Operations recipients.' },
   { kind: 'required' as const, delivery: 'required' as const, group: 'Fleet operations', label: 'VRMS repair and fuel-referral updates', description: 'Referral acceptance or rejection, repair completion, and cancellation follow-up sent to eligible recipients.' },
 ];
 

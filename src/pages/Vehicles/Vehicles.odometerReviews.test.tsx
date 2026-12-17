@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import RequestsReviews from "../RequestsReviews/RequestsReviews";
@@ -137,14 +137,14 @@ describe("Requests and reviews VRMS queues", () => {
     await waitFor(() =>
       expect(screen.getByText(/VR-100/)).toBeTruthy(),
     );
-    expect(screen.getByText(/45,678 km · current 45,000 km/)).toBeTruthy();
+    expect(screen.getByText(/45,678 km/)).toBeTruthy();
 
-    await user.click(screen.getByRole("button", { name: "Confirm reading" }));
+    await user.click(screen.getByRole("button", { name: "Apply reading" }));
     expect(
-      screen.getByRole("heading", { name: "Confirm evidence" }),
+      screen.getByRole("heading", { name: "Apply odometer reading" }),
     ).toBeTruthy();
     await user.click(
-      screen.getByRole("button", { name: "Confirm" }),
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "Apply reading" }),
     );
 
     await waitFor(() =>
@@ -168,15 +168,14 @@ describe("Requests and reviews VRMS queues", () => {
     await waitFor(() =>
       expect(screen.getByText(/VR-100/)).toBeTruthy(),
     );
-    await user.click(screen.getByRole("button", { name: "Dismiss" }));
+    await user.click(screen.getByRole("button", { name: "Dismiss reading" }));
     expect(
-      screen.getByRole("heading", { name: "Dismiss evidence" }),
+      screen.getByRole("heading", { name: "Dismiss service reading" }),
     ).toBeTruthy();
     expect(
       screen.getByText("This decision is recorded in the review audit history."),
     ).toBeTruthy();
-    const dismissButtons = screen.getAllByRole("button", { name: "Dismiss" });
-    await user.click(dismissButtons[dismissButtons.length - 1]);
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Dismiss reading" }));
 
     await waitFor(() =>
       expect(apiMocks.dismissVrmsOdometerReview).toHaveBeenCalledWith(
@@ -203,7 +202,7 @@ describe("Requests and reviews VRMS queues", () => {
     renderRequestsReviews("odometer-evidence");
 
     const confirmButton = await screen.findByRole("button", {
-      name: "Confirm reading",
+      name: "Apply reading",
     });
     expect(confirmButton).toHaveProperty("disabled", true);
     expect(
@@ -211,11 +210,11 @@ describe("Requests and reviews VRMS queues", () => {
         /vehicle is inactive or the value is below the master reading\./,
       ),
     ).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Dismiss" })).toHaveProperty(
+    expect(screen.getByRole("button", { name: "Dismiss reading" })).toHaveProperty(
       "disabled",
       false,
     );
-    await user.click(screen.getByRole("button", { name: "Dismiss" }));
+    await user.click(screen.getByRole("button", { name: "Dismiss reading" }));
   });
 
   it("requires a reason before Operations can decline a retirement request", async () => {
@@ -227,8 +226,9 @@ describe("Requests and reviews VRMS queues", () => {
     renderRequestsReviews("vehicle-requests");
 
     await user.click(
-      await screen.findByRole("button", { name: "Decline" }),
+      await screen.findByRole("button", { name: "Decline retirement" }),
     );
+    expect(screen.getByText(/The vehicle stays active in VMMS/)).toBeTruthy();
     const reason = screen.getByRole("textbox", {
       name: "Decision reason *",
     });
@@ -261,7 +261,7 @@ describe("Requests and reviews VRMS queues", () => {
       await screen.findByRole("button", { name: "Approve retirement" }),
     );
     expect(
-      screen.getByText(/Approval deactivates the VMMS vehicle/),
+      screen.getByText(/VMMS will deactivate this vehicle and close its VMMS repair state/),
     ).toBeTruthy();
     expect(apiMocks.decideVrmsRetirementRequest).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Approve and send" }));

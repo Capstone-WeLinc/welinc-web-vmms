@@ -329,7 +329,7 @@ describe("Navbar notifications inbox", () => {
     );
   });
 
-  it("opens pending extension requests on the scheduling page", async () => {
+  it("opens pending extension requests in the unified review queue", async () => {
     const user = userEvent.setup();
     vi.mocked(fetchJSON).mockResolvedValueOnce({
       ...inbox,
@@ -347,7 +347,7 @@ describe("Navbar notifications inbox", () => {
     await user.click(await screen.findByRole("button", { name: /Schedule extension requested/ }));
 
     expect(navigateMock).toHaveBeenCalledWith(
-      "/maintenance-scheduling?search=WO-123456&queue=extensions",
+      "/requests-reviews?search=WO-123456&queue=schedule-extensions",
     );
   });
 
