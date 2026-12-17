@@ -224,11 +224,8 @@ export default function MaintenanceLogDetailsPage({
   const pendingVoid = log.cancellationRequests.find(
     (request) => request.reviewStatus === "PENDING",
   );
-  const canReviewVoid = Boolean(
-    isAdmin && currentUserId && pendingVoid && pendingVoid.actorId !== currentUserId,
-  );
   const canRequestVoid = Boolean((isOperations || isAdmin) && log.isFormalLog && log.status === "Completed" && !pendingVoid);
-  const hasAvailableActions = canRequestVoid || Boolean(canReviewVoid && log.isFormalLog);
+  const hasAvailableActions = canRequestVoid;
   const statusBadge = getLogStatusBadge(log.status);
   const ClassIcon = log.class === "Repair" ? Wrench : ShieldCheck;
 
@@ -303,23 +300,13 @@ export default function MaintenanceLogDetailsPage({
       <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4 sm:p-5" aria-label="Maintenance log actions">
         <div className="mb-3">
           <h2 className="text-sm font-bold text-[var(--color-text-primary)]">Available actions</h2>
-          <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">Logs are read-only; available actions are limited to void requests and review.</p>
+          <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">Logs are read-only; review pending requests from Requests & reviews.</p>
         </div>
         <div className="flex flex-wrap gap-2">
         {canRequestVoid && (
           <ActionButton danger onClick={() => onAction("void", log)}>
             <Ban size={16} aria-hidden="true" /> Request void
           </ActionButton>
-        )}
-        {canReviewVoid && log.isFormalLog && pendingVoid && (
-          <>
-            <ActionButton onClick={() => onAction("approve-void", log, pendingVoid.id)}>
-              Approve void
-            </ActionButton>
-            <ActionButton danger onClick={() => onAction("reject-void", log, pendingVoid.id)}>
-              <Ban size={16} aria-hidden="true" /> Reject void
-            </ActionButton>
-          </>
         )}
         {isAdmin && currentUserId && pendingVoid?.actorId === currentUserId && (
           <p className="w-full rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="status">

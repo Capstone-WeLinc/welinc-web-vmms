@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import type { UserRecord } from "../../types/vmms";
 import Modal from "../ui/Modal";
-import { getFuelAnomalies } from "../../lib/api/fuelService";
+import { getFuelAnomalies, getFuelEntries } from "../../lib/api/fuelService";
 import {
   getBmsOperationalHandoffs,
   getMaintenanceSchedules,
@@ -358,10 +358,10 @@ export default function Sidebar({
   }, [currentUser]);
   const userId = currentUser?.id ?? null;
   const canViewOperationsQueues = Boolean(currentUser && ["ADMIN", "OPERATIONS"].includes(currentUser.role));
-  const canReviewExtensions = canManageSchedules(currentUser);
   const canViewFuelQueue = Boolean(currentUser && ["ADMIN", "OPERATIONS", "CHIEF_MECHANIC"].includes(currentUser.role));
   const isAdmin = currentUser?.role === "ADMIN";
-  const canViewVehicleQueue = canSeeVmmsNavigationPath("/requests-reviews", currentUser);
+  const canReviewExtensions = canManageSchedules(currentUser);
+  const canViewVehicleQueue = canSeeVmmsNavigationPath("/requests-reviews", currentUser) && !isAdmin;
   const [attentionSnapshot, setAttentionSnapshot] = useState<{
     userId: string | null;
     counts: Record<string, AttentionCount>;
@@ -372,7 +372,7 @@ export default function Sidebar({
     if (!userId) return;
     let active = true;
     const refreshCounts = async () => {
-      const [schedulesResult, anomaliesResult, registrationsResult, retirementsResult, odometerResult, extensionsResult, handoffsResult] = await Promise.allSettled([
+      const [schedulesResult, anomaliesResult, registrationsResult, retirementsResult, odometerResult, extensionsResult, handoffsResult, fuelEntriesResult] = await Promise.allSettled([
         canViewOperationsQueues ? getMaintenanceSchedules() : Promise.resolve(null),
         canViewFuelQueue ? getFuelAnomalies() : Promise.resolve(null),
         canViewVehicleQueue ? getPendingVrmsVehicleRegisterRequests() : Promise.resolve(null),
@@ -380,6 +380,7 @@ export default function Sidebar({
         canViewVehicleQueue ? getPendingVrmsOdometerReviewCountSummary() : Promise.resolve(null),
         canReviewExtensions ? getPendingMaintenanceScheduleExtensionCount() : Promise.resolve(0),
         canViewVehicleQueue ? getBmsOperationalHandoffs() : Promise.resolve(null),
+        isAdmin ? getFuelEntries() : Promise.resolve(null),
       ]);
       if (!active) return;
 
@@ -394,17 +395,19 @@ export default function Sidebar({
               ? 0
               : (task.cancellations ?? []).filter((request) => request.reviewStatus === "PENDING").length), 0)
             : 0;
-          const pendingLogReviewCount = isAdmin
-            ? schedules.reduce((total, task) => total +
-              (isCompletedTask(task.status)
-                ? (task.cancellations ?? []).filter((request) => request.reviewStatus === "PENDING").length
-                : 0) +
-              (task.maintenanceLogUnlockRequests ?? []).filter((request) => request.reviewStatus === "PENDING").length, 0)
+          const pendingMaintenanceVoidCount = isAdmin
+            ? schedules.reduce((total, task) => total + (isCompletedTask(task.status)
+              ? (task.cancellations ?? []).filter((request) => request.reviewStatus === "PENDING").length
+              : 0), 0)
             : 0;
-          counts["/maintenance-scheduling"] = { count: pendingCancellationCount +
-            (canReviewExtensions && extensionsResult.status === "fulfilled" ? extensionsResult.value : 0) };
+          const pendingExtensionCount = canReviewExtensions && extensionsResult.status === "fulfilled" ? extensionsResult.value : 0;
           delete counts["/work-orders"];
-          if (isAdmin) counts["/maintenance-logs"] = { count: pendingLogReviewCount };
+          if (isAdmin) {
+            const pendingFuelVoids = fuelEntriesResult.status === "fulfilled" && fuelEntriesResult.value
+              ? fuelEntriesResult.value.reduce((total, fillUp) => total + (fillUp.changeRequests ?? []).filter((request) => request.kind === "VOID" && request.reviewStatus === "PENDING").length, 0)
+              : 0;
+            counts["/requests-reviews"] = { count: pendingCancellationCount + pendingMaintenanceVoidCount + pendingExtensionCount + pendingFuelVoids };
+          }
         }
         if (anomaliesResult.status === "fulfilled" && anomaliesResult.value) {
           counts["/fuel-management"] = { count: anomaliesResult.value.filter((anomaly) => String(anomaly.status).toUpperCase() === "OPEN").length };
@@ -421,7 +424,7 @@ export default function Sidebar({
           handoffsResult.value !== null
         ) {
           counts["/requests-reviews"] = {
-            count: registrationsResult.value.length + retirementsResult.value.count + odometerResult.value.count + handoffsResult.value.length,
+            count: registrationsResult.value.length + retirementsResult.value.count + odometerResult.value.count + handoffsResult.value.length + (canReviewExtensions && extensionsResult.status === "fulfilled" ? extensionsResult.value : 0),
             hasMore: retirementsResult.value.hasMore || odometerResult.value.hasMore,
           };
         }

@@ -121,54 +121,49 @@ interface BreadcrumbItem {
   to?: string;
 }
 
-const operationsCrumb: BreadcrumbItem = { label: "Operations", to: "/dashboard" };
+const vmmsCrumb: BreadcrumbItem = { label: "VMMS", to: "/dashboard" };
 
 const routeBreadcrumbs: Record<string, BreadcrumbItem[]> = {
-  "/": [operationsCrumb, { label: "Dashboard" }],
-  "/login": [operationsCrumb, { label: "Dashboard" }],
-  "/dashboard": [operationsCrumb, { label: "Dashboard" }],
-  "/ai-analytics": [operationsCrumb, { label: "Reports", to: "/reports" }, { label: "Analytics" }],
-  "/vehicles": [operationsCrumb, { label: "Vehicles" }],
-  "/garages": [operationsCrumb, { label: "Vehicles", to: "/vehicles" }, { label: "Garages" }],
-  "/outsourced-providers": [operationsCrumb, { label: "Vehicles", to: "/vehicles" }, { label: "Outsourced Providers" }],
-  "/maintenance-scheduling": [operationsCrumb, { label: "Scheduling" }],
-  "/work-orders": [operationsCrumb, { label: "Scheduling", to: "/maintenance-scheduling" }, { label: "Work Orders" }],
-  "/checklist-templates": [operationsCrumb, { label: "Scheduling", to: "/maintenance-scheduling" }, { label: "Checklists" }],
-  "/inspection-checklists": [operationsCrumb, { label: "Scheduling", to: "/maintenance-scheduling" }, { label: "Checklists" }],
-  "/maintenance-logs": [operationsCrumb, { label: "Scheduling", to: "/maintenance-scheduling" }, { label: "Service Logs" }],
-  "/reports": [operationsCrumb, { label: "Reports" }],
-  "/maintenance-reports": [operationsCrumb, { label: "Reports" }],
-  "/requests-reviews": [operationsCrumb, { label: "Scheduling", to: "/maintenance-scheduling" }, { label: "Requests & reviews" }],
-  "/bms-handoffs": [operationsCrumb, { label: "Scheduling", to: "/maintenance-scheduling" }, { label: "Requests & reviews" }],
-  "/fuel-management": [operationsCrumb, { label: "Fuel Management" }],
-  "/maintenance-costing": [operationsCrumb, { label: "Maintenance Costing" }],
-  "/audit-logs": [operationsCrumb, { label: "Settings", to: "/settings" }, { label: "Audit Logs" }],
-  "/settings": [operationsCrumb, { label: "Settings" }],
-  "/profile": [operationsCrumb, { label: "Profile" }],
-  "/admin/people": [operationsCrumb, { label: "Settings", to: "/settings" }, { label: "Manage people" }],
+  "/": [vmmsCrumb, { label: "Dashboard" }],
+  "/login": [vmmsCrumb, { label: "Dashboard" }],
+  "/dashboard": [vmmsCrumb, { label: "Dashboard" }],
+  "/ai-analytics": [vmmsCrumb, { label: "Reports", to: "/reports" }, { label: "Analytics" }],
+  "/vehicles": [vmmsCrumb, { label: "Vehicles" }],
+  "/garages": [vmmsCrumb, { label: "Vehicles", to: "/vehicles" }, { label: "Garages" }],
+  "/outsourced-providers": [vmmsCrumb, { label: "Vehicles", to: "/vehicles" }, { label: "Outsourced Providers" }],
+  "/maintenance-scheduling": [vmmsCrumb, { label: "Scheduling" }],
+  "/work-orders": [vmmsCrumb, { label: "Scheduling", to: "/maintenance-scheduling" }, { label: "Work Orders" }],
+  "/checklist-templates": [vmmsCrumb, { label: "Scheduling", to: "/maintenance-scheduling" }, { label: "Checklists" }],
+  "/inspection-checklists": [vmmsCrumb, { label: "Scheduling", to: "/maintenance-scheduling" }, { label: "Checklists" }],
+  "/maintenance-logs": [vmmsCrumb, { label: "Scheduling", to: "/maintenance-scheduling" }, { label: "Service Logs" }],
+  "/reports": [vmmsCrumb, { label: "Reports" }],
+  "/maintenance-reports": [vmmsCrumb, { label: "Reports" }],
+  "/requests-reviews": [vmmsCrumb, { label: "Scheduling", to: "/maintenance-scheduling" }, { label: "Requests & reviews" }],
+  "/bms-handoffs": [vmmsCrumb, { label: "Scheduling", to: "/maintenance-scheduling" }, { label: "Requests & reviews" }],
+  "/fuel-management": [vmmsCrumb, { label: "Fuel Management" }],
+  "/maintenance-costing": [vmmsCrumb, { label: "Maintenance Costing" }],
+  "/audit-logs": [vmmsCrumb, { label: "Settings", to: "/settings" }, { label: "Audit Logs" }],
+  "/settings": [vmmsCrumb, { label: "Settings" }],
+  "/profile": [vmmsCrumb, { label: "Profile" }],
+  "/admin/people": [vmmsCrumb, { label: "Settings", to: "/settings" }, { label: "Manage people" }],
 };
 
-function breadcrumbForPath(pathname: string, role?: string | null): BreadcrumbItem[] {
-  const rootCrumb = role?.trim().toUpperCase() === "ADMIN"
-    ? { ...operationsCrumb, label: "Admin" }
-    : operationsCrumb;
-  const withRoleRoot = (items: BreadcrumbItem[]) =>
-    items[0] === operationsCrumb ? [rootCrumb, ...items.slice(1)] : items;
+function breadcrumbForPath(pathname: string): BreadcrumbItem[] {
   const normalizedPath = pathname.replace(/\/+$/, "") || "/";
   const exact = routeBreadcrumbs[normalizedPath];
-  if (exact) return withRoleRoot(exact);
+  if (exact) return exact;
 
   const parentRoute = Object.entries(routeBreadcrumbs)
     .filter(([route]) => route !== "/" && normalizedPath.startsWith(`${route}/`))
     .sort(([left], [right]) => right.length - left.length)[0]?.[1];
-  if (parentRoute) return withRoleRoot(parentRoute);
+  if (parentRoute) return parentRoute;
 
   const segment = normalizedPath.split("/").filter(Boolean).pop() ?? "dashboard";
   const label = segment
     .split("-")
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(" ");
-  return [rootCrumb, { label: label || "Dashboard" }];
+  return [vmmsCrumb, { label: label || "Dashboard" }];
 }
 
 export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
@@ -177,7 +172,7 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
   const currentUser = useAuthStore((state) => state.currentUser);
   const otherSystems = otherSystemDestinations(currentUser);
   const userId = currentUser?.id ?? null;
-  const breadcrumbs = breadcrumbForPath(pathname, currentUser?.role);
+  const breadcrumbs = breadcrumbForPath(pathname);
 
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [notificationView, setNotificationView] = useState<"inbox" | "settings">("inbox");
@@ -502,9 +497,9 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
         setActionToast(searchTerm ? `Opening the cancelled work order ${searchTerm} in Maintenance Logs.` : "Opening cancelled work orders in Maintenance Logs.");
         navigate(`/maintenance-logs?${params.toString()}`);
       } else if (/^schedule extension requested$/i.test(notification.title)) {
-        params.set("queue", "extensions");
+        params.set("queue", "schedule-extensions");
         setActionToast("Opening pending schedule extension requests.");
-        navigate(`/maintenance-scheduling?${params.toString()}`);
+        navigate(`/requests-reviews?${params.toString()}`);
       } else if (/^schedule extension (approved|rejected)$/i.test(notification.title)) {
         if (target.id) params.set("schedule", target.id);
         setActionToast("Opening the work order and extension history.");

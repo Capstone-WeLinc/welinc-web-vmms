@@ -7,12 +7,7 @@ import {
   updateVehicleRecord,
   updateVehicleOdometerRecord,
   bulkUpdateVehicleOdometerRecords,
-  getPendingVrmsOdometerReviews,
-  confirmVrmsOdometerReview,
-  dismissVrmsOdometerReview,
-  getPendingVrmsRetirementRequests,
   getPendingVrmsVehicleRegisterRequests,
-  decideVrmsRetirementRequest,
   deleteVehicleRecord,
   previewVehicleImport,
   saveVehicleImport,
@@ -30,8 +25,6 @@ import {
   type VehicleImportRow,
   type OdometerImportRow,
   type VehicleMaintenanceDefaults,
-  type PendingVrmsOdometerReview,
-  type PendingVrmsRetirementRequest,
   type PendingVrmsVehicleRegisterRequest,
 } from "../../lib/api/vmmsApi";
 import type { MaintenanceTask } from "../../types/maintenance";
@@ -44,7 +37,6 @@ import {
   getCurrentRepairHistory,
   type VehicleRepairHistoryState,
 } from "./repairHistoryState";
-import BmsTripOdometerReview from "./BmsTripOdometerReview";
 import { buildRecordLifecycleActions } from "../../lib/utils/recordLifecycleActions";
 import {
   DataTable,
@@ -287,55 +279,14 @@ export default function Vehicles() {
   const [odometerError, setOdometerError] = useState("");
   const [odometerSaving, setOdometerSaving] = useState(false);
   const [odometerConfirmOpen, setOdometerConfirmOpen] = useState(false);
-  const [pendingOdometerReviews, setPendingOdometerReviews] = useState<
-    PendingVrmsOdometerReview[]
-  >([]);
-  const [pendingOdometerReviewCursor, setPendingOdometerReviewCursor] =
-    useState<string | null>(null);
-  const [pendingOdometerReviewsLoading, setPendingOdometerReviewsLoading] =
-    useState(false);
-  const [
-    pendingOdometerReviewsLoadingMore,
-    setPendingOdometerReviewsLoadingMore,
-  ] = useState(false);
-  const [pendingOdometerReviewsError, setPendingOdometerReviewsError] =
-    useState(false);
-  const [pendingOdometerReviewsFailedCursor, setPendingOdometerReviewsFailedCursor] =
-    useState<string | null>(null);
-  const [pendingRetirementRequests, setPendingRetirementRequests] = useState<
-    PendingVrmsRetirementRequest[]
-  >([]);
-  const [pendingRetirementRequestCursor, setPendingRetirementRequestCursor] =
-    useState<string | null>(null);
-  const [pendingRetirementRequestsLoading, setPendingRetirementRequestsLoading] =
-    useState(false);
-  const [
-    pendingRetirementRequestsLoadingMore,
-    setPendingRetirementRequestsLoadingMore,
-  ] = useState(false);
-  const [pendingRetirementRequestsError, setPendingRetirementRequestsError] =
-    useState("");
-  const [pendingRetirementRequestsFailedCursor, setPendingRetirementRequestsFailedCursor] =
-    useState<string | null>(null);
-  const [retirementDecision, setRetirementDecision] = useState<{
-    request: PendingVrmsRetirementRequest;
-    decision: "APPROVED" | "DECLINED";
-  } | null>(null);
-  const [retirementDecisionReason, setRetirementDecisionReason] = useState("");
-  const [retirementDecisionError, setRetirementDecisionError] = useState("");
-  const [retirementSavingRequestId, setRetirementSavingRequestId] = useState<
-    string | null
-  >(null);
   const [pendingVehicleRegisterRequests, setPendingVehicleRegisterRequests] =
     useState<PendingVrmsVehicleRegisterRequest[]>([]);
+  const [registrationVehicleDescription, setRegistrationVehicleDescription] =
+    useState<string | null>(null);
   const [vehicleRegisterRequestsLoading, setVehicleRegisterRequestsLoading] =
     useState(false);
   const [vehicleRegisterRequestsError, setVehicleRegisterRequestsError] =
     useState('');
-  const [registrationRequestsOpen, setRegistrationRequestsOpen] = useState(false);
-  const [retirementRequestsOpen, setRetirementRequestsOpen] = useState(false);
-  const [odometerReviewsOpen, setOdometerReviewsOpen] = useState(false);
-  const [requestsAndReviewsExpanded, setRequestsAndReviewsExpanded] = useState(false);
   useEffect(() => {
     const queue = new URLSearchParams(location.search).get("queue");
     if (!["registration-requests", "retirement-requests", "odometer-review"].includes(queue ?? "")) return;
@@ -343,13 +294,6 @@ export default function Vehicles() {
     const timer = window.setTimeout(() => navigate(`/requests-reviews?queue=${target}`, { replace: true }), 0);
     return () => window.clearTimeout(timer);
   }, [location.search, navigate]);
-  const [odometerReviewDecision, setOdometerReviewDecision] = useState<{
-    review: PendingVrmsOdometerReview;
-    decision: "CONFIRM" | "DISMISS";
-  } | null>(null);
-  const [odometerReviewSavingId, setOdometerReviewSavingId] = useState<
-    string | null
-  >(null);
   const [maintenanceDefaultsVehicle, setMaintenanceDefaultsVehicle] =
     useState<VehicleRecord | null>(null);
   const [maintenanceDefaults, setMaintenanceDefaults] =
@@ -458,82 +402,6 @@ export default function Vehicles() {
     });
   }, [load]);
 
-  const loadPendingOdometerReviews = useCallback(
-    async (cursor?: string) => {
-      if (!isOperations) return;
-      const isLoadingMore = Boolean(cursor);
-      if (isLoadingMore) {
-        setPendingOdometerReviewsLoadingMore(true);
-      } else {
-        setPendingOdometerReviewsLoading(true);
-      }
-      setPendingOdometerReviewsError(false);
-      setPendingOdometerReviewsFailedCursor(null);
-
-      try {
-        const page = await getPendingVrmsOdometerReviews(cursor);
-        setPendingOdometerReviews((current) => {
-          if (!isLoadingMore) return page.items;
-          const currentIds = new Set(current.map((review) => review.id));
-          return [
-            ...current,
-            ...page.items.filter((review) => !currentIds.has(review.id)),
-          ];
-        });
-        setPendingOdometerReviewCursor(page.nextCursor);
-        setPendingOdometerReviewsError(false);
-        setPendingOdometerReviewsFailedCursor(null);
-      } catch {
-        setPendingOdometerReviewsError(true);
-        setPendingOdometerReviewsFailedCursor(cursor ?? null);
-      } finally {
-        setPendingOdometerReviewsLoading(false);
-        setPendingOdometerReviewsLoadingMore(false);
-      }
-    },
-    [isOperations],
-  );
-
-  const loadPendingRetirementRequests = useCallback(
-    async (cursor?: string) => {
-      if (!isOperations) return;
-      const isLoadingMore = Boolean(cursor);
-      if (isLoadingMore) {
-        setPendingRetirementRequestsLoadingMore(true);
-      } else {
-        setPendingRetirementRequestsLoading(true);
-      }
-      setPendingRetirementRequestsError("");
-      setPendingRetirementRequestsFailedCursor(null);
-
-      try {
-        const page = await getPendingVrmsRetirementRequests(cursor);
-        setPendingRetirementRequests((current) => {
-          if (!isLoadingMore) return page.items;
-          const currentIds = new Set(current.map((request) => request.requestId));
-          return [
-            ...current,
-            ...page.items.filter((request) => !currentIds.has(request.requestId)),
-          ];
-        });
-        setPendingRetirementRequestCursor(page.nextCursor);
-        setPendingRetirementRequestsError("");
-        setPendingRetirementRequestsFailedCursor(null);
-      } catch (error) {
-        setPendingRetirementRequestsError(
-          error instanceof Error
-            ? error.message
-            : "Pending VRMS retirement requests could not be loaded.",
-        );
-        setPendingRetirementRequestsFailedCursor(cursor ?? null);
-      } finally {
-        setPendingRetirementRequestsLoading(false);
-        setPendingRetirementRequestsLoadingMore(false);
-      }
-    },
-    [isOperations],
-  );
-
   const loadPendingVehicleRegisterRequests = useCallback(async () => {
     if (!isOperations) return;
     setVehicleRegisterRequestsLoading(true);
@@ -580,7 +448,7 @@ export default function Vehicles() {
     };
   }, {
     ready: !loading,
-    paused: Boolean(retrying || showModal || deleteId || saving || vehicleDetails || busyVehicleId || activeChangeTarget || odometerVehicle || maintenanceDefaultsVehicle || retirementDecision || odometerReviewDecision || manualBulkOdometerSaving || isManualBulkOdometerOpen || importing || importRows || odometerImportRows || registrationRequestsOpen || retirementRequestsOpen || odometerReviewsOpen || pendingOdometerReviewsLoading || pendingRetirementRequestsLoading || vehicleRegisterRequestsLoading),
+    paused: Boolean(retrying || showModal || deleteId || saving || vehicleDetails || busyVehicleId || activeChangeTarget || odometerVehicle || maintenanceDefaultsVehicle || manualBulkOdometerSaving || isManualBulkOdometerOpen || importing || importRows || odometerImportRows || vehicleRegisterRequestsLoading),
   });
 
   useEffect(() => {
@@ -627,7 +495,25 @@ export default function Vehicles() {
     setMaintenanceWorkOrders([]);
     setMaintenanceWorkOrdersLoading(false);
     setMaintenanceWorkOrdersError(false);
+    if (new URLSearchParams(location.search).has("vehicle")) {
+      navigate({ pathname: location.pathname, search: "" }, { replace: true });
+    }
   };
+
+  useEffect(() => {
+    const requestedVehicle = new URLSearchParams(location.search).get("vehicle");
+    if (!requestedVehicle || loading) return;
+
+    const normalizedId = requestedVehicle.trim().toUpperCase();
+    const vehicle = vehicles.find((candidate) =>
+      candidate.id.trim().toUpperCase() === normalizedId ||
+      candidate.plateNumber.trim().toUpperCase() === normalizedId,
+    );
+    if (!vehicle || vehicleDetails?.id === vehicle.id) return;
+
+    const openDetails = window.setTimeout(() => openVehicleDetails(vehicle), 0);
+    return () => window.clearTimeout(openDetails);
+  }, [location.search, loading, vehicles, vehicleDetails?.id]);
 
   const activeMaintenanceWorkOrders = maintenanceWorkOrders.filter(keepsVehicleUnderMaintenance);
   const hasUnknownMaintenanceReturn = activeMaintenanceWorkOrders.some(
@@ -879,6 +765,7 @@ export default function Vehicles() {
 
   const openCreate = useCallback(() => {
     if (!canManage || loading || vehicleRecordsStale || garageFiltersStale) return;
+    setRegistrationVehicleDescription(null);
     setForm(emptyForm());
     setVehicleFieldErrors({});
     setFormError("");
@@ -897,7 +784,8 @@ export default function Vehicles() {
     const timer = window.setTimeout(() => {
       handledRegistrationRequestRef.current = requestId;
       openCreate();
-      setForm({ ...emptyForm(), plateNumber: request.plateNumber, model: request.model });
+      setRegistrationVehicleDescription(request.model);
+      setForm({ ...emptyForm(), plateNumber: request.plateNumber, make: "", model: "" });
       navigate("/vehicles", { replace: true });
     }, 0);
     return () => window.clearTimeout(timer);
@@ -1419,83 +1307,6 @@ export default function Vehicles() {
     await saveOdometerUpdate(odometer);
   };
 
-  const handleOdometerReviewDecision = async () => {
-    if (!isOperations || pendingOdometerReviewsError || !odometerReviewDecision || odometerReviewSavingId) {
-      return;
-    }
-
-    const { review, decision } = odometerReviewDecision;
-    setOdometerReviewSavingId(review.id);
-    try {
-      if (decision === "CONFIRM") {
-        await confirmVrmsOdometerReview(review.id);
-      } else {
-        await dismissVrmsOdometerReview(review.id);
-      }
-      setOdometerReviewDecision(null);
-      await Promise.all([load(), loadPendingOdometerReviews()]);
-      showToast(
-        decision === "CONFIRM"
-          ? "Service reading confirmed and vehicle odometer updated."
-          : "Service reading dismissed. Vehicle odometer was not changed.",
-      );
-    } catch (error) {
-      setOdometerReviewDecision(null);
-      await Promise.all([load(), loadPendingOdometerReviews()]);
-      showToast(
-        error instanceof Error
-          ? error.message
-          : "Failed to save the service-reading decision.",
-        "error",
-      );
-    } finally {
-      setOdometerReviewSavingId(null);
-    }
-  };
-
-  const handleRetirementDecision = async () => {
-    if (!isOperations || Boolean(pendingRetirementRequestsError) || !retirementDecision || retirementSavingRequestId) {
-      return;
-    }
-    const reason = retirementDecisionReason.trim();
-    if (retirementDecision.decision === "DECLINED" && !reason) {
-      setRetirementDecisionError("Enter a reason before declining the request.");
-      return;
-    }
-
-    setRetirementSavingRequestId(retirementDecision.request.requestId);
-    setRetirementDecisionError("");
-    try {
-      await decideVrmsRetirementRequest(
-        retirementDecision.request.requestId,
-        retirementDecision.decision,
-        reason || undefined,
-      );
-      setRetirementDecision(null);
-      setRetirementDecisionReason("");
-      showToast("Decision saved. VRMS delivery is queued.");
-      await Promise.all([load(), loadPendingRetirementRequests()]);
-    } catch (error) {
-      setRetirementDecisionError(
-        error instanceof Error
-          ? error.message
-          : "Could not save the retirement decision.",
-      );
-    } finally {
-      setRetirementSavingRequestId(null);
-    }
-  };
-
-  const openRetirementDecision = (
-    request: PendingVrmsRetirementRequest,
-    decision: "APPROVED" | "DECLINED",
-  ) => {
-    if (pendingRetirementRequestsError) return;
-    setRetirementDecision({ request, decision });
-    setRetirementDecisionReason("");
-    setRetirementDecisionError("");
-  };
-
   const confirmDelete = (v: VehicleRecord) => {
     if (!canManage || loading || vehicleRecordsStale) return;
     setDeleteId(v.id);
@@ -1665,17 +1476,6 @@ export default function Vehicles() {
     garageFilter,
     vehicleSort,
   );
-  const pendingReviewCount = pendingVehicleRegisterRequests.length +
-    pendingRetirementRequests.length +
-    pendingOdometerReviews.length;
-  const pendingReviewCountPartial = Boolean(pendingRetirementRequestCursor || pendingOdometerReviewCursor);
-  const pendingReviewCountUnavailable =
-    Boolean(pendingRetirementRequestsError) ||
-    pendingOdometerReviewsError ||
-    Boolean(vehicleRegisterRequestsError);
-  const pendingReviewQueuesLoading = vehicleRegisterRequestsLoading ||
-    pendingRetirementRequestsLoading ||
-    pendingOdometerReviewsLoading;
   const activeVehicleFilterCount = countActiveFilterGroups([
     { value: selectedVehicleStatuses, allValues: vehicleStatusOptions.map((filter) => filter.value) },
     { value: garageFilter, defaultValue: "all" },
@@ -1884,443 +1684,15 @@ export default function Vehicles() {
         </div>
       )}
 
-      {isOperations && requestsAndReviewsExpanded && (
-        <div className="mb-3 mt-5">
-          <button
-            type="button"
-            aria-expanded={requestsAndReviewsExpanded}
-            aria-controls="vehicle-review-queues"
-            onClick={() => setRequestsAndReviewsExpanded((expanded) => !expanded)}
-            className="flex w-full items-center justify-between gap-4 rounded-xl border border-[#dde4ef] bg-white px-4 py-3 text-left transition hover:border-[#b8c4d6] hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]"
-          >
-            <span className="min-w-0">
-              <span className="block text-sm font-bold text-[#141827]">Requests &amp; reviews</span>
-              <span className="mt-0.5 block text-sm text-[#64748b]">Registration, retirement, and odometer review queues</span>
-            </span>
-            <span className="flex shrink-0 items-center gap-3">
-              {(pendingReviewQueuesLoading || pendingReviewCountUnavailable || pendingReviewCount > 0) && (
-                <span className={`rounded-full px-3 py-1 text-xs font-semibold ${pendingReviewCountUnavailable ? "bg-red-50 text-red-800" : pendingReviewCount > 0 ? "bg-amber-50 text-amber-900" : "bg-slate-100 text-slate-600"}`}>
-                  {pendingReviewQueuesLoading
-                    ? "Checking queues..."
-                    : pendingReviewCountUnavailable
-                      ? "Pending count unavailable"
-                      : `${pendingReviewCount}${pendingReviewCountPartial ? "+" : ""} pending`}
-                </span>
-              )}
-              <span className="text-sm font-semibold text-[#344158]">
-                {requestsAndReviewsExpanded ? "Hide queues" : "View queues"}
-              </span>
-              <ChevronDown className={`h-4 w-4 text-[#64748b] transition-transform ${requestsAndReviewsExpanded ? "rotate-180" : ""}`} aria-hidden="true" />
-            </span>
-          </button>
-        </div>
+      {isOperations && (
+        <>
+          {vehicleRegisterRequestsError && <p role="alert" className="mb-2 text-sm text-red-700">{vehicleRegisterRequestsError}</p>}
+          <Link to="/requests-reviews" className="mb-5 mt-5 flex min-h-16 items-center justify-between gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-3 text-sm transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]">
+            <span><span className="block font-semibold text-[var(--color-text-primary)]">Requests &amp; reviews</span><span className="mt-1 block text-[var(--color-text-secondary)]">Open one inbox for vehicle requests, due-date extensions, and cross-system evidence.</span></span>
+            <span className="inline-flex shrink-0 items-center gap-2 font-semibold text-[var(--color-brand-primary)]">Open inbox <ArrowRight aria-hidden="true" className="size-4" /></span>
+          </Link>
+        </>
       )}
-
-      {isOperations && requestsAndReviewsExpanded && (
-        <div id="vehicle-review-queues">
-        <section aria-labelledby="vrms-register-requests-title" className="mb-5 overflow-hidden rounded-2xl border border-[#dde4ef] bg-white">
-          <div className="grid grid-cols-[minmax(0,1fr)_6.5rem_auto] items-center gap-3 px-5 py-3">
-            <div className="flex min-w-0 items-start gap-3">
-              <span className="mt-0.5 rounded-lg bg-blue-50 p-2 text-blue-800">
-                <Plus className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <h2 id="vrms-register-requests-title" className="text-base font-bold text-[#141827]">Truck registration requests</h2>
-                <p className="mt-1 text-sm text-[#64748b]">Register requested trucks through VMMS to clear matching plates.</p>
-              </div>
-            </div>
-            <span className="justify-self-center whitespace-nowrap rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-900">
-                {vehicleRegisterRequestsLoading
-                  ? "Loading..."
-                  : vehicleRegisterRequestsError
-                    ? "Unavailable"
-                    : `${pendingVehicleRegisterRequests.length} pending`}
-            </span>
-            <button type="button" aria-expanded={registrationRequestsOpen} onClick={() => setRegistrationRequestsOpen((open) => !open)} className="justify-self-end rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] hover:bg-slate-50">{registrationRequestsOpen ? "Hide" : "View"}</button>
-          </div>
-          {registrationRequestsOpen && <div className="border-t border-[#edf1f6]">
-          {vehicleRegisterRequestsLoading ? (
-            <p role="status" className="px-5 py-5 text-sm text-[#64748b]">Loading vehicle registration requests...</p>
-          ) : vehicleRegisterRequestsError ? (
-            <p role="alert" className="px-5 py-5 text-sm text-red-700">{vehicleRegisterRequestsError}</p>
-          ) : pendingVehicleRegisterRequests.length === 0 ? (
-            <p className="px-5 py-5 text-sm text-[#64748b]">No waiting VRMS vehicle registration requests.</p>
-          ) : (
-            <ol className="divide-y divide-[#edf1f6]">
-              {pendingVehicleRegisterRequests.map((request) => (
-                <li key={request.requestId} className="grid gap-2 px-5 py-4 md:grid-cols-[1fr_auto]">
-                  <div>
-                    <h3 className="font-bold text-[#141827]">{request.plateNumber} · {request.model}</h3>
-                    <p className="mt-1 text-sm text-[#64748b]">Requested by {request.requestedByName} · {formatRepairDate(request.occurredAt)}</p>
-                    {request.garageId && <p className="mt-1 text-sm text-[#64748b]">Requested garage ID: {request.garageId}</p>}
-                    {request.note && <p className="mt-2 text-sm text-[#344158]">{request.note}</p>}
-                  </div>
-                  <span className="h-fit rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">Waiting on Operations</span>
-                </li>
-              ))}
-            </ol>
-          )}
-          </div>}
-          </section>
-
-        <section
-          aria-labelledby="vrms-retirement-requests-title"
-          className="mb-5 overflow-hidden rounded-2xl border border-[#dde4ef] bg-white"
-        >
-          <div className="grid grid-cols-[minmax(0,1fr)_6.5rem_auto] items-center gap-3 px-5 py-3">
-            <div className="flex min-w-0 items-start gap-3">
-              <span className="mt-0.5 rounded-lg bg-rose-50 p-2 text-rose-800">
-                <Truck className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <h2
-                  id="vrms-retirement-requests-title"
-                  className="text-base font-bold text-[#141827]"
-                >
-                  VRMS retirement requests
-                </h2>
-                <p className="mt-1 text-sm text-[#64748b]">
-                  Approval deactivates the vehicle; declines require a reason.
-                </p>
-              </div>
-            </div>
-            <span className={`justify-self-center whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${pendingRetirementRequestsLoading ? "bg-slate-100 text-slate-600" : pendingRetirementRequestsError ? "bg-red-50 text-red-800" : "bg-rose-50 text-rose-900"}`}>
-              {pendingRetirementRequestsLoading
-                ? "Loading..."
-                : pendingRetirementRequestsError
-                  ? "Count unavailable"
-                  : `${pendingRetirementRequests.length}${pendingRetirementRequestCursor ? "+" : ""} pending`}
-            </span>
-            <button type="button" aria-expanded={retirementRequestsOpen} onClick={() => setRetirementRequestsOpen((open) => !open)} className="justify-self-end rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] hover:bg-slate-50">{retirementRequestsOpen ? "Hide" : "View"}</button>
-          </div>
-
-          {retirementRequestsOpen && <div className="border-t border-[#edf1f6]">
-          {pendingRetirementRequestsLoading ? (
-            <p role="status" className="px-5 py-5 text-sm text-[#64748b]">
-              Loading pending retirement requests...
-            </p>
-          ) : pendingRetirementRequestsError &&
-            pendingRetirementRequests.length === 0 ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-              <p role="alert" className="text-sm text-red-700">
-                {pendingRetirementRequestsError}
-              </p>
-              <button
-                type="button"
-                onClick={() => void loadPendingRetirementRequests(pendingRetirementRequestsFailedCursor ?? undefined)}
-                className="rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] transition hover:bg-slate-50"
-              >
-                Retry
-              </button>
-            </div>
-          ) : pendingRetirementRequests.length === 0 ? (
-            <p className="px-5 py-5 text-sm text-[#64748b]">
-              No pending VRMS retirement requests.
-            </p>
-          ) : (
-            <>
-              {pendingRetirementRequestsError && (
-                <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4">
-                  <p role="alert" className="text-sm text-red-700">
-                    {pendingRetirementRequestsFailedCursor
-                      ? "Older retirement requests could not be loaded."
-                      : "Retirement requests could not be refreshed. Showing the last loaded results."}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => void loadPendingRetirementRequests(pendingRetirementRequestsFailedCursor ?? undefined)}
-                    className="rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] transition hover:bg-slate-50"
-                  >
-                    Retry
-                  </button>
-                </div>
-              )}
-              <ol className="divide-y divide-[#edf1f6]">
-                {pendingRetirementRequests.map((request) => (
-                  <li key={request.requestId}>
-                    <article className="grid gap-4 px-5 py-4 md:grid-cols-[minmax(0,1.3fr)_auto] md:items-center">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h3 className="font-bold text-[#141827]">
-                            {request.vehiclePlate}
-                          </h3>
-                          <span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-[#344158]">
-                            VRMS ticket {request.repairTicketNumber}
-                          </span>
-                        </div>
-                        <p className="mt-1 text-sm text-[#64748b]">
-                          Requested {formatRepairDate(request.occurredAt)}
-                        </p>
-                        <p className="mt-2 text-sm text-[#344158]">
-                          {request.reason}
-                        </p>
-                        <p className="mt-2 text-sm font-semibold text-[#344158]">
-                          Estimated repair cost: {request.estimatedRepairCost == null
-                            ? "Not provided"
-                            : new Intl.NumberFormat("en-PH", {
-                                style: "currency",
-                                currency: "PHP",
-                              }).format(request.estimatedRepairCost)}
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap gap-2 md:justify-end">
-                        <button
-                          type="button"
-                          disabled={Boolean(pendingRetirementRequestsError) || retirementSavingRequestId !== null}
-                          onClick={() =>
-                            openRetirementDecision(request, "APPROVED")
-                          }
-                          className="rounded-lg bg-[#070b45] px-3 py-2 text-sm font-semibold text-white transition hover:bg-[#11175f] disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          Approve retirement
-                        </button>
-                        <button
-                          type="button"
-                          disabled={Boolean(pendingRetirementRequestsError) || retirementSavingRequestId !== null}
-                          onClick={() =>
-                            openRetirementDecision(request, "DECLINED")
-                          }
-                          className="rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#344158] transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          Decline
-                        </button>
-                      </div>
-                    </article>
-                  </li>
-                ))}
-              </ol>
-              {pendingRetirementRequestCursor && !pendingRetirementRequestsError && (
-                <div className="border-t border-[#edf1f6] px-5 py-3 text-right">
-                  <button
-                    type="button"
-                    disabled={pendingRetirementRequestsLoadingMore}
-                    onClick={() =>
-                      void loadPendingRetirementRequests(
-                        pendingRetirementRequestCursor,
-                      )
-                    }
-                    className="rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] transition hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60"
-                  >
-                    {pendingRetirementRequestsLoadingMore
-                      ? "Loading…"
-                      : "Load older requests"}
-                  </button>
-                </div>
-              )}
-            </>
-          )}
-          </div>}
-          </section>
-
-        <section
-          aria-labelledby="vrms-odometer-review-title"
-          className="mb-5 overflow-hidden rounded-2xl border border-[#dde4ef] bg-white"
-        >
-          <div className="grid grid-cols-[minmax(0,1fr)_6.5rem_auto] items-center gap-3 px-5 py-3">
-            <div className="flex min-w-0 items-start gap-3">
-              <span className="mt-0.5 rounded-lg bg-amber-50 p-2 text-amber-800">
-                <Gauge className="h-4 w-4" aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <h2
-                  id="vrms-odometer-review-title"
-                  className="text-base font-bold text-[#141827]"
-                >
-                  VRMS service odometer review
-                </h2>
-                <p className="mt-1 text-sm text-[#64748b]">
-                  Review completed service readings against each vehicle’s master odometer.
-                </p>
-              </div>
-            </div>
-            <span className={`justify-self-center whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${pendingOdometerReviewsLoading ? "bg-slate-100 text-slate-600" : pendingOdometerReviewsError ? "bg-red-50 text-red-800" : "bg-amber-50 text-amber-900"}`}>
-              {pendingOdometerReviewsLoading
-                ? "Loading..."
-                : pendingOdometerReviewsError
-                  ? "Count unavailable"
-                  : `${pendingOdometerReviews.length}${pendingOdometerReviewCursor ? "+" : ""} pending`}
-            </span>
-            <button type="button" aria-expanded={odometerReviewsOpen} aria-controls="vrms-odometer-review-content" onClick={() => setOdometerReviewsOpen((open) => !open)} className="justify-self-end rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] hover:bg-slate-50">{odometerReviewsOpen ? "Hide" : "View"}</button>
-          </div>
-
-          {odometerReviewsOpen && <div id="vrms-odometer-review-content" className="border-t border-[#edf1f6]">
-          {pendingOdometerReviewsLoading ? (
-            <div
-              aria-label="Loading pending VRMS odometer reviews"
-              className="space-y-3 px-5 py-5"
-            >
-              {[0, 1, 2].map((row) => (
-                <div
-                  key={row}
-                  className="h-12 animate-pulse rounded-lg bg-slate-100"
-                />
-              ))}
-            </div>
-          ) : pendingOdometerReviewsError &&
-            pendingOdometerReviews.length === 0 ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-              <p role="alert" className="text-sm text-red-700">
-                Pending service readings could not be loaded.
-              </p>
-              <button
-                type="button"
-                onClick={() => void loadPendingOdometerReviews(pendingOdometerReviewsFailedCursor ?? undefined)}
-                className="rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]"
-              >
-                Retry
-              </button>
-            </div>
-          ) : pendingOdometerReviews.length === 0 ? (
-            <p className="px-5 py-5 text-sm text-[#64748b]">
-              No completed VRMS readings are waiting for review.
-            </p>
-          ) : (
-            <>
-              {pendingOdometerReviewsError && (
-                <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-4">
-                  <p role="alert" className="text-sm text-red-700">
-                    {pendingOdometerReviewsFailedCursor
-                      ? "Older readings could not be loaded."
-                      : "Service readings could not be refreshed. Showing the last loaded results."}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => void loadPendingOdometerReviews(pendingOdometerReviewsFailedCursor ?? undefined)}
-                    className="rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]"
-                  >
-                    Retry
-                  </button>
-                </div>
-              )}
-              <ol className="divide-y divide-[#edf1f6]">
-                {pendingOdometerReviews.map((review) => {
-                  const canConfirm =
-                    review.isActive &&
-                    review.serviceOdometerReading >= review.currentOdometer;
-                  const ticketLabel =
-                    review.repairTicketNumber ??
-                    `Ticket ${review.repairTicketId.slice(0, 8)}`;
-
-                  return (
-                    <li key={review.id}>
-                      <article className="grid gap-4 px-5 py-4 md:grid-cols-[minmax(0,1.3fr)_minmax(220px,1fr)_auto] md:items-center">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="font-bold text-[#141827]">
-                              {review.plateNumber}
-                            </h3>
-                            <span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-[#344158]">
-                              VRMS ticket {ticketLabel}
-                            </span>
-                          </div>
-                          <p className="mt-1 text-sm text-[#64748b]">
-                            Completed {formatRepairDate(review.occurredAt)}
-                            {review.outsideShopName
-                              ? ` · ${review.outsideShopName}`
-                              : ""}
-                          </p>
-                          {!review.isActive && (
-                            <p className="mt-1 text-sm text-amber-800">
-                              This vehicle is inactive; dismiss the reading
-                              rather than confirming it.
-                            </p>
-                          )}
-                          {review.serviceOdometerReading <
-                            review.currentOdometer && (
-                            <p className="mt-1 text-sm text-red-700">
-                              The service reading is below the current master
-                              reading and cannot be confirmed.
-                            </p>
-                          )}
-                        </div>
-
-                        <dl className="grid grid-cols-2 gap-3 text-sm">
-                          <div>
-                            <dt className="text-xs font-medium text-[#64748b]">
-                              Current master
-                            </dt>
-                            <dd className="mt-1 font-semibold tabular-nums text-[#141827]">
-                              {review.currentOdometer.toLocaleString()} km
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="text-xs font-medium text-[#64748b]">
-                              VRMS service reading
-                            </dt>
-                            <dd className="mt-1 font-semibold tabular-nums text-[#141827]">
-                              {review.serviceOdometerReading.toLocaleString()}{" "}
-                              km
-                            </dd>
-                          </div>
-                        </dl>
-
-                        <div className="flex flex-wrap gap-2 md:justify-end">
-                          <button
-                            type="button"
-                            disabled={
-                              !canConfirm || pendingOdometerReviewsError || odometerReviewSavingId !== null
-                            }
-                            onClick={() =>
-                              setOdometerReviewDecision({
-                                review,
-                                decision: "CONFIRM",
-                              })
-                            }
-                            className="rounded-lg bg-[#070b45] px-3 py-2 text-sm font-semibold text-white transition hover:bg-[#11175f] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]"
-                          >
-                            Confirm reading
-                          </button>
-                          <button
-                            type="button"
-                            disabled={pendingOdometerReviewsError || odometerReviewSavingId !== null}
-                            onClick={() =>
-                              setOdometerReviewDecision({
-                                review,
-                                decision: "DISMISS",
-                              })
-                            }
-                            className="rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#344158] transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]"
-                          >
-                            Dismiss
-                          </button>
-                        </div>
-                      </article>
-                    </li>
-                  );
-                })}
-              </ol>
-            </>
-          )}
-
-          {pendingOdometerReviewCursor && !pendingOdometerReviewsLoading && !pendingOdometerReviewsError && (
-            <div className="border-t border-[#edf1f6] px-5 py-3 text-right">
-              <button
-                type="button"
-                disabled={pendingOdometerReviewsLoadingMore}
-                onClick={() =>
-                  void loadPendingOdometerReviews(
-                    pendingOdometerReviewCursor,
-                  )
-                }
-                className="rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] transition hover:bg-slate-50 disabled:cursor-wait disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]"
-              >
-                {pendingOdometerReviewsLoadingMore
-                  ? "Loading…"
-                  : "Load older readings"}
-              </button>
-            </div>
-          )}
-          </div>}
-          </section>
-          <BmsTripOdometerReview
-            vehicles={vehicles}
-            onConfirmed={async () => {
-              await load(false);
-            }}
-          />
-        </div>
-      )}
-
       <div className="min-w-0">
         {odometerImportRows && (
           <section className="border-b border-[#dde4ef] bg-slate-50 p-5" aria-label="Odometer import preview">
@@ -2604,6 +1976,11 @@ export default function Vehicles() {
         className="!max-w-xl !p-0 flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden"
       >
         <div className="space-y-4">
+          {registrationVehicleDescription !== null && <div role="note" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+            <p className="font-semibold">Separate the submitted Make and Model before saving.</p>
+            <p className="mt-1">VRMS submitted: <span className="font-medium">{registrationVehicleDescription}</span></p>
+            <p className="mt-1">The request has no separate Make value. Confirm the correct Make and Model below; neither field is prefilled from this combined text.</p>
+          </div>}
           {formError && (
             <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-600">
               {formError}
@@ -3012,134 +2389,6 @@ export default function Vehicles() {
         busy={odometerSaving}
         onConfirm={() => void confirmOdometerUpdate()}
         onCancel={() => setOdometerConfirmOpen(false)}
-      />
-
-      <ConfirmationModal
-        isOpen={isOperations && retirementDecision !== null}
-        title={
-          retirementDecision?.decision === "DECLINED"
-            ? "Decline VRMS retirement request"
-            : "Approve vehicle retirement"
-        }
-        message={
-          retirementDecision?.decision === "DECLINED" ? (
-            <div className="space-y-3 text-left">
-              <p>
-                Decline the retirement request for{" "}
-                <strong>{retirementDecision.request.vehiclePlate}</strong> and
-                send the reason to VRMS.
-              </p>
-              <label className="block text-sm font-semibold" htmlFor="retirement-decision-reason">
-                Reason for declining <span className="text-red-600">*</span>
-              </label>
-              <textarea
-                id="retirement-decision-reason"
-                aria-label="Reason for declining retirement request"
-                maxLength={500}
-                rows={3}
-                required
-                value={retirementDecisionReason}
-                onChange={(event) => {
-                  setRetirementDecisionReason(event.target.value);
-                  setRetirementDecisionError("");
-                }}
-                className="w-full rounded-lg border border-[#c8ced8] p-3 text-sm"
-              />
-              {retirementDecisionError && (
-                <p role="alert" className="text-sm text-red-700">
-                  {retirementDecisionError}
-                </p>
-              )}
-            </div>
-          ) : retirementDecision ? (
-            <div className="space-y-3">
-              <p>
-                Retire <strong>{retirementDecision.request.vehiclePlate}</strong>{" "}
-                based on VRMS ticket{" "}
-                <strong>{retirementDecision.request.repairTicketNumber}</strong>?
-              </p>
-              <p className="text-sm text-[#64748b]">
-                This deactivates the VMMS vehicle. Approval is blocked if another VRMS repair remains open.
-              </p>
-              {retirementDecisionError && (
-                <p role="alert" className="text-sm text-red-700">
-                  {retirementDecisionError}
-                </p>
-              )}
-            </div>
-          ) : null
-        }
-        confirmLabel={
-          retirementSavingRequestId
-            ? "Saving…"
-            : retirementDecision?.decision === "DECLINED"
-              ? "Send decline"
-              : "Approve retirement"
-        }
-        confirmDisabled={
-          retirementDecision?.decision === "DECLINED" &&
-          !retirementDecisionReason.trim()
-        }
-        variant={
-          retirementDecision?.decision === "DECLINED" ? "danger" : "primary"
-        }
-        busy={retirementSavingRequestId !== null}
-        onConfirm={() => void handleRetirementDecision()}
-        onCancel={() => {
-          setRetirementDecision(null);
-          setRetirementDecisionReason("");
-          setRetirementDecisionError("");
-        }}
-      />
-
-      <ConfirmationModal
-        isOpen={isOperations && odometerReviewDecision !== null}
-        title={
-          odometerReviewDecision?.decision === "DISMISS"
-            ? "Dismiss service reading"
-            : "Confirm service reading"
-        }
-        message={
-          odometerReviewDecision?.decision === "DISMISS" ? (
-            <p>
-              Dismiss the reading from VRMS ticket{" "}
-              <strong>
-                {odometerReviewDecision.review.repairTicketNumber ??
-                  odometerReviewDecision.review.repairTicketId}
-              </strong>
-              ? The vehicle master odometer will remain unchanged.
-            </p>
-          ) : odometerReviewDecision ? (
-            <p>
-              Confirm{" "}
-              <strong>
-                {odometerReviewDecision.review.serviceOdometerReading.toLocaleString()}{" "}
-                km
-              </strong>{" "}
-              from VRMS ticket{" "}
-              <strong>
-                {odometerReviewDecision.review.repairTicketNumber ??
-                  odometerReviewDecision.review.repairTicketId}
-              </strong>{" "}
-              for <strong>{odometerReviewDecision.review.plateNumber}</strong>?
-              The Operations odometer workflow will update the vehicle master
-              and audit the change.
-            </p>
-          ) : null
-        }
-        confirmLabel={
-          odometerReviewSavingId
-            ? "Saving…"
-            : odometerReviewDecision?.decision === "DISMISS"
-              ? "Dismiss reading"
-              : "Confirm and update"
-        }
-        variant={
-          odometerReviewDecision?.decision === "DISMISS" ? "danger" : "primary"
-        }
-        busy={odometerReviewSavingId !== null}
-        onConfirm={() => void handleOdometerReviewDecision()}
-        onCancel={() => setOdometerReviewDecision(null)}
       />
 
       {/* Vehicle Details */}

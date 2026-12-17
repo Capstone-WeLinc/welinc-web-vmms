@@ -295,7 +295,7 @@ export default function Dashboard() {
         },
         {
           key: "bms-handoffs",
-          label: "Pretrip handoffs",
+          label: "Trip handoffs",
           count: requestReviewCounts.bmsHandoffs?.handoffs ?? null,
           tone: "bg-blue-50 text-blue-800",
         },

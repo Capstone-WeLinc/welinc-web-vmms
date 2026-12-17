@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { Ban, ClipboardCheck, Eye, FileText, KeyRound, ListChecks, ShieldCheck, Wrench } from "lucide-react";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { ArrowRight, Ban, Eye, FileText, ListChecks, ShieldCheck, Wrench } from "lucide-react";
 import PageHeader from "../../components/PageHeader/PageHeader";
 import MaintenanceLogDetailsPage, {
   type MaintenanceLogAction,
@@ -56,8 +56,6 @@ type LogConfirmation = {
   requestId?: string;
   logIds?: string[];
 };
-
-type PendingReviewFilter = "all" | "void" | null;
 
 const MAINTENANCE_PERIOD_OPTIONS = [
   { value: "monthly", label: "Monthly" },
@@ -381,7 +379,6 @@ export default function MaintenanceLogs() {
     periodType?: MaintenanceCostPeriodType | "all";
     currentPage?: number;
     itemsPerPage?: number;
-    reviewFilter?: PendingReviewFilter;
   } } | null)?.maintenanceLogsListState;
   const [logs, setLogs] = useState<MaintenanceLog[]>([]);
   const [scheduleRecords, setScheduleRecords] = useState<MaintenanceTask[]>([]);
@@ -418,7 +415,6 @@ export default function MaintenanceLogs() {
   const [toast, setToast] = useState<ToastState | null>(null);
   const [currentPage, setCurrentPage] = useState(preservedListState?.currentPage ?? 1);
   const [itemsPerPage, setItemsPerPage] = useState(preservedListState?.itemsPerPage ?? 10);
-  const [reviewFilter, setReviewFilter] = useState<PendingReviewFilter>(preservedListState?.reviewFilter ?? null);
   const [selectedLogIds, setSelectedLogIds] = useState<string[]>([]);
   const [selectionMode, setSelectionMode] = useState(false);
   const applyCalculatedPeriod = (
@@ -465,7 +461,6 @@ export default function MaintenanceLogs() {
   const pendingVoidReviewCount = isAdmin
     ? logs.filter((log) => log.isFormalLog && Boolean(getPendingVoidRequest(log))).length
     : 0;
-  const pendingReviewCount = pendingVoidReviewCount;
 
   useEffect(() => {
     // Reset action reason and validation state whenever the confirmation target changes.
@@ -640,9 +635,7 @@ export default function MaintenanceLogs() {
       logs.filter((log) => isAssignedToCurrentMechanic(log) && log.status === status).length,
     ]),
   );
-  const activeFilterCount =
-    selectedStatuses.length +
-    (reviewFilter ? 1 : 0);
+  const activeFilterCount = selectedStatuses.length;
 
   const filteredLogs = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
@@ -663,12 +656,7 @@ export default function MaintenanceLogs() {
         selectedStatuses.length === 0 || selectedStatuses.includes(log.status);
       const matchesDateFrom = !dateFrom || log.date >= dateFrom;
       const matchesDateTo = !dateTo || log.date <= dateTo;
-      const hasPendingVoid = log.isFormalLog && Boolean(getPendingVoidRequest(log));
-      const matchesReview = !reviewFilter || (
-        reviewFilter === "all" || reviewFilter === "void" ? hasPendingVoid : false
-      );
-
-      return matchesSearch && matchesStatus && matchesDateFrom && matchesDateTo && matchesReview;
+      return matchesSearch && matchesStatus && matchesDateFrom && matchesDateTo;
     }).sort((left, right) => {
       const leftCompletedAt = left.completedAt ? Date.parse(left.completedAt) : Number.NaN;
       const rightCompletedAt = right.completedAt ? Date.parse(right.completedAt) : Number.NaN;
@@ -680,7 +668,7 @@ export default function MaintenanceLogs() {
       }
       return right.date.localeCompare(left.date) || left.id.localeCompare(right.id);
     });
-  }, [logs, searchQuery, selectedStatuses, dateFrom, dateTo, reviewFilter, isAssignedToCurrentMechanic]);
+  }, [logs, searchQuery, selectedStatuses, dateFrom, dateTo, isAssignedToCurrentMechanic]);
   const selectableLogs = useMemo(
     () => isOperations ? filteredLogs.filter(isVoidRequestEligible) : [],
     [filteredLogs, isOperations],
@@ -705,7 +693,6 @@ export default function MaintenanceLogs() {
     periodType,
     currentPage,
     itemsPerPage,
-    reviewFilter,
   };
   const openLogDetails = (log: MaintenanceLog) => {
     navigate(`/maintenance-logs/${encodeURIComponent(log.id)}`, {
@@ -998,71 +985,10 @@ export default function MaintenanceLogs() {
         )}
       />
 
-      {isAdmin && (
-        <section aria-labelledby="pending-review-heading" className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-border)] px-4 py-3 sm:px-5">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--color-input-bg)] text-[var(--color-brand-primary)]">
-                <ClipboardCheck aria-hidden="true" className="size-5" />
-              </span>
-              <div className="min-w-0">
-                <h2 id="pending-review-heading" className="font-semibold text-[var(--color-text-primary)]">Pending reviews</h2>
-                <p className="text-sm text-[var(--color-text-secondary)]">Maintenance log requests waiting for an Admin decision.</p>
-              </div>
-            </div>
-            <span className="inline-flex items-center gap-2 rounded-full bg-[var(--color-input-bg)] px-3 py-1 text-sm font-semibold text-[var(--color-text-primary)]" aria-live="polite">
-              <span className="tabular-nums">{pendingReviewCount}</span>
-              <span>{pendingReviewCount === 1 ? "request" : "requests"}</span>
-            </span>
-          </div>
-          <div className="grid gap-2 p-3 sm:grid-cols-3 sm:p-4">
-            {([
-              { filter: "all" as const, label: "All pending", count: pendingReviewCount, detail: "Review queue", Icon: ClipboardCheck },
-              { filter: "void" as const, label: "Void requests", count: pendingVoidReviewCount, detail: "Cancel a completed log", Icon: Ban },
-            ]).map(({ filter, label, count, detail, Icon }) => {
-              const selected = reviewFilter === filter;
-              return (
-                <button
-                  key={filter}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() => {
-                    setReviewFilter(selected ? null : filter);
-                    setSearchQuery("");
-                    setSelectedStatuses([]);
-                    setDateFrom("");
-                    setDateTo("");
-                    setPeriodType("all");
-                    setCurrentPage(1);
-                  }}
-                  className={`group flex min-w-0 items-center justify-between gap-3 rounded-lg border px-3 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2 ${selected ? "border-[var(--color-brand-primary)] bg-[var(--color-input-bg)]" : "border-[var(--color-border)] hover:bg-[var(--color-input-bg)]"}`}
-                >
-                  <span className="flex min-w-0 items-center gap-3">
-                    <span className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${selected ? "bg-[var(--color-brand-primary)] text-white" : "bg-[var(--color-input-bg)] text-[var(--color-text-secondary)]"}`}>
-                      <Icon aria-hidden="true" className="size-4" />
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-semibold text-[var(--color-text-primary)]">{label}</span>
-                      <span className="block truncate text-xs text-[var(--color-text-secondary)]">{detail}</span>
-                    </span>
-                  </span>
-                  <span className="shrink-0 font-semibold tabular-nums text-[var(--color-text-primary)]">{count}</span>
-                </button>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
+      {isAdmin && pendingVoidReviewCount > 0 && <Link to="/requests-reviews?queue=maintenance" className="flex min-h-12 items-center justify-between gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-3 text-sm font-semibold text-[var(--color-brand-primary)] hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]">
+        <span>{pendingVoidReviewCount} maintenance log void {pendingVoidReviewCount === 1 ? "request" : "requests"} awaiting review · Open Requests & reviews</span><ArrowRight aria-hidden="true" className="size-4" />
+      </Link>}
       <section className="overflow-visible">
-        {reviewFilter && (
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-2.5 text-sm" role="status">
-            <span className="text-[var(--color-text-secondary)]">
-              Showing <strong className="text-[var(--color-text-primary)]">{reviewFilter === "all" ? "all pending reviews" : `${reviewFilter} requests`}</strong>
-            </span>
-            <button type="button" onClick={() => setReviewFilter(null)} className="rounded-md px-2 py-1 font-semibold text-[var(--color-brand-primary)] hover:bg-[var(--color-input-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]">Clear review filter</button>
-          </div>
-        )}
         <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <SearchInput
             placeholder="Search by log #, plate, work order, or class..."
@@ -1101,7 +1027,6 @@ export default function MaintenanceLogs() {
                 setDateFrom("");
                 setDateTo("");
                 setPeriodType("all");
-                setReviewFilter(null);
                 setCurrentPage(1);
               }}
             />
@@ -1339,35 +1264,6 @@ export default function MaintenanceLogs() {
                                 },
                               }]
                             : []),
-                        ]
-                      : []),
-                    ...(log.isFormalLog && isAdmin && getPendingVoidRequest(log) && currentUser && getPendingVoidRequest(log)?.actorId !== currentUser.id
-                      ? [
-                          {
-                            label: "Approve Void Request",
-                            icon: KeyRound,
-                            onClick: () => {
-                              setOpenActionMenuId(null);
-                              setPendingLogConfirmation({
-                                action: "approve-void",
-                                log,
-                                requestId: getPendingVoidRequest(log)?.id,
-                              });
-                            },
-                          },
-                          {
-                            label: "Reject Void Request",
-                            icon: Ban,
-                            danger: true,
-                            onClick: () => {
-                              setOpenActionMenuId(null);
-                              setPendingLogConfirmation({
-                                action: "reject-void",
-                                log,
-                                requestId: getPendingVoidRequest(log)?.id,
-                              });
-                            },
-                          },
                         ]
                       : []),
                   ]}

@@ -64,6 +64,7 @@ export function canSeeVmmsWebNavigation(user?: {
 
 const ADMIN_OPERATIONS_NAV_PATHS = new Set([
   "/dashboard",
+  "/requests-reviews",
   "/vehicles",
   "/garages",
   "/outsourced-providers",
@@ -76,10 +77,6 @@ const ADMIN_OPERATIONS_NAV_PATHS = new Set([
   "/fuel-management",
   "/bms-handoffs",
   "/ai-analytics",
-]);
-
-const OPERATIONS_ONLY_NAV_PATHS = new Set([
-  "/requests-reviews",
 ]);
 
 const ADMIN_ONLY_NAV_PATHS = new Set([
@@ -100,7 +97,7 @@ export function canSeeVmmsNavigationPath(
     return ADMIN_OPERATIONS_NAV_PATHS.has(path) || ADMIN_ONLY_NAV_PATHS.has(path);
   }
   if (role === "OPERATIONS") {
-    return ADMIN_OPERATIONS_NAV_PATHS.has(path) || OPERATIONS_ONLY_NAV_PATHS.has(path);
+    return ADMIN_OPERATIONS_NAV_PATHS.has(path);
   }
   if (role === "CHIEF_MECHANIC") {
     return path === "/work-orders" || path === "/fuel-management";

@@ -79,6 +79,7 @@ export default function CreateScheduleModal({
   isOpen,
   editingTask,
   initialDueDate,
+  initialVehicleValue,
   existingSchedules,
   onClose,
   onSaved,
@@ -86,6 +87,7 @@ export default function CreateScheduleModal({
   isOpen: boolean;
   editingTask?: MaintenanceTask;
   initialDueDate?: string;
+  initialVehicleValue?: string;
   existingSchedules: MaintenanceTask[];
   onClose: () => void;
   onSaved?: (task: MaintenanceTask) => void | Promise<void>;
@@ -225,7 +227,7 @@ export default function CreateScheduleModal({
           setOdometerMileageMode("DEFAULT");
           setOdometerMileageModeTouched(false);
           setTargetDueDate(initialDueDate ?? '');
-          setVehicleId("");
+          setVehicleId(initialVehicleValue ?? "");
           setChecklistTemplateName("");
           setAssignedMechanic("");
           setChiefMechanicId("");
@@ -251,7 +253,7 @@ export default function CreateScheduleModal({
         setMaintenanceDefaultsError("");
       });
     }
-  }, [isOpen, editingTask, initialDueDate]);
+  }, [isOpen, editingTask, initialDueDate, initialVehicleValue]);
 
   useEffect(() => {
     if (!isOpen) return;

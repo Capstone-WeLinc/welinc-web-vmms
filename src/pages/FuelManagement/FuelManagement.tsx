@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Droplet, TrendingUp, AlertTriangle, BarChart3, Settings2 } from 'lucide-react';
 import { FormModal } from '../../components/ui';
 import DatePeriodFilter from '../../components/ui/DatePeriodFilter';
@@ -15,7 +15,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useBackend } from '../../lib/api/httpClient';
 import { getMaintenanceCostPeriod, type MaintenanceCostHalf, type MaintenanceCostPeriodType } from '../../lib/utils/maintenanceCostingPeriod';
 import { getVehicles, retryWorkOrderRepairReferral } from '../../lib/api/vmmsApi';
-import { acknowledgeFuelAnomaly, createFuelEntry, createFuelStation, getFuelAnomalies, getFuelAnomalyAttachment, getFuelEntries, getFuelReceiptAttachment, getFuelStations, recordFuelReportExport, referFuelAnomalyForRepair, reviewFuelChangeRequest, updateFuelAnomaly, updateFuelStation, uploadFuelAnomalyAttachment, voidFuelEntry, type FuelAnomalyRecord, type FuelFillUpInput, type FuelReportExportFilters, type FuelStation, type FuelStationManagement, type FuelStationUpdate, type FuelVehicle } from '../../lib/api/fuelService';
+import { acknowledgeFuelAnomaly, createFuelEntry, createFuelStation, getFuelAnomalies, getFuelAnomalyAttachment, getFuelEntries, getFuelReceiptAttachment, getFuelStations, recordFuelReportExport, referFuelAnomalyForRepair, updateFuelAnomaly, updateFuelStation, uploadFuelAnomalyAttachment, voidFuelEntry, type FuelAnomalyRecord, type FuelFillUpInput, type FuelReportExportFilters, type FuelStation, type FuelStationManagement, type FuelStationUpdate, type FuelVehicle } from '../../lib/api/fuelService';
 import type { FuelFillUp } from './types';
 import { excludeVoidedFuelFillUps, filterFuelFillUps, formatFuelEntryDate, summarizeFuelEfficiency, type FuelLogFilters } from './fuelReportData';
 import {
@@ -87,6 +87,7 @@ export default function FuelManagement() {
   const [showLogForm, setShowLogForm] = useState(false);
   const [showStationConfig, setShowStationConfig] = useState(false);
   const [fillUps, setFillUps] = useState<FuelFillUp[]>([]);
+  const [pendingFuelVoidCount, setPendingFuelVoidCount] = useState(0);
   const [stations, setStations] = useState<FuelStation[]>([]);
   const [vehicles, setVehicles] = useState<FuelVehicle[]>([]);
   const [anomalies, setAnomalies] = useState<FuelAnomalyRecord[]>([]);
@@ -191,17 +192,20 @@ export default function FuelManagement() {
         : undefined;
       const useAllRecords = (period.from === '' && period.to === '') ||
         Boolean(targetRecordId && shouldApplyTargetFilter);
-      const [entries, stationRows, vehicleRows] = await Promise.all([
-        filterDate
+      const entriesRequest = filterDate
           ? getFuelEntries(filterDate, filterDate)
           : useAllRecords
             ? getFuelEntries()
-            : getFuelEntries(period.from || undefined, period.to || undefined),
+            : getFuelEntries(period.from || undefined, period.to || undefined);
+      const [entries, stationRows, vehicleRows, allEntries] = await Promise.all([
+        entriesRequest,
         getFuelStations(),
         getVehicles(),
+        canAcknowledge ? (useAllRecords ? entriesRequest : getFuelEntries()) : Promise.resolve(null),
       ]);
       if (requestSequence !== loadRequestSequence.current) return;
       setFillUps(entries); setStations(stationRows); setVehicles(vehicleRows as FuelVehicle[]); setAnomalies(anomalyRows);
+      if (allEntries) setPendingFuelVoidCount(allEntries.reduce((total, fillUp) => total + (fillUp.changeRequests ?? []).filter((request) => request.kind === 'VOID' && request.reviewStatus === 'PENDING').length, 0));
       setPageError('');
       if (filterDate && shouldApplyTargetFilter) {
         const targetPeriod = { from: filterDate, to: filterDate };
@@ -222,7 +226,7 @@ export default function FuelManagement() {
     finally {
       if (requestSequence === loadRequestSequence.current) setLoading(false);
     }
-  }, [canView, isChiefMechanic, targetDate, targetFilterKey, targetSearch, targetRecordId]);
+  }, [canAcknowledge, canView, isChiefMechanic, targetDate, targetFilterKey, targetSearch, targetRecordId]);
   const refresh = useCallback((showLoading = false) => load(appliedPeriod, showLoading, true), [appliedPeriod, load]);
   useEffect(() => {
     if (!canView) {
@@ -282,10 +286,6 @@ export default function FuelManagement() {
 
   const handleVoid = async (id: string, reason: string) => {
     await voidFuelEntry(id, reason); await refresh();
-  };
-
-  const handleReviewFuelChange = async (id: string, requestId: string, decision: 'APPROVE' | 'REJECT', reason?: string) => {
-    await reviewFuelChangeRequest(id, requestId, decision, reason); await refresh();
   };
 
   const handleAdd = async (input: FuelFillUpInput, receipt?: File) => {
@@ -613,6 +613,10 @@ export default function FuelManagement() {
           </div>
         }
       />
+      {canAcknowledge && pendingFuelVoidCount > 0 && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 sm:px-5">
+        <div><p className="font-semibold">{pendingFuelVoidCount} fuel void {pendingFuelVoidCount === 1 ? 'request' : 'requests'} awaiting review</p><p className="mt-1 text-sm text-[var(--color-text-secondary)]">The selected fuel period may not include every pending request.</p></div>
+        <Link to="/requests-reviews?queue=fuel" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#070b45] px-4 text-sm font-semibold text-white hover:bg-[#151b4f] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]">Review fuel requests</Link>
+      </div>}
       {pageError && <div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm text-red-700">{pageError}</div>}
       {loading && <div className="text-sm text-[var(--color-text-secondary)]">Loading fuel records...</div>}
       {/* KPI Cards */}
@@ -698,7 +702,6 @@ export default function FuelManagement() {
             loading={loading}
             exportDisabled={loading || Boolean(pageError) || fuelExporting}
             onVoid={canWrite || canAcknowledge ? handleVoid : undefined}
-            onReviewRequest={canAcknowledge ? handleReviewFuelChange : undefined}
             isAdmin={canAcknowledge}
             currentUserId={currentUserId}
             onDownloadReceipt={canWrite ? handleDownloadReceipt : undefined}
