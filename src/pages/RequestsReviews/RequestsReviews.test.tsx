@@ -232,4 +232,44 @@ describe("Requests & reviews integration mocks", () => {
     );
   });
 
+  it("reviews post-trip defects like pre-trip reports without clearing BMS readiness", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getBmsOperationalHandoffs).mockResolvedValue([{
+      id: "bms-posttrip-defect-001",
+      eventId: "bms-event-posttrip-defect-001",
+      handoffType: "POST_TRIP_DEFECT",
+      vehicleId: "vehicle-defect-001",
+      vehiclePlate: "MCK 4106",
+      summaryId: null,
+      revision: null,
+      payload: {
+        inspectionId: "post-inspection-001",
+        tripId: "trip-001",
+        checklistVersion: "bms-posttrip-v1",
+        completedAt: "2026-12-16T09:00:00.000Z",
+        failedItems: [{ itemCode: "BRAKE_OPERATION_WARNING", severity: "CRITICAL" }],
+      },
+      status: "PENDING",
+      receivedAt: "2026-12-16T09:10:00.000Z",
+    }]);
+    render(<MemoryRouter><RequestsReviews /></MemoryRouter>);
+
+    const item = await screen.findByText("Post-trip inspection defect").then((node) => node.closest("li"));
+    expect(item).toBeTruthy();
+    expect(within(item as HTMLElement).getByText("post-inspection-001")).toBeTruthy();
+    expect(within(item as HTMLElement).getByText("trip-001")).toBeTruthy();
+    expect(within(item as HTMLElement).getByText("bms-posttrip-v1")).toBeTruthy();
+    await user.click(within(item as HTMLElement).getByRole("button", { name: "Mark report reviewed" }));
+    const decisionDialog = await screen.findByRole("alertdialog");
+    expect(within(decisionDialog).getByText(/does not resolve the defect or clear BMS's dispatch hold/)).toBeTruthy();
+    await user.type(within(decisionDialog).getByRole("textbox"), "Reviewed post-trip safety evidence.");
+    await user.click(within(decisionDialog).getByRole("button", { name: "Mark reviewed" }));
+
+    expect(decideBmsOperationalHandoff).toHaveBeenCalledWith(
+      "bms-posttrip-defect-001",
+      "CONFIRMED",
+      "Reviewed post-trip safety evidence.",
+    );
+  });
+
 });

@@ -18,6 +18,7 @@ import {
   updateSettingsCatalog,
   type SettingsCatalogEntry,
 } from '../../lib/api/settingsService';
+import NumberCodingCalendarSection from './NumberCodingCalendarSection';
 
 const formatValue = (entry: SettingsCatalogEntry) => {
   if (entry.effectiveValue == null) return 'Not set';
@@ -378,7 +379,7 @@ export default function Settings() {
       <PageHeader
         icon={Settings2}
         title="Settings"
-        subtitle="Manage fleet-wide thresholds and vehicle-specific exceptions."
+        subtitle="Manage fleet thresholds, vehicle overrides, and official number-coding dates."
       />
 
       {error && (
@@ -526,6 +527,7 @@ export default function Settings() {
           />
         </section>
       )}
+      {isAdmin && currentUser && <NumberCodingCalendarSection currentAdminId={currentUser.id} />}
     </div>
   );
 }

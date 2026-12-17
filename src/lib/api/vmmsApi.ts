@@ -621,7 +621,7 @@ export type CreateMaintenanceScheduleInput = Omit<MaintenanceTask, "id">;
 export interface BmsOperationalHandoff {
   id: string;
   eventId: string;
-  handoffType: "TRIP_ODOMETER" | "UTILIZATION_SUMMARY" | "PRE_TRIP_DEFECT";
+  handoffType: "TRIP_ODOMETER" | "UTILIZATION_SUMMARY" | "PRE_TRIP_DEFECT" | "POST_TRIP_DEFECT";
   vehicleId: string;
   vehiclePlate: string;
   summaryId: string | null;

@@ -77,7 +77,10 @@ const titleForHandoff = (type: BmsOperationalHandoff["handoffType"]) => ({
   TRIP_ODOMETER: "Completed trip odometer",
   UTILIZATION_SUMMARY: "Utilization summary",
   PRE_TRIP_DEFECT: "Pre-trip inspection defect",
+  POST_TRIP_DEFECT: "Post-trip inspection defect",
 }[type]);
+const isInspectionDefect = (type: BmsOperationalHandoff["handoffType"]) =>
+  type === "PRE_TRIP_DEFECT" || type === "POST_TRIP_DEFECT";
 
 function reviewDetails(item: ReviewItem): Array<{ label: string; value: ReactNode }> {
   const rows: Array<{ label: string; value: ReactNode }> = [];
@@ -116,6 +119,10 @@ function reviewDetails(item: ReviewItem): Array<{ label: string; value: ReactNod
     add("Period end", item.handoff.payload.periodEnd);
     add("Completed trips", item.handoff.payload.completedTripCount ?? item.handoff.payload.tripCount);
   } else {
+    add("Inspection ID", item.handoff.payload.inspectionId);
+    add("Completed trip ID", item.handoff.payload.tripId);
+    add("Checklist version", item.handoff.payload.checklistVersion);
+    add("Inspection completed", item.handoff.payload.completedAt);
     const failedItems = Array.isArray(item.handoff.payload.failedItems) ? item.handoff.payload.failedItems : [];
     rows.push({
       label: "Failed inspection items",
@@ -162,7 +169,7 @@ function bmsMaintenanceRecommendation(
   schedules: MaintenanceTask[],
   schedulesUnavailable: boolean,
 ): { text: string; urgent: boolean; schedule?: MaintenanceTask } {
-  if (handoff.handoffType === "PRE_TRIP_DEFECT") {
+  if (isInspectionDefect(handoff.handoffType)) {
     const failedItems = Array.isArray(handoff.payload.failedItems) ? handoff.payload.failedItems : [];
     const criticalItems = failedItems.flatMap((entry) => {
       if (typeof entry !== "object" || entry === null) return [];
@@ -334,7 +341,7 @@ function OperationsRequestsReviews() {
           const reading = Number(handoff.payload.odometerKm);
           const tripCanConfirm = handoff.handoffType !== "TRIP_ODOMETER" || Boolean(vehicle?.isActive && Number.isFinite(reading) && reading >= vehicle.odometer);
           const blockedReason = handoff.handoffType !== "TRIP_ODOMETER" ? "" : !vehicle ? "Vehicle master reading could not be found; confirmation is disabled." : !vehicle.isActive ? "This vehicle is inactive; dismiss the reading instead of confirming it." : !Number.isFinite(reading) ? "The reported trip reading is invalid and cannot be confirmed." : reading < vehicle.odometer ? "The reported reading is below the current master reading and cannot be confirmed." : "";
-          const detail = handoff.handoffType === "TRIP_ODOMETER" ? `${Number.isFinite(reading) ? `${reading.toLocaleString()} km` : "Reading unavailable"} ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· completed trip ${String(handoff.payload.tripId ?? "")}${vehicle ? ` ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· current ${vehicle.odometer.toLocaleString()} km` : ""}` : handoff.handoffType === "UTILIZATION_SUMMARY" ? `${String(handoff.payload.totalDistanceKm ?? "Distance unavailable")} km reported` : "Failed pre-trip inspection items require review";
+          const detail = handoff.handoffType === "TRIP_ODOMETER" ? `${Number.isFinite(reading) ? `${reading.toLocaleString()} km` : "Reading unavailable"} ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· completed trip ${String(handoff.payload.tripId ?? "")}${vehicle ? ` ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· current ${vehicle.odometer.toLocaleString()} km` : ""}` : handoff.handoffType === "UTILIZATION_SUMMARY" ? `${String(handoff.payload.totalDistanceKm ?? "Distance unavailable")} km reported` : `Failed ${handoff.handoffType === "POST_TRIP_DEFECT" ? "post-trip" : "pre-trip"} inspection items require review`;
           const recommendation = bmsMaintenanceRecommendation(handoff, result.vehicles, result.schedules, result.schedulesUnavailable);
           return { kind: "bms", id: handoff.id, group: handoff.handoffType === "TRIP_ODOMETER" ? "odometer-evidence" : "bms-handoffs", plate: handoff.vehiclePlate, title: titleForHandoff(handoff.handoffType), detail, date: handoff.receivedAt, handoff, canConfirm: tripCanConfirm, blockedReason, recommendation: recommendation.text, recommendationUrgent: recommendation.urgent, recommendedSchedule: recommendation.schedule, currentOdometer: vehicle?.odometer };
         }),
@@ -405,13 +412,13 @@ function OperationsRequestsReviews() {
     if (decision.value === "CONFIRMED") {
       if (decision.item.kind === "service-odometer" || decision.item.kind === "bms" && decision.item.handoff.handoffType === "TRIP_ODOMETER") return "Apply odometer reading";
       if (decision.item.kind !== "bms") return "Confirm evidence";
-      if (decision.item.handoff.handoffType === "PRE_TRIP_DEFECT") return "Mark defect report reviewed";
+      if (isInspectionDefect(decision.item.handoff.handoffType)) return "Mark defect report reviewed";
       return "Mark utilization summary reviewed";
     }
     if (decision.item.kind === "service-odometer") return "Dismiss service reading";
     if (decision.item.kind !== "bms") return "Dismiss evidence";
     if (decision.item.handoff.handoffType === "TRIP_ODOMETER") return "Dismiss trip reading";
-    if (decision.item.handoff.handoffType === "PRE_TRIP_DEFECT") return "Dismiss defect report";
+    if (isInspectionDefect(decision.item.handoff.handoffType)) return "Dismiss defect report";
     return "Dismiss utilization summary";
   })();
   const decisionMessage = decision ? (
@@ -423,7 +430,7 @@ function OperationsRequestsReviews() {
           ? "The vehicle stays active in VMMS. The decline and reason are sent to VRMS so it can reopen the repair ticket."
         : decision.value === "CONFIRMED" && (decision.item.kind === "service-odometer" || decision.item.kind === "bms" && decision.item.handoff.handoffType === "TRIP_ODOMETER")
           ? "Applying this reading updates the vehicle master odometer."
-            : decision.item.kind === "bms" && decision.item.handoff.handoffType === "PRE_TRIP_DEFECT" && decision.value === "CONFIRMED"
+            : decision.item.kind === "bms" && isInspectionDefect(decision.item.handoff.handoffType) && decision.value === "CONFIRMED"
               ? "This marks the report as reviewed; it does not resolve the defect or clear BMS's dispatch hold. Create VMMS maintenance work and arrange a passing reinspection. A Chief Mechanic can refer the resulting work order to VRMS if outside repair is needed."
             : decision.item.kind === "bms" && decision.item.handoff.handoffType === "UTILIZATION_SUMMARY" && decision.value === "CONFIRMED"
               ? "This records the utilization summary as reviewed. Any schedule change must be made separately in Maintenance Scheduling."
@@ -445,13 +452,13 @@ function OperationsRequestsReviews() {
     : decision?.value === "APPROVED" ? "Approve and send"
       : decision?.value === "DECLINED" ? "Decline request"
         : decision?.value === "CONFIRMED" && decision.item.kind === "bms" && decision.item.handoff.handoffType === "TRIP_ODOMETER" ? "Apply reading"
-              : decision?.value === "CONFIRMED" && decision.item.kind === "bms" && decision.item.handoff.handoffType === "PRE_TRIP_DEFECT" ? "Mark reviewed"
+              : decision?.value === "CONFIRMED" && decision.item.kind === "bms" && isInspectionDefect(decision.item.handoff.handoffType) ? "Mark reviewed"
             : decision?.value === "CONFIRMED" && decision.item.kind === "bms" ? "Mark reviewed"
                 : decision?.value === "CONFIRMED" && decision.item.kind === "service-odometer" ? "Apply reading"
                 : decision?.value === "CONFIRMED" ? "Confirm"
                   : decision?.value === "EXTENSION_APPROVED" ? "Approve extension"
                     : decision?.value === "EXTENSION_REJECTED" ? "Reject extension"
-                      : decision?.value === "DISMISSED" && decision.item.kind === "bms" && decision.item.handoff.handoffType === "PRE_TRIP_DEFECT" ? "Dismiss report"
+                      : decision?.value === "DISMISSED" && decision.item.kind === "bms" && isInspectionDefect(decision.item.handoff.handoffType) ? "Dismiss report"
                         : decision?.value === "DISMISSED" && decision.item.kind === "bms" && decision.item.handoff.handoffType === "TRIP_ODOMETER" ? "Dismiss reading"
                           : decision?.value === "DISMISSED" && decision.item.kind === "bms" && decision.item.handoff.handoffType === "UTILIZATION_SUMMARY" ? "Dismiss summary"
                             : decision?.value === "DISMISSED" && decision.item.kind === "service-odometer" ? "Dismiss reading"
@@ -464,10 +471,10 @@ function OperationsRequestsReviews() {
         ? item.canConfirm
         : true;
     const confirmActionLabel = item.kind === "bms"
-      ? item.handoff.handoffType === "TRIP_ODOMETER" ? "Apply reading" : item.handoff.handoffType === "PRE_TRIP_DEFECT" ? "Mark report reviewed" : "Mark summary reviewed"
+      ? item.handoff.handoffType === "TRIP_ODOMETER" ? "Apply reading" : isInspectionDefect(item.handoff.handoffType) ? "Mark report reviewed" : "Mark summary reviewed"
       : "Apply reading";
     const dismissActionLabel = item.kind === "bms"
-      ? item.handoff.handoffType === "TRIP_ODOMETER" ? "Dismiss reading" : item.handoff.handoffType === "PRE_TRIP_DEFECT" ? "Dismiss report" : "Dismiss summary"
+      ? item.handoff.handoffType === "TRIP_ODOMETER" ? "Dismiss reading" : isInspectionDefect(item.handoff.handoffType) ? "Dismiss report" : "Dismiss summary"
       : item.kind === "service-odometer" ? "Dismiss reading" : "Dismiss";
     return <li key={`${item.kind}-${item.id}`} className={`grid min-w-0 gap-4 px-4 py-4 sm:px-5 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-start ${item.kind === "bms" && selectedHandoffId === item.id ? "bg-[#f2f3fb]" : ""}`}>
       <div className="min-w-0 space-y-2">
@@ -491,7 +498,7 @@ function OperationsRequestsReviews() {
         })()}
         {item.kind === "bms" && <GuidancePanel title="Recommended next step" tone={item.recommendationUrgent ? "warning" : "info"}>
           <p>{item.recommendation}</p>
-          {item.handoff.handoffType === "PRE_TRIP_DEFECT" ? <Button
+          {isInspectionDefect(item.handoff.handoffType) ? <Button
             className="mt-2 min-h-11"
             disabled={!canSchedule}
             title={!canSchedule ? "You do not have permission to create maintenance schedules." : undefined}
