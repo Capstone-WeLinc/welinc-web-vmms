@@ -444,8 +444,8 @@ export default function MaintenanceCosting() {
                   <label className="grid gap-1 text-caption font-semibold text-[var(--color-text-secondary)]">
                     Half-year
                     <select aria-label="Cost half-year" value={periodHalf} onChange={(event) => setPeriodHalf(event.target.value as MaintenanceCostHalf)} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)]">
-                      <option value="first">First half (Janâ€“Jun)</option>
-                      <option value="second">Second half (Julâ€“Dec)</option>
+                      <option value="first">First half (Jan–Jun)</option>
+                      <option value="second">Second half (Jul–Dec)</option>
                     </select>
                   </label>
                   <label className="grid gap-1 text-caption font-semibold text-[var(--color-text-secondary)]">
@@ -459,8 +459,8 @@ export default function MaintenanceCosting() {
                   <label className="grid gap-1 text-caption font-semibold text-[var(--color-text-secondary)]">
                     Two-month period
                     <select aria-label="Cost two-month period" value={twoMonthBlock} onChange={(event) => setTwoMonthBlock(Number(event.target.value))} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)]">
-                      <option value={1}>Janâ€“Feb</option><option value={2}>Marâ€“Apr</option><option value={3}>Mayâ€“Jun</option>
-                      <option value={4}>Julâ€“Aug</option><option value={5}>Sepâ€“Oct</option><option value={6}>Novâ€“Dec</option>
+                      <option value={1}>Jan–Feb</option><option value={2}>Mar–Apr</option><option value={3}>May–Jun</option>
+                      <option value={4}>Jul–Aug</option><option value={5}>Sep–Oct</option><option value={6}>Nov–Dec</option>
                     </select>
                   </label>
                   <label className="grid gap-1 text-caption font-semibold text-[var(--color-text-secondary)]">
@@ -497,8 +497,8 @@ export default function MaintenanceCosting() {
         }
       />
       {(exportingPdf || exportingXlsx) && <div className="flex flex-wrap gap-2">
-        {exportingPdf && <span role="status" className="text-body text-[var(--color-text-secondary)]">Authorizing PDF exportâ€¦</span>}
-        {exportingXlsx && <span role="status" className="text-body text-[var(--color-text-secondary)]">Preparing Excel exportâ€¦</span>}
+        {exportingPdf && <span role="status" className="text-body text-[var(--color-text-secondary)]">Authorizing PDF export…</span>}
+        {exportingXlsx && <span role="status" className="text-body text-[var(--color-text-secondary)]">Preparing Excel export…</span>}
       </div>}
 
       {dashboardError && (
@@ -510,12 +510,12 @@ export default function MaintenanceCosting() {
             disabled={refreshing}
             className="rounded-md border border-[var(--color-brand-danger)] px-3 py-1.5 font-semibold disabled:opacity-50"
           >
-            {refreshing ? 'Retryingâ€¦' : 'Retry'}
+            {refreshing ? 'Retrying…' : 'Retry'}
           </button>
         </div>
       )}
       {error && <div role="alert" className="rounded-lg border border-[var(--color-brand-danger)] bg-[var(--color-error-bg)] px-4 py-3 text-body text-[var(--color-brand-danger)]">{error}</div>}
-      {loading && <p role="status" className="text-body text-[var(--color-text-secondary)]">Loading maintenance costsâ€¦</p>}
+      {loading && <p role="status" className="text-body text-[var(--color-text-secondary)]">Loading maintenance costs…</p>}
       {!loading && data && !error && (
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -648,8 +648,8 @@ export default function MaintenanceCosting() {
                     {!truck.isActive && <span className="ml-2 text-caption text-[var(--color-text-secondary)]">Inactive</span>}
                   </>,
                 },
-                { key: 'makeModel', header: 'Make / Model', width: '23%', render: (truck) => <span className="text-[var(--color-text-primary)]">{[truck.make, truck.model].filter(Boolean).join(' ') || 'â€”'}</span> },
-                { key: 'garage', header: 'Garage', width: '14%', render: (truck) => <span className="text-[var(--color-text-primary)]">{truck.garageName ?? 'â€”'}</span> },
+                { key: 'makeModel', header: 'Make / Model', width: '23%', render: (truck) => <span className="text-[var(--color-text-primary)]">{[truck.make, truck.model].filter(Boolean).join(' ') || '—'}</span> },
+                { key: 'garage', header: 'Garage', width: '14%', render: (truck) => <span className="text-[var(--color-text-primary)]">{truck.garageName ?? '—'}</span> },
                 { key: 'completedCost', header: 'Completed Cost', width: '16%', render: (truck) => <span className="font-semibold text-[var(--color-text-primary)]">{formatCurrency(truck.totalCost)}</span> },
                 {
                   key: 'threshold',
@@ -673,7 +673,7 @@ export default function MaintenanceCosting() {
                   render: (truck) => <div className="flex flex-wrap gap-1.5">
                     {truck.flagged && <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-warning-bg)] px-2 text-caption font-semibold text-[var(--color-brand-warning)]">High cost</span>}
                     {truck.recurringHighCost && <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-error-bg)] px-2 text-caption font-semibold text-[var(--color-brand-danger)]">Recurring candidate</span>}
-                    {!truck.flagged && !truck.recurringHighCost && <span className="text-[var(--color-text-secondary)]">â€”</span>}
+                    {!truck.flagged && !truck.recurringHighCost && <span className="text-[var(--color-text-secondary)]">—</span>}
                   </div>,
                 },
               ]}
@@ -688,7 +688,7 @@ export default function MaintenanceCosting() {
             <section className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-divider)] px-5 py-4">
                 <div>
-                  <h2 className="text-group font-bold text-[var(--color-text-primary)]">Completed Maintenance â€” {selectedTruck.plateNumber}</h2>
+                  <h2 className="text-group font-bold text-[var(--color-text-primary)]">Completed Maintenance — {selectedTruck.plateNumber}</h2>
                   <p className="mt-1 text-body text-[var(--color-text-secondary)]">{formatCurrency(selectedTruck.totalCost)} during the selected period</p>
                 </div>
                 <button type="button" onClick={() => { setSelectedTruckId(null); setRecordPage(1); }} className="rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-body font-semibold">Close</button>
@@ -726,7 +726,7 @@ export default function MaintenanceCosting() {
           </div>
           <div className="flex items-center gap-2">
             <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-page-bg)] px-2 text-caption font-semibold text-[var(--color-text-secondary)]">
-              {scheduledSnapshotsError ? 'Unavailable' : scheduledSnapshotsLoaded ? `${scheduledCostSnapshots.length} saved` : 'Loadingâ€¦'}
+              {scheduledSnapshotsError ? 'Unavailable' : scheduledSnapshotsLoaded ? `${scheduledCostSnapshots.length} saved` : 'Loading…'}
             </span>
             <button
               type="button"
@@ -741,7 +741,7 @@ export default function MaintenanceCosting() {
         </div>
         {scheduledSnapshotsOpen && (
           <div id="scheduled-cost-snapshots-content" className="space-y-3 border-t border-[var(--color-divider)] px-5 py-3">
-            {scheduledSnapshotsLoading && <p role="status" className="py-3 text-body text-[var(--color-text-secondary)]">Loading scheduled cost snapshotsâ€¦</p>}
+            {scheduledSnapshotsLoading && <p role="status" className="py-3 text-body text-[var(--color-text-secondary)]">Loading scheduled cost snapshots…</p>}
             {scheduledSnapshotsError && (
               <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--color-brand-danger)] bg-[var(--color-error-bg)] p-3 text-body text-[var(--color-brand-danger)]">
                 <span>{scheduledSnapshotsError}</span>

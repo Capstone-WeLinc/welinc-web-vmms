@@ -1311,8 +1311,8 @@ export default function WorkOrders() {
           </style>
         </head>
         <body>
-          <h1>${getVehiclePlateNumber(selectedTask.vehicleId)} â€” ${selectedTask.title}</h1>
-          <div class="muted">Date: ${selectedTask.date} &nbsp; â€¢ &nbsp; Mechanic: ${selectedTask.assignedDriver}</div>
+          <h1>${getVehiclePlateNumber(selectedTask.vehicleId)} — ${selectedTask.title}</h1>
+          <div class="muted">Date: ${selectedTask.date} &nbsp; • &nbsp; Mechanic: ${selectedTask.assignedDriver}</div>
           ${scheduleDetailsHtml}
           ${signatureHtml}
           <div class="section">
@@ -2074,7 +2074,7 @@ export default function WorkOrders() {
             density="compact"
             emptyMessage={workOrdersState === "error" ? (
               <div className="flex flex-col items-center gap-3 text-body">
-                <span role="status">Work orders couldnâ€™t load. Check your connection and try again.</span>
+                <span role="status">Work orders couldn’t load. Check your connection and try again.</span>
                 <button
                   type="button"
                   onClick={() => void refreshWorkOrders()}
@@ -2180,7 +2180,7 @@ export default function WorkOrders() {
                           }
                         >
                           {referralStatus
-                            ? `Referral Â· ${repairReferralStatusLabels[referralStatus]}`
+                            ? `Referral · ${repairReferralStatusLabels[referralStatus]}`
                             : "Referral pending"}
                         </span>
                       )}
@@ -2250,7 +2250,7 @@ export default function WorkOrders() {
                 <div className="min-w-0">
                   <h1 id="work-order-overview-title" className="break-words text-title font-semibold text-[var(--color-text-primary)]">
                     <PlateText plate={getVehiclePlateNumber(selectedTask.vehicleId)} />
-                    <span aria-hidden="true" className="px-2 text-[var(--color-text-secondary)]">Â·</span>
+                    <span aria-hidden="true" className="px-2 text-[var(--color-text-secondary)]">·</span>
                     {selectedTask.title}
                   </h1>
                   <p className="mt-1 whitespace-nowrap font-mono text-small text-[var(--color-text-secondary)]" title={selectedTask.workOrderNumber ?? undefined}>
@@ -2271,7 +2271,7 @@ export default function WorkOrders() {
                       variant="secondary"
                       disabled={cancellingTaskId === selectedTask.id}
                     >
-                      {cancellingTaskId === selectedTask.id ? "Cancellingâ€¦" : "Cancel Work Order"}
+                      {cancellingTaskId === selectedTask.id ? "Cancelling…" : "Cancel Work Order"}
                     </ActionButton>
                   )}
                   <ExportButton
@@ -2394,7 +2394,7 @@ export default function WorkOrders() {
               <h2 className="text-group font-bold text-[var(--color-brand-warning)]">
                 {maintenanceRepairHold.state === "BLOCKED"
                   ? "Maintenance paused while repair is open"
-                  : "Repair closed â€” ready to resume"}
+                  : "Repair closed — ready to resume"}
               </h2>
               <p className="mt-2 text-body text-[var(--color-brand-warning)]">
                 {maintenanceRepairHold.state === "BLOCKED"
@@ -2410,7 +2410,7 @@ export default function WorkOrders() {
                     disabled={resumingRepairHeldWorkOrder}
                     onClick={() => void resumeRepairHeldWorkOrder()}
                   >
-                    {resumingRepairHeldWorkOrder ? "Resumingâ€¦" : "Resume Work Order"}
+                    {resumingRepairHeldWorkOrder ? "Resuming…" : "Resume Work Order"}
                   </ActionButton>
                 )}
             </section>
@@ -2476,7 +2476,7 @@ export default function WorkOrders() {
                         : selectedTask.repairReferral.repairTicketNumber ??
                           "Linked"}
                     </span>
-                    {" Â· "}
+                    {" · "}
                     Status:{" "}
                     <span className="font-semibold text-[var(--color-text-primary)]">
                       {(liveRepairTicket?.scheduleId === selectedTask.id
@@ -2509,7 +2509,7 @@ export default function WorkOrders() {
                     className="mt-2 rounded-lg border border-[var(--color-border)] px-3 py-2 text-body font-semibold text-[var(--color-text-primary)] hover:bg-[var(--color-input-bg)] disabled:opacity-60"
                   >
                     {refreshingRepairStatus
-                      ? "Refreshing statusâ€¦"
+                      ? "Refreshing status…"
                       : "Refresh live status"}
                   </button>
                 </div>
@@ -2528,7 +2528,7 @@ export default function WorkOrders() {
                   className="mt-4 rounded-lg bg-[var(--color-brand-primary)] px-4 py-2 text-body font-semibold text-white hover:opacity-90 disabled:opacity-60"
                 >
                   {retryingReferralId === selectedTask.repairReferral.id
-                    ? "Retryingâ€¦"
+                    ? "Retrying…"
                     : "Retry referral"}
                 </button>
               )}
@@ -2576,7 +2576,7 @@ export default function WorkOrders() {
                 </div>
                 <div className="space-y-3 p-4">
                   {scheduleHistoryState?.scheduleId !== selectedTask.id || scheduleHistoryState.loading ? (
-                    <p role="status" className="text-body text-[var(--color-text-secondary)]">Loading extension historyâ€¦</p>
+                    <p role="status" className="text-body text-[var(--color-text-secondary)]">Loading extension history…</p>
                   ) : scheduleHistoryState.error ? (
                     <p role="alert" className="text-body text-[var(--color-brand-danger)]">{scheduleHistoryState.error}</p>
                   ) : scheduleHistoryState.history ? (
@@ -2589,17 +2589,17 @@ export default function WorkOrders() {
                             </p>
                             <span className="text-caption text-[var(--color-text-secondary)]">{formatHistoryTimestamp(request.requestedAt)}</span>
                           </div>
-                          <p className="mt-1 text-body text-[var(--color-text-secondary)]">Requested by {request.actorName} Â· {request.approvedDueDate ? `Operations set new due date ${request.approvedDueDate}` : request.requestedDueDate ? `Legacy requested date ${request.requestedDueDate}` : "Operations will set the new due date if approved"}</p>
+                          <p className="mt-1 text-body text-[var(--color-text-secondary)]">Requested by {request.actorName} · {request.approvedDueDate ? `Operations set new due date ${request.approvedDueDate}` : request.requestedDueDate ? `Legacy requested date ${request.requestedDueDate}` : "Operations will set the new due date if approved"}</p>
                           <p className="mt-1 whitespace-pre-wrap text-body text-[var(--color-text-primary)]">{request.reason}</p>
-                          {request.reviewedByName && <p className="mt-2 text-caption text-[var(--color-text-secondary)]">Reviewed by {request.reviewedByName}{request.reviewedAt ? ` Â· ${formatHistoryTimestamp(request.reviewedAt)}` : ""}</p>}
+                          {request.reviewedByName && <p className="mt-2 text-caption text-[var(--color-text-secondary)]">Reviewed by {request.reviewedByName}{request.reviewedAt ? ` · ${formatHistoryTimestamp(request.reviewedAt)}` : ""}</p>}
                           {request.reviewReason && <p className="mt-1 whitespace-pre-wrap text-body text-[var(--color-text-secondary)]">Review note: {request.reviewReason}</p>}
                         </article>
                       ))}
                       {scheduleHistoryState.history.rescheduleEvents.map((event, index) => (
                         <article key={`${event.changedAt}-${event.source}-${index}`} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] p-3">
                           <p className="text-body font-semibold text-[var(--color-text-primary)]">{event.source === "EXTENSION_APPROVAL" ? "Extension date change" : "Manual schedule date change"}</p>
-                          <p className="mt-1 text-body text-[var(--color-text-secondary)]">Changed by {event.actorName} Â· {formatHistoryTimestamp(event.changedAt)}</p>
-                          <p className="mt-1 text-body text-[var(--color-text-primary)]">Due date: {event.previousTargetDueDate ?? "Not recorded"} â†’ {event.newTargetDueDate ?? "Not recorded"}</p>
+                          <p className="mt-1 text-body text-[var(--color-text-secondary)]">Changed by {event.actorName} · {formatHistoryTimestamp(event.changedAt)}</p>
+                          <p className="mt-1 text-body text-[var(--color-text-primary)]">Due date: {event.previousTargetDueDate ?? "Not recorded"} → {event.newTargetDueDate ?? "Not recorded"}</p>
                         </article>
                       ))}
                       {!scheduleHistoryState.history.requests.length && !scheduleHistoryState.history.rescheduleEvents.length && (
@@ -2702,7 +2702,7 @@ export default function WorkOrders() {
                             {item.measurementLabel && (
                               <label className="mt-2 block max-w-xs text-caption font-semibold text-[var(--color-text-secondary)]">
                                 {item.measurementLabel}{item.measurementUnit ? ` (${item.measurementUnit})` : ""}
-                                {item.measurementMinimum != null || item.measurementMaximum != null ? <span className="ml-1 font-normal">Range: {item.measurementMinimum ?? "any"}â€“{item.measurementMaximum ?? "any"}</span> : null}
+                                {item.measurementMinimum != null || item.measurementMaximum != null ? <span className="ml-1 font-normal">Range: {item.measurementMinimum ?? "any"}–{item.measurementMaximum ?? "any"}</span> : null}
                                 <input type="number" step="any" value={item.measurementValue ?? ""} disabled={!canModifySelectedTask || currentExecution.done || !canMechanicStartTask} onChange={(event) => updateMeasurementValue(selectedTask.id, item.id, event.target.value)} className="mt-1 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-2 py-1.5 text-body font-normal text-[var(--color-text-primary)]" />
                                 {item.measurementOutOfRange && <span className="mt-1 block font-semibold text-[var(--color-brand-danger)]">Outside the specified range. Record as a failed inspection for repair.</span>}
                               </label>
@@ -2732,7 +2732,7 @@ export default function WorkOrders() {
                                         {attachment.storageName ? (
                                           <WorkOrderAttachmentPreview taskId={selectedTask.id} attachment={attachment} />
                                         ) : (
-                                          <span className="text-[var(--color-brand-warning)]">Re-upload â€œ{attachment.name}â€ to make it viewable.</span>
+                                          <span className="text-[var(--color-brand-warning)]">Re-upload “{attachment.name}” to make it viewable.</span>
                                         )}
                                         {currentUser?.id === selectedTask.assignedMechanicId && attachment.storageName ? (
                                           <button
@@ -2957,7 +2957,7 @@ export default function WorkOrders() {
                       </p>
                       <p className="mt-1 text-caption text-[var(--color-text-secondary)]">
                         {isMechanicReturnedItem(item.id)
-                          ? "Returned item â€” parts required if changed"
+                          ? "Returned item — parts required if changed"
                           : item.status === "changed"
                             ? "Changed item"
                             : "No part change recorded"}
@@ -3057,7 +3057,7 @@ export default function WorkOrders() {
                                   attachment={attachment}
                                 />
                               ) : (
-                                <span className="text-[var(--color-brand-warning)]">Re-upload â€œ{attachment.name}â€ to make it viewable.</span>
+                                <span className="text-[var(--color-brand-warning)]">Re-upload “{attachment.name}” to make it viewable.</span>
                               )}
                               {isMechanic && currentUser?.id === selectedTask.assignedMechanicId && attachment.storageName ? (
                                 <button
@@ -3378,7 +3378,7 @@ export default function WorkOrders() {
                 {mapWorkOrderProgress(selectedTask.workOrderProgress)?.inspectionHistory?.map((review, index) => (
                   <div key={`${review.reviewedAt}-${index}`} className="border-t border-[var(--color-divider)] pt-3">
                     <p className="font-semibold text-[var(--color-text-primary)]">
-                      Review {index + 1} Â· {review.outcome === "NOT_CHECKED"
+                      Review {index + 1} · {review.outcome === "NOT_CHECKED"
                         ? "Not Checked"
                         : review.outcome === "FAILED"
                           ? "Failed"
@@ -3397,7 +3397,7 @@ export default function WorkOrders() {
                             ? "Not Checked"
                             : item.status === "fail"
                               ? "Failed"
-                              : "Pass"}{item.note ? ` â€” ${item.note}` : ""}
+                              : "Pass"}{item.note ? ` — ${item.note}` : ""}
                         </li>
                       ))}
                     </ul>
@@ -3504,7 +3504,7 @@ export default function WorkOrders() {
         isOpen={Boolean(cancellationTarget)}
         title="Request maintenance-log void"
         message="The log will remain Completed until another Admin approves this request. It will stay in history after approval."
-        submitLabel={cancellingTaskId ? "Submittingâ€¦" : "Submit void request"}
+        submitLabel={cancellingTaskId ? "Submitting…" : "Submit void request"}
         confirmVariant="danger"
         busy={cancellingTaskId === cancellationTarget?.id}
         onSubmit={confirmMaintenanceLogCancellation}
@@ -3574,7 +3574,7 @@ export default function WorkOrders() {
             {attachmentDeleteError && <p role="alert" className="text-body text-[var(--color-brand-danger)]">{attachmentDeleteError}</p>}
           </div>
         ) : ""}
-        confirmLabel={attachmentDeleteBusy ? "Deletingâ€¦" : "Delete attachment"}
+        confirmLabel={attachmentDeleteBusy ? "Deleting…" : "Delete attachment"}
         onConfirm={() => {
           if (attachmentDeleteTarget) {
             void removeExecutionItemAttachment(

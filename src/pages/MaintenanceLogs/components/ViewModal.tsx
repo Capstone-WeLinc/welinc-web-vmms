@@ -248,7 +248,7 @@ export default function MaintenanceLogDetailsPage({
               Log {log.logNumber}
             </h1>
           <p className="mt-1 text-body text-[var(--color-text-secondary)]">
-            {log.workOrderNumber} Â· {log.workOrder}
+            {log.workOrderNumber} · {log.workOrder}
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -325,7 +325,7 @@ export default function MaintenanceLogDetailsPage({
         <DetailGrid className="mt-4">
           <LabelValue label="Vehicle plate" value={log.plateNo} />
           {log.vehicleModel && <LabelValue label="Vehicle model" value={log.vehicleModel} />}
-          <LabelValue label="Work order" value={`${log.workOrderNumber} Â· ${log.workOrder}`} />
+          <LabelValue label="Work order" value={`${log.workOrderNumber} · ${log.workOrder}`} />
           <LabelValue label="Maintenance class" value={log.class} />
           <LabelValue label="Status" value={log.status} />
           <LabelValue label="Date created" value={formatDate(log.date)} />
@@ -375,7 +375,7 @@ export default function MaintenanceLogDetailsPage({
           <div>
             <h2 className="text-group font-bold text-[var(--color-text-primary)]">Execution and parts</h2>
             <p className="mt-1 text-body text-[var(--color-text-secondary)]">
-              {log.executionCompleted} of {log.executionTotal} execution items completed Â· {log.changedParts} with parts recorded
+              {log.executionCompleted} of {log.executionTotal} execution items completed · {log.changedParts} with parts recorded
             </p>
           </div>
           <ProgressSummary completed={log.executionCompleted} total={log.executionTotal} />
@@ -495,7 +495,7 @@ export default function MaintenanceLogDetailsPage({
                         <div className="sm:col-span-2"><dt className="text-caption text-[var(--color-text-secondary)]">Request reason</dt><dd className="mt-0.5 whitespace-pre-wrap break-words">{request.reason}</dd></div>
                         {request.reviewReason && <div className="sm:col-span-2"><dt className="text-caption text-[var(--color-text-secondary)]">Rejection reason</dt><dd className="mt-0.5 whitespace-pre-wrap break-words">{request.reviewReason}</dd></div>}
                         {request.reviewedAt && <div><dt className="text-caption text-[var(--color-text-secondary)]">Decision time</dt><dd className="mt-0.5">{formatDateTime(request.reviewedAt)}</dd></div>}
-                        {editWindow && <div><dt className="text-caption text-[var(--color-text-secondary)]">Edit window</dt><dd className="mt-0.5">{editWindow.label} Â· until {formatDateTime(new Date(editWindow.expiresAt).toISOString())}</dd></div>}
+                        {editWindow && <div><dt className="text-caption text-[var(--color-text-secondary)]">Edit window</dt><dd className="mt-0.5">{editWindow.label} · until {formatDateTime(new Date(editWindow.expiresAt).toISOString())}</dd></div>}
                         {request.consumedAt && <div><dt className="text-caption text-[var(--color-text-secondary)]">Correction saved</dt><dd className="mt-0.5">{formatDateTime(request.consumedAt)}</dd></div>}
                       </dl>
                     </li>
@@ -504,7 +504,7 @@ export default function MaintenanceLogDetailsPage({
               </ul>
             </div>
           )}
-          {log.cancellationRequests.length > 0 && <div className="mt-5"><h3 className="text-body font-semibold">Void history</h3><ul className="mt-2 space-y-2">{log.cancellationRequests.map((request) => <li key={request.id} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] p-3 text-body"><p className="font-semibold">{formatTitleCase(request.reviewStatus)} Â· {request.actorName}</p><p className="mt-1 text-[var(--color-text-secondary)]">{request.reason}</p>{request.reviewReason && <p className="mt-1 text-[var(--color-text-secondary)]">Review note: {request.reviewReason}</p>}</li>)}</ul></div>}
+          {log.cancellationRequests.length > 0 && <div className="mt-5"><h3 className="text-body font-semibold">Void history</h3><ul className="mt-2 space-y-2">{log.cancellationRequests.map((request) => <li key={request.id} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] p-3 text-body"><p className="font-semibold">{formatTitleCase(request.reviewStatus)} · {request.actorName}</p><p className="mt-1 text-[var(--color-text-secondary)]">{request.reason}</p>{request.reviewReason && <p className="mt-1 text-[var(--color-text-secondary)]">Review note: {request.reviewReason}</p>}</li>)}</ul></div>}
         </div>
       </section>
     </main>

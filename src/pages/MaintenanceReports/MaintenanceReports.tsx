@@ -591,7 +591,7 @@ export default function MaintenanceReports() {
 
       {reportTab === "maintenance" ? (
       <div id="report-panel-maintenance" role="tabpanel" aria-labelledby="report-tab-maintenance" className="space-y-6">
-      {loading && <p role="status" className="text-body text-[var(--color-text-secondary)]">Loading maintenance report dataâ€¦</p>}
+      {loading && <p role="status" className="text-body text-[var(--color-text-secondary)]">Loading maintenance report data…</p>}
       {dashboardError && (
         <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--color-brand-danger)] bg-[var(--color-error-bg)] px-4 py-3 text-body text-[var(--color-brand-danger)]">
           <span>{dashboardError}</span>
@@ -601,7 +601,7 @@ export default function MaintenanceReports() {
             disabled={loading}
             className="rounded-md border border-[var(--color-brand-danger)] px-3 py-1.5 font-semibold disabled:opacity-50"
           >
-            {loading ? "Retryingâ€¦" : "Retry"}
+            {loading ? "Retrying…" : "Retry"}
           </button>
         </div>
       )}
@@ -610,7 +610,7 @@ export default function MaintenanceReports() {
           Choose a valid custom date range. Both dates are required, and the start must not be after the end.
         </p>
       )}
-      {maintenanceExporting && <p role="status" className="text-body text-[var(--color-text-secondary)]">Preparing maintenance report exportâ€¦</p>}
+      {maintenanceExporting && <p role="status" className="text-body text-[var(--color-text-secondary)]">Preparing maintenance report export…</p>}
       {maintenanceExportError && <p role="alert" className="rounded-lg border border-[var(--color-brand-danger)] bg-[var(--color-error-bg)] px-4 py-3 text-body text-[var(--color-brand-danger)]">{maintenanceExportError}</p>}
       {!loading && !dashboardError && !invalidCustomPeriod && (
         <>
@@ -669,7 +669,7 @@ export default function MaintenanceReports() {
             </FilterDropdown>}
           />
           {loading ? (
-            <p role="status" className="py-6 text-body text-[var(--color-text-secondary)]">Loading maintenance workâ€¦</p>
+            <p role="status" className="py-6 text-body text-[var(--color-text-secondary)]">Loading maintenance work…</p>
           ) : completedServices.length === 0 ? (
             <p className="py-6 text-body text-[var(--color-text-secondary)]">No completed work orders were found for this period.</p>
           ) : (
@@ -712,7 +712,7 @@ export default function MaintenanceReports() {
             <h2 id="scheduled-report-history-title" className="text-group font-bold text-[var(--color-text-primary)]">Scheduled report history</h2>
             <p className="mt-1 text-body text-[var(--color-text-secondary)]">
               {dailyOperationalSnapshots.length > 0
-                ? `Daily fleet operation snapshots Â· Latest: ${dailyOperationalSnapshots[0].periodKey}`
+                ? `Daily fleet operation snapshots · Latest: ${dailyOperationalSnapshots[0].periodKey}`
                 : "Daily fleet operation snapshots, generated at 7:00 AM Manila time."}
             </p>
           </div>
