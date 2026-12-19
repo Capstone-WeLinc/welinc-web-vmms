@@ -4,6 +4,7 @@ import PageHeader from '../../components/PageHeader/PageHeader';
 import KpiCard from '../../components/ui/KpiCard';
 import {
   DataTable,
+  DatePicker,
   DatePeriodFilter,
   ExportButton,
   FilterDropdown,
@@ -404,7 +405,6 @@ export default function MaintenanceCosting() {
               label="Maintenance cost period"
               value={periodType}
               options={COST_PERIOD_OPTIONS}
-              datePicker
               onChange={(value) => {
                 const next = value as MaintenanceCostPeriodType | 'all-time';
                 setPeriodType(next);
@@ -433,10 +433,10 @@ export default function MaintenanceCosting() {
               {periodType === 'monthly' && (
                 <label className="grid gap-1 text-caption font-semibold text-[var(--color-text-secondary)]">
                   Month
-                  <input aria-label="Cost month" type="month" value={`${periodYear}-${String(periodMonth).padStart(2, '0')}`} onChange={(event) => {
-                    const [year, month] = event.target.value.split('-').map(Number);
+                  <DatePicker id="cost-month" selectionMode="month" value={`${periodYear}-${String(periodMonth).padStart(2, '0')}`} onChange={(value) => {
+                    const [year, month] = value.split('-').map(Number);
                     if (year && month) { setPeriodYear(year); setPeriodMonth(month); }
-                  }} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)]" />
+                  }} className="w-full" />
                 </label>
               )}
               {periodType === 'semiannual' && (

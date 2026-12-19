@@ -16,6 +16,7 @@ import {
   Pagination,
   SearchInput,
   FilterDropdown,
+  DatePicker,
 } from "../../../components/ui";
 import type { RegisterFuelReportExportActions } from '../../FuelReports/fuelReportExport';
 
@@ -360,13 +361,15 @@ export default function FuelLog({ fillUps = [], loading = false, onVoid, onRevie
                 value={stationFilter}
                 onChange={(e) => { resetPagination(); setStationFilter(e.target.value); }}
               />
-              <InputField
-                id="fuelDateFilter"
-                label="Date"
-                type="date"
-                value={dateFilter}
-                onChange={(e) => { resetPagination(); setDateFilter(e.target.value); }}
-              />
+              <div className="flex w-full flex-col gap-1">
+                <label htmlFor="fuelDateFilter" className="text-caption font-medium text-[var(--color-text-secondary)]">Date</label>
+                <DatePicker
+                  id="fuelDateFilter"
+                  value={dateFilter}
+                  onChange={(value) => { resetPagination(); setDateFilter(value); }}
+                  className="w-full"
+                />
+              </div>
             </div>
           </FilterDropdown>
         </div>

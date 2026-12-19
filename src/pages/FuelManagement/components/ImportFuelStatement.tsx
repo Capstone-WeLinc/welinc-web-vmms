@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import Button from '../../../components/ui/Button';
-import { ConfirmationModal, SearchableSelect } from '../../../components/ui';
+import { ConfirmationModal, DatePicker, SearchableSelect } from '../../../components/ui';
 import Modal from '../../../components/ui/Modal';
 import {
   createFuelImportDraft,
@@ -1252,13 +1252,12 @@ export default function ImportFuelStatement({
                             </label>
                             <label className="min-w-0 text-caption font-medium text-[var(--color-text-secondary)]">
                               Date <span className="text-[var(--color-brand-danger)]">*</span>
-                              <input
-                                aria-label={`Date for ${row.sheetName} row ${row.worksheetRow}`}
-                                className={fieldClass}
-                                type="date"
+                              <DatePicker
+                                id={`fuel-import-date-${row.key}`}
                                 value={row.date}
                                 disabled={disabled}
-                                onChange={(event) => updateRow(row.key, 'date', event.target.value)}
+                                onChange={(value) => updateRow(row.key, 'date', value)}
+                                className="mt-1 w-full"
                               />
                             </label>
                             <label className="min-w-0 text-caption font-medium text-[var(--color-text-secondary)]">

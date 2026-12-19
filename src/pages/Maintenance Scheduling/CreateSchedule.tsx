@@ -928,14 +928,14 @@ export default function CreateScheduleModal({
               {triggerType === MaintenanceTriggerType.TIME && (
                 <div>
                   <label htmlFor="schedule-due-date" className={SCHEDULE_FIELD_LABEL_CLASS}>Due Date <span className="text-[var(--color-brand-danger)]">*</span></label>
-                  <input id="schedule-due-date" type="date" required value={targetDueDate}
-                    min={internalStartDate}
-                    onChange={(event) => {
+                  <DatePicker id="schedule-due-date" value={targetDueDate}
+                    minDate={internalStartDate}
+                    onChange={(value) => {
                       setDueDateTouched(true);
-                      setTargetDueDate(event.target.value);
+                      setTargetDueDate(value);
                     }}
                     aria-invalid={Boolean(targetDueDateError)} aria-describedby="schedule-due-date-error"
-                    className={SCHEDULE_FIELD_CONTROL_CLASS} />
+                    className="w-full" />
                   {targetDueDateError && <p id="schedule-due-date-error" role="alert" className="mt-1 text-body text-[var(--color-brand-danger)]">{targetDueDateError}</p>}
                 </div>
               )}

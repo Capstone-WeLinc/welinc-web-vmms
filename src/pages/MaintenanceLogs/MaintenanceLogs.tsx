@@ -25,6 +25,7 @@ import {
   ActionMenu,
   ConfirmationModal,
   DataTable,
+  DatePicker,
   DatePeriodFilter,
   ExportButton,
   FilterDropdown,
@@ -890,7 +891,6 @@ export default function MaintenanceLogs() {
               label="Maintenance period"
               value={periodType}
               options={MAINTENANCE_PERIOD_OPTIONS}
-              datePicker
               onChange={(value) => {
                 const next = value as MaintenanceCostPeriodType | "all";
                 setPeriodType(next);
@@ -917,19 +917,19 @@ export default function MaintenanceLogs() {
             >
               {periodType === "monthly" && (
                 <label className="grid gap-1 text-caption font-semibold text-[var(--color-text-secondary)]">Month
-                  <input
-                    aria-label="Maintenance month"
-                    type="month"
+                  <DatePicker
+                    id="maintenance-month"
+                    selectionMode="month"
                     value={`${periodYear}-${String(periodMonth).padStart(2, "0")}`}
-                    onChange={(event) => {
-                      const [year, month] = event.target.value.split("-").map(Number);
+                    onChange={(value) => {
+                      const [year, month] = value.split("-").map(Number);
                       if (year && month) {
                         setPeriodYear(year);
                         setPeriodMonth(month);
                         applyCalculatedPeriod("monthly", year, month);
                       }
                     }}
-                    className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)]"
+                    className="w-full"
                   />
                 </label>
               )}
