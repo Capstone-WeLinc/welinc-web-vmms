@@ -302,6 +302,7 @@ export default function WorkOrders() {
   const [selectedTask, setSelectedTask] = useState<MaintenanceTask | null>(
     null,
   );
+  const [resumingRepairHeldWorkOrder, setResumingRepairHeldWorkOrder] = useState(false);
   const [attachmentDeleteTarget, setAttachmentDeleteTarget] = useState<{
     taskId: string;
     itemId: string;
@@ -881,6 +882,8 @@ export default function WorkOrders() {
   const selectedWorkOrderProgress = mapWorkOrderProgress(
     selectedTask?.workOrderProgress,
   );
+  const maintenanceRepairHold = selectedWorkOrderProgress?.maintenanceRepairHold ?? null;
+  const repairHoldActive = maintenanceRepairHold !== null;
   const mechanicReturnedItemIds = new Set(
     selectedWorkOrderProgress?.mechanicReturnedItemIds ?? [],
   );
@@ -928,7 +931,7 @@ export default function WorkOrders() {
   }, [tasks]);
 
   useEffect(() => {
-    if (!selectedTask || !isMechanic || !isInProgressStatus(selectedTask.status)) return;
+    if (!selectedTask || !isMechanic || !isInProgressStatus(selectedTask.status) || repairHoldActive) return;
 
     const checklist = checklists.get(selectedTask.id);
     const execution = executions.get(selectedTask.id);
@@ -954,7 +957,7 @@ export default function WorkOrders() {
     }, 400);
 
     return () => window.clearTimeout(timeout);
-  }, [selectedTask, checklists, executions, isMechanic]);
+  }, [selectedTask, checklists, executions, isMechanic, repairHoldActive]);
 
   const selectedTaskForStartCheck = selectedTask
     ? {
@@ -964,10 +967,20 @@ export default function WorkOrders() {
           selectedTask.odometerReading,
       }
     : null;
+  const selectedTaskVehicle = selectedTask
+    ? vehicles.find(
+        (vehicle) =>
+          vehicle.value === selectedTask.vehicleId ||
+          vehicle.id === selectedTask.vehicleId ||
+          vehicle.plateNumber === selectedTask.vehicleId,
+      )
+    : undefined;
+  const selectedVehicleUnderRepair = selectedTaskVehicle?.status === "UNDER_REPAIR";
   const canMechanicStartTask =
     !selectedTask ||
     !isMechanic ||
-    (isOdometerScheduleReadyForMechanic(selectedTaskForStartCheck!) &&
+    (!selectedVehicleUnderRepair &&
+      isOdometerScheduleReadyForMechanic(selectedTaskForStartCheck!) &&
       isUpcomingTimeScheduleReadyForMechanic(selectedTaskForStartCheck!));
   const canModifySelectedTask =
     isMechanic &&
@@ -975,7 +988,8 @@ export default function WorkOrders() {
     selectedTask?.status !== MaintenanceStatus.CANCELLED &&
     selectedTask?.status !== MaintenanceStatus.DONE &&
     selectedTask?.status !== MaintenanceStatus.COMPLETED &&
-    canMechanicStartTask;
+    canMechanicStartTask &&
+    !repairHoldActive;
 
   const formatDateForDisplay = (date: Date) =>
     new Intl.DateTimeFormat("en-US", {
@@ -1441,6 +1455,41 @@ export default function WorkOrders() {
         type: "error",
         message: error instanceof Error ? error.message : "Failed to start work order.",
       });
+    }
+  };
+
+  const resumeRepairHeldWorkOrder = async () => {
+    if (
+      resumingRepairHeldWorkOrder ||
+      !selectedTask ||
+      !isMechanic ||
+      selectedTask.assignedMechanicId !== currentUser?.id ||
+      maintenanceRepairHold?.state !== "READY_TO_RESUME"
+    ) return;
+
+    setResumingRepairHeldWorkOrder(true);
+    try {
+      const result = await updateWorkOrderProgress(selectedTask.id, {
+        action: "RESUME",
+        workOrderProgress: {},
+      });
+      const resumedTask = {
+        ...selectedTask,
+        status: result.status ?? selectedTask.status,
+        workOrderProgress: result.workOrderProgress,
+      };
+      setTasks((previous) =>
+        previous.map((task) => task.id === resumedTask.id ? resumedTask : task),
+      );
+      setSelectedTask(resumedTask);
+      setToast({ type: "success", message: "Work resumed. Your saved progress is ready to continue." });
+    } catch (error) {
+      setToast({
+        type: "error",
+        message: error instanceof Error ? error.message : "Could not resume this work order.",
+      });
+    } finally {
+      setResumingRepairHeldWorkOrder(false);
     }
   };
 
@@ -2341,6 +2390,54 @@ export default function WorkOrders() {
               </p>
             )}
           </section>
+
+          {maintenanceRepairHold && (
+            <section
+              className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-5"
+              aria-live="polite"
+              role="status"
+            >
+              <h2 className="text-base font-bold text-amber-900">
+                {maintenanceRepairHold.state === "BLOCKED"
+                  ? "Maintenance paused while repair is open"
+                  : "Repair closed — ready to resume"}
+              </h2>
+              <p className="mt-2 text-sm text-amber-900/80">
+                {maintenanceRepairHold.state === "BLOCKED"
+                  ? `Your progress is saved. Resume after all open repair tickets close${maintenanceRepairHold.repairTickets.length ? ` (${maintenanceRepairHold.repairTickets.map((ticket) => ticket.number ?? ticket.id).join(", ")})` : ""}.`
+                  : "Your progress is saved. Resume this work order when you are ready to continue."}
+              </p>
+              {maintenanceRepairHold.state === "READY_TO_RESUME" &&
+                isMechanic &&
+                selectedTask.assignedMechanicId === currentUser?.id && (
+                  <ActionButton
+                    className="mt-4"
+                    variant="primary"
+                    disabled={resumingRepairHeldWorkOrder}
+                    onClick={() => void resumeRepairHeldWorkOrder()}
+                  >
+                    {resumingRepairHeldWorkOrder ? "Resuming…" : "Resume Work Order"}
+                  </ActionButton>
+                )}
+            </section>
+          )}
+
+          {isMechanic &&
+            selectedVehicleUnderRepair &&
+            isQueuedWorkOrder(selectedTask) && (
+              <section
+                className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-5"
+                aria-live="polite"
+                role="status"
+              >
+                <h2 className="text-base font-bold text-amber-900">
+                  Waiting for vehicle repair to close
+                </h2>
+                <p className="mt-2 text-sm text-amber-900/80">
+                  This work order stays queued while the truck is Under Repair. After the repair closes, refresh the work order and start it when you are ready; it will not start automatically.
+                </p>
+              </section>
+            )}
 
           {selectedTask.repairReferral && (
             <section

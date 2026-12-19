@@ -70,6 +70,11 @@ export type WebExecutionRecord = {
   maintenanceClass?: "REPAIR" | "PREVENTIVE" | "";
 };
 
+export type WebMaintenanceRepairHold = {
+  state: "BLOCKED" | "READY_TO_RESUME";
+  repairTickets: { id: string; number: string | null }[];
+};
+
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -94,6 +99,7 @@ export function mapWorkOrderProgress(value: unknown): {
   inspectionHistory?: WebInspectionReview[];
   mechanicReturnedItemIds?: string[];
   workflowStatus?: string;
+  maintenanceRepairHold?: WebMaintenanceRepairHold | null;
 } | null {
   const progress = asRecord(value);
   if (!progress) return null;
@@ -258,12 +264,31 @@ export function mapWorkOrderProgress(value: unknown): {
             .filter((item) => item.status === "fail")
             .map((item) => item.id)
       : undefined;
+  const rawRepairHold = asRecord(progress.maintenanceRepairHold);
+  const maintenanceRepairHold: WebMaintenanceRepairHold | null =
+    rawRepairHold?.state === "BLOCKED" || rawRepairHold?.state === "READY_TO_RESUME"
+      ? {
+          state: rawRepairHold.state,
+          repairTickets: Array.isArray(rawRepairHold.repairTickets)
+            ? rawRepairHold.repairTickets.flatMap((raw) => {
+                const ticket = asRecord(raw);
+                return typeof ticket?.id === "string"
+                  ? [{
+                      id: ticket.id,
+                      number: typeof ticket.number === "string" ? ticket.number : null,
+                    }]
+                  : [];
+              })
+            : [],
+        }
+      : null;
 
   return {
     checklist,
     execution,
     inspectionHistory,
     mechanicReturnedItemIds,
+    maintenanceRepairHold,
     workflowStatus:
       typeof progress.workflowStatus === "string"
         ? progress.workflowStatus
