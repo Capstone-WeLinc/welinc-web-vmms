@@ -102,18 +102,18 @@ export default function BmsTripOdometerReview({
   };
 
   return (
-    <section aria-labelledby="bms-trip-odometer-title" className="mb-5 overflow-hidden rounded-2xl border border-[#dde4ef] bg-white">
+    <section aria-labelledby="bms-trip-odometer-title" className="mb-5 overflow-hidden rounded-2xl border border-[var(--color-divider)] bg-white">
       <div className="grid grid-cols-[minmax(0,1fr)_6.5rem_auto] items-center gap-3 px-5 py-3">
         <div className="flex min-w-0 items-start gap-3">
-          <span className="mt-0.5 rounded-lg bg-amber-50 p-2 text-amber-800">
+          <span className="mt-0.5 rounded-lg bg-[var(--color-warning-bg)] p-2 text-[var(--color-brand-warning)]">
             <Gauge className="h-4 w-4" aria-hidden="true" />
           </span>
           <div className="min-w-0">
-            <h2 id="bms-trip-odometer-title" className="text-base font-bold text-[#141827]">BMS trip odometer review</h2>
-            <p className="mt-1 text-sm text-[#64748b]">Review completed trip readings against each vehicle’s master odometer.</p>
+            <h2 id="bms-trip-odometer-title" className="text-group font-bold text-[var(--color-text-primary)]">BMS trip odometer review</h2>
+            <p className="mt-1 text-body text-[var(--color-text-secondary)]">Review completed trip readings against each vehicle’s master odometer.</p>
           </div>
         </div>
-        <span className="justify-self-center whitespace-nowrap rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">
+        <span className="inline-flex h-6 items-center justify-self-center whitespace-nowrap rounded-pill bg-[var(--color-warning-bg)] px-2 text-caption font-semibold text-[var(--color-brand-warning)]">
           {loading ? "Loading…" : `${pendingCount} pending`}
         </span>
         <button
@@ -121,23 +121,23 @@ export default function BmsTripOdometerReview({
           aria-expanded={open}
           aria-controls="bms-trip-odometer-content"
           onClick={() => setOpen((current) => !current)}
-          className="justify-self-end rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#141827] hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]"
+          className="justify-self-end rounded-lg border border-[var(--color-input-border)] bg-white px-3 py-2 text-body font-semibold text-[var(--color-text-primary)] hover:bg-[var(--color-page-bg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
         >
           {open ? "Hide" : "View"}
         </button>
       </div>
 
-      <div id="bms-trip-odometer-content" hidden={!open} className="border-t border-[#edf1f6]">
-      {error && <p role="alert" className="px-5 py-4 text-sm text-red-700">{error} Close and reopen odometer review to try again.</p>}
-      {feedback && <p role="status" className="px-5 py-4 text-sm text-emerald-800">{feedback}</p>}
+      <div id="bms-trip-odometer-content" hidden={!open} className="border-t border-[var(--color-page-bg)]">
+      {error && <p role="alert" className="px-5 py-4 text-body text-[var(--color-brand-danger)]">{error} Close and reopen odometer review to try again.</p>}
+      {feedback && <p role="status" className="px-5 py-4 text-body text-[var(--color-brand-success)]">{feedback}</p>}
       {loading ? (
         <div aria-label="Loading BMS trip odometer readings" className="space-y-3 px-5 py-5">
-          {[0, 1].map((row) => <div key={row} className="h-12 animate-pulse rounded-lg bg-slate-100" />)}
+          {[0, 1].map((row) => <div key={row} className="h-12 animate-pulse rounded-lg bg-[var(--color-page-bg)]" />)}
         </div>
       ) : !error && items.length === 0 ? (
-        <p className="px-5 py-5 text-sm text-[#64748b]">No completed BMS trip readings are waiting for review.</p>
+        <p className="px-5 py-5 text-body text-[var(--color-text-secondary)]">No completed BMS trip readings are waiting for review.</p>
       ) : (
-        <ol className="divide-y divide-[#edf1f6]">
+        <ol className="divide-y divide-[var(--color-page-bg)]">
           {items.map((item) => {
             const vehicle = vehicles.find((candidate) =>
               candidate.id === item.vehicleId || candidate.plateNumber.toUpperCase() === item.vehiclePlate.toUpperCase(),
@@ -151,25 +151,25 @@ export default function BmsTripOdometerReview({
                 <article className="grid gap-4 px-5 py-4 md:grid-cols-[minmax(0,1.3fr)_minmax(220px,1fr)_auto] md:items-center">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h4 className="font-bold text-[#141827]">{item.vehiclePlate}</h4>
-                      <span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-semibold text-[#344158]">
+                      <h4 className="font-bold text-[var(--color-text-primary)]">{item.vehiclePlate}</h4>
+                      <span className="rounded-md bg-[var(--color-page-bg)] px-2 py-1 text-caption font-semibold text-[var(--color-text-secondary)]">
                         BMS trip {readText(item.payload, "tripId")}
                       </span>
                     </div>
-                    <p className="mt-1 text-sm text-[#64748b]">Completed {formatTripDate(readText(item.payload, "completedAt"))}</p>
-                    {!vehicle && <p className="mt-1 text-sm text-amber-800">Vehicle master reading could not be found; confirmation is disabled.</p>}
-                    {vehicle && !vehicle.isActive && <p className="mt-1 text-sm text-amber-800">This vehicle is inactive; dismiss the reading instead of confirming it.</p>}
-                    {vehicle && reading !== null && reading < vehicle.odometer && <p className="mt-1 text-sm text-red-700">The reported reading is below the current master reading and cannot be confirmed.</p>}
-                    {reading === null && <p className="mt-1 text-sm text-red-700">The reported trip reading is invalid and cannot be confirmed.</p>}
+                    <p className="mt-1 text-body text-[var(--color-text-secondary)]">Completed {formatTripDate(readText(item.payload, "completedAt"))}</p>
+                    {!vehicle && <p className="mt-1 text-body text-[var(--color-brand-warning)]">Vehicle master reading could not be found; confirmation is disabled.</p>}
+                    {vehicle && !vehicle.isActive && <p className="mt-1 text-body text-[var(--color-brand-warning)]">This vehicle is inactive; dismiss the reading instead of confirming it.</p>}
+                    {vehicle && reading !== null && reading < vehicle.odometer && <p className="mt-1 text-body text-[var(--color-brand-danger)]">The reported reading is below the current master reading and cannot be confirmed.</p>}
+                    {reading === null && <p className="mt-1 text-body text-[var(--color-brand-danger)]">The reported trip reading is invalid and cannot be confirmed.</p>}
                   </div>
-                  <dl className="grid grid-cols-2 gap-3 text-sm">
+                  <dl className="grid grid-cols-2 gap-3 text-body">
                     <div>
-                      <dt className="text-xs font-medium text-[#64748b]">Current master</dt>
-                      <dd className="mt-1 font-semibold tabular-nums text-[#141827]">{vehicle ? `${vehicle.odometer.toLocaleString()} km` : "Unavailable"}</dd>
+                      <dt className="text-caption font-medium text-[var(--color-text-secondary)]">Current master</dt>
+                      <dd className="mt-1 font-semibold tabular-nums text-[var(--color-text-primary)]">{vehicle ? `${vehicle.odometer.toLocaleString()} km` : "Unavailable"}</dd>
                     </div>
                     <div>
-                      <dt className="text-xs font-medium text-[#64748b]">BMS trip reading</dt>
-                      <dd className="mt-1 font-semibold tabular-nums text-[#141827]">{reading === null ? "Invalid reading" : `${reading.toLocaleString()} km`}</dd>
+                      <dt className="text-caption font-medium text-[var(--color-text-secondary)]">BMS trip reading</dt>
+                      <dd className="mt-1 font-semibold tabular-nums text-[var(--color-text-primary)]">{reading === null ? "Invalid reading" : `${reading.toLocaleString()} km`}</dd>
                     </div>
                   </dl>
                   <div className="flex flex-wrap gap-2 md:justify-end">
@@ -177,7 +177,7 @@ export default function BmsTripOdometerReview({
                       type="button"
                       disabled={!canConfirm || saving}
                       onClick={() => { setDecision({ item, value: "CONFIRMED" }); setReason(""); }}
-                      className="inline-flex items-center rounded-lg bg-[#070b45] px-3 py-2 text-sm font-semibold text-white transition hover:bg-[#11175f] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]"
+                      className="inline-flex items-center rounded-lg bg-[var(--color-brand-primary)] px-3 py-2 text-body font-semibold text-white transition hover:bg-[var(--color-brand-dark)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
                     >
                       <Check className="mr-1.5 h-4 w-4" /> Confirm reading
                     </button>
@@ -185,7 +185,7 @@ export default function BmsTripOdometerReview({
                       type="button"
                       disabled={saving}
                       onClick={() => { setDecision({ item, value: "DISMISSED" }); setReason(""); }}
-                      className="inline-flex items-center rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm font-semibold text-[#344158] transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]"
+                      className="inline-flex items-center rounded-lg border border-[var(--color-input-border)] bg-white px-3 py-2 text-body font-semibold text-[var(--color-text-secondary)] transition hover:bg-[var(--color-page-bg)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
                     >
                       <X className="mr-1.5 h-4 w-4" /> Dismiss
                     </button>
@@ -207,7 +207,7 @@ export default function BmsTripOdometerReview({
               ? "Confirming updates the vehicle master odometer and affects maintenance schedule thresholds."
               : "Dismiss the trip reading? The vehicle master odometer will remain unchanged."}</p>
             <p className="font-semibold">{decision.item.vehiclePlate} · Trip {readText(decision.item.payload, "tripId")} · {readText(decision.item.payload, "odometerKm")} km</p>
-            <label className="block text-sm font-semibold" htmlFor="bms-trip-review-reason">Review reason <span className="text-red-600">*</span></label>
+            <label className="block text-body font-semibold" htmlFor="bms-trip-review-reason">Review reason <span className="text-[var(--color-brand-danger)]">*</span></label>
             <textarea
               id="bms-trip-review-reason"
               value={reason}
@@ -215,9 +215,9 @@ export default function BmsTripOdometerReview({
               rows={3}
               onChange={(event) => setReason(event.target.value)}
               disabled={saving}
-              className="block w-full rounded-lg border border-[#c8ced8] bg-white px-3 py-2 text-sm text-[#141827] focus:border-[#070b45] focus:outline-none focus:ring-2 focus:ring-[#070b45]/10"
+              className="block w-full rounded-lg border border-[var(--color-input-border)] bg-white px-3 py-2 text-body text-[var(--color-text-primary)] focus:border-[var(--color-brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)]/10"
             />
-            {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+            {error && <p role="alert" className="text-body text-[var(--color-brand-danger)]">{error}</p>}
           </div>
         ) : null}
         confirmLabel={saving ? "Saving…" : decision?.value === "CONFIRMED" ? "Confirm and update" : "Dismiss reading"}

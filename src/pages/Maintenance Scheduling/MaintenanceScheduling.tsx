@@ -193,24 +193,24 @@ const Button = ({
       break;
     case "danger":
       variantClass =
-        "bg-[var(--color-status-error)]/15 text-[#c41c3b] hover:bg-[var(--color-status-error)]/25 border border-[var(--color-status-error)]/30";
+        "bg-[var(--color-status-error)]/15 text-[var(--color-brand-danger)] hover:bg-[var(--color-status-error)]/25 border border-[var(--color-status-error)]/30";
       break;
     case "warning":
       variantClass =
-        "bg-[var(--color-status-warning)]/15 text-[#92400e] hover:bg-[var(--color-status-warning)]/25 border border-[var(--color-status-warning)]/30";
+        "bg-[var(--color-status-warning)]/15 text-[var(--color-brand-warning)] hover:bg-[var(--color-status-warning)]/25 border border-[var(--color-status-warning)]/30";
       break;
   }
 
   let sizeClass = "";
   switch (size) {
     case "sm":
-      sizeClass = "px-3 py-1.5 text-xs";
+      sizeClass = "px-3 py-1.5 text-caption";
       break;
     case "md":
-      sizeClass = "px-4 py-2 text-sm";
+      sizeClass = "px-4 py-2 text-body";
       break;
     case "lg":
-      sizeClass = "px-6 py-3 text-base";
+      sizeClass = "px-6 py-3 text-group";
       break;
   }
 
@@ -1173,8 +1173,8 @@ const MaintenanceSchedulingCombined = () => {
             value={`${compliance}%`}
             label="Compliance"
             hint="Fleet score"
-            color="#22c55e"
-            iconBackgroundColor="rgba(34, 197, 94, 0.12)"
+            color="var(--color-brand-success)"
+            iconBackgroundColor="var(--color-success-bg)"
           />
           <KpiCard
             icon={<Clock size={20} strokeWidth={1.8} />}
@@ -1228,7 +1228,7 @@ const MaintenanceSchedulingCombined = () => {
                   type="button"
                   onClick={() => setViewMode("list")}
                   aria-pressed={viewMode === "list"}
-                  className={`inline-flex items-center rounded-lg border px-3 py-2 text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-warning)] ${
+                  className={`inline-flex items-center rounded-lg border px-3 py-2 text-body font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-warning)] ${
                     viewMode === "list"
                       ? "border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)] text-white"
                       : "border-transparent text-[var(--color-text-secondary)] hover:bg-[var(--color-card-bg-hover)] hover:text-[var(--color-text-primary)]"
@@ -1241,7 +1241,7 @@ const MaintenanceSchedulingCombined = () => {
                   type="button"
                   onClick={() => setViewMode("calendar")}
                   aria-pressed={viewMode === "calendar"}
-                  className={`inline-flex items-center rounded-lg border px-3 py-2 text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-warning)] ${
+                  className={`inline-flex items-center rounded-lg border px-3 py-2 text-body font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-warning)] ${
                     viewMode === "calendar"
                       ? "border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)] text-white"
                       : "border-transparent text-[var(--color-text-secondary)] hover:bg-[var(--color-card-bg-hover)] hover:text-[var(--color-text-primary)]"
@@ -1450,7 +1450,7 @@ const MaintenanceSchedulingCombined = () => {
                     header: "Trigger",
                     width: "10%",
                     render: (task) => (
-                      <span className="inline-block rounded-full bg-[#f1f5f9] px-3 py-1 text-xs font-bold text-[#475569]">
+                      <span className="inline-block rounded-md bg-[var(--color-page-bg)] px-3 py-1 text-caption font-semibold text-[var(--color-text-secondary)]">
                         {task.triggerType
                           ? maintenanceTriggerTypeLabels[task.triggerType]
                           : maintenanceTriggerTypeLabels[MaintenanceTriggerType.ODOMETER]}
@@ -1477,12 +1477,12 @@ const MaintenanceSchedulingCombined = () => {
                       <div className="flex flex-col items-start gap-1">
                         <MaintenanceStatusBadge status={getScheduleStatus(task)} />
                         {isInProgressWorkOrder(task) && isOverdueStatus(task.status) && (
-                          <span className="text-xs font-medium text-[#475569]">
+                          <span className="text-caption font-medium text-[var(--color-text-secondary)]">
                             Work order in progress
                           </span>
                         )}
                         {getPendingCancellationRequest(task) && (
-                          <span className="text-xs font-medium text-amber-700">Cancellation awaiting Admin review</span>
+                          <span className="text-caption font-medium text-[var(--color-brand-warning)]">Cancellation awaiting Admin review</span>
                         )}
                       </div>
                     ),
@@ -1570,10 +1570,10 @@ const MaintenanceSchedulingCombined = () => {
                   <ChevronLeft className="w-5 h-5" />
                 </button>
                 <div className="min-w-0 text-center">
-                  <h2 className="truncate text-sm font-bold text-[var(--color-text-primary)] sm:text-lg">
+                  <h2 className="truncate text-body font-bold text-[var(--color-text-primary)] sm:text-subheading">
                     {monthName} {yearName}
                   </h2>
-                  <p className="text-xs text-[var(--color-text-secondary)]">
+                  <p className="text-caption text-[var(--color-text-secondary)]">
                     {monthScheduleCount} schedule{" "}
                     {monthScheduleCount === 1 ? "date" : "dates"} this month
                   </p>
@@ -1582,7 +1582,7 @@ const MaintenanceSchedulingCombined = () => {
                   <button
                     type="button"
                     onClick={goToToday}
-                    className="min-h-9 rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-2 text-xs font-medium text-[var(--color-text-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] sm:min-h-10 sm:px-3 sm:text-sm"
+                    className="min-h-9 rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-2 text-caption font-medium text-[var(--color-text-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] sm:min-h-10 sm:px-3 sm:text-body"
                   >
                     Today
                   </button>
@@ -1601,24 +1601,19 @@ const MaintenanceSchedulingCombined = () => {
                 aria-label="Calendar schedule status colors"
                 className="mb-4 flex flex-wrap items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 py-2.5"
               >
-                <span className="mr-1 text-sm font-semibold text-[var(--color-text-secondary)]">
+                <span className="mr-1 text-body font-semibold text-[var(--color-text-secondary)]">
                   Legends
                 </span>
                 {calendarLegendStatuses.map((status) => (
                   <span
                     key={status}
-                    className={`inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-xs font-semibold ${getMaintenanceStatusClasses(status)}`}
+                    className={`inline-flex h-6 items-center rounded-pill px-2 text-caption font-semibold ${getMaintenanceStatusClasses(status)}`}
                   >
-                    <span
-                      aria-hidden="true"
-                      className="h-2 w-2 rounded-full"
-                      style={{ backgroundColor: maintenanceStatusColors[status] }}
-                    />
                     {maintenanceStatusLabels[status]}
                   </span>
                 ))}
               </div>
-              <div className="mb-1 grid grid-cols-7 gap-1 rounded-lg bg-[#070b45] px-1 py-2 text-center text-[11px] font-bold uppercase tracking-wide text-white sm:gap-2">
+              <div className="mb-1 grid grid-cols-7 gap-1 rounded-lg bg-[var(--color-brand-primary)] px-1 py-2 text-center text-caption font-bold text-white sm:gap-2">
                 {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map(
                   (day) => (
                     <div key={day}>
@@ -1630,7 +1625,7 @@ const MaintenanceSchedulingCombined = () => {
               {schedulesLoading ? (
                 <div role="status" aria-label="Loading maintenance calendar" className="grid grid-cols-7 gap-1 sm:gap-2">
                   {Array.from({ length: 35 }, (_, index) => (
-                    <div key={index} aria-hidden="true" className="min-h-16 animate-pulse rounded-lg border border-[#dde4ef] bg-white sm:min-h-20 lg:min-h-32" />
+                    <div key={index} aria-hidden="true" className="min-h-16 animate-pulse rounded-lg border border-[var(--color-divider)] bg-white sm:min-h-20 lg:min-h-32" />
                   ))}
                 </div>
               ) : (
@@ -1665,7 +1660,7 @@ const MaintenanceSchedulingCombined = () => {
                       }}
                       className={`relative min-h-16 rounded-lg border p-1 sm:min-h-20 sm:p-1.5 lg:min-h-32 lg:p-2 ${
                         cell.day
-                          ? `${calendarCreatePromptDate === cell.dateStr ? "z-20" : "z-0"} cursor-pointer bg-white transition-colors hover:border-[var(--color-brand-primary)] hover:bg-[var(--color-card-bg-hover)] ${isSelected ? "border-[var(--color-brand-primary)] ring-1 ring-[var(--color-brand-primary)]/30" : isToday ? "border-[#070b45]" : "border-[#dde4ef]"}`
+                          ? `${calendarCreatePromptDate === cell.dateStr ? "z-20" : "z-0"} cursor-pointer bg-white transition-colors hover:border-[var(--color-brand-primary)] hover:bg-[var(--color-card-bg-hover)] ${isSelected ? "border-[var(--color-brand-primary)] ring-1 ring-[var(--color-brand-primary)]/30" : isToday ? "border-[var(--color-brand-primary)]" : "border-[var(--color-divider)]"}`
                           : "bg-transparent border-transparent"
                       }`}
                     >
@@ -1682,23 +1677,23 @@ const MaintenanceSchedulingCombined = () => {
                                 cell.dateStr &&
                                 handleCalendarDateSelection(cell.dateStr)
                               }
-                              className={`flex h-8 min-w-8 items-center justify-center rounded-full px-1 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] sm:h-9 sm:min-w-9 ${
+                              className={`flex h-8 min-w-8 items-center justify-center rounded-full px-1 text-caption font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] sm:h-9 sm:min-w-9 ${
                                 isSelected
                                   ? "bg-[var(--color-brand-primary)] text-white"
                                   : isToday
-                                    ? "bg-[#070b45] text-white"
+                                    ? "bg-[var(--color-brand-primary)] text-white"
                                     : "text-[var(--color-text-secondary)] hover:bg-[var(--color-card-bg-hover)]"
                               }`}
                             >
                               {cell.day}
                             </button>
                             {schedulesForDay.length > 0 ? (
-                              <span className="rounded-full bg-[#eef2ff] px-1.5 py-0.5 text-[10px] font-bold text-[#070b45] sm:px-2">
+                              <span className="rounded-full bg-[var(--color-info-bg)] px-1.5 py-0.5 text-caption font-bold text-[var(--color-brand-primary)] sm:px-2">
                                 {schedulesForDay.length}
                               </span>
                             ) : null}
                           </div>
-                          <div className="hidden space-y-1 text-xs lg:block">
+                          <div className="hidden space-y-1 text-caption lg:block">
                             {visibleSchedules.map((task) => {
                               const calendarDate = getCalendarDate(task);
                               const dateKind = calendarDate.isLastEstimate
@@ -1714,15 +1709,15 @@ const MaintenanceSchedulingCombined = () => {
                                   onClick={() => openScheduleDetails([task])}
                                   className={`block w-full rounded-md px-2 py-1.5 text-left transition hover:brightness-105 ${getTaskStyle(task.status)}`}
                                 >
-                                  <span className="block truncate text-[11px] font-bold">
+                                  <span className="block truncate text-caption font-bold">
                                     {task.title}
                                   </span>
-                                  <span className="block truncate text-[11px] opacity-80">
+                                  <span className="block truncate text-caption opacity-80">
                                     <PlateText plate={getVehiclePlateNumber(task.vehicleId)} /> ·{" "}
                                     {task.workOrderNumber ?? "No work order"}
                                   </span>
                                   {calendarDate.isEstimate ? (
-                                    <span className="mt-1 inline-flex rounded bg-white/70 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-text-primary)]">
+                                    <span className="mt-1 inline-flex rounded bg-white/70 px-1.5 py-0.5 text-caption font-semibold text-[var(--color-text-primary)]">
                                       {calendarDate.isLastEstimate ? "Last estimate" : "Estimate"}
                                     </span>
                                   ) : null}
@@ -1742,7 +1737,7 @@ const MaintenanceSchedulingCombined = () => {
                                     ? "schedule"
                                     : "schedules"
                                 } for ${dateLabel}`}
-                                className="min-h-9 w-full rounded-md bg-[#f1f5f9] px-2 py-1 text-left text-[11px] font-bold text-[#475569] hover:bg-[#e2e8f0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]"
+                                className="min-h-9 w-full rounded-md bg-[var(--color-page-bg)] px-2 py-1 text-left text-caption font-bold text-[var(--color-text-secondary)] hover:bg-[var(--color-border)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]"
                               >
                                 +{hiddenScheduleCount} more
                               </button>
@@ -1753,20 +1748,20 @@ const MaintenanceSchedulingCombined = () => {
                               ref={calendarCreatePromptRef}
                               role="dialog"
                               aria-label={`Schedules for ${dateLabel}`}
-                              className={`absolute top-full z-30 mt-2 w-64 max-w-[calc(100vw-3rem)] rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4 text-left shadow-xl ${idx % 7 >= 3 ? "right-0" : "left-0"}`}
+                              className={`absolute top-full z-30 mt-2 w-64 max-w-[calc(100vw-3rem)] rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4 text-left shadow-pop ${idx % 7 >= 3 ? "right-0" : "left-0"}`}
                               onClick={(event) => event.stopPropagation()}
                             >
                               <div className="flex items-start justify-between gap-3">
                                 <div>
-                                  <p className="text-sm font-semibold text-[var(--color-text-primary)]">
+                                  <p className="text-body font-semibold text-[var(--color-text-primary)]">
                                     {schedulesForDay.length ? "Schedules on this date" : "No schedules on this date"}
                                   </p>
-                                  <p className="mt-1 text-xs text-[var(--color-text-secondary)]">{dateLabel}</p>
+                                  <p className="mt-1 text-caption text-[var(--color-text-secondary)]">{dateLabel}</p>
                                 </div>
                                 <button
                                   type="button"
                                   onClick={() => setCalendarCreatePromptDate(null)}
-                                  className="rounded-md px-2 py-1 text-xs font-medium text-[var(--color-text-secondary)] hover:bg-[var(--color-card-bg-hover)]"
+                                  className="rounded-md px-2 py-1 text-caption font-medium text-[var(--color-text-secondary)] hover:bg-[var(--color-card-bg-hover)]"
                                   aria-label="Close schedule suggestion"
                                 >
                                   Close
@@ -1783,12 +1778,12 @@ const MaintenanceSchedulingCombined = () => {
                                           onClick={() => openScheduleDetails([task])}
                                           className="w-full px-3 py-2 text-left hover:bg-[var(--color-card-bg-hover)]"
                                         >
-                                          <span className="block truncate text-sm font-semibold text-[var(--color-text-primary)]">{task.title}</span>
-                                          <span className="mt-0.5 block truncate text-xs text-[var(--color-text-secondary)]">
+                                          <span className="block truncate text-body font-semibold text-[var(--color-text-primary)]">{task.title}</span>
+                                          <span className="mt-0.5 block truncate text-caption text-[var(--color-text-secondary)]">
                                             <PlateText plate={getVehiclePlateNumber(task.vehicleId)} /> · {task.workOrderNumber ?? "No work order"}
                                           </span>
                                           {calendarDate.isEstimate ? (
-                                            <span className="mt-1 inline-flex rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                                            <span className="mt-1 inline-flex rounded bg-[var(--color-warning-bg)] px-1.5 py-0.5 text-caption font-semibold text-[var(--color-brand-warning)]">
                                               {calendarDate.isLastEstimate ? "Last estimate" : "Estimate"}
                                             </span>
                                           ) : null}
@@ -1799,10 +1794,10 @@ const MaintenanceSchedulingCombined = () => {
                                 </ul>
                               )}
                               {calendarCreatePromptDate < philippineToday() ? (
-                                <p className="mt-3 text-sm text-[var(--color-text-secondary)]">Past dates are available for review. New schedules must start today or later.</p>
+                                <p className="mt-3 text-body text-[var(--color-text-secondary)]">Past dates are available for review. New schedules must start today or later.</p>
                               ) : (
                                 <>
-                                  <p className="mt-3 text-sm text-[var(--color-text-secondary)]">
+                                  <p className="mt-3 text-body text-[var(--color-text-secondary)]">
                                     {schedulesForDay.length
                                       ? "Add another maintenance schedule for this date."
                                       : "Would you like to plan maintenance for this date?"}
@@ -1861,7 +1856,7 @@ const MaintenanceSchedulingCombined = () => {
                 >
                   Previous
                 </Button>
-                <span className="text-sm text-[var(--color-text-secondary)]">
+                <span className="text-body text-[var(--color-text-secondary)]">
                   {selectedSchedulePage + 1} of {selectedSchedules.length}
                 </span>
                 <Button
@@ -1897,12 +1892,12 @@ const MaintenanceSchedulingCombined = () => {
             >
               <header className="flex flex-col gap-4 border-b border-[var(--color-divider)] pb-5 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
-                  <h3 className="break-words text-2xl font-semibold text-[var(--color-text-primary)]">
+                  <h3 className="break-words text-title font-semibold text-[var(--color-text-primary)]">
                     <PlateText plate={getVehiclePlateNumber(selectedSchedule.vehicleId)} />
                     <span aria-hidden="true" className="px-2 text-[var(--color-text-secondary)]">·</span>
                     {selectedSchedule.title}
                   </h3>
-                  <p className="mt-1 whitespace-nowrap font-mono text-[13px] text-[var(--color-text-secondary)]">
+                  <p className="mt-1 whitespace-nowrap font-mono text-small text-[var(--color-text-secondary)]">
                     {selectedSchedule.workOrderNumber ?? "Work order number not recorded"}
                   </p>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -1910,7 +1905,7 @@ const MaintenanceSchedulingCombined = () => {
                     <MaintenancePriorityText priority={selectedSchedule.priority ?? MaintenancePriority.MEDIUM} fullLabel />
                   </div>
                   {odometerOverdueBy != null && (
-                    <p className="mt-3 max-w-2xl text-sm text-[var(--color-text-secondary)]">
+                    <p className="mt-3 max-w-2xl text-body text-[var(--color-text-secondary)]">
                       Overdue by odometer: the current reading is {odometerOverdueBy.toLocaleString("en-PH")} km past the {selectedSchedule.dueOdometer?.toLocaleString("en-PH")} km service target.
                     </p>
                   )}
@@ -1939,7 +1934,7 @@ const MaintenanceSchedulingCombined = () => {
                           key={detail.label}
                           label={detail.label}
                           value={detail.label === "Account Type" ? (
-                            <span className="inline-flex rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg-hover)] px-3 py-1.5 text-sm font-semibold text-[var(--color-text-primary)]">{detail.value}</span>
+                            <span className="inline-flex rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg-hover)] px-3 py-1.5 text-body font-semibold text-[var(--color-text-primary)]">{detail.value}</span>
                           ) : detail.value}
                           valueClassName={detail.label === "Due Date" || detail.label === "Estimated Due Date" || detail.label === "Due Odometer" ? "text-[var(--color-brand-primary)]" : ""}
                         />
@@ -1979,8 +1974,8 @@ const MaintenanceSchedulingCombined = () => {
                 {canEditPriority && selectedSchedule.status !== MaintenanceStatus.COMPLETED && selectedSchedule.status !== MaintenanceStatus.CANCELLED && (
                   <section aria-labelledby="schedule-detail-priority-title" className="flex flex-col gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg-hover)] p-4 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                      <h4 id="schedule-detail-priority-title" className="text-sm font-semibold text-[var(--color-text-primary)]">Schedule priority</h4>
-                      <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Used to help prioritize the maintenance queue.</p>
+                      <h4 id="schedule-detail-priority-title" className="text-body font-semibold text-[var(--color-text-primary)]">Schedule priority</h4>
+                      <p className="mt-1 text-caption text-[var(--color-text-secondary)]">Used to help prioritize the maintenance queue.</p>
                     </div>
                     <select
                       id="schedule-detail-priority"
@@ -1988,7 +1983,7 @@ const MaintenanceSchedulingCombined = () => {
                       value={selectedSchedule.priority ?? MaintenancePriority.MEDIUM}
                       disabled={savingPriorityId === selectedSchedule.id}
                       onChange={(event) => void handlePriorityChange(selectedSchedule, event.target.value as MaintenancePriority)}
-                      className="w-full max-w-xs rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2.5 text-sm text-[var(--color-text-primary)] disabled:opacity-60"
+                      className="w-full max-w-xs rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2.5 text-body text-[var(--color-text-primary)] disabled:opacity-60"
                     >
                       {Object.values(MaintenancePriority).map((priority) => (
                         <option key={priority} value={priority}>{maintenancePriorityLabels[priority]}</option>
@@ -2001,37 +1996,37 @@ const MaintenanceSchedulingCombined = () => {
               <details className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
                 <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-brand-primary)]">
                   <span>
-                    <span className="block text-sm font-semibold text-[var(--color-text-primary)]">Cancellation history</span>
-                    <span className="mt-0.5 block text-xs text-[var(--color-text-secondary)]">Requests and Admin decisions recorded for this schedule.</span>
+                    <span className="block text-body font-semibold text-[var(--color-text-primary)]">Cancellation history</span>
+                    <span className="mt-0.5 block text-caption text-[var(--color-text-secondary)]">Requests and Admin decisions recorded for this schedule.</span>
                   </span>
-                  <span className="rounded-full bg-[var(--color-card-bg-hover)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text-secondary)]">{selectedSchedule.cancellations?.length} records</span>
+                  <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-card-bg-hover)] px-2 text-caption font-semibold text-[var(--color-text-secondary)]">{selectedSchedule.cancellations?.length} records</span>
                 </summary>
                 <div className="space-y-3 border-t border-[var(--color-divider)] p-3">
                   {selectedSchedule.cancellations?.map((entry) => (
                     <article key={entry.id} className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h5 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                        <h5 className="text-body font-semibold text-[var(--color-text-primary)]">
                           {entry.reviewStatus === "PENDING"
                             ? "Cancellation request"
                             : entry.reviewStatus === "LEGACY" || !entry.reviewedByName
                               ? "Legacy cancellation"
                               : "Reviewed cancellation request"}
                         </h5>
-                        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${entry.reviewStatus === "PENDING" ? "bg-amber-500/10 text-amber-800" : entry.reviewStatus === "APPROVED" ? "bg-emerald-500/10 text-emerald-800" : entry.reviewStatus === "REJECTED" ? "bg-rose-500/10 text-rose-800" : "bg-[var(--color-card-bg-hover)] text-[var(--color-text-secondary)]"}`}>
+                        <span className={`inline-flex h-6 items-center rounded-pill px-2 text-caption font-semibold ${entry.reviewStatus === "PENDING" ? "bg-[var(--color-warning-bg)] text-[var(--color-brand-warning)]" : entry.reviewStatus === "APPROVED" ? "bg-[var(--color-success-bg)] text-[var(--color-brand-success)]" : entry.reviewStatus === "REJECTED" ? "bg-[var(--color-error-bg)] text-[var(--color-brand-danger)]" : "bg-[var(--color-card-bg-hover)] text-[var(--color-text-secondary)]"}`}>
                           {entry.reviewStatus === "LEGACY" ? "No review recorded" : entry.reviewStatus}
                         </span>
                       </div>
-                      <p className="mt-3 whitespace-pre-wrap text-sm text-[var(--color-text-primary)]">{entry.reason}</p>
-                      <p className="mt-2 text-xs text-[var(--color-text-secondary)]">
+                      <p className="mt-3 whitespace-pre-wrap text-body text-[var(--color-text-primary)]">{entry.reason}</p>
+                      <p className="mt-2 text-caption text-[var(--color-text-secondary)]">
                         Requested by {entry.actorName} · {new Date(entry.createdAt).toLocaleString("en-PH", { timeZone: "Asia/Manila" })}
                       </p>
                       {entry.reviewedByName && (
-                        <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
+                        <p className="mt-1 text-caption text-[var(--color-text-secondary)]">
                           {entry.reviewStatus === "APPROVED" ? "Approved" : "Rejected"} by {entry.reviewedByName}
                           {entry.reviewedAt ? ` · ${new Date(entry.reviewedAt).toLocaleString("en-PH", { timeZone: "Asia/Manila" })}` : ""}
                         </p>
                       )}
-                      {entry.reviewReason && <p className="mt-2 border-t border-[var(--color-divider)] pt-2 text-sm text-[var(--color-text-secondary)]">Admin note: {entry.reviewReason}</p>}
+                      {entry.reviewReason && <p className="mt-2 border-t border-[var(--color-divider)] pt-2 text-body text-[var(--color-text-secondary)]">Admin note: {entry.reviewReason}</p>}
                     </article>
                   ))}
                 </div>
@@ -2040,21 +2035,21 @@ const MaintenanceSchedulingCombined = () => {
             <details className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
               <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-brand-primary)]">
                 <span>
-                  <span className="block text-sm font-semibold text-[var(--color-text-primary)]">Extension and reschedule history</span>
-                  <span className="mt-0.5 block text-xs text-[var(--color-text-secondary)]">Request decisions and date changes are retained for audit.</span>
+                  <span className="block text-body font-semibold text-[var(--color-text-primary)]">Extension and reschedule history</span>
+                  <span className="mt-0.5 block text-caption text-[var(--color-text-secondary)]">Request decisions and date changes are retained for audit.</span>
                 </span>
-                <span className="rounded-full bg-[var(--color-card-bg-hover)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text-secondary)]">
+                  <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-card-bg-hover)] px-2 text-caption font-semibold text-[var(--color-text-secondary)]">
                   {extensionHistoryLoading ? "Loading" : extensionHistory ? `${extensionHistory.requests.length + extensionHistory.rescheduleEvents.length} records` : "History"}
                 </span>
               </summary>
               <div className="space-y-3 border-t border-[var(--color-divider)] p-3">
               {extensionHistoryLoading && (
-                <p role="status" className="text-sm text-[var(--color-text-secondary)]">
+                <p role="status" className="text-body text-[var(--color-text-secondary)]">
                   Loading schedule history…
                 </p>
               )}
               {extensionHistoryError && (
-                <p role="alert" className="text-sm text-red-700">
+                <p role="alert" className="text-body text-[var(--color-brand-danger)]">
                   {extensionHistoryError}
                 </p>
               )}
@@ -2066,23 +2061,23 @@ const MaintenanceSchedulingCombined = () => {
                       className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] p-3"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-sm font-semibold text-[var(--color-text-primary)]">
+                        <p className="text-body font-semibold text-[var(--color-text-primary)]">
                           {request.reviewStatus === "PENDING"
                             ? "Extension requested"
                             : `Extension ${request.reviewStatus.toLowerCase()}`}
                         </p>
-                        <span className="text-xs text-[var(--color-text-secondary)]">
+                        <span className="text-caption text-[var(--color-text-secondary)]">
                           {formatExtensionTimestamp(request.requestedAt)}
                         </span>
                       </div>
-                      <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+                      <p className="mt-1 text-body text-[var(--color-text-secondary)]">
                         Requested by {request.actorName} · Operations sets the date when approving
                       </p>
-                      <p className="mt-1 whitespace-pre-wrap text-sm text-[var(--color-text-primary)]">
+                      <p className="mt-1 whitespace-pre-wrap text-body text-[var(--color-text-primary)]">
                         {request.reason}
                       </p>
                       {request.reviewedByName && (
-                        <p className="mt-2 text-sm text-[var(--color-text-secondary)]">
+                        <p className="mt-2 text-body text-[var(--color-text-secondary)]">
                           Reviewed by {request.reviewedByName}
                           {request.reviewedAt
                             ? ` · ${formatExtensionTimestamp(request.reviewedAt)}`
@@ -2090,7 +2085,7 @@ const MaintenanceSchedulingCombined = () => {
                         </p>
                       )}
                       {request.reviewReason && (
-                        <p className="mt-1 whitespace-pre-wrap text-sm text-[var(--color-text-primary)]">
+                        <p className="mt-1 whitespace-pre-wrap text-body text-[var(--color-text-primary)]">
                           Rejection reason: {request.reviewReason}
                         </p>
                       )}
@@ -2101,19 +2096,19 @@ const MaintenanceSchedulingCombined = () => {
                       key={`${event.changedAt}-${event.source}-${index}`}
                       className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] p-3"
                     >
-                      <p className="text-sm font-semibold text-[var(--color-text-primary)]">
+                      <p className="text-body font-semibold text-[var(--color-text-primary)]">
                         {event.source === "EXTENSION_APPROVAL"
                           ? "Extension date change"
                           : "Manual schedule date change"}
                       </p>
-                      <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+                      <p className="mt-1 text-body text-[var(--color-text-secondary)]">
                         Changed by {event.actorName} · {formatExtensionTimestamp(event.changedAt)}
                       </p>
-                      <p className="mt-1 text-sm text-[var(--color-text-primary)]">
+                      <p className="mt-1 text-body text-[var(--color-text-primary)]">
                         Due date: {event.previousTargetDueDate ?? "Not recorded"} → {event.newTargetDueDate ?? "Not recorded"}
                       </p>
                       {(event.previousStartDate || event.newStartDate) && (
-                        <p className="mt-1 text-sm text-[var(--color-text-primary)]">
+                        <p className="mt-1 text-body text-[var(--color-text-primary)]">
                           Start date: {event.previousStartDate ?? "Not recorded"} → {event.newStartDate ?? "Not recorded"}
                         </p>
                       )}
@@ -2121,7 +2116,7 @@ const MaintenanceSchedulingCombined = () => {
                   ))}
                   {extensionHistory.requests.length === 0 &&
                     extensionHistory.rescheduleEvents.length === 0 && (
-                      <p role="status" className="text-sm text-[var(--color-text-secondary)]">
+                      <p role="status" className="text-body text-[var(--color-text-secondary)]">
                         No extension or reschedule history recorded.
                       </p>
                     )}
@@ -2131,8 +2126,8 @@ const MaintenanceSchedulingCombined = () => {
             </details>
             {selectedSchedule.notes && (
               <details className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
-                <summary className="cursor-pointer rounded-xl px-4 py-3 text-sm font-semibold text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-brand-primary)]">Schedule notes</summary>
-                <p className="whitespace-pre-wrap border-t border-[var(--color-divider)] px-4 py-3 text-sm text-[var(--color-text-secondary)]">{selectedSchedule.notes}</p>
+                <summary className="cursor-pointer rounded-xl px-4 py-3 text-body font-semibold text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-brand-primary)]">Schedule notes</summary>
+                <p className="whitespace-pre-wrap border-t border-[var(--color-divider)] px-4 py-3 text-body text-[var(--color-text-secondary)]">{selectedSchedule.notes}</p>
               </details>
             )}
               </div>
@@ -2198,14 +2193,14 @@ const MaintenanceSchedulingCombined = () => {
                 {pendingAction.task.title} - {pendingAction.task.vehicleId}
               </span>
               {pendingAction.action === "request-cancel" && (
-                <label className="mt-4 block text-left text-sm">
+                <label className="mt-4 block text-left text-body">
                   Cancellation request reason <span className="text-[var(--color-brand-danger)]">*</span>
                   <textarea required maxLength={2000} value={cancellationReason}
                     disabled={actionSaving} onChange={(event) => setCancellationReason(event.target.value)}
-                    className="mt-2 block w-full rounded border border-gray-300 p-2" rows={3} />
+                    className="mt-2 block w-full rounded border border-[var(--color-border)] p-2" rows={3} />
                 </label>
               )}
-              {actionError && <p role="alert" className="mt-3 text-sm text-red-700">{actionError}</p>}
+              {actionError && <p role="alert" className="mt-3 text-body text-[var(--color-brand-danger)]">{actionError}</p>}
             </>
           ) : (
             ""

@@ -131,7 +131,7 @@ export default function FuelCostSummary({ fillUps = [], loading = false, onExpor
           />
 
           <FilterDropdown open={showFilters} onToggle={() => setShowFilters((current) => !current)} statuses={[]} selectedStatuses={[]} onStatusChange={() => {}} dateFrom="" dateTo="" onDateFromChange={() => {}} onDateToChange={() => {}} onClear={() => { setSelectedVehicle('All'); setShowFilters(false); }} showStatuses={false} showDateRange={false} activeCount={selectedVehicle === 'All' ? 0 : 1}>
-            <label className="block text-sm font-semibold text-[#141827]" htmlFor="fuel-cost-vehicle-filter">Vehicle</label>
+            <label className="block text-body font-semibold text-[var(--color-text-primary)]" htmlFor="fuel-cost-vehicle-filter">Vehicle</label>
             <FormSelect
               id="fuel-cost-vehicle-filter"
               ariaLabel="Filter by vehicle"
@@ -146,7 +146,7 @@ export default function FuelCostSummary({ fillUps = [], loading = false, onExpor
         </div>
       </div>
 
-      <div id="fuel-cost-summary-table" className="min-w-0 max-w-full overflow-hidden rounded-xl border border-[#dde4ef] bg-white shadow-sm">
+      <div id="fuel-cost-summary-table" className="min-w-0 max-w-full overflow-hidden rounded-xl border border-transparent bg-[var(--color-card-bg)] shadow-card">
         <DataTable
           data={paginatedSummaryData}
           getRowKey={(item) => item.vehicleId}
@@ -176,8 +176,8 @@ export default function FuelCostSummary({ fillUps = [], loading = false, onExpor
               ['Fleet efficiency', fleetTotals.avgEfficiency === null ? 'Insufficient data' : `${fleetTotals.avgEfficiency.toFixed(1)} km/L`],
             ].map(([label, value]) => (
               <div key={label} className="min-w-0">
-                <div className="text-xs text-[var(--color-text-secondary)]">{label}</div>
-                <div className="mt-1 break-words text-sm font-semibold tabular-nums text-[var(--color-text-primary)]">{value}</div>
+                <div className="text-caption text-[var(--color-text-secondary)]">{label}</div>
+                <div className="mt-1 break-words text-body font-semibold tabular-nums text-[var(--color-text-primary)]">{value}</div>
               </div>
             ))}
           </div>

@@ -125,18 +125,18 @@ function PasswordCard() {
   return (
     <Card title="Change password" subtitle="Use a strong password you do not use elsewhere." icon={<KeyRound className="size-5 text-[var(--color-brand-primary)]" aria-hidden="true" />}>
       <form className="space-y-4" onSubmit={(event) => void save(event)}>
-        <label htmlFor="profile-current-password" className="block text-sm font-medium text-[var(--color-text-primary)]">Current password <span className="text-[var(--color-brand-danger)]">*</span></label>
+        <label htmlFor="profile-current-password" className="block text-body font-medium text-[var(--color-text-primary)]">Current password <span className="text-[var(--color-brand-danger)]">*</span></label>
         <FormInput id="profile-current-password" type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required disabled={busy} />
         <div>
-          <label htmlFor="profile-new-password" className="mb-1.5 block text-sm font-medium text-[var(--color-text-primary)]">New password <span className="text-[var(--color-brand-danger)]">*</span></label>
+          <label htmlFor="profile-new-password" className="mb-1.5 block text-body font-medium text-[var(--color-text-primary)]">New password <span className="text-[var(--color-brand-danger)]">*</span></label>
           <FormInput id="profile-new-password" type="password" autoComplete="new-password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} required disabled={busy} />
-          <p className="mt-1 text-xs text-[var(--color-text-secondary)]">At least 8 characters, with uppercase and lowercase letters, a number, and a symbol.</p>
+          <p className="mt-1 text-caption text-[var(--color-text-secondary)]">At least 8 characters, with uppercase and lowercase letters, a number, and a symbol.</p>
         </div>
         <div>
-          <label htmlFor="profile-confirm-password" className="mb-1.5 block text-sm font-medium text-[var(--color-text-primary)]">Confirm new password <span className="text-[var(--color-brand-danger)]">*</span></label>
+          <label htmlFor="profile-confirm-password" className="mb-1.5 block text-body font-medium text-[var(--color-text-primary)]">Confirm new password <span className="text-[var(--color-brand-danger)]">*</span></label>
           <FormInput id="profile-confirm-password" type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} required disabled={busy} />
         </div>
-        {message && <p className={`text-sm ${message.startsWith('Your password') ? 'text-[var(--color-text-secondary)]' : 'text-[var(--color-brand-danger)]'}`} role={message.startsWith('Your password') ? 'status' : 'alert'}>{message}</p>}
+        {message && <p className={`text-body ${message.startsWith('Your password') ? 'text-[var(--color-text-secondary)]' : 'text-[var(--color-brand-danger)]'}`} role={message.startsWith('Your password') ? 'status' : 'alert'}>{message}</p>}
         <div className="flex justify-end">
           <Button type="submit" loading={busy} disabled={!currentPassword || !newPassword || !confirmPassword}>Change password</Button>
         </div>
@@ -186,11 +186,11 @@ function SessionsCard() {
   return (
     <>
       <Card title="Signed-in devices" subtitle="Review active sessions across your WeLinc systems." icon={<Monitor className="size-5 text-[var(--color-brand-primary)]" aria-hidden="true" />}>
-        {loading ? <p className="text-sm text-[var(--color-text-secondary)]" role="status">Loading signed-in devices…</p> : (
+        {loading ? <p className="text-body text-[var(--color-text-secondary)]" role="status">Loading signed-in devices…</p> : (
           <>
-            {error && <p className="mb-3 text-sm text-[var(--color-brand-danger)]" role="alert">{error}</p>}
-            {notice && <p className="mb-3 text-sm text-[var(--color-text-secondary)]" role="status">{notice}</p>}
-            {!error && sessions.length === 0 && <p className="text-sm text-[var(--color-text-secondary)]">No active devices were returned.</p>}
+            {error && <p className="mb-3 text-body text-[var(--color-brand-danger)]" role="alert">{error}</p>}
+            {notice && <p className="mb-3 text-body text-[var(--color-text-secondary)]" role="status">{notice}</p>}
+            {!error && sessions.length === 0 && <p className="text-body text-[var(--color-text-secondary)]">No active devices were returned.</p>}
             <ul className="divide-y divide-[var(--color-divider)]">
               {sessions.map((session) => {
                 const DeviceIcon = session.kind === 'mobile' ? Smartphone : Monitor;
@@ -200,11 +200,11 @@ function SessionsCard() {
                       <DeviceIcon aria-hidden="true" className="size-4" />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-[var(--color-text-primary)]">
+                      <p className="flex flex-wrap items-center gap-2 text-body font-medium text-[var(--color-text-primary)]">
                         <span className="break-words">{session.device}</span>
-                        {session.current && <span className="rounded-full bg-[var(--color-brand-success)]/10 px-2 py-0.5 text-xs text-[var(--color-brand-success)]">This device</span>}
+                        {session.current && <span className="rounded-md bg-[var(--color-success-bg)] px-2 py-0.5 text-caption text-[var(--color-brand-success)]">This device</span>}
                       </p>
-                      <p className="text-xs text-[var(--color-text-secondary)]">
+                      <p className="text-caption text-[var(--color-text-secondary)]">
                         {session.systems.length ? session.systems.join(', ') : 'No system opened'} · Active {relativeTime(session.lastActiveAt)}
                       </p>
                     </div>
@@ -282,20 +282,20 @@ function ActivityCard() {
 
   return (
     <Card title="Recent account activity" subtitle="Sign-ins, sessions, and account changes across WeLinc." icon={<History className="size-5 text-[var(--color-brand-primary)]" aria-hidden="true" />}>
-      {loading ? <p className="text-sm text-[var(--color-text-secondary)]" role="status">Loading recent activity…</p> : (
+      {loading ? <p className="text-body text-[var(--color-text-secondary)]" role="status">Loading recent activity…</p> : (
         <>
-          {error && <p className="mb-3 text-sm text-[var(--color-brand-danger)]" role="alert">{error}</p>}
-          {!error && events.length === 0 && <p className="text-sm text-[var(--color-text-secondary)]">Your recent account events will appear here.</p>}
+          {error && <p className="mb-3 text-body text-[var(--color-brand-danger)]" role="alert">{error}</p>}
+          {!error && events.length === 0 && <p className="text-body text-[var(--color-text-secondary)]">Your recent account events will appear here.</p>}
           <ul className="divide-y divide-[var(--color-divider)]">
             {events.map((event) => (
               <li key={event.id} className="flex flex-wrap items-start gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0">
                 <div className="min-w-0 flex-1">
-                  <p className="break-words text-sm font-medium text-[var(--color-text-primary)]">{activityTitle(event, catalog)}</p>
-                  <p className="text-xs text-[var(--color-text-secondary)]">
+                  <p className="break-words text-body font-medium text-[var(--color-text-primary)]">{activityTitle(event, catalog)}</p>
+                  <p className="text-caption text-[var(--color-text-secondary)]">
                     {[event.system, event.device].filter(Boolean).join(' · ') || 'WeLinc account'}
                   </p>
                 </div>
-                <time className="shrink-0 text-xs tabular-nums text-[var(--color-text-secondary)]" dateTime={event.createdAt} title={`${fullManilaTime(event.createdAt)} (Manila time)`}>
+                <time className="shrink-0 text-caption tabular-nums text-[var(--color-text-secondary)]" dateTime={event.createdAt} title={`${fullManilaTime(event.createdAt)} (Manila time)`}>
                   {relativeTime(event.createdAt)}
                 </time>
               </li>
@@ -394,41 +394,41 @@ function DeleteAccountCard() {
   return (
     <>
       <Card title="Delete account" subtitle="An administrator reviews account deletion requests." icon={<Trash2 className="size-5 text-[var(--color-brand-danger)]" aria-hidden="true" />} className="border-[var(--color-brand-danger)]/30">
-        {loading ? <p className="text-sm text-[var(--color-text-secondary)]" role="status">Checking request status…</p> : (
+        {loading ? <p className="text-body text-[var(--color-text-secondary)]" role="status">Checking request status…</p> : (
           <div className="space-y-3">
             {loadError && (
               <div>
-                <p className="text-sm text-[var(--color-brand-danger)]" role="alert">{loadError}</p>
+                <p className="text-body text-[var(--color-brand-danger)]" role="alert">{loadError}</p>
                 <Button type="button" variant="secondary" size="sm" className="mt-2" onClick={() => setAttempt((value) => value + 1)}>Try again</Button>
               </div>
             )}
             {!loadError && status === 'PENDING' && (
               <>
-                <p className="text-sm text-[var(--color-text-primary)]">Your request from {deletionDate(request?.requestedAt ?? '')} is awaiting review. Your account remains available while it is reviewed.</p>
+                <p className="text-body text-[var(--color-text-primary)]">Your request from {deletionDate(request?.requestedAt ?? '')} is awaiting review. Your account remains available while it is reviewed.</p>
                 <Button type="button" variant="secondary" size="sm" onClick={() => setCancelOpen(true)}>Cancel request</Button>
               </>
             )}
             {!loadError && status === 'APPROVED' && (
-              <p className="text-sm text-[var(--color-text-primary)]" role="status">
+              <p className="text-body text-[var(--color-text-primary)]" role="status">
                 Your request was approved. Account data is scheduled for erasure{request?.eraseAfter ? ` after ${deletionDate(request.eraseAfter)}` : ''}.
               </p>
             )}
             {!loadError && status === 'ERASED' && (
-              <p className="text-sm text-[var(--color-text-primary)]" role="status">This account has completed its deletion process.</p>
+              <p className="text-body text-[var(--color-text-primary)]" role="status">This account has completed its deletion process.</p>
             )}
             {!loadError && status === 'REJECTED' && (
               <div className="space-y-2">
-                <p className="text-sm text-[var(--color-text-primary)]">Your previous request was not approved{request?.decisionNote ? `: ${request.decisionNote}` : '.'}</p>
+                <p className="text-body text-[var(--color-text-primary)]">Your previous request was not approved{request?.decisionNote ? `: ${request.decisionNote}` : '.'}</p>
                 <Button type="button" variant="danger" size="sm" onClick={() => { setMessage(''); setDialogOpen(true); }}>Request deletion again</Button>
               </div>
             )}
             {!loadError && canRequest && status !== 'REJECTED' && (
               <div className="space-y-3">
-                <p className="text-sm text-[var(--color-text-secondary)]">Confirm your password to ask an administrator to close your account. Approved requests begin a 30-day erasure period.</p>
+                <p className="text-body text-[var(--color-text-secondary)]">Confirm your password to ask an administrator to close your account. Approved requests begin a 30-day erasure period.</p>
                 <Button type="button" variant="danger" size="sm" onClick={() => { setMessage(''); setDialogOpen(true); }}>Request account deletion</Button>
               </div>
             )}
-            {message && <p className="text-sm text-[var(--color-text-secondary)]" role="status">{message}</p>}
+            {message && <p className="text-body text-[var(--color-text-secondary)]" role="status">{message}</p>}
           </div>
         )}
       </Card>
@@ -449,14 +449,14 @@ function DeleteAccountCard() {
       >
         <form id="profile-delete-request" className="space-y-4" onSubmit={(event) => void submitRequest(event)}>
           <div>
-            <label htmlFor="profile-delete-password" className="mb-1.5 block text-sm font-medium text-[var(--color-text-primary)]">Current password <span className="text-[var(--color-brand-danger)]">*</span></label>
+            <label htmlFor="profile-delete-password" className="mb-1.5 block text-body font-medium text-[var(--color-text-primary)]">Current password <span className="text-[var(--color-brand-danger)]">*</span></label>
             <FormInput id="profile-delete-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required disabled={busy} />
           </div>
           <div>
-            <label htmlFor="profile-delete-reason" className="mb-1.5 block text-sm font-medium text-[var(--color-text-primary)]">Reason <span className="font-normal text-[var(--color-text-secondary)]">(optional)</span></label>
-            <textarea id="profile-delete-reason" className="min-h-24 w-full rounded-xl border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-4 py-3 text-sm text-[var(--color-text-primary)] focus:border-[var(--color-brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)]/20" maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} disabled={busy} />
+            <label htmlFor="profile-delete-reason" className="mb-1.5 block text-body font-medium text-[var(--color-text-primary)]">Reason <span className="font-normal text-[var(--color-text-secondary)]">(optional)</span></label>
+            <textarea id="profile-delete-reason" className="min-h-24 w-full rounded-xl border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-4 py-3 text-body text-[var(--color-text-primary)] focus:border-[var(--color-brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)]/20" maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} disabled={busy} />
           </div>
-          {message && <p className="text-sm text-[var(--color-brand-danger)]" role="alert">{message}</p>}
+          {message && <p className="text-body text-[var(--color-brand-danger)]" role="alert">{message}</p>}
         </form>
       </Modal>
       <Modal

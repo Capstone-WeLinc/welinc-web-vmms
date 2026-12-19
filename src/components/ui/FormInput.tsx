@@ -70,7 +70,7 @@ const FormInput = React.forwardRef<HTMLInputElement, FormInputProps>(
     return (
       <div className="flex flex-col gap-2">
         {label && (
-          <label htmlFor={props.id} className="text-sm font-semibold text-[var(--color-text-primary)]">
+          <label htmlFor={props.id} className="text-body font-semibold text-[var(--color-text-primary)]">
             {label}
             {props.required ? (
               <span className="ml-1 text-[var(--color-brand-danger)]">*</span>
@@ -147,13 +147,13 @@ const FormInput = React.forwardRef<HTMLInputElement, FormInputProps>(
         </div>
 
         {displayError && displayErrorMessage && (
-          <p id={`${props.id}-error`} className="text-xs text-[var(--color-brand-danger)] font-medium">
+          <p id={`${props.id}-error`} className="text-caption text-[var(--color-brand-danger)] font-medium">
             {displayErrorMessage}
           </p>
         )}
 
         {!displayError && helperText && (
-          <p className="text-xs text-[var(--color-text-secondary)]">
+          <p className="text-caption text-[var(--color-text-secondary)]">
             {helperText}
           </p>
         )}

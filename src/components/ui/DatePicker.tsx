@@ -133,14 +133,14 @@ export default function DatePicker({
             setOpen((current) => !current);
           }
         }}
-        className={`relative h-11 w-full rounded-xl border bg-white pl-10 pr-10 text-left text-sm outline-none transition ${
+        className={`relative h-11 w-full rounded-xl border border-[var(--color-input-border)] bg-[var(--color-input-bg)] pl-10 pr-10 text-left text-body text-[var(--color-text-primary)] outline-none transition ${
           disabled
-            ? "cursor-not-allowed border-[#d8dee8] bg-[#f1f5f9] text-[#8b95a7]"
-            : "border-[#c8ced8] text-[#141827] hover:border-[#070b45] focus:border-[#070b45] focus:ring-2 focus:ring-[#070b45]/10"
+            ? "cursor-not-allowed bg-[var(--color-page-bg)] text-[var(--color-text-secondary)]"
+            : "hover:border-[var(--color-brand-primary)] focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/10"
         }`}
       >
-        <Calendar className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#747b88]" />
-        <span className={value ? "" : "text-[#8b95a7]"}>
+        <Calendar className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-secondary)]" />
+        <span className={value ? "" : "text-[var(--color-text-secondary)]"}>
           {displayValue || placeholder}
         </span>
       </button>
@@ -152,7 +152,7 @@ export default function DatePicker({
             event.stopPropagation();
             onChange("");
           }}
-          className="absolute right-3 top-1/2 z-10 -translate-y-1/2 rounded-md p-1 text-[#747b88] transition hover:bg-[#f1f5f9] hover:text-[#141827]"
+          className="absolute right-3 top-1/2 z-10 -translate-y-1/2 rounded-md p-1 text-[var(--color-text-secondary)] transition hover:bg-[var(--color-card-bg-hover)] hover:text-[var(--color-text-primary)]"
           aria-label="Clear date"
         >
           <X className="h-4 w-4" />
@@ -170,7 +170,7 @@ export default function DatePicker({
           onKeyDownCapture={(event) => {
             if (moveTabOutOfPopover(event, triggerRef.current, calendarRef.current)) setOpen(false);
           }}
-          className="fixed z-[80] w-[min(92vw,430px)] overflow-y-auto rounded-xl border border-[#e0e5ee] bg-white p-5 shadow-xl animate-in fade-in zoom-in-95 duration-150"
+          className="fixed z-[80] w-[min(92vw,430px)] overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5 shadow-pop animate-in fade-in zoom-in-95 duration-150"
           style={{
             top: calendarPosition?.top ?? 0,
             left: calendarPosition?.left ?? 0,
@@ -184,28 +184,28 @@ export default function DatePicker({
             <button
               type="button"
               onClick={() => navigateMonth(-1)}
-              className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#d8dee8] text-[#5f6672] transition hover:border-[#070b45] hover:bg-[#f6f8fc] hover:text-[#070b45]"
+              className="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--color-border)] text-[var(--color-text-secondary)] transition hover:border-[var(--color-brand-primary)] hover:bg-[var(--color-card-bg-hover)] hover:text-[var(--color-brand-primary)]"
               aria-label="Previous month"
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
-            <p className="text-base font-bold text-[#141827]">{label}</p>
+            <p className="text-group font-bold text-[var(--color-text-primary)]">{label}</p>
             <button
               type="button"
               onClick={() => navigateMonth(1)}
-              className="flex h-10 w-10 items-center justify-center rounded-lg border border-[#d8dee8] text-[#5f6672] transition hover:border-[#070b45] hover:bg-[#f6f8fc] hover:text-[#070b45]"
+              className="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--color-border)] text-[var(--color-text-secondary)] transition hover:border-[var(--color-brand-primary)] hover:bg-[var(--color-card-bg-hover)] hover:text-[var(--color-brand-primary)]"
               aria-label="Next month"
             >
               <ChevronRight className="h-5 w-5" />
             </button>
           </div>
 
-          <div className="mb-2 grid grid-cols-7 text-center text-xs font-semibold uppercase text-[#707782]">
+          <div className="mb-2 grid grid-cols-7 text-center text-caption font-semibold text-[var(--color-text-secondary)]">
             {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
               <div key={day}>{day}</div>
             ))}
           </div>
-          <div className="grid grid-cols-7 gap-y-1 text-center text-sm text-[#20242c]">
+          <div className="grid grid-cols-7 gap-y-1 text-center text-body text-[var(--color-text-primary)]">
             {Array.from({ length: firstDayOfWeek }).map((_, index) => (
               <div key={`blank-${index}`} />
             ))}
@@ -221,9 +221,9 @@ export default function DatePicker({
                   disabled={Boolean((minDate && dateValue < minDate) || (maxDate && dateValue > maxDate))}
                   className={`mx-auto flex h-9 w-9 items-center justify-center rounded-full transition ${
                     selected
-                      ? "bg-[#070b45] font-bold text-white"
-                      : "hover:bg-[#eef2ff] hover:text-[#070b45]"
-                  } disabled:cursor-not-allowed disabled:text-[#cbd5e1] disabled:hover:bg-transparent disabled:hover:text-[#cbd5e1]`}
+                      ? "bg-[var(--color-brand-primary)] font-bold text-white"
+                      : "hover:bg-[var(--color-info-bg)] hover:text-[var(--color-brand-primary)]"
+                  } disabled:cursor-not-allowed disabled:text-[var(--color-text-secondary)] disabled:hover:bg-transparent disabled:hover:text-[var(--color-text-secondary)]`}
                 >
                   {day}
                 </button>

@@ -80,7 +80,7 @@ function PreferenceSwitch({ checked, disabled, label, onChange }: {
 }) {
   return (
     <button type="button" role="switch" aria-checked={checked} aria-label={label} disabled={disabled} onClick={() => onChange(!checked)} className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50 ${checked ? 'border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)]' : 'border-[var(--color-border)] bg-[var(--color-page-bg)]'}`}>
-      <span className={`size-4 rounded-full bg-white shadow-sm transition-transform ${checked ? 'translate-x-6' : 'translate-x-1'}`} />
+      <span className={`size-4 rounded-full bg-white transition-transform ${checked ? 'translate-x-6' : 'translate-x-1'}`} />
     </button>
   );
 }
@@ -169,27 +169,27 @@ export default function NotificationPreferencesPanel({ userId, role, onBack, onC
 
   const content = (
     <>
-      {visibleError && <p className="mb-3 text-sm text-[var(--color-brand-danger)]" role="alert">{visibleError} <button type="button" className="font-semibold underline" onClick={() => retrySave ? retrySave() : setReloadVersion((value) => value + 1)}>{retrySave ? 'Retry save' : 'Try again'}</button></p>}
+      {visibleError && <p className="mb-3 text-body text-[var(--color-brand-danger)]" role="alert">{visibleError} <button type="button" className="font-semibold underline" onClick={() => retrySave ? retrySave() : setReloadVersion((value) => value + 1)}>{retrySave ? 'Retry save' : 'Try again'}</button></p>}
       <div className="space-y-4">
-        {!emailAvailable && currentPreferences && <p className="mx-4 mt-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg-hover)] px-3 py-3 text-sm text-[var(--color-text-secondary)]">Email controls are hidden until VMMS email delivery is configured. Inbox notifications remain available.</p>}
+        {!emailAvailable && currentPreferences && <p className="mx-4 mt-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg-hover)] px-3 py-3 text-body text-[var(--color-text-secondary)]">Email controls are hidden until VMMS email delivery is configured. Inbox notifications remain available.</p>}
         {notificationGroups.map(({ group, rows }) => <section key={group} role="group" aria-label={group} className="min-w-0 max-w-full">
           <div className={`grid ${channelColumns} items-end gap-x-2 px-4 pt-4 pb-1`}>
-            <h3 className="min-w-0 text-xs font-semibold text-[var(--color-text-secondary)]">{group}</h3>
-            <span aria-hidden="true" className="text-center text-xs text-[var(--color-text-secondary)]">Bell</span>
-            {emailAvailable && <span aria-hidden="true" className="text-center text-xs text-[var(--color-text-secondary)]">Email</span>}
+            <h3 className="min-w-0 text-caption font-semibold text-[var(--color-text-secondary)]">{group}</h3>
+            <span aria-hidden="true" className="text-center text-caption text-[var(--color-text-secondary)]">Bell</span>
+            {emailAvailable && <span aria-hidden="true" className="text-center text-caption text-[var(--color-text-secondary)]">Email</span>}
           </div>
           <ul className="flex min-w-0 flex-col">
             {rows.map((row) => {
               return <li key={row.label} className={`grid min-w-0 ${channelColumns} items-start gap-x-2 border-b border-[var(--color-divider)] px-4 py-3 last:border-b-0`}>
                 <div className="min-w-0">
-                  <p title={row.description} className="break-words text-sm text-[var(--color-text-primary)]">{row.label}</p>
-                  <p className="mt-0.5 text-xs leading-4 text-[var(--color-text-secondary)]">{row.description}</p>
+                  <p title={row.description} className="break-words text-body text-[var(--color-text-primary)]">{row.label}</p>
+                  <p className="mt-0.5 text-caption leading-4 text-[var(--color-text-secondary)]">{row.description}</p>
                 </div>
                 <span className="flex justify-center pt-0.5"><PreferenceSwitch label={`Inbox for ${row.label.toLowerCase()}`} checked disabled={true} onChange={() => undefined} /></span>
                 {row.kind === 'optional' ? <>
                   {emailAvailable && <span className="flex justify-center pt-0.5"><PreferenceSwitch label={`Email for ${row.label.toLowerCase()}`} checked={currentPreferences?.optional[row.preference].email ?? false} disabled={loading || saving !== null || !currentPreferences} onChange={(enabled) => void change(row.emailKey, enabled)} /></span>}
                 </> : row.delivery === 'inApp' ? <>
-                  {emailAvailable && <span className="pt-1 text-center text-xs text-[var(--color-text-secondary)]">Optional email below</span>}
+                  {emailAvailable && <span className="pt-1 text-center text-caption text-[var(--color-text-secondary)]">Optional email below</span>}
                 </> : <>
                   {emailAvailable && <span className="flex justify-center pt-0.5"><PreferenceSwitch label={`Email for ${row.label.toLowerCase()}`} checked disabled onChange={() => undefined} /></span>}
                 </>}
@@ -199,9 +199,9 @@ export default function NotificationPreferencesPanel({ userId, role, onBack, onC
         </section>)}
         <NotificationDesktopPopupsRow />
         <div className="-mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-divider)] px-4 pt-3">
-          {loading && <p role="status" className="text-sm text-[var(--color-text-secondary)]">Loading notification settings...</p>}
-          {isLoadedForCurrentRequest && savedMessage && <p role="status" className="text-sm text-[var(--color-brand-success)]">{savedMessage}</p>}
-          <button type="button" disabled={loading || saving !== null || !currentPreferences || !hasCustomPreferences} onClick={() => void reset()} className="inline-flex min-h-9 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-[var(--color-brand-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50"><RotateCcw className="size-4" aria-hidden="true" />Reset to defaults</button>
+          {loading && <p role="status" className="text-body text-[var(--color-text-secondary)]">Loading notification settings...</p>}
+          {isLoadedForCurrentRequest && savedMessage && <p role="status" className="text-body text-[var(--color-brand-success)]">{savedMessage}</p>}
+          <button type="button" disabled={loading || saving !== null || !currentPreferences || !hasCustomPreferences} onClick={() => void reset()} className="inline-flex min-h-9 items-center gap-2 rounded-lg px-3 text-body font-semibold text-[var(--color-brand-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50"><RotateCcw className="size-4" aria-hidden="true" />Reset to defaults</button>
         </div>
       </div>
     </>
@@ -213,7 +213,7 @@ export default function NotificationPreferencesPanel({ userId, role, onBack, onC
         <button type="button" onClick={onBack} aria-label="Back to notifications" className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-[var(--color-text-secondary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)]">
           <ArrowLeft className="size-5" aria-hidden="true" />
         </button>
-        <h2 className="min-w-0 flex-1 text-lg font-semibold text-[var(--color-text-primary)]">Notification settings</h2>
+        <h2 className="min-w-0 flex-1 text-subheading font-semibold text-[var(--color-text-primary)]">Notification settings</h2>
         <button type="button" onClick={onClose} aria-label="Close notification settings" className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-[var(--color-text-secondary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)]">
           <X className="size-5" aria-hidden="true" />
         </button>

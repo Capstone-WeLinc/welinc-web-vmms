@@ -30,7 +30,7 @@ interface Props {
 
 const MAX_FUEL_RECEIPT_BYTES = 10 * 1024 * 1024;
 const fieldClass =
-  'mt-1 w-full rounded-xl border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-3 py-2.5 text-sm text-[var(--color-text-primary)] outline-none transition focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/20';
+  'mt-1 w-full rounded-xl border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-3 py-2.5 text-body text-[var(--color-text-primary)] outline-none transition focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/20';
 
 type FuelEntryForm = {
   vehicleId: string;
@@ -68,7 +68,7 @@ function ReviewHint({ field }: { field: FuelReceiptSuggestion<unknown> }) {
   const needsReview = field.value === null || field.needsReview;
   const Icon = needsReview ? AlertCircle : CheckCircle2;
   return (
-    <span className={`inline-flex items-center gap-1 text-xs font-normal ${needsReview ? 'text-amber-900' : 'text-[var(--color-text-secondary)]'}`}>
+    <span className={`inline-flex items-center gap-1 text-caption font-normal ${needsReview ? 'text-[var(--color-brand-warning)]' : 'text-[var(--color-text-secondary)]'}`}>
       <Icon size={13} aria-hidden="true" />
       {reviewHint(field)}
     </span>
@@ -314,10 +314,10 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
               <ScanLine size={20} aria-hidden="true" />
             </span>
             <div>
-              <h2 id="log-fuel-fill-up-title" className="text-lg font-bold text-[var(--color-text-primary)]">
+              <h2 id="log-fuel-fill-up-title" className="text-subheading font-bold text-[var(--color-text-primary)]">
                 Log fuel fill-up
               </h2>
-              <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+              <p className="mt-1 text-body text-[var(--color-text-secondary)]">
                 Scan a receipt or enter the fill-up manually.
               </p>
             </div>
@@ -343,11 +343,11 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <FileImage size={18} className="text-[var(--color-brand-primary)]" aria-hidden="true" />
-                    <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                    <h3 className="text-body font-semibold text-[var(--color-text-primary)]">
                   Scan receipt <span className="font-normal text-[var(--color-text-secondary)]">(Optional)</span>
                     </h3>
                   </div>
-                  <p id="fuel-receipt-help" className="mt-1 text-sm leading-5 text-[var(--color-text-secondary)]">
+                  <p id="fuel-receipt-help" className="mt-1 text-body leading-5 text-[var(--color-text-secondary)]">
                     Upload a JPG or PNG up to 10 MB. We’ll suggest the date, fuel amounts, product, and SI number. You review everything before saving.
                   </p>
                   <input
@@ -358,10 +358,10 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
                     aria-describedby="fuel-receipt-help"
                     onChange={(event) => void scanSelectedReceipt(event)}
                     disabled={scanning || saving}
-                    className="mt-3 block min-h-11 w-full text-sm text-[var(--color-text-secondary)] file:mr-3 file:min-h-10 file:rounded-lg file:border-0 file:bg-[var(--color-brand-primary)] file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:bg-[var(--color-brand-dark)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed"
+                    className="mt-3 block min-h-11 w-full text-body text-[var(--color-text-secondary)] file:mr-3 file:min-h-10 file:rounded-lg file:border-0 file:bg-[var(--color-brand-primary)] file:px-4 file:py-2 file:text-body file:font-semibold file:text-white hover:file:bg-[var(--color-brand-dark)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed"
                   />
                   {receiptFile && (
-                    <p className="mt-2 truncate text-xs text-[var(--color-text-secondary)]" title={receiptFile.name}>
+                    <p className="mt-2 truncate text-caption text-[var(--color-text-secondary)]" title={receiptFile.name}>
                       Selected: {receiptFile.name}
                     </p>
                   )}
@@ -378,7 +378,7 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
                       type="button"
                       onClick={removeReceipt}
                       disabled={scanning || saving}
-                      className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 text-sm font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed"
+                      className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 text-body font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed"
                     >
                       <Trash2 size={15} aria-hidden="true" />
                       Remove
@@ -386,7 +386,7 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
                   </div>
                 ) : (
                   <div className="hidden min-h-24 items-center justify-center rounded-xl border border-dashed border-[var(--color-border)] text-[var(--color-text-secondary)] sm:flex">
-                    <span className="flex items-center gap-2 text-xs">
+                    <span className="flex items-center gap-2 text-caption">
                       <FileImage size={16} aria-hidden="true" />
                       Receipt preview appears here
                     </span>
@@ -395,19 +395,19 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
               </div>
 
               {scanning && (
-                <div role="status" className="mt-4 flex items-center gap-2 rounded-xl border border-[var(--color-brand-primary)]/20 bg-[var(--color-brand-primary)]/5 px-3 py-2.5 text-sm text-[var(--color-brand-primary)]">
+                <div role="status" className="mt-4 flex items-center gap-2 rounded-xl border border-[var(--color-brand-primary)]/20 bg-[var(--color-brand-primary)]/5 px-3 py-2.5 text-body text-[var(--color-brand-primary)]">
                   <LoaderCircle size={17} className="animate-spin" aria-hidden="true" />
                   Reading receipt… You can continue when suggestions are ready.
                 </div>
               )}
               {scanStatus && !scanning && (
-                <div role="status" className="mt-4 flex items-start gap-2 rounded-xl border border-[var(--color-brand-success)]/25 bg-[var(--color-brand-success)]/5 px-3 py-2.5 text-sm text-[var(--color-text-primary)]">
+                <div role="status" className="mt-4 flex items-start gap-2 rounded-xl border border-[var(--color-brand-success)]/25 bg-[var(--color-brand-success)]/5 px-3 py-2.5 text-body text-[var(--color-text-primary)]">
                   <CheckCircle2 size={17} className="mt-0.5 shrink-0 text-[var(--color-brand-success)]" aria-hidden="true" />
                   <span>{scanStatus}</span>
                 </div>
               )}
               {scanError && (
-                <div role="alert" className="mt-4 flex items-start gap-2 rounded-xl border border-[var(--color-brand-danger)]/25 bg-[var(--color-brand-danger)]/5 px-3 py-2.5 text-sm text-[var(--color-text-primary)]">
+                <div role="alert" className="mt-4 flex items-start gap-2 rounded-xl border border-[var(--color-brand-danger)]/25 bg-[var(--color-brand-danger)]/5 px-3 py-2.5 text-body text-[var(--color-text-primary)]">
                   <AlertCircle size={17} className="mt-0.5 shrink-0 text-[var(--color-brand-danger)]" aria-hidden="true" />
                   <span>{scanError}</span>
                 </div>
@@ -416,13 +416,13 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
 
             <fieldset disabled={scanning || saving} className="min-w-0 space-y-4 border-0 p-0">
               <div>
-                <h3 className="text-base font-semibold text-[var(--color-text-primary)]">Fill-up details</h3>
-                <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+                <h3 className="text-group font-semibold text-[var(--color-text-primary)]">Fill-up details</h3>
+                <p className="mt-1 text-body text-[var(--color-text-secondary)]">
                   Confirm the vehicle, registered station, odometer, and tank status before saving.
                 </p>
               </div>
               <div className="grid min-w-0 gap-4 sm:grid-cols-2">
-                <label htmlFor="fuel-vehicle" className="text-sm font-medium text-[var(--color-text-primary)]">
+                <label htmlFor="fuel-vehicle" className="text-body font-medium text-[var(--color-text-primary)]">
                   Vehicle <span className="text-[var(--color-brand-danger)]">*</span>
                   <select
                     id="fuel-vehicle"
@@ -440,7 +440,7 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
                   </select>
                 </label>
 
-                <label htmlFor="fuel-date" className="text-sm font-medium text-[var(--color-text-primary)]">
+                <label htmlFor="fuel-date" className="text-body font-medium text-[var(--color-text-primary)]">
                   Fill-up date <span className="text-[var(--color-brand-danger)]">*</span>
                   <DatePicker
                     id="fuel-date"
@@ -454,7 +454,7 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
                   {scanResult && <span className="mt-1 block"><ReviewHint field={scanResult.date} /></span>}
                 </label>
 
-                <label htmlFor="fuel-station-search" className="text-sm font-medium text-[var(--color-text-primary)]">
+                <label htmlFor="fuel-station-search" className="text-body font-medium text-[var(--color-text-primary)]">
                   Fuel station <span className="text-[var(--color-brand-danger)]">*</span>
                   <div className="relative">
                     <SearchableSelect
@@ -490,21 +490,21 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
                     ) : null}
                   </div>
                   {scanResult && (
-                    <span className="mt-1 block text-xs font-normal text-[var(--color-text-secondary)]">
+                    <span className="mt-1 block text-caption font-normal text-[var(--color-text-secondary)]">
                       Receipt merchant: {scanResult.merchantName.value ?? 'not detected'}. Select a match or keep the typed name to add it as a station.
                     </span>
                   )}
-                  <span className="mt-1 block text-xs font-normal text-[var(--color-text-secondary)]">
+                  <span className="mt-1 block text-caption font-normal text-[var(--color-text-secondary)]">
                     Select an existing station or type a new name. A new station is registered when you save this fill-up.
                   </span>
                   {stations.length === 0 && (
-                    <span className="mt-1 block text-xs font-normal text-[var(--color-text-secondary)]">
+                    <span className="mt-1 block text-caption font-normal text-[var(--color-text-secondary)]">
                       No registered stations are available yet. Enter a name to add the first one.
                     </span>
                   )}
                 </label>
 
-                <label htmlFor="fuel-filled-by" className="text-sm font-medium text-[var(--color-text-primary)]">
+                <label htmlFor="fuel-filled-by" className="text-body font-medium text-[var(--color-text-primary)]">
                   Filled by <span className="text-[var(--color-brand-danger)]">*</span>
                   <input
                     id="fuel-filled-by"
@@ -518,7 +518,7 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
                   />
                 </label>
 
-                <label htmlFor="fuel-liters" className="text-sm font-medium text-[var(--color-text-primary)]">
+                <label htmlFor="fuel-liters" className="text-body font-medium text-[var(--color-text-primary)]">
                   Liters <span className="text-[var(--color-brand-danger)]">*</span>
                   <input
                     id="fuel-liters"
@@ -533,7 +533,7 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
                   {scanResult && <span className="mt-1 block"><ReviewHint field={scanResult.liters} /></span>}
                 </label>
 
-                <label htmlFor="fuel-price-per-liter" className="text-sm font-medium text-[var(--color-text-primary)]">
+                <label htmlFor="fuel-price-per-liter" className="text-body font-medium text-[var(--color-text-primary)]">
                   Price per liter (₱) <span className="text-[var(--color-brand-danger)]">*</span>
                   <input
                     id="fuel-price-per-liter"
@@ -548,7 +548,7 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
                   {scanResult && <span className="mt-1 block"><ReviewHint field={scanResult.pricePerLiter} /></span>}
                 </label>
 
-                <label htmlFor="fuel-po-number" className="text-sm font-medium text-[var(--color-text-primary)]">
+                <label htmlFor="fuel-po-number" className="text-body font-medium text-[var(--color-text-primary)]">
                   PO number <span className="font-normal text-[var(--color-text-secondary)]">(Optional)</span>
                   <input
                     id="fuel-po-number"
@@ -561,7 +561,7 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
                   />
                 </label>
 
-                <label htmlFor="fuel-product" className="text-sm font-medium text-[var(--color-text-primary)]">
+                <label htmlFor="fuel-product" className="text-body font-medium text-[var(--color-text-primary)]">
                   Product <span className="font-normal text-[var(--color-text-secondary)]">(Optional)</span>
                   <input
                     id="fuel-product"
@@ -575,7 +575,7 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
                   {scanResult && <span className="mt-1 block"><ReviewHint field={scanResult.product} /></span>}
                 </label>
 
-                <label htmlFor="fuel-si-number" className="text-sm font-medium text-[var(--color-text-primary)]">
+                <label htmlFor="fuel-si-number" className="text-body font-medium text-[var(--color-text-primary)]">
                   SI number <span className="font-normal text-[var(--color-text-secondary)]">(Optional)</span>
                   <input
                     id="fuel-si-number"
@@ -589,7 +589,7 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
                   {scanResult && <span className="mt-1 block"><ReviewHint field={scanResult.siNumber} /></span>}
                 </label>
 
-                <label htmlFor="fuel-odometer" className="text-sm font-medium text-[var(--color-text-primary)]">
+                <label htmlFor="fuel-odometer" className="text-body font-medium text-[var(--color-text-primary)]">
                   Odometer (km) <span className="text-[var(--color-brand-danger)]">*</span>
                   <input
                     id="fuel-odometer"
@@ -606,7 +606,7 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
 
               <div className="grid gap-4 sm:grid-cols-2">
                 <fieldset className="rounded-xl border border-[var(--color-border)] p-3">
-                  <legend className="px-1 text-sm font-medium text-[var(--color-text-primary)]">
+                  <legend className="px-1 text-body font-medium text-[var(--color-text-primary)]">
                     Tank status <span className="text-[var(--color-brand-danger)]">*</span>
                   </legend>
                   <div className="grid grid-cols-2 gap-2">
@@ -614,7 +614,7 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
                       { value: true, label: 'Full tank' },
                       { value: false, label: 'Partial fill' },
                     ].map((choice) => (
-                      <label key={choice.label} className="flex min-h-11 items-center gap-2 rounded-lg border border-[var(--color-border)] px-3 text-sm font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)]">
+                      <label key={choice.label} className="flex min-h-11 items-center gap-2 rounded-lg border border-[var(--color-border)] px-3 text-body font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)]">
                         <input
                           required
                           type="radio"
@@ -631,14 +631,14 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
 
                 <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-page-bg)] p-4" aria-live="polite">
                   <div className="flex items-center justify-between gap-4">
-                    <span className="text-sm font-medium text-[var(--color-text-secondary)]">Calculated total</span>
-                    <span className="text-lg font-bold tabular-nums text-[var(--color-text-primary)]">₱{total.toFixed(2)}</span>
+                    <span className="text-body font-medium text-[var(--color-text-secondary)]">Calculated total</span>
+                    <span className="text-subheading font-bold tabular-nums text-[var(--color-text-primary)]">₱{total.toFixed(2)}</span>
                   </div>
-                  <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
+                  <p className="mt-1 text-caption text-[var(--color-text-secondary)]">
                     Calculated from liters × price per liter.
                   </p>
                   {scanResult && scanResult.printedTotal.value !== null && (
-                    <p className={`mt-2 text-xs ${totalMismatch ? 'font-medium text-amber-900' : 'text-[var(--color-text-secondary)]'}`}>
+                    <p className={`mt-2 text-caption ${totalMismatch ? 'font-medium text-[var(--color-brand-warning)]' : 'text-[var(--color-text-secondary)]'}`}>
                       Receipt total: ₱{scanResult.printedTotal.value.toFixed(2)}
                       {totalMismatch ? ' · Check the receipt amounts' : ' · Matches the calculated total'}
                     </p>
@@ -651,7 +651,7 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
 
           <footer className="shrink-0 border-t border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-3 sm:px-6">
             {error && (
-              <div role="alert" className="mb-3 flex items-start gap-2 rounded-xl border border-[var(--color-brand-danger)]/25 bg-[var(--color-brand-danger)]/5 px-3 py-2 text-sm text-[var(--color-text-primary)]">
+              <div role="alert" className="mb-3 flex items-start gap-2 rounded-xl border border-[var(--color-brand-danger)]/25 bg-[var(--color-brand-danger)]/5 px-3 py-2 text-body text-[var(--color-text-primary)]">
                 <AlertCircle size={17} className="mt-0.5 shrink-0 text-[var(--color-brand-danger)]" aria-hidden="true" />
                 <span>{error}</span>
               </div>
@@ -661,14 +661,14 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
                 type="button"
                 onClick={closeForm}
                 disabled={saving}
-                className="min-h-11 rounded-xl border border-[var(--color-border)] px-5 text-sm font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed"
+                className="min-h-11 rounded-xl border border-[var(--color-border)] px-5 text-body font-medium text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving || scanning || vehicles.length === 0}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--color-brand-primary)] px-5 text-sm font-semibold text-white hover:bg-[var(--color-brand-dark)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed"
+                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-[var(--color-brand-primary)] px-5 text-body font-semibold text-white hover:bg-[var(--color-brand-dark)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed"
               >
                 {saving && <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />}
                 {saving ? 'Saving…' : 'Save fuel entry'}

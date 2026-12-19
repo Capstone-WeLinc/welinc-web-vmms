@@ -112,19 +112,19 @@ export default function BmsOperationalHandoffsPanel() {
       <section className="order-2 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
           <div>
-            <h2 className="text-base font-bold text-[var(--color-text-primary)]">BMS utilization summaries</h2>
-            <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+            <h2 className="text-group font-bold text-[var(--color-text-primary)]">BMS utilization summaries</h2>
+            <p className="mt-1 text-body text-[var(--color-text-secondary)]">
               Review utilization summaries received from BMS. This does not create work orders.
             </p>
           </div>
-          <span className="rounded-full bg-[var(--color-card-bg-hover)] px-2.5 py-1 text-xs font-semibold tabular-nums text-[var(--color-text-secondary)]">
+          <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-card-bg-hover)] px-2 text-caption font-semibold tabular-nums text-[var(--color-text-secondary)]">
             {items.length} pending
           </span>
         </div>
 
-        {error && <p role="alert" className="mx-5 mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
-        {loading && <p role="status" className="px-5 py-4 text-sm text-[var(--color-text-secondary)]">Loading utilization summaries…</p>}
-        {!loading && !error && items.length === 0 && <p role="status" className="px-5 py-4 text-sm text-[var(--color-text-secondary)]">No pending utilization summaries.</p>}
+        {error && <p role="alert" className="mx-5 mb-3 rounded-lg border border-[var(--color-brand-danger)] bg-[var(--color-error-bg)] px-3 py-2 text-body text-[var(--color-brand-danger)]">{error}</p>}
+        {loading && <p role="status" className="px-5 py-4 text-body text-[var(--color-text-secondary)]">Loading utilization summaries…</p>}
+        {!loading && !error && items.length === 0 && <p role="status" className="px-5 py-4 text-body text-[var(--color-text-secondary)]">No pending utilization summaries.</p>}
 
         {!loading && items.length > 0 && (
           <ul className="divide-y divide-[var(--color-divider)] border-t border-[var(--color-divider)]">
@@ -136,15 +136,15 @@ export default function BmsOperationalHandoffsPanel() {
                   <div className="min-w-0 space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="font-semibold text-[var(--color-text-primary)]">Utilization summary</h3>
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">Pending review</span>
+                      <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-warning-bg)] px-2 text-caption font-semibold text-[var(--color-brand-warning)]">Pending review</span>
                     </div>
-                    <p className="text-sm text-[var(--color-text-secondary)]">
+                    <p className="text-body text-[var(--color-text-secondary)]">
                       {item.vehiclePlate} · Received {new Date(item.receivedAt).toLocaleString("en-PH", { timeZone: "Asia/Manila" })}
                     </p>
-                    <p className="text-sm text-[var(--color-text-primary)]">
+                    <p className="text-body text-[var(--color-text-primary)]">
                       {textValue(payload, "periodStart")} – {textValue(payload, "periodEnd")} · {textValue(payload, "completedTripCount")} trips · {textValue(payload, "totalDistanceKm")} km · Revision {item.revision ?? "—"}
                     </p>
-                    <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2.5 text-sm">
+                    <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2.5 text-body">
                       <p className="font-semibold text-[var(--color-text-primary)]">Maintenance projection</p>
                       {!projection.averageDailyKm ? (
                         <p className="mt-1 text-[var(--color-text-secondary)]">This period has no positive distance data for estimating odometer maintenance timing.</p>
@@ -160,7 +160,7 @@ export default function BmsOperationalHandoffsPanel() {
                       ) : (
                         <p className="mt-1 text-[var(--color-text-secondary)]">Average utilization was {Math.round(projection.averageDailyKm).toLocaleString("en-PH")} km/day. There is no open odometer schedule with a future threshold to project.</p>
                       )}
-                      <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Uses this BMS period average and the current VMMS odometer. This is review evidence only; it never changes odometer readings or schedules.</p>
+                      <p className="mt-1 text-caption text-[var(--color-text-secondary)]">Uses this BMS period average and the current VMMS odometer. This is review evidence only; it never changes odometer readings or schedules.</p>
                     </div>
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
@@ -191,12 +191,12 @@ export default function BmsOperationalHandoffsPanel() {
               ? "This records the summary as confirmed. It does not create a schedule or work order."
               : "The report remains in the audit history with your dismissal reason."}</p>
             <p className="font-semibold">Utilization summary · {decision.item.vehiclePlate}</p>
-            <label className="block text-sm font-medium">
+            <label className="block text-body font-medium">
               Review reason <span className="text-[var(--color-brand-danger)]">*</span>
               <textarea required value={reason} maxLength={1000} rows={3} onChange={(event) => setReason(event.target.value)} disabled={saving}
-                className="mt-1.5 block w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] focus:border-[var(--color-brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)]/20" />
+                className="mt-1.5 block w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)] focus:border-[var(--color-brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)]/20" />
             </label>
-            {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+            {error && <p role="alert" className="text-body text-[var(--color-brand-danger)]">{error}</p>}
           </div>
         ) : ""}
         confirmLabel={decisionLabel}

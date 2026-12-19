@@ -167,13 +167,13 @@ const Modal: React.FC<ModalProps> = ({
     : sizeStyles[size];
   const headerColorClass = {
     primary: 'bg-[var(--color-brand-primary)]/10 text-[var(--color-brand-primary)]',
-    danger: 'bg-red-50 text-red-800',
-    warning: 'bg-amber-50 text-amber-900',
+    danger: 'bg-[var(--color-error-bg)] text-[var(--color-brand-danger)]',
+    warning: 'bg-[var(--color-warning-bg)] text-[var(--color-brand-warning)]',
   }[confirmVariant];
   const closeColorClass = {
     primary: 'text-[var(--color-brand-primary)] hover:bg-[var(--color-brand-primary)]/10 hover:text-[var(--color-brand-primary)]',
-    danger: 'text-red-700 hover:bg-red-100 hover:text-red-900',
-    warning: 'text-amber-800 hover:bg-amber-100 hover:text-amber-950',
+    danger: 'text-[var(--color-brand-danger)] hover:bg-[var(--color-error-bg)]',
+    warning: 'text-[var(--color-brand-warning)] hover:bg-[var(--color-warning-bg)]',
   }[confirmVariant];
 
   return createPortal((
@@ -201,7 +201,7 @@ const Modal: React.FC<ModalProps> = ({
           <div className={`flex shrink-0 items-start justify-between gap-4 px-6 pt-6 pb-4 pr-16 ${headerColorClass}`}>
             <h2
               id={titleId}
-              className="min-w-0 text-lg font-semibold leading-6 text-[var(--color-text-primary)]"
+              className="min-w-0 text-subheading font-semibold leading-6 text-[var(--color-text-primary)]"
             >
               {title}
             </h2>
@@ -210,7 +210,7 @@ const Modal: React.FC<ModalProps> = ({
               aria-label={`Close ${typeof title === 'string' ? title : 'dialog'}`}
               disabled={closeDisabled || busy}
               onClick={onClose}
-              className={`absolute top-3 right-3 inline-flex size-10 shrink-0 items-center justify-center rounded-lg outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[#070b45] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-card-bg)] disabled:cursor-not-allowed disabled:opacity-50 ${closeColorClass}`}
+              className={`absolute top-3 right-3 inline-flex size-10 shrink-0 items-center justify-center rounded-lg outline-none transition-colors focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-card-bg)] disabled:cursor-not-allowed disabled:opacity-50 ${closeColorClass}`}
             >
               <X className="h-5 w-5" aria-hidden="true" />
             </button>}
@@ -221,7 +221,7 @@ const Modal: React.FC<ModalProps> = ({
         {(message !== undefined || children !== undefined) && (
           <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 sm:px-6 ${bodyClassName}`.trim()}>
             {message !== undefined && (
-              <div id={descriptionId} className="text-sm text-[var(--color-text-secondary)]">
+              <div id={descriptionId} className="text-body text-[var(--color-text-secondary)]">
                 {message}
               </div>
             )}

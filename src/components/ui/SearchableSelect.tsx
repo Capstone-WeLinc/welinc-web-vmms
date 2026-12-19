@@ -253,7 +253,7 @@ export default function SearchableSelect({
         onKeyDown={handleKeyDown}
       />
       {displayErrorMessage && (
-        <p id={`${inputId}-error`} role="alert" className="mt-1 text-xs font-medium text-[var(--color-brand-danger)]">
+        <p id={`${inputId}-error`} role="alert" className="mt-1 text-caption font-medium text-[var(--color-brand-danger)]">
           {displayErrorMessage}
         </p>
       )}
@@ -268,7 +268,7 @@ export default function SearchableSelect({
           id={listboxId}
           role="listbox"
           aria-label={inputProps["aria-label"] ?? inputProps.placeholder ?? "Options"}
-          className="fixed z-[90] max-h-[min(20rem,calc(100dvh-1rem))] overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.16)]"
+          className="fixed z-[90] max-h-[min(20rem,calc(100dvh-1rem))] overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-1.5 shadow-pop"
           style={{
             top: position?.top ?? 0,
             left: position?.left ?? 0,
@@ -291,14 +291,14 @@ export default function SearchableSelect({
                 onPointerDown={(event) => event.preventDefault()}
                 onMouseEnter={() => setActiveIndex(index)}
                 onClick={() => chooseOption(option)}
-                className={`flex min-h-10 w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${index === activeOptionIndex ? "bg-[var(--color-card-bg-hover)]" : ""} ${selected ? "font-semibold text-[var(--color-brand-primary)]" : "text-[var(--color-text-primary)]"}`}
+                className={`flex min-h-10 w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-body transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${index === activeOptionIndex ? "bg-[var(--color-card-bg-hover)]" : ""} ${selected ? "font-semibold text-[var(--color-brand-primary)]" : "text-[var(--color-text-primary)]"}`}
               >
                 <span className="truncate">{option.label}</span>
                 {selected && <Check aria-hidden="true" className="h-4 w-4 shrink-0" />}
               </button>
             );
           }) : (
-            <p className="px-3 py-2 text-sm text-[var(--color-text-secondary)]">No matching options</p>
+            <p className="px-3 py-2 text-body text-[var(--color-text-secondary)]">No matching options</p>
           )}
         </div>,
         document.body,

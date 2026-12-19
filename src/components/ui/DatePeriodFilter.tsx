@@ -24,7 +24,7 @@ interface DatePeriodFilterProps {
   };
 }
 
-const selectClasses = 'h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 text-sm text-[var(--color-text-primary)] focus:border-[var(--color-brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)]/10';
+const selectClasses = 'h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 text-body text-[var(--color-text-primary)] focus:border-[var(--color-brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)]/10';
 const dateClasses = `${selectClasses} w-full min-w-0`;
 const periodOrder: Record<string, number> = {
   today: 10,
@@ -115,7 +115,7 @@ export default function DatePeriodFilter({
   return (
     <div className="flex flex-wrap items-end gap-3">
       <div ref={dropdownRef} className="relative grid gap-1">
-        <span className="text-xs font-semibold text-[var(--color-text-secondary)]">{label}</span>
+        <span className="text-caption font-semibold text-[var(--color-text-secondary)]">{label}</span>
         <button
           ref={triggerRef}
           type="button"
@@ -141,7 +141,7 @@ export default function DatePeriodFilter({
             onKeyDownCapture={(event) => {
               if (moveTabOutOfPopover(event, triggerRef.current, panelRef.current)) setIsOpen(false);
             }}
-            className="fixed z-50 w-[min(430px,92vw)] overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-2 shadow-lg"
+            className="fixed z-50 w-[min(430px,92vw)] overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-2 shadow-pop"
             style={{
               top: position?.top ?? 0,
               left: position?.left ?? 0,
@@ -181,7 +181,7 @@ export default function DatePeriodFilter({
                         triggerRef.current?.focus();
                       }
                     }}
-                    className={`flex min-h-10 items-center justify-between rounded-lg px-3 py-2 text-left text-sm transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-brand-primary)] ${
+                    className={`flex min-h-10 items-center justify-between rounded-lg px-3 py-2 text-left text-body transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-brand-primary)] ${
                       selected
                         ? 'bg-[var(--color-input-bg)] font-semibold text-[var(--color-text-primary)]'
                         : 'text-[var(--color-text-secondary)] hover:bg-[var(--color-input-bg)] hover:text-[var(--color-text-primary)]'
@@ -197,7 +197,7 @@ export default function DatePeriodFilter({
               <section className="mt-2 border-t border-[var(--color-divider)] px-1 pt-3" aria-label="Custom date range">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div className="grid min-w-0 gap-1">
-                    <label htmlFor={`${dropdownId}-from`} className="text-xs font-semibold text-[var(--color-text-secondary)]">
+                    <label htmlFor={`${dropdownId}-from`} className="text-caption font-semibold text-[var(--color-text-secondary)]">
                       {customRange.fromLabel ?? 'From'}
                     </label>
                     {datePicker ? (
@@ -221,7 +221,7 @@ export default function DatePeriodFilter({
                     )}
                   </div>
                   <div className="grid min-w-0 gap-1">
-                    <label htmlFor={`${dropdownId}-to`} className="text-xs font-semibold text-[var(--color-text-secondary)]">
+                    <label htmlFor={`${dropdownId}-to`} className="text-caption font-semibold text-[var(--color-text-secondary)]">
                       {customRange.toLabel ?? 'To'}
                     </label>
                     {datePicker ? (

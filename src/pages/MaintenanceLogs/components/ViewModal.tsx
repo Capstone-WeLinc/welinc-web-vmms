@@ -127,7 +127,7 @@ const ProgressSummary = ({ completed, total }: { completed: number; total: numbe
   const percent = total > 0 ? Math.min(100, Math.round((completed / total) * 100)) : 0;
   return (
     <div className="min-w-36">
-      <div className="mb-1.5 flex items-center justify-between gap-3 text-xs">
+      <div className="mb-1.5 flex items-center justify-between gap-3 text-caption">
         <span className="font-medium text-[var(--color-text-secondary)]">Progress</span>
         <span className="font-semibold tabular-nums text-[var(--color-text-primary)]">{completed}/{total}</span>
       </div>
@@ -141,16 +141,16 @@ const ProgressSummary = ({ completed, total }: { completed: number; total: numbe
 const getProgressStatusBadge = (status: string) => {
   const normalized = status.trim().toLowerCase().replace(/[\s_-]+/g, "");
   const knownStatuses: Record<string, { label: string; className: string }> = {
-    pass: { label: "Pass", className: "bg-emerald-50 text-emerald-800" },
-    fail: { label: "Fail", className: "bg-red-50 text-red-800" },
-    changed: { label: "Changed", className: "bg-blue-50 text-blue-800" },
-    checked: { label: "Checked", className: "bg-emerald-50 text-emerald-800" },
-    notchecked: { label: "Not checked", className: "bg-amber-50 text-amber-900" },
-    pending: { label: "Pending", className: "bg-slate-100 text-slate-700" },
+    pass: { label: "Pass", className: "bg-[var(--color-success-bg)] text-[var(--color-brand-success)]" },
+    fail: { label: "Fail", className: "bg-[var(--color-error-bg)] text-[var(--color-brand-danger)]" },
+    changed: { label: "Changed", className: "bg-[var(--color-info-bg)] text-[var(--color-brand-primary)]" },
+    checked: { label: "Checked", className: "bg-[var(--color-success-bg)] text-[var(--color-brand-success)]" },
+    notchecked: { label: "Not checked", className: "bg-[var(--color-warning-bg)] text-[var(--color-brand-warning)]" },
+    pending: { label: "Pending", className: "bg-[var(--color-page-bg)] text-[var(--color-text-secondary)]" },
   };
   return knownStatuses[normalized] ?? {
     label: status.trim() || "Not recorded",
-    className: "bg-slate-100 text-slate-700",
+    className: "bg-[var(--color-page-bg)] text-[var(--color-text-secondary)]",
   };
 };
 
@@ -203,10 +203,10 @@ const ActionButton = ({
   <button
     type="button"
     onClick={onClick}
-    className={`inline-flex h-10 items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${
+    className={`inline-flex h-10 items-center gap-2 rounded-lg border px-3 py-2 text-body font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${
       danger
-        ? "border-red-200 bg-white text-red-700 hover:bg-red-50 focus-visible:outline-red-700"
-        : "border-[var(--color-border)] bg-white text-[var(--color-text-primary)] hover:bg-[var(--color-input-bg)] focus-visible:outline-[#070b45]"
+        ? "border-[var(--color-brand-danger)] bg-white text-[var(--color-brand-danger)] hover:bg-[var(--color-error-bg)] focus-visible:outline-red-700"
+        : "border-[var(--color-border)] bg-white text-[var(--color-text-primary)] hover:bg-[var(--color-input-bg)] focus-visible:outline-[var(--color-brand-primary)]"
     }`}
   >
     {children}
@@ -234,26 +234,26 @@ export default function MaintenanceLogDetailsPage({
       <button
         type="button"
         onClick={onBack}
-        className="inline-flex items-center gap-2 rounded-lg py-2 pr-3 text-sm font-semibold text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-brand-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]"
+        className="inline-flex items-center gap-2 rounded-lg py-2 pr-3 text-body font-semibold text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-brand-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
       >
         <ArrowLeft size={18} aria-hidden="true" />
         Back to Maintenance Logs
       </button>
 
-      <header className="overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-card-bg)] shadow-sm">
+      <header className="overflow-hidden rounded-2xl border border-transparent bg-[var(--color-card-bg)] shadow-card">
         <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start sm:justify-between sm:p-6">
           <div className="min-w-0">
-            <p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--color-brand-primary)]">Maintenance record</p>
-            <h1 id="maintenance-log-detail-title" className="mt-1 text-2xl font-bold text-[var(--color-text-primary)]">
+            <p className="text-caption font-bold text-[var(--color-brand-primary)]">Maintenance record</p>
+            <h1 id="maintenance-log-detail-title" className="mt-1 text-title font-bold text-[var(--color-text-primary)]">
               Log {log.logNumber}
             </h1>
-          <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-            {log.workOrderNumber} · {log.workOrder}
+          <p className="mt-1 text-body text-[var(--color-text-secondary)]">
+            {log.workOrderNumber} Â· {log.workOrder}
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           <MaintenanceStatusBadge status={statusBadge.status} label={statusBadge.label} />
-          <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-sm font-semibold ${log.class === "Repair" ? "border-amber-200 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>
+          <span className={`inline-flex h-6 items-center rounded-pill px-2 text-caption font-semibold ${log.class === "Repair" ? "bg-[var(--color-warning-bg)] text-[var(--color-brand-warning)]" : "bg-[var(--color-success-bg)] text-[var(--color-brand-success)]"}`}>
             <ClassIcon aria-hidden="true" className="size-3.5" />
             {log.class}
           </span>
@@ -263,24 +263,24 @@ export default function MaintenanceLogDetailsPage({
           <div className="flex min-w-0 items-start gap-3 rounded-xl bg-[var(--color-card-bg)] p-3">
             <Car aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--color-brand-primary)]" />
             <div className="min-w-0">
-              <p className="text-xs font-medium text-[var(--color-text-secondary)]">Vehicle</p>
-              <p className="mt-0.5 break-words text-sm font-bold text-[var(--color-text-primary)]">{log.plateNo}</p>
-              {log.vehicleModel && <p className="mt-0.5 break-words text-xs text-[var(--color-text-secondary)]">{log.vehicleModel}</p>}
+              <p className="text-caption font-medium text-[var(--color-text-secondary)]">Vehicle</p>
+              <p className="mt-0.5 break-words text-body font-bold text-[var(--color-text-primary)]">{log.plateNo}</p>
+              {log.vehicleModel && <p className="mt-0.5 break-words text-caption text-[var(--color-text-secondary)]">{log.vehicleModel}</p>}
             </div>
           </div>
           <div className="flex min-w-0 items-start gap-3 rounded-xl bg-[var(--color-card-bg)] p-3">
             <CalendarDays aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--color-brand-primary)]" />
             <div className="min-w-0">
-              <p className="text-xs font-medium text-[var(--color-text-secondary)]">Completed</p>
-              <p className="mt-0.5 break-words text-sm font-bold text-[var(--color-text-primary)]">{formatDate(log.completedAt)}</p>
-              {log.completedAt && <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">{formatWorkOrderTimestamp(log.completedAt)}</p>}
+              <p className="text-caption font-medium text-[var(--color-text-secondary)]">Completed</p>
+              <p className="mt-0.5 break-words text-body font-bold text-[var(--color-text-primary)]">{formatDate(log.completedAt)}</p>
+              {log.completedAt && <p className="mt-0.5 text-caption text-[var(--color-text-secondary)]">{formatWorkOrderTimestamp(log.completedAt)}</p>}
             </div>
           </div>
           <div className="flex min-w-0 items-start gap-3 rounded-xl bg-[var(--color-card-bg)] p-3">
-            <CircleDollarSign aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-emerald-700" />
+            <CircleDollarSign aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--color-brand-success)]" />
             <div className="min-w-0">
-              <p className="text-xs font-medium text-[var(--color-text-secondary)]">Total cost</p>
-              <p className="mt-0.5 break-words text-sm font-bold tabular-nums text-[var(--color-text-primary)]">{formatCurrency(log.cost)}</p>
+              <p className="text-caption font-medium text-[var(--color-text-secondary)]">Total cost</p>
+              <p className="mt-0.5 break-words text-body font-bold tabular-nums text-[var(--color-text-primary)]">{formatCurrency(log.cost)}</p>
             </div>
           </div>
         </div>
@@ -289,9 +289,9 @@ export default function MaintenanceLogDetailsPage({
       {pendingVoid && (
         <section className="grid gap-3 sm:grid-cols-2" aria-label="Pending maintenance log requests">
           {pendingVoid && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4" role="status">
-              <p className="text-sm font-semibold text-amber-950">Void request awaiting Admin review</p>
-              <p className="mt-1 text-sm text-amber-900">Requested by {pendingVoid.actorName}. {pendingVoid.reason}</p>
+            <div className="rounded-xl border border-[var(--color-brand-warning)] bg-[var(--color-warning-bg)] p-4" role="status">
+              <p className="text-body font-semibold text-[var(--color-brand-warning)]">Void request awaiting Admin review</p>
+              <p className="mt-1 text-body text-[var(--color-brand-warning)]">Requested by {pendingVoid.actorName}. {pendingVoid.reason}</p>
             </div>
           )}
         </section>
@@ -299,8 +299,8 @@ export default function MaintenanceLogDetailsPage({
 
       <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4 sm:p-5" aria-label="Maintenance log actions">
         <div className="mb-3">
-          <h2 className="text-sm font-bold text-[var(--color-text-primary)]">Available actions</h2>
-          <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">Logs are read-only; review pending requests from Requests & reviews.</p>
+          <h2 className="text-body font-bold text-[var(--color-text-primary)]">Available actions</h2>
+          <p className="mt-0.5 text-caption text-[var(--color-text-secondary)]">Logs are read-only; review pending requests from Requests & reviews.</p>
         </div>
         <div className="flex flex-wrap gap-2">
         {canRequestVoid && (
@@ -309,12 +309,12 @@ export default function MaintenanceLogDetailsPage({
           </ActionButton>
         )}
         {isAdmin && currentUserId && pendingVoid?.actorId === currentUserId && (
-          <p className="w-full rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900" role="status">
+          <p className="w-full rounded-lg border border-[var(--color-brand-warning)] bg-[var(--color-warning-bg)] px-3 py-2 text-body text-[var(--color-brand-warning)]" role="status">
             Your void request is waiting for another Admin to review it.
           </p>
         )}
         {!hasAvailableActions && !pendingVoid && (
-          <p className="w-full text-sm text-[var(--color-text-secondary)]">
+          <p className="w-full text-body text-[var(--color-text-secondary)]">
             {isOperations || isAdmin ? "No actions are currently available for this log." : "This record is read-only for your role."}
           </p>
         )}
@@ -325,7 +325,7 @@ export default function MaintenanceLogDetailsPage({
         <DetailGrid className="mt-4">
           <LabelValue label="Vehicle plate" value={log.plateNo} />
           {log.vehicleModel && <LabelValue label="Vehicle model" value={log.vehicleModel} />}
-          <LabelValue label="Work order" value={`${log.workOrderNumber} · ${log.workOrder}`} />
+          <LabelValue label="Work order" value={`${log.workOrderNumber} Â· ${log.workOrder}`} />
           <LabelValue label="Maintenance class" value={log.class} />
           <LabelValue label="Status" value={log.status} />
           <LabelValue label="Date created" value={formatDate(log.date)} />
@@ -345,10 +345,10 @@ export default function MaintenanceLogDetailsPage({
       <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <span className="flex size-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><ClipboardCheck aria-hidden="true" className="size-5" /></span>
+            <span className="flex size-10 items-center justify-center rounded-xl bg-[var(--color-success-bg)] text-[var(--color-brand-success)]"><ClipboardCheck aria-hidden="true" className="size-5" /></span>
             <div>
-              <h2 className="text-base font-bold text-[var(--color-text-primary)]">Checklist</h2>
-              <p className="mt-0.5 text-sm text-[var(--color-text-secondary)]">Inspection items recorded for this service.</p>
+              <h2 className="text-group font-bold text-[var(--color-text-primary)]">Checklist</h2>
+              <p className="mt-0.5 text-body text-[var(--color-text-secondary)]">Inspection items recorded for this service.</p>
             </div>
           </div>
           <ProgressSummary completed={log.checklistCompleted} total={log.checklistTotal} />
@@ -358,24 +358,24 @@ export default function MaintenanceLogDetailsPage({
             {log.checklistItems.map((item, index) => (
               <li key={`${item.item}-${index}`} className="flex flex-wrap items-start justify-between gap-3 py-3">
                 <div>
-                  <p className="text-base font-semibold text-[var(--color-text-primary)]">{item.item}</p>
-                  {item.note && <p className="mt-1 whitespace-pre-wrap text-base leading-6 text-[var(--color-text-secondary)]">{item.note}</p>}
+                  <p className="text-group font-semibold text-[var(--color-text-primary)]">{item.item}</p>
+                  {item.note && <p className="mt-1 whitespace-pre-wrap text-group leading-6 text-[var(--color-text-secondary)]">{item.note}</p>}
                 </div>
-                <span className={`rounded-full px-2.5 py-1 text-sm font-semibold ${getProgressStatusBadge(item.status).className}`}>
+                <span className={`inline-flex h-6 items-center rounded-pill px-2 text-caption font-semibold ${getProgressStatusBadge(item.status).className}`}>
                   {getProgressStatusBadge(item.status).label}
                 </span>
               </li>
             ))}
           </ul>
-        ) : <p className="mt-4 rounded-lg border border-dashed border-[var(--color-border)] px-4 py-6 text-center text-sm text-[var(--color-text-secondary)]">No checklist details were recorded.</p>}
+        ) : <p className="mt-4 rounded-lg border border-dashed border-[var(--color-border)] px-4 py-6 text-center text-body text-[var(--color-text-secondary)]">No checklist details were recorded.</p>}
       </section>
 
       <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5 sm:p-6">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-[var(--color-text-primary)]">Execution and parts</h2>
-            <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
-              {log.executionCompleted} of {log.executionTotal} execution items completed · {log.changedParts} with parts recorded
+            <h2 className="text-group font-bold text-[var(--color-text-primary)]">Execution and parts</h2>
+            <p className="mt-1 text-body text-[var(--color-text-secondary)]">
+              {log.executionCompleted} of {log.executionTotal} execution items completed Â· {log.changedParts} with parts recorded
             </p>
           </div>
           <ProgressSummary completed={log.executionCompleted} total={log.executionTotal} />
@@ -386,10 +386,10 @@ export default function MaintenanceLogDetailsPage({
               <article key={`${item.id}-${index}`} className="py-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <h3 className="text-base font-semibold text-[var(--color-text-primary)]">{item.item}</h3>
-                    {item.note && <p className="mt-1 whitespace-pre-wrap text-base leading-6 text-[var(--color-text-secondary)]">{item.note}</p>}
+                    <h3 className="text-group font-semibold text-[var(--color-text-primary)]">{item.item}</h3>
+                    {item.note && <p className="mt-1 whitespace-pre-wrap text-group leading-6 text-[var(--color-text-secondary)]">{item.note}</p>}
                   </div>
-                  <span className={`rounded-full px-2.5 py-1 text-sm font-semibold ${getProgressStatusBadge(item.status).className}`}>
+                  <span className={`inline-flex h-6 items-center rounded-pill px-2 text-caption font-semibold ${getProgressStatusBadge(item.status).className}`}>
                     {getProgressStatusBadge(item.status).label}
                   </span>
                 </div>
@@ -402,7 +402,7 @@ export default function MaintenanceLogDetailsPage({
                   </dl>
                 )}
                 {item.attachments.length > 0 && (
-                  <ul className="mt-3 flex flex-wrap gap-3 text-sm">
+                  <ul className="mt-3 flex flex-wrap gap-3 text-body">
                     {item.attachments.map((attachment) => (
                       <li key={attachment.id || attachment.name}>
                         <WorkOrderAttachmentPreview taskId={log.id} attachment={attachment} />
@@ -413,23 +413,23 @@ export default function MaintenanceLogDetailsPage({
               </article>
             ))}
           </div>
-        ) : <p className="mt-4 rounded-lg border border-dashed border-[var(--color-border)] px-4 py-6 text-center text-sm text-[var(--color-text-secondary)]">No execution details were recorded.</p>}
+        ) : <p className="mt-4 rounded-lg border border-dashed border-[var(--color-border)] px-4 py-6 text-center text-body text-[var(--color-text-secondary)]">No execution details were recorded.</p>}
       </section>
 
       <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="text-base font-bold text-[var(--color-text-primary)]">Cost summary</h2>
-            <p className="mt-0.5 text-sm text-[var(--color-text-secondary)]">Itemized parts and labor for this maintenance log.</p>
+            <h2 className="text-group font-bold text-[var(--color-text-primary)]">Cost summary</h2>
+            <p className="mt-0.5 text-body text-[var(--color-text-secondary)]">Itemized parts and labor for this maintenance log.</p>
           </div>
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-right">
-            <p className="text-xs font-semibold text-emerald-800">Total maintenance cost</p>
-            <p className="mt-0.5 text-lg font-bold tabular-nums text-emerald-900">{formatCurrency(log.cost)}</p>
+          <div className="rounded-xl border border-[var(--color-brand-success)] bg-[var(--color-success-bg)] px-4 py-2 text-right">
+            <p className="text-caption font-semibold text-[var(--color-brand-success)]">Total maintenance cost</p>
+            <p className="mt-0.5 text-subheading font-bold tabular-nums text-[var(--color-brand-success)]">{formatCurrency(log.cost)}</p>
           </div>
         </div>
         <div className="mx-auto mt-4 max-w-6xl overflow-x-auto rounded-xl border border-[var(--color-border)]">
-          <table className="w-full min-w-[620px] text-left text-sm">
-            <thead className="bg-[var(--color-input-bg)] text-xs font-semibold text-[var(--color-text-secondary)]">
+          <table className="w-full min-w-[620px] text-left text-body">
+            <thead className="bg-[var(--color-input-bg)] text-caption font-semibold text-[var(--color-text-secondary)]">
               <tr>
                 <th className="px-4 py-3">Execution item</th>
                 <th className="px-4 py-3">Parts used</th>
@@ -453,18 +453,18 @@ export default function MaintenanceLogDetailsPage({
           </table>
         </div>
         <dl className="mt-4 grid gap-3 sm:grid-cols-2">
-          <div className="rounded-lg bg-[var(--color-input-bg)] p-3"><dt className="text-xs font-medium text-[var(--color-text-secondary)]">Materials subtotal</dt><dd className="mt-1 font-semibold tabular-nums text-[var(--color-text-primary)]">{formatCurrency(log.partsCost)}</dd></div>
-          <div className="rounded-lg bg-[var(--color-input-bg)] p-3"><dt className="text-xs font-medium text-[var(--color-text-secondary)]">Labor</dt><dd className="mt-1 font-semibold tabular-nums text-[var(--color-text-primary)]">{formatCurrency(log.laborCost)}</dd></div>
+          <div className="rounded-lg bg-[var(--color-input-bg)] p-3"><dt className="text-caption font-medium text-[var(--color-text-secondary)]">Materials subtotal</dt><dd className="mt-1 font-semibold tabular-nums text-[var(--color-text-primary)]">{formatCurrency(log.partsCost)}</dd></div>
+          <div className="rounded-lg bg-[var(--color-input-bg)] p-3"><dt className="text-caption font-medium text-[var(--color-text-secondary)]">Labor</dt><dd className="mt-1 font-semibold tabular-nums text-[var(--color-text-primary)]">{formatCurrency(log.laborCost)}</dd></div>
         </dl>
       </section>
 
       <section className="grid gap-6 lg:grid-cols-2">
         <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5">
-          <h2 className="text-base font-bold text-[var(--color-text-primary)]">Maintenance remarks</h2>
-          <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6 text-[var(--color-text-secondary)]">{!log.remarks || log.remarks === "N/A" ? "No remarks recorded." : log.remarks}</p>
+          <h2 className="text-group font-bold text-[var(--color-text-primary)]">Maintenance remarks</h2>
+          <p className="mt-3 whitespace-pre-wrap break-words text-body leading-6 text-[var(--color-text-secondary)]">{!log.remarks || log.remarks === "N/A" ? "No remarks recorded." : log.remarks}</p>
         </div>
         <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5">
-          <h2 className="text-base font-bold text-[var(--color-text-primary)]">Verification and audit state</h2>
+          <h2 className="text-group font-bold text-[var(--color-text-primary)]">Verification and audit state</h2>
           <dl className="mt-4 grid gap-4 sm:grid-cols-2">
             <LabelValue label="Approval status" value={log.approvalStatus} />
             <LabelValue label="Chief mechanic" value={log.chiefMechanic} />
@@ -474,29 +474,29 @@ export default function MaintenanceLogDetailsPage({
           </dl>
           {log.unlockRequests.length > 0 && (
             <div className="mt-5">
-              <h3 className="text-sm font-semibold">Unlock request history</h3>
+              <h3 className="text-body font-semibold">Unlock request history</h3>
               <ul className="mt-2 space-y-3">
                 {log.unlockRequests.map((request) => {
                   const editWindow = getUnlockWindowState(request);
                   const statusClass = request.reviewStatus === "APPROVED"
-                    ? "bg-emerald-50 text-emerald-800"
+                    ? "bg-[var(--color-success-bg)] text-[var(--color-brand-success)]"
                     : request.reviewStatus === "REJECTED"
-                      ? "bg-red-50 text-red-800"
-                      : "bg-amber-50 text-amber-900";
+                      ? "bg-[var(--color-error-bg)] text-[var(--color-brand-danger)]"
+                      : "bg-[var(--color-warning-bg)] text-[var(--color-brand-warning)]";
                   return (
-                    <li key={request.id} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] p-4 text-sm">
+                    <li key={request.id} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] p-4 text-body">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="font-semibold text-[var(--color-text-primary)]">{request.actorName}</p>
-                        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${statusClass}`}>{formatTitleCase(request.reviewStatus)}</span>
+                        <span className={`rounded-md px-2.5 py-1 text-caption font-semibold ${statusClass}`}>{formatTitleCase(request.reviewStatus)}</span>
                       </div>
                       <dl className="mt-3 grid gap-3 sm:grid-cols-2">
-                        <div><dt className="text-xs text-[var(--color-text-secondary)]">Requested</dt><dd className="mt-0.5">{formatDateTime(request.createdAt)}</dd></div>
-                        <div><dt className="text-xs text-[var(--color-text-secondary)]">Reviewed by</dt><dd className="mt-0.5">{request.reviewedByName || "Awaiting Admin review"}</dd></div>
-                        <div className="sm:col-span-2"><dt className="text-xs text-[var(--color-text-secondary)]">Request reason</dt><dd className="mt-0.5 whitespace-pre-wrap break-words">{request.reason}</dd></div>
-                        {request.reviewReason && <div className="sm:col-span-2"><dt className="text-xs text-[var(--color-text-secondary)]">Rejection reason</dt><dd className="mt-0.5 whitespace-pre-wrap break-words">{request.reviewReason}</dd></div>}
-                        {request.reviewedAt && <div><dt className="text-xs text-[var(--color-text-secondary)]">Decision time</dt><dd className="mt-0.5">{formatDateTime(request.reviewedAt)}</dd></div>}
-                        {editWindow && <div><dt className="text-xs text-[var(--color-text-secondary)]">Edit window</dt><dd className="mt-0.5">{editWindow.label} · until {formatDateTime(new Date(editWindow.expiresAt).toISOString())}</dd></div>}
-                        {request.consumedAt && <div><dt className="text-xs text-[var(--color-text-secondary)]">Correction saved</dt><dd className="mt-0.5">{formatDateTime(request.consumedAt)}</dd></div>}
+                        <div><dt className="text-caption text-[var(--color-text-secondary)]">Requested</dt><dd className="mt-0.5">{formatDateTime(request.createdAt)}</dd></div>
+                        <div><dt className="text-caption text-[var(--color-text-secondary)]">Reviewed by</dt><dd className="mt-0.5">{request.reviewedByName || "Awaiting Admin review"}</dd></div>
+                        <div className="sm:col-span-2"><dt className="text-caption text-[var(--color-text-secondary)]">Request reason</dt><dd className="mt-0.5 whitespace-pre-wrap break-words">{request.reason}</dd></div>
+                        {request.reviewReason && <div className="sm:col-span-2"><dt className="text-caption text-[var(--color-text-secondary)]">Rejection reason</dt><dd className="mt-0.5 whitespace-pre-wrap break-words">{request.reviewReason}</dd></div>}
+                        {request.reviewedAt && <div><dt className="text-caption text-[var(--color-text-secondary)]">Decision time</dt><dd className="mt-0.5">{formatDateTime(request.reviewedAt)}</dd></div>}
+                        {editWindow && <div><dt className="text-caption text-[var(--color-text-secondary)]">Edit window</dt><dd className="mt-0.5">{editWindow.label} Â· until {formatDateTime(new Date(editWindow.expiresAt).toISOString())}</dd></div>}
+                        {request.consumedAt && <div><dt className="text-caption text-[var(--color-text-secondary)]">Correction saved</dt><dd className="mt-0.5">{formatDateTime(request.consumedAt)}</dd></div>}
                       </dl>
                     </li>
                   );
@@ -504,7 +504,7 @@ export default function MaintenanceLogDetailsPage({
               </ul>
             </div>
           )}
-          {log.cancellationRequests.length > 0 && <div className="mt-5"><h3 className="text-sm font-semibold">Void history</h3><ul className="mt-2 space-y-2">{log.cancellationRequests.map((request) => <li key={request.id} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] p-3 text-sm"><p className="font-semibold">{formatTitleCase(request.reviewStatus)} · {request.actorName}</p><p className="mt-1 text-[var(--color-text-secondary)]">{request.reason}</p>{request.reviewReason && <p className="mt-1 text-[var(--color-text-secondary)]">Review note: {request.reviewReason}</p>}</li>)}</ul></div>}
+          {log.cancellationRequests.length > 0 && <div className="mt-5"><h3 className="text-body font-semibold">Void history</h3><ul className="mt-2 space-y-2">{log.cancellationRequests.map((request) => <li key={request.id} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] p-3 text-body"><p className="font-semibold">{formatTitleCase(request.reviewStatus)} Â· {request.actorName}</p><p className="mt-1 text-[var(--color-text-secondary)]">{request.reason}</p>{request.reviewReason && <p className="mt-1 text-[var(--color-text-secondary)]">Review note: {request.reviewReason}</p>}</li>)}</ul></div>}
         </div>
       </section>
     </main>

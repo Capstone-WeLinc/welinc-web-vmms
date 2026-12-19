@@ -29,13 +29,13 @@ function InputField({ label, id, className, ...props }: InputFieldProps) {
   return (
     <div className="flex flex-col gap-1 w-full">
       {label && (
-        <label htmlFor={id} className="text-xs font-medium text-[var(--color-text-secondary)] uppercase tracking-wider">
+        <label htmlFor={id} className="text-caption font-medium text-[var(--color-text-secondary)] ">
           {label}
         </label>
       )}
       <input
         id={id}
-        className={`${className ?? ''} w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]`}
+        className={`${className ?? ''} w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)]`}
         {...props}
       />
     </div>
@@ -58,13 +58,13 @@ function SelectField({ label, id, options, className, ...props }: SelectFieldPro
   return (
     <div className="flex flex-col gap-1 w-full">
       {label && (
-        <label htmlFor={id} className="text-xs font-medium text-[var(--color-text-secondary)] uppercase tracking-wider">
+        <label htmlFor={id} className="text-caption font-medium text-[var(--color-text-secondary)] ">
           {label}
         </label>
       )}
       <select
         id={id}
-        className={`${className ?? ''} w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] appearance-none cursor-pointer`}
+        className={`${className ?? ''} w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)] appearance-none cursor-pointer`}
         {...props}
       >
         {options.map((opt) => (
@@ -81,7 +81,7 @@ function SelectField({ label, id, options, className, ...props }: SelectFieldPro
 const containerClasses = 'space-y-4';
 const searchRowClasses = 'flex flex-col gap-4 md:flex-row md:items-end md:justify-between';
 const actionsGroupClasses = 'flex flex-wrap gap-2 shrink-0';
-const actionButtonBase = 'inline-flex h-11 items-center gap-2 rounded-xl px-4 text-sm font-semibold transition-all duration-200 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2';
+const actionButtonBase = 'inline-flex h-11 items-center gap-2 rounded-xl px-4 text-body font-semibold transition-all duration-200 active:scale-95 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2';
 const actionButtonFilter = `${actionButtonBase} border border-[var(--color-border)] bg-[var(--color-card-bg)] text-[var(--color-brand-primary)] hover:bg-[var(--color-card-bg-hover)] hover:text-[var(--color-text-primary)]`;
 
 interface FuelLogProps {
@@ -373,14 +373,14 @@ export default function FuelLog({ fillUps = [], loading = false, onVoid, onRevie
       </div>
 
       {onVoid && selectionMode && (
-        <div className="mb-4 flex flex-col gap-3 rounded-xl border border-[#cbd2ff] bg-[#f5f6ff] px-4 py-3 sm:flex-row sm:items-center sm:justify-between" role="region" aria-label="Fuel log selection actions">
+        <div className="mb-4 flex flex-col gap-3 rounded-xl border border-[var(--color-info-bg)] bg-[var(--color-info-bg)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between" role="region" aria-label="Fuel log selection actions">
           <div>
-            <p className="text-sm font-semibold text-[#070b45]">
+            <p className="text-body font-semibold text-[var(--color-brand-primary)]">
               {selectedIds.length > 0
                 ? `${selectedIds.length} fuel fill-up${selectedIds.length === 1 ? '' : 's'} selected`
                 : 'Select fuel fill-ups'}
             </p>
-            <p className="mt-0.5 text-sm text-[var(--color-text-secondary)]">
+            <p className="mt-0.5 text-body text-[var(--color-text-secondary)]">
               {selectedIds.length > 0
                 ? 'Submit a void request for each. Records remain active until Admin review.'
                 : 'Choose eligible rows using the checkboxes. You can select records across pages.'}
@@ -391,7 +391,7 @@ export default function FuelLog({ fillUps = [], loading = false, onVoid, onRevie
               type="button"
               onClick={() => openVoidConfirmation(selectedIds)}
               disabled={selectedIds.length === 0}
-              className="rounded-lg bg-[#070b45] px-3 py-2 text-sm font-semibold text-white transition hover:bg-[#151b4f] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#070b45] focus-visible:ring-offset-2"
+              className="rounded-lg bg-[var(--color-brand-primary)] px-3 py-2 text-body font-semibold text-white transition hover:bg-[var(--color-brand-dark)] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2"
             >
               Request void for selected
             </button>
@@ -399,14 +399,14 @@ export default function FuelLog({ fillUps = [], loading = false, onVoid, onRevie
               type="button"
               onClick={() => setSelectedIds([])}
               disabled={selectedIds.length === 0}
-              className="rounded-lg border border-[var(--color-border)] bg-white px-3 py-2 text-sm font-semibold text-[var(--color-text-primary)] transition hover:bg-[var(--color-input-bg)] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2"
+              className="rounded-lg border border-[var(--color-border)] bg-white px-3 py-2 text-body font-semibold text-[var(--color-text-primary)] transition hover:bg-[var(--color-input-bg)] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2"
             >
               Clear selection
             </button>
             <button
               type="button"
               onClick={leaveSelectionMode}
-              className="rounded-lg border border-[var(--color-border)] bg-white px-3 py-2 text-sm font-semibold text-[var(--color-text-primary)] transition hover:bg-[var(--color-input-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2"
+              className="rounded-lg border border-[var(--color-border)] bg-white px-3 py-2 text-body font-semibold text-[var(--color-text-primary)] transition hover:bg-[var(--color-input-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2"
             >
               Done
             </button>
@@ -423,8 +423,8 @@ export default function FuelLog({ fillUps = [], loading = false, onVoid, onRevie
           onRowClick={handleView}
           getRowClassName={(fillUp) => [
             fillUp.id === targetFuelEntryId ? 'fuel-entry-target-row bg-[var(--color-brand-warning)]/10 outline outline-1 outline-[var(--color-brand-warning)]' : '',
-            selectedIds.includes(fillUp.id) ? 'bg-[#f0f2ff] shadow-[inset_4px_0_0_#070b45]' : '',
-            selectionMode && !fillUp.isVoided && !fillUp.changeRequests?.some((request) => request.kind === 'VOID' && request.reviewStatus === 'PENDING') ? 'hover:bg-[#f7f8ff]' : '',
+            selectedIds.includes(fillUp.id) ? 'bg-[var(--color-info-bg)] border-l-4 border-l-[var(--color-brand-primary)]' : '',
+            selectionMode && !fillUp.isVoided && !fillUp.changeRequests?.some((request) => request.kind === 'VOID' && request.reviewStatus === 'PENDING') ? 'hover:bg-[var(--color-info-bg)]' : '',
           ].filter(Boolean).join(' ')}
           minWidth="1120px"
           emptyMessage="No records found matching your filters."
@@ -441,7 +441,7 @@ export default function FuelLog({ fillUps = [], loading = false, onVoid, onRevie
                     ref={(input) => {
                       if (input) input.indeterminate = someSelectablePageRowsSelected && !allSelectablePageRowsSelected;
                     }}
-                    className="h-5 w-5 cursor-pointer rounded border-slate-300 accent-[#070b45] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-45"
+                    className="h-5 w-5 cursor-pointer rounded border-[var(--color-border)] accent-[var(--color-brand-primary)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-45"
                     disabled={selectablePageIds.length === 0}
                     checked={allSelectablePageRowsSelected}
                     onChange={e => {
@@ -456,11 +456,11 @@ export default function FuelLog({ fillUps = [], loading = false, onVoid, onRevie
               ),
               width: '56px',
               render: (fillUp: FuelFillUp) => (
-                <label className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg transition hover:bg-[#eef0ff]" onClick={(event) => event.stopPropagation()} title={`Select ${fillUp.vehicleName || fillUp.vehicleId}`}>
+                <label className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg transition hover:bg-[var(--color-info-bg)]" onClick={(event) => event.stopPropagation()} title={`Select ${fillUp.vehicleName || fillUp.vehicleId}`}>
                   <input
                     type="checkbox"
                     aria-label={`Select fuel fill-up for ${fillUp.vehicleName || fillUp.vehicleId}`}
-                    className="h-5 w-5 cursor-pointer rounded border-slate-300 accent-[#070b45] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#070b45]/20 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="h-5 w-5 cursor-pointer rounded border-[var(--color-border)] accent-[var(--color-brand-primary)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--color-brand-primary)]/20 disabled:cursor-not-allowed disabled:opacity-40"
                     checked={selectedIds.includes(fillUp.id)}
                     disabled={Boolean(fillUp.isVoided || fillUp.changeRequests?.some((request) => request.kind === 'VOID' && request.reviewStatus === 'PENDING'))}
                     onClick={(event) => event.stopPropagation()}
@@ -494,16 +494,16 @@ export default function FuelLog({ fillUps = [], loading = false, onVoid, onRevie
                   <div className="min-w-0">
                     <div className="break-words font-bold text-[var(--color-text-primary)]">{vehicleName}</div>
                     {fillUp.vehicleModel?.trim() && (
-                      <div className="break-words text-xs text-[var(--color-text-secondary)]">{fillUp.vehicleModel}</div>
+                      <div className="break-words text-caption text-[var(--color-text-secondary)]">{fillUp.vehicleModel}</div>
                     )}
                   </div>
                 );
               },
             },
-            { key: 'date', header: 'Date / Status', width: '15%', render: (fillUp) => <span>{formatFuelEntryDate(fillUp.date)}{fillUp.isVoided && <strong className="ml-2 text-red-600">VOID</strong>}{fillUp.changeRequests?.filter((request) => request.reviewStatus === 'PENDING').map((request) => <strong key={request.id} className="ml-2 text-amber-700">{request.kind} REQUEST</strong>)}<small className="block text-xs">{fillUp.isFullTank ? 'Full tank' : 'Partial'} · {fillUp.isVoided ? 'Excluded' : fillUp.fuelClassification}</small></span> },
+            { key: 'date', header: 'Date / Status', width: '15%', render: (fillUp) => <span>{formatFuelEntryDate(fillUp.date)}{fillUp.isVoided && <strong className="ml-2 text-[var(--color-brand-danger)]">VOID</strong>}{fillUp.changeRequests?.filter((request) => request.reviewStatus === 'PENDING').map((request) => <strong key={request.id} className="ml-2 text-[var(--color-brand-warning)]">{request.kind} REQUEST</strong>)}<small className="block text-caption">{fillUp.isFullTank ? 'Full tank' : 'Partial'} Â· {fillUp.isVoided ? 'Excluded' : fillUp.fuelClassification}</small></span> },
             { key: 'liters', header: 'Liters', width: '8%', render: (fillUp) => <span className="font-sans tabular-nums">{fillUp.liters}L</span> },
-            { key: 'price', header: 'Price/L', width: '8%', render: (fillUp) => <span className="font-sans tabular-nums">₱{fillUp.pricePerLiter?.toFixed(2)}</span> },
-            { key: 'total', header: 'Total Cost', width: '10%', render: (fillUp) => <span className="font-bold font-sans tabular-nums">₱{fillUp.totalCost?.toLocaleString()}</span> },
+            { key: 'price', header: 'Price/L', width: '8%', render: (fillUp) => <span className="font-sans tabular-nums">â‚±{fillUp.pricePerLiter?.toFixed(2)}</span> },
+            { key: 'total', header: 'Total Cost', width: '10%', render: (fillUp) => <span className="font-bold font-sans tabular-nums">â‚±{fillUp.totalCost?.toLocaleString()}</span> },
             { key: 'odometer', header: 'Odometer', width: '10%', render: (fillUp) => <span className="font-sans tabular-nums">{fillUp.odometer?.toLocaleString()} km</span> },
             {
               key: 'efficiency',
@@ -511,7 +511,7 @@ export default function FuelLog({ fillUps = [], loading = false, onVoid, onRevie
               width: '10%',
               render: (fillUp) => (
                 <span className={`font-bold font-sans tabular-nums ${fillUp.isVoided ? 'text-[var(--color-text-secondary)]' : fillUp.anomaly ? 'text-[var(--color-brand-danger)]' : 'text-[var(--color-brand-success)]'}`}>
-                  {fillUp.isVoided ? '—' : fillUp.efficiency == null ? 'N/A' : `${fillUp.efficiency.toFixed(1)} km/L`}
+                  {fillUp.isVoided ? 'â€”' : fillUp.efficiency == null ? 'N/A' : `${fillUp.efficiency.toFixed(1)} km/L`}
                 </span>
               ),
             },
@@ -520,7 +520,7 @@ export default function FuelLog({ fillUps = [], loading = false, onVoid, onRevie
               header: 'Anomaly / Resolution Note',
               width: '16%',
               render: (fillUp) => fillUp.anomaly ? (
-                <div className="max-w-56 whitespace-normal text-xs">
+                <div className="max-w-56 whitespace-normal text-caption">
                   <strong className="text-[var(--color-brand-danger)]">{fillUp.anomaly.status}</strong>
                   <p className="mt-1">{fillUp.anomaly.note?.trim() || 'No resolution note recorded.'}</p>
                 </div>
@@ -615,7 +615,7 @@ export default function FuelLog({ fillUps = [], loading = false, onVoid, onRevie
             }}
           />
         )}
-        <div className="text-xs text-[var(--color-text-secondary)]">
+        <div className="text-caption text-[var(--color-text-secondary)]">
           {filteredFillUps.length !== fillUps.length && (
             <div>
               <button
@@ -663,11 +663,11 @@ export default function FuelLog({ fillUps = [], loading = false, onVoid, onRevie
         message={(
           <div className="space-y-3 text-left">
             <p>Request to void {voidTargetIds.length} selected fuel {voidTargetIds.length === 1 ? 'fill-up' : 'fill-ups'}? Each entry remains active and included in calculations until {isAdmin ? 'another Admin' : 'an Admin'} approves the request.</p>
-            <label className="block text-sm font-medium">
+            <label className="block text-body font-medium">
               Void reason <span className="text-[var(--color-brand-danger)]">*</span>
-              <textarea aria-label="Void reason (required)" required maxLength={2000} rows={3} value={voidReason} disabled={isVoiding} onChange={(event) => setVoidReason(event.target.value)} className="mt-2 block w-full rounded-lg border border-[#c8ced8] bg-white p-3 text-sm outline-none focus:border-[#070b45]" />
+              <textarea aria-label="Void reason (required)" required maxLength={2000} rows={3} value={voidReason} disabled={isVoiding} onChange={(event) => setVoidReason(event.target.value)} className="mt-2 block w-full rounded-lg border border-[var(--color-input-border)] bg-white p-3 text-body outline-none focus:border-[var(--color-brand-primary)]" />
             </label>
-            {voidError && <p role="alert" className="text-sm text-red-700">{voidError}</p>}
+            {voidError && <p role="alert" className="text-body text-[var(--color-brand-danger)]">{voidError}</p>}
           </div>
         )}
         onConfirm={() => { void confirmVoid(); }}
@@ -677,7 +677,7 @@ export default function FuelLog({ fillUps = [], loading = false, onVoid, onRevie
         isOpen={reviewTarget !== null}
         title="Review fuel void request"
         variant={reviewDecision === 'REJECT' ? 'danger' : 'primary'}
-        confirmLabel={reviewingRequest ? 'Saving…' : reviewDecision === 'APPROVE' ? 'Approve request' : 'Reject request'}
+        confirmLabel={reviewingRequest ? 'Savingâ€¦' : reviewDecision === 'APPROVE' ? 'Approve request' : 'Reject request'}
         busy={reviewingRequest}
         confirmDisabled={reviewDecision === 'REJECT' && !reviewReason.trim()}
         message={(
@@ -685,20 +685,20 @@ export default function FuelLog({ fillUps = [], loading = false, onVoid, onRevie
             <p>{reviewDecision === 'APPROVE'
               ? 'Approval voids the fill-up and excludes it from fuel totals and efficiency calculations. It remains in the audit history.'
               : 'Reject this request? The existing fuel record remains unchanged.'}</p>
-            <p className="font-semibold">{reviewTarget?.fillUp.vehicleName} · {formatFuelEntryDate(reviewTarget?.fillUp.date ?? '')}</p>
-            <p className="whitespace-pre-wrap text-sm">Request reason: {reviewTarget?.request.reason}</p>
-            <label className="block text-sm font-medium">
+            <p className="font-semibold">{reviewTarget?.fillUp.vehicleName} Â· {formatFuelEntryDate(reviewTarget?.fillUp.date ?? '')}</p>
+            <p className="whitespace-pre-wrap text-body">Request reason: {reviewTarget?.request.reason}</p>
+            <label className="block text-body font-medium">
               Decision
-              <select aria-label="Fuel request decision" value={reviewDecision} disabled={reviewingRequest} onChange={(event) => setReviewDecision(event.target.value as 'APPROVE' | 'REJECT')} className="mt-2 block min-h-10 w-full rounded-lg border border-[#c8ced8] bg-white px-3 text-sm">
+              <select aria-label="Fuel request decision" value={reviewDecision} disabled={reviewingRequest} onChange={(event) => setReviewDecision(event.target.value as 'APPROVE' | 'REJECT')} className="mt-2 block min-h-10 w-full rounded-lg border border-[var(--color-input-border)] bg-white px-3 text-body">
                 <option value="APPROVE">Approve</option>
                 <option value="REJECT">Reject</option>
               </select>
             </label>
-            {reviewDecision === 'REJECT' && <label className="block text-sm font-medium">
+            {reviewDecision === 'REJECT' && <label className="block text-body font-medium">
               Rejection reason <span className="text-[var(--color-brand-danger)]">*</span>
-              <textarea aria-label="Rejection reason (required)" required maxLength={2000} rows={3} value={reviewReason} disabled={reviewingRequest} onChange={(event) => setReviewReason(event.target.value)} className="mt-2 block w-full rounded-lg border border-[#c8ced8] bg-white p-3 text-sm outline-none focus:border-[#070b45]" />
+              <textarea aria-label="Rejection reason (required)" required maxLength={2000} rows={3} value={reviewReason} disabled={reviewingRequest} onChange={(event) => setReviewReason(event.target.value)} className="mt-2 block w-full rounded-lg border border-[var(--color-input-border)] bg-white p-3 text-body outline-none focus:border-[var(--color-brand-primary)]" />
             </label>}
-            {reviewError && <p role="alert" className="text-sm text-red-700">{reviewError}</p>}
+            {reviewError && <p role="alert" className="text-body text-[var(--color-brand-danger)]">{reviewError}</p>}
           </div>
         )}
         onConfirm={() => { void confirmReviewRequest(); }}

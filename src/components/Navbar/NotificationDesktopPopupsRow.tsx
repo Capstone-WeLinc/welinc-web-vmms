@@ -28,14 +28,14 @@ export default function NotificationDesktopPopupsRow() {
   };
 
   return <section role="group" aria-label="This browser">
-    <h3 className="px-4 pt-4 pb-1 text-xs font-semibold text-[var(--color-text-secondary)]">This browser</h3>
+    <h3 className="px-4 pt-4 pb-1 text-caption font-semibold text-[var(--color-text-secondary)]">This browser</h3>
     <div className="flex items-start gap-3 px-4 py-3">
       <div className="min-w-0 flex-1">
-        <p className="text-sm text-[var(--color-text-primary)]">Desktop notifications</p>
-        <p id={noteId} className={`mt-0.5 text-xs leading-5 ${state === 'denied' ? 'text-amber-800' : 'text-[var(--color-text-secondary)]'}`}>{notes[state]}</p>
+        <p className="text-body text-[var(--color-text-primary)]">Desktop notifications</p>
+        <p id={noteId} className={`mt-0.5 text-caption leading-5 ${state === 'denied' ? 'text-[var(--color-brand-warning)]' : 'text-[var(--color-text-secondary)]'}`}>{notes[state]}</p>
       </div>
       <button type="button" role="switch" aria-checked={state === 'on'} aria-label="Desktop notifications" aria-describedby={noteId} disabled={asking || state === 'unsupported' || state === 'denied'} onClick={() => toggle(state !== 'on')} className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50 ${state === 'on' ? 'border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)]' : 'border-[var(--color-border)] bg-[var(--color-page-bg)]'}`}>
-        <span className={`size-4 rounded-full bg-white shadow-sm transition-transform ${state === 'on' ? 'translate-x-6' : 'translate-x-1'}`} />
+        <span className={`size-4 rounded-full bg-white transition-transform ${state === 'on' ? 'translate-x-6' : 'translate-x-1'}`} />
       </button>
     </div>
   </section>;

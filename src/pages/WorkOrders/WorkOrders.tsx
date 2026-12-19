@@ -29,7 +29,7 @@ import {
   FormModal,
 } from "../../components/ui";
 import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
-import { standaloneTypographyStyles } from "../../lib/utils/standaloneTypography";
+import { standaloneColorTokenStyles, standaloneTypographyStyles } from "../../lib/utils/standaloneTypography";
 import {
   MaintenancePriority,
   MaintenanceStatus,
@@ -287,10 +287,10 @@ const syncExecutionWithTemplate = (
 
 // Layout & interaction classes
 const containerClasses = 'space-y-6';
-const backButtonClasses = 'mb-6 inline-flex items-center gap-2 rounded-lg py-2 pr-3 text-sm font-semibold text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-brand-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]';
+const backButtonClasses = 'mb-6 inline-flex items-center gap-2 rounded-lg py-2 pr-3 text-body font-semibold text-[var(--color-text-secondary)] transition-colors hover:text-[var(--color-brand-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]';
 const executionTableClasses = 'mb-6 overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)]';
-const tableHeaderClasses = 'grid grid-cols-[minmax(12rem,1fr)_64px_64px_minmax(10rem,1.1fr)_88px] items-center gap-2 border-b border-[var(--color-divider)] bg-[var(--color-card-bg)] px-3 py-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]';
-const checklistHeaderClasses = 'grid grid-cols-[minmax(12rem,1fr)_64px_64px_64px_minmax(10rem,1fr)_88px] items-center gap-2 border-b border-[var(--color-divider)] bg-[var(--color-card-bg)] px-3 py-2.5 text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]';
+const tableHeaderClasses = 'grid grid-cols-[minmax(12rem,1fr)_64px_64px_minmax(10rem,1.1fr)_88px] items-center gap-2 border-b border-[var(--color-divider)] bg-[var(--color-card-bg)] px-3 py-2.5 text-caption font-semibold text-[var(--color-text-secondary)]';
+const checklistHeaderClasses = 'grid grid-cols-[minmax(12rem,1fr)_64px_64px_64px_minmax(10rem,1fr)_88px] items-center gap-2 border-b border-[var(--color-divider)] bg-[var(--color-card-bg)] px-3 py-2.5 text-caption font-semibold text-[var(--color-text-secondary)]';
 const warningBannerClasses = 'mt-6 flex items-start gap-3 rounded-lg border border-[var(--color-status-error)]/20 bg-[var(--color-status-error)]/10 px-5 py-4';
 
 export default function WorkOrders() {
@@ -1161,7 +1161,7 @@ export default function WorkOrders() {
               ) : detail.label === "Vehicle" ? (
                 <PlateText plate={detail.value} />
               ) : detail.label === "Account Type" ? (
-                <span className="inline-flex rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg-hover)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text-primary)]">
+                <span className="inline-flex rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg-hover)] px-2.5 py-1 text-caption font-semibold text-[var(--color-text-primary)]">
                   {detail.value}
                 </span>
               ) : detail.value}
@@ -1180,28 +1180,28 @@ export default function WorkOrders() {
     }
 
     const badge = (text: string, color: string) =>
-      `<span style="display:inline-block;padding:4px 8px;border-radius:999px;background:${color};color:#fff;font-size:12px;font-weight:600;margin-left:8px">${text}</span>`;
+      `<span style="display:inline-block;padding:4px 8px;border-radius:999px;background:${color};color:var(--color-card-bg);font-size:12px;font-weight:600;margin-left:8px">${text}</span>`;
 
     const execRows = (currentExecution.items || [])
       .map((it) => {
         const statusLabel =
           it.status === "checked"
-            ? `<span style="color:#10b981;font-weight:700">Checked</span>`
+            ? `<span style="color:var(--color-brand-success);font-weight:700">Checked</span>`
             : it.status === "changed"
-              ? `<span style="color:#3b82f6;font-weight:700">Changed</span>`
+              ? `<span style="color:var(--color-brand-primary);font-weight:700">Changed</span>`
               : it.status === "notChecked"
-                ? `<span style="color:#f59e0b;font-weight:700">Not Checked</span>`
-                : `<span style="color:#64748b;font-weight:700">Pending</span>`;
+                ? `<span style="color:var(--color-brand-warning);font-weight:700">Not Checked</span>`
+                : `<span style="color:var(--color-text-secondary);font-weight:700">Pending</span>`;
         return `
           <tr>
-            <td style="padding:8px;border:1px solid #e2e8f0">${it.text}</td>
-            <td style="padding:8px;border:1px solid #e2e8f0">${statusLabel}</td>
-            <td style="padding:8px;border:1px solid #e2e8f0">${(it.note || "").replace(/</g, "&lt;")}</td>
-            <td style="padding:8px;border:1px solid #e2e8f0">${it.partsUsed || ""}</td>
-            <td style="padding:8px;border:1px solid #e2e8f0;text-align:right">${it.quantity || "1"}</td>
-            <td style="padding:8px;border:1px solid #e2e8f0;text-align:right">${formatCurrency(parseCostValue(it.partsCost))}</td>
-            <td style="padding:8px;border:1px solid #e2e8f0;text-align:right">${formatCurrency(getItemLineTotal(it))}</td>
-            <td style="padding:8px;border:1px solid #e2e8f0">${it.attachments?.map((file) => file.name).join(", ") || ""}</td>
+            <td style="padding:8px;border:1px solid var(--color-border)">${it.text}</td>
+            <td style="padding:8px;border:1px solid var(--color-border)">${statusLabel}</td>
+            <td style="padding:8px;border:1px solid var(--color-border)">${(it.note || "").replace(/</g, "&lt;")}</td>
+            <td style="padding:8px;border:1px solid var(--color-border)">${it.partsUsed || ""}</td>
+            <td style="padding:8px;border:1px solid var(--color-border);text-align:right">${it.quantity || "1"}</td>
+            <td style="padding:8px;border:1px solid var(--color-border);text-align:right">${formatCurrency(parseCostValue(it.partsCost))}</td>
+            <td style="padding:8px;border:1px solid var(--color-border);text-align:right">${formatCurrency(getItemLineTotal(it))}</td>
+            <td style="padding:8px;border:1px solid var(--color-border)">${it.attachments?.map((file) => file.name).join(", ") || ""}</td>
           </tr>`;
       })
       .join("");
@@ -1210,22 +1210,22 @@ export default function WorkOrders() {
       .map((it) => {
         const label =
           it.status === "pass"
-            ? `<span style="background:#10b981;color:#fff;padding:4px 8px;border-radius:999px;font-weight:700">Pass</span>`
+            ? `<span style="background:var(--color-brand-success);color:var(--color-card-bg);padding:4px 8px;border-radius:999px;font-weight:700">Pass</span>`
             : it.status === "fail"
-              ? `<span style="background:#ef4444;color:#fff;padding:4px 8px;border-radius:999px;font-weight:700">Fail</span>`
-              : `<span style="background:#64748b;color:#fff;padding:4px 8px;border-radius:999px;font-weight:700">Pending</span>`;
+              ? `<span style="background:var(--color-brand-danger);color:var(--color-card-bg);padding:4px 8px;border-radius:999px;font-weight:700">Fail</span>`
+              : `<span style="background:var(--color-text-secondary);color:var(--color-card-bg);padding:4px 8px;border-radius:999px;font-weight:700">Pending</span>`;
         return `
           <tr>
-            <td style="padding:8px;border:1px solid #e2e8f0">${it.text}</td>
-            <td style="padding:8px;border:1px solid #e2e8f0;text-align:center">${label}</td>
-            <td style="padding:8px;border:1px solid #e2e8f0">${(it.note || "").replace(/</g, "&lt;")}</td>
+            <td style="padding:8px;border:1px solid var(--color-border)">${it.text}</td>
+            <td style="padding:8px;border:1px solid var(--color-border);text-align:center">${label}</td>
+            <td style="padding:8px;border:1px solid var(--color-border)">${(it.note || "").replace(/</g, "&lt;")}</td>
           </tr>`;
       })
       .join("");
 
     const execStatus = currentExecution.done
-      ? badge("Execution Completed", "#10b981")
-      : badge("Execution Pending", "#ef4444");
+      ? badge("Execution Completed", "var(--color-brand-success)")
+      : badge("Execution Pending", "var(--color-brand-danger)");
 
     const scheduleRows = [
       {
@@ -1271,7 +1271,7 @@ export default function WorkOrders() {
                 ${scheduleRows
                   .map(
                     (row) =>
-                      `<tr><td style="padding:8px;border:1px solid #e6e9ef;width:180px;font-weight:700">${row.label}</td><td style="padding:8px;border:1px solid #e6e9ef">${row.value}</td></tr>`,
+                      `<tr><td style="padding:8px;border:1px solid var(--color-border);width:180px;font-weight:700">${row.label}</td><td style="padding:8px;border:1px solid var(--color-border)">${row.value}</td></tr>`,
                   )
                   .join("")}
               </tbody>
@@ -1299,18 +1299,20 @@ export default function WorkOrders() {
           <title>Work Order - ${selectedTask.title}</title>
           <style>
             ${standaloneTypographyStyles}
-            body{color:#0d0d0d;background:#ffffff;padding:24px}
-            h1,h2{margin:0 0 8px 0}
-            .muted{color:#64748b}
+            ${standaloneColorTokenStyles()}
+            body{color:var(--color-text-primary);background:var(--color-card-bg);padding:24px}
+            h1{margin:0 0 8px 0;font-size:24px;line-height:1.2;font-weight:600}
+            h2{margin:0 0 8px 0;font-size:16px;line-height:1.3;font-weight:600}
+            .muted{color:var(--color-text-secondary)}
             table{border-collapse:collapse;width:100%;margin-top:12px}
-            th{background:#f1f5f9;text-align:left;padding:8px;border:1px solid #e2e8f0}
-            td{padding:8px;border:1px solid #e2e8f0}
+            th{background:var(--color-page-bg);text-align:left;padding:8px;border:1px solid var(--color-border);font-size:13px;font-weight:500}
+            td{padding:8px;border:1px solid var(--color-border);font-size:13px}
             .section{margin-top:18px}
           </style>
         </head>
         <body>
-          <h1>${getVehiclePlateNumber(selectedTask.vehicleId)} — ${selectedTask.title}</h1>
-          <div class="muted">Date: ${selectedTask.date} &nbsp; • &nbsp; Mechanic: ${selectedTask.assignedDriver}</div>
+          <h1>${getVehiclePlateNumber(selectedTask.vehicleId)} â€” ${selectedTask.title}</h1>
+          <div class="muted">Date: ${selectedTask.date} &nbsp; â€¢ &nbsp; Mechanic: ${selectedTask.assignedDriver}</div>
           ${scheduleDetailsHtml}
           ${signatureHtml}
           <div class="section">
@@ -1329,7 +1331,7 @@ export default function WorkOrders() {
                 </tr>
               </thead>
               <tbody>
-                ${execRows || `<tr><td colspan=8 style="padding:12px;text-align:center;color:#64748b">No execution items</td></tr>`}
+                ${execRows || `<tr><td colspan=8 style="padding:12px;text-align:center;color:var(--color-text-secondary)">No execution items</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -1346,7 +1348,7 @@ export default function WorkOrders() {
                 </tr>
               </thead>
               <tbody>
-                ${checklistRows || `<tr><td colspan=3 style="padding:12px;text-align:center;color:#64748b">No checklist items</td></tr>`}
+                ${checklistRows || `<tr><td colspan=3 style="padding:12px;text-align:center;color:var(--color-text-secondary)">No checklist items</td></tr>`}
               </tbody>
             </table>
             <p><strong>Inspector Remarks:</strong> ${currentExecution.remarks || ""}</p>
@@ -2071,8 +2073,8 @@ export default function WorkOrders() {
             minWidth="900px"
             density="compact"
             emptyMessage={workOrdersState === "error" ? (
-              <div className="flex flex-col items-center gap-3 text-sm">
-                <span role="status">Work orders couldn’t load. Check your connection and try again.</span>
+              <div className="flex flex-col items-center gap-3 text-body">
+                <span role="status">Work orders couldnâ€™t load. Check your connection and try again.</span>
                 <button
                   type="button"
                   onClick={() => void refreshWorkOrders()}
@@ -2145,8 +2147,7 @@ export default function WorkOrders() {
                   return blockers.length > 0 ? (
                     <WorkOrderQueueCue blockers={blockers} onOpen={handleSelectTask} />
                   ) : (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-700">
-                      <CheckCircle2 size={13} aria-hidden="true" />
+                    <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-success-bg)] px-2 text-caption font-semibold text-[var(--color-brand-success)]">
                       Clear
                     </span>
                   );
@@ -2167,10 +2168,10 @@ export default function WorkOrders() {
                       />
                       {repairReferralCue && (
                         <span
-                          className={`inline-flex max-w-full items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                          className={`inline-flex max-w-full items-center rounded-md px-2 py-0.5 text-caption font-semibold ${
                             referralStatus === "FAILED" || referralStatus === "REJECTED"
-                              ? "border-rose-200 bg-rose-50 text-rose-800"
-                              : "border-orange-200 bg-orange-50 text-orange-800"
+                              ? "border-[var(--color-brand-danger)] bg-[var(--color-error-bg)] text-[var(--color-brand-danger)]"
+                              : "border-[var(--color-brand-warning)] bg-[var(--color-warning-bg)] text-[var(--color-brand-warning)]"
                           }`}
                           aria-label={
                             referralStatus
@@ -2179,7 +2180,7 @@ export default function WorkOrders() {
                           }
                         >
                           {referralStatus
-                            ? `Referral · ${repairReferralStatusLabels[referralStatus]}`
+                            ? `Referral Â· ${repairReferralStatusLabels[referralStatus]}`
                             : "Referral pending"}
                         </span>
                       )}
@@ -2247,12 +2248,12 @@ export default function WorkOrders() {
           <section className="mb-6" aria-labelledby="work-order-overview-title">
               <div className="flex flex-col gap-4 border-b border-[var(--color-divider)] pb-5 lg:flex-row lg:items-start lg:justify-between">
                 <div className="min-w-0">
-                  <h1 id="work-order-overview-title" className="break-words text-2xl font-semibold text-[var(--color-text-primary)]">
+                  <h1 id="work-order-overview-title" className="break-words text-title font-semibold text-[var(--color-text-primary)]">
                     <PlateText plate={getVehiclePlateNumber(selectedTask.vehicleId)} />
-                    <span aria-hidden="true" className="px-2 text-[var(--color-text-secondary)]">·</span>
+                    <span aria-hidden="true" className="px-2 text-[var(--color-text-secondary)]">Â·</span>
                     {selectedTask.title}
                   </h1>
-                  <p className="mt-1 whitespace-nowrap font-mono text-[13px] text-[var(--color-text-secondary)]" title={selectedTask.workOrderNumber ?? undefined}>
+                  <p className="mt-1 whitespace-nowrap font-mono text-small text-[var(--color-text-secondary)]" title={selectedTask.workOrderNumber ?? undefined}>
                     {selectedTask.workOrderNumber ? formatWorkOrderNumberForDisplay(selectedTask.workOrderNumber) : "Work order number not recorded"}
                   </p>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -2270,7 +2271,7 @@ export default function WorkOrders() {
                       variant="secondary"
                       disabled={cancellingTaskId === selectedTask.id}
                     >
-                      {cancellingTaskId === selectedTask.id ? "Cancelling…" : "Cancel Work Order"}
+                      {cancellingTaskId === selectedTask.id ? "Cancellingâ€¦" : "Cancel Work Order"}
                     </ActionButton>
                   )}
                   <ExportButton
@@ -2292,11 +2293,11 @@ export default function WorkOrders() {
             aria-live="polite"
           >
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <h2 id="work-order-progress-title" className="text-base font-bold text-[var(--color-text-primary)]">
+              <h2 id="work-order-progress-title" className="text-group font-bold text-[var(--color-text-primary)]">
                 Work progress
               </h2>
               {workOrderTrackIsOffPath && (
-                <span className={`rounded-full px-3 py-1 text-xs font-semibold ${workOrderIsCancelled ? "bg-[var(--color-input-bg)] text-[var(--color-text-secondary)]" : "bg-amber-100 text-amber-800"}`}>
+                <span className={`inline-flex h-6 items-center rounded-pill px-2 text-caption font-semibold ${workOrderIsCancelled ? "bg-[var(--color-input-bg)] text-[var(--color-text-secondary)]" : "bg-[var(--color-warning-bg)] text-[var(--color-brand-warning)]"}`}>
                   {workOrderIsCancelled ? "Cancelled" : "Sent to repair"}
                 </span>
               )}
@@ -2304,7 +2305,7 @@ export default function WorkOrders() {
 
             {workOrderTrackIsOffPath ? (
               <div className="mt-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-4 py-3">
-                <p className="text-sm font-semibold text-[var(--color-text-primary)]">
+                <p className="text-body font-semibold text-[var(--color-text-primary)]">
                   {workOrderIsCancelled ? "This work order was cancelled." : repairHandoffDetail}
                 </p>
               </div>
@@ -2345,20 +2346,20 @@ export default function WorkOrders() {
                           ? "border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)] text-white"
                           : isCurrent
                             ? stepIsReturned
-                              ? "border-amber-600 bg-[var(--color-card-bg)]"
+                              ? "border-[var(--color-brand-warning)] bg-[var(--color-card-bg)]"
                               : "border-[var(--color-brand-primary)] bg-[var(--color-card-bg)]"
                             : "border-[var(--color-border)] bg-[var(--color-card-bg)]"
                       }`}>
                         {isComplete ? (
                           <Check size={12} strokeWidth={3.4} aria-hidden="true" />
                         ) : isCurrent ? (
-                          <span className={`h-2 w-2 rounded-full ${stepIsReturned ? "bg-amber-600" : "bg-[var(--color-brand-primary)]"}`} />
+                          <span className={`h-2 w-2 rounded-full ${stepIsReturned ? "bg-[var(--color-brand-warning)]" : "bg-[var(--color-brand-primary)]"}`} />
                         ) : null}
                       </span>
-                      <span className={`max-w-full text-xs font-semibold leading-4 sm:text-sm ${
+                      <span className={`max-w-full text-caption font-semibold leading-4 sm:text-body ${
                         isCurrent
                           ? stepIsReturned
-                            ? "text-amber-800"
+                            ? "text-[var(--color-brand-warning)]"
                             : "text-[var(--color-brand-primary)]"
                           : isComplete
                             ? "text-[var(--color-text-primary)]"
@@ -2367,7 +2368,7 @@ export default function WorkOrders() {
                         {stepIsReturned ? "Sent back" : label}
                       </span>
                       {stepNote && (
-                        <span className="text-[11px] leading-4 text-[var(--color-text-secondary)]">
+                        <span className="text-caption leading-4 text-[var(--color-text-secondary)]">
                           {stepNote}
                         </span>
                       )}
@@ -2378,7 +2379,7 @@ export default function WorkOrders() {
             )}
 
             {workOrderProgressMessage && (
-              <p className={`mt-4 text-sm leading-5 ${isReturnedWorkOrder ? "text-amber-800" : "text-[var(--color-text-secondary)]"}`}>
+              <p className={`mt-4 text-body leading-5 ${isReturnedWorkOrder ? "text-[var(--color-brand-warning)]" : "text-[var(--color-text-secondary)]"}`}>
                 {workOrderProgressMessage}
               </p>
             )}
@@ -2386,16 +2387,16 @@ export default function WorkOrders() {
 
           {maintenanceRepairHold && (
             <section
-              className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-5"
+              className="mb-6 rounded-xl border border-[var(--color-brand-warning)] bg-[var(--color-warning-bg)] p-5"
               aria-live="polite"
               role="status"
             >
-              <h2 className="text-base font-bold text-amber-900">
+              <h2 className="text-group font-bold text-[var(--color-brand-warning)]">
                 {maintenanceRepairHold.state === "BLOCKED"
                   ? "Maintenance paused while repair is open"
-                  : "Repair closed — ready to resume"}
+                  : "Repair closed â€” ready to resume"}
               </h2>
-              <p className="mt-2 text-sm text-amber-900/80">
+              <p className="mt-2 text-body text-[var(--color-brand-warning)]">
                 {maintenanceRepairHold.state === "BLOCKED"
                   ? `Your progress is saved. Resume after all open repair tickets close${maintenanceRepairHold.repairTickets.length ? ` (${maintenanceRepairHold.repairTickets.map((ticket) => ticket.number ?? ticket.id).join(", ")})` : ""}.`
                   : "Your progress is saved. Resume this work order when you are ready to continue."}
@@ -2409,7 +2410,7 @@ export default function WorkOrders() {
                     disabled={resumingRepairHeldWorkOrder}
                     onClick={() => void resumeRepairHeldWorkOrder()}
                   >
-                    {resumingRepairHeldWorkOrder ? "Resuming…" : "Resume Work Order"}
+                    {resumingRepairHeldWorkOrder ? "Resumingâ€¦" : "Resume Work Order"}
                   </ActionButton>
                 )}
             </section>
@@ -2419,14 +2420,14 @@ export default function WorkOrders() {
             selectedVehicleUnderRepair &&
             isQueuedWorkOrder(selectedTask) && (
               <section
-                className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-5"
+                className="mb-6 rounded-xl border border-[var(--color-brand-warning)] bg-[var(--color-warning-bg)] p-5"
                 aria-live="polite"
                 role="status"
               >
-                <h2 className="text-base font-bold text-amber-900">
+                <h2 className="text-group font-bold text-[var(--color-brand-warning)]">
                   Waiting for vehicle repair to close
                 </h2>
-                <p className="mt-2 text-sm text-amber-900/80">
+                <p className="mt-2 text-body text-[var(--color-brand-warning)]">
                   This work order stays queued while the truck is Under Repair. After the repair closes, refresh the work order and start it when you are ready; it will not start automatically.
                 </p>
               </section>
@@ -2442,11 +2443,11 @@ export default function WorkOrders() {
                 <div>
                   <h3
                     id="repair-referral-title"
-                    className="text-sm font-bold text-[var(--color-text-primary)]"
+                    className="text-body font-bold text-[var(--color-text-primary)]"
                   >
                     VRMS repair handoff
                   </h3>
-                  <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+                  <p className="mt-1 text-body text-[var(--color-text-secondary)]">
                     {selectedTask.repairReferral.status === "QUEUED"
                       ? "Sending this work order to VRMS."
                       : selectedTask.repairReferral.status === "SENT"
@@ -2460,13 +2461,13 @@ export default function WorkOrders() {
                               : "This work order is linked to a VRMS repair."}
                   </p>
                 </div>
-                <span className="rounded-full bg-[var(--color-input-bg)] px-3 py-1 text-xs font-semibold text-[var(--color-text-primary)]">
+                <span className="rounded-md bg-[var(--color-input-bg)] px-3 py-1 text-caption font-semibold text-[var(--color-text-primary)]">
                   {selectedTask.repairReferral.status}
                 </span>
               </div>
 
               {selectedTask.repairReferral.status === "ACCEPTED" && (
-                <div className="mt-3 space-y-1 text-sm text-[var(--color-text-secondary)]">
+                <div className="mt-3 space-y-1 text-body text-[var(--color-text-secondary)]">
                   <p>
                     Ticket:{" "}
                     <span className="font-semibold text-[var(--color-text-primary)]">
@@ -2475,7 +2476,7 @@ export default function WorkOrders() {
                         : selectedTask.repairReferral.repairTicketNumber ??
                           "Linked"}
                     </span>
-                    {" · "}
+                    {" Â· "}
                     Status:{" "}
                     <span className="font-semibold text-[var(--color-text-primary)]">
                       {(liveRepairTicket?.scheduleId === selectedTask.id
@@ -2496,7 +2497,7 @@ export default function WorkOrders() {
                     </p>
                   )}
                   {repairStatusReadError && (
-                    <p className="text-amber-700" role="status">
+                    <p className="text-[var(--color-brand-warning)]" role="status">
                       Live status could not be refreshed. Showing the last
                       status received from VRMS.
                     </p>
@@ -2505,17 +2506,17 @@ export default function WorkOrders() {
                     type="button"
                     onClick={() => void handleRefreshRepairStatus(selectedTask)}
                     disabled={refreshingRepairStatus}
-                    className="mt-2 rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-semibold text-[var(--color-text-primary)] hover:bg-[var(--color-input-bg)] disabled:opacity-60"
+                    className="mt-2 rounded-lg border border-[var(--color-border)] px-3 py-2 text-body font-semibold text-[var(--color-text-primary)] hover:bg-[var(--color-input-bg)] disabled:opacity-60"
                   >
                     {refreshingRepairStatus
-                      ? "Refreshing status…"
+                      ? "Refreshing statusâ€¦"
                       : "Refresh live status"}
                   </button>
                 </div>
               )}
 
               {selectedTask.repairReferral.outcomeReason && (
-                <p className="mt-3 rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-800">
+                <p className="mt-3 rounded-lg bg-[var(--color-warning-bg)] px-3 py-2 text-body text-[var(--color-brand-warning)]">
                   VRMS reason: {selectedTask.repairReferral.outcomeReason}
                 </p>
               )}
@@ -2524,10 +2525,10 @@ export default function WorkOrders() {
                   type="button"
                   onClick={() => void handleRetryRepairReferral(selectedTask)}
                   disabled={retryingReferralId === selectedTask.repairReferral.id}
-                  className="mt-4 rounded-lg bg-[var(--color-brand-primary)] px-4 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60"
+                  className="mt-4 rounded-lg bg-[var(--color-brand-primary)] px-4 py-2 text-body font-semibold text-white hover:opacity-90 disabled:opacity-60"
                 >
                   {retryingReferralId === selectedTask.repairReferral.id
-                    ? "Retrying…"
+                    ? "Retryingâ€¦"
                     : "Retry referral"}
                 </button>
               )}
@@ -2544,7 +2545,7 @@ export default function WorkOrders() {
                   key={item.step}
                   type="button"
                   onClick={() => setWorkOrderStep(item.step)}
-                  className={`rounded-lg px-3 py-2 text-sm font-semibold transition ${
+                  className={`rounded-lg px-3 py-2 text-body font-semibold transition ${
                     workOrderStep === item.step
                       ? "bg-[var(--color-brand-primary)] text-white"
                       : "text-[var(--color-text-secondary)] hover:bg-[var(--color-card-bg-hover)]"
@@ -2562,10 +2563,10 @@ export default function WorkOrders() {
               <section className="mb-6 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-divider)] px-5 py-4">
                   <div>
-                    <h3 className="text-base font-bold text-[var(--color-text-primary)]">Schedule extension history</h3>
-                    <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Requests and due date changes for this work order.</p>
+                    <h3 className="text-group font-bold text-[var(--color-text-primary)]">Schedule extension history</h3>
+                    <p className="mt-1 text-body text-[var(--color-text-secondary)]">Requests and due date changes for this work order.</p>
                   </div>
-                  <span className="rounded-full bg-[var(--color-card-bg-hover)] px-3 py-1 text-xs font-semibold text-[var(--color-text-secondary)]">
+                  <span className="rounded-md bg-[var(--color-card-bg-hover)] px-3 py-1 text-caption font-semibold text-[var(--color-text-secondary)]">
                     {scheduleHistoryState?.scheduleId === selectedTask.id && scheduleHistoryState.loading
                       ? "Loading"
                       : scheduleHistoryState?.scheduleId === selectedTask.id && scheduleHistoryState.history
@@ -2575,53 +2576,53 @@ export default function WorkOrders() {
                 </div>
                 <div className="space-y-3 p-4">
                   {scheduleHistoryState?.scheduleId !== selectedTask.id || scheduleHistoryState.loading ? (
-                    <p role="status" className="text-sm text-[var(--color-text-secondary)]">Loading extension history…</p>
+                    <p role="status" className="text-body text-[var(--color-text-secondary)]">Loading extension historyâ€¦</p>
                   ) : scheduleHistoryState.error ? (
-                    <p role="alert" className="text-sm text-red-700">{scheduleHistoryState.error}</p>
+                    <p role="alert" className="text-body text-[var(--color-brand-danger)]">{scheduleHistoryState.error}</p>
                   ) : scheduleHistoryState.history ? (
                     <>
                       {scheduleHistoryState.history.requests.map((request) => (
                         <article key={request.id} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] p-3">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <p className="text-sm font-semibold text-[var(--color-text-primary)]">
+                            <p className="text-body font-semibold text-[var(--color-text-primary)]">
                               {request.reviewStatus === "PENDING" ? "Extension requested" : `Extension ${request.reviewStatus.toLowerCase()}`}
                             </p>
-                            <span className="text-xs text-[var(--color-text-secondary)]">{formatHistoryTimestamp(request.requestedAt)}</span>
+                            <span className="text-caption text-[var(--color-text-secondary)]">{formatHistoryTimestamp(request.requestedAt)}</span>
                           </div>
-                          <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Requested by {request.actorName} · {request.approvedDueDate ? `Operations set new due date ${request.approvedDueDate}` : request.requestedDueDate ? `Legacy requested date ${request.requestedDueDate}` : "Operations will set the new due date if approved"}</p>
-                          <p className="mt-1 whitespace-pre-wrap text-sm text-[var(--color-text-primary)]">{request.reason}</p>
-                          {request.reviewedByName && <p className="mt-2 text-xs text-[var(--color-text-secondary)]">Reviewed by {request.reviewedByName}{request.reviewedAt ? ` · ${formatHistoryTimestamp(request.reviewedAt)}` : ""}</p>}
-                          {request.reviewReason && <p className="mt-1 whitespace-pre-wrap text-sm text-[var(--color-text-secondary)]">Review note: {request.reviewReason}</p>}
+                          <p className="mt-1 text-body text-[var(--color-text-secondary)]">Requested by {request.actorName} Â· {request.approvedDueDate ? `Operations set new due date ${request.approvedDueDate}` : request.requestedDueDate ? `Legacy requested date ${request.requestedDueDate}` : "Operations will set the new due date if approved"}</p>
+                          <p className="mt-1 whitespace-pre-wrap text-body text-[var(--color-text-primary)]">{request.reason}</p>
+                          {request.reviewedByName && <p className="mt-2 text-caption text-[var(--color-text-secondary)]">Reviewed by {request.reviewedByName}{request.reviewedAt ? ` Â· ${formatHistoryTimestamp(request.reviewedAt)}` : ""}</p>}
+                          {request.reviewReason && <p className="mt-1 whitespace-pre-wrap text-body text-[var(--color-text-secondary)]">Review note: {request.reviewReason}</p>}
                         </article>
                       ))}
                       {scheduleHistoryState.history.rescheduleEvents.map((event, index) => (
                         <article key={`${event.changedAt}-${event.source}-${index}`} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] p-3">
-                          <p className="text-sm font-semibold text-[var(--color-text-primary)]">{event.source === "EXTENSION_APPROVAL" ? "Extension date change" : "Manual schedule date change"}</p>
-                          <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Changed by {event.actorName} · {formatHistoryTimestamp(event.changedAt)}</p>
-                          <p className="mt-1 text-sm text-[var(--color-text-primary)]">Due date: {event.previousTargetDueDate ?? "Not recorded"} → {event.newTargetDueDate ?? "Not recorded"}</p>
+                          <p className="text-body font-semibold text-[var(--color-text-primary)]">{event.source === "EXTENSION_APPROVAL" ? "Extension date change" : "Manual schedule date change"}</p>
+                          <p className="mt-1 text-body text-[var(--color-text-secondary)]">Changed by {event.actorName} Â· {formatHistoryTimestamp(event.changedAt)}</p>
+                          <p className="mt-1 text-body text-[var(--color-text-primary)]">Due date: {event.previousTargetDueDate ?? "Not recorded"} â†’ {event.newTargetDueDate ?? "Not recorded"}</p>
                         </article>
                       ))}
                       {!scheduleHistoryState.history.requests.length && !scheduleHistoryState.history.rescheduleEvents.length && (
-                        <p role="status" className="text-sm text-[var(--color-text-secondary)]">No extension or reschedule history recorded.</p>
+                        <p role="status" className="text-body text-[var(--color-text-secondary)]">No extension or reschedule history recorded.</p>
                       )}
                     </>
-                  ) : <p role="status" className="text-sm text-[var(--color-text-secondary)]">No extension or reschedule history recorded.</p>}
+                  ) : <p role="status" className="text-body text-[var(--color-text-secondary)]">No extension or reschedule history recorded.</p>}
                 </div>
               </section>
             </>
           )}
 
           {!canMechanicStartTask && (
-            <div className="mb-6 flex items-start gap-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-5 py-4">
+            <div className="mb-6 flex items-start gap-3 rounded-lg border border-[var(--color-brand-warning)] bg-[var(--color-warning-bg)] px-5 py-4">
               <AlertTriangle
-                className="mt-0.5 text-amber-500"
+                className="mt-0.5 text-[var(--color-brand-warning)]"
                 size={20}
               />
               <div>
-                <h3 className="font-semibold text-amber-700">
+                <h3 className="font-semibold text-[var(--color-brand-warning)]">
                   {"Work order cannot be started yet"}
                 </h3>
-                <p className="mt-1 text-sm text-amber-700/80">
+                <p className="mt-1 text-body text-[var(--color-brand-warning)]">
                   {getStartLockMessage(selectedTask)}
                 </p>
               </div>
@@ -2632,9 +2633,9 @@ export default function WorkOrders() {
           {selectedTask && (!isMechanic || workOrderStep === 1) && (
             <>
               <div
-                className="mb-4 overflow-hidden rounded-2xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-5 py-4 shadow-sm sm:px-6"
+                className="mb-4 overflow-hidden rounded-2xl border border-transparent bg-[var(--color-card-bg)] px-5 py-4 shadow-card sm:px-6"
               >
-                <h3 className="text-lg font-bold text-[var(--color-text-primary)]">
+                <h3 className="text-subheading font-bold text-[var(--color-text-primary)]">
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                     <span className="flex items-center gap-2.5">
                       <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--color-brand-primary)]/10 text-[var(--color-brand-primary)]">
@@ -2643,12 +2644,12 @@ export default function WorkOrders() {
                       <span>Execution Checklist</span>
                     </span>
                     {isMechanic && <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
+                      className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-caption font-semibold ${
                         !canMechanicStartTask
-                          ? "border border-amber-500/30 bg-amber-500/10 text-amber-700"
+                          ? "bg-[var(--color-warning-bg)] text-[var(--color-brand-warning)]"
                           : !currentExecution.done
-                          ? "border border-[var(--color-brand-primary)]/20 bg-[var(--color-brand-primary)]/10 text-[var(--color-brand-primary)]"
-                          : "border border-[var(--color-status-success)]/30 bg-[var(--color-status-success)]/10 text-[#047857]"
+                          ? "bg-[var(--color-info-bg)] text-[var(--color-brand-primary)]"
+                          : "bg-[var(--color-success-bg)] text-[var(--color-brand-success)]"
                       }`}
                     >
                       {!canMechanicStartTask
@@ -2659,7 +2660,7 @@ export default function WorkOrders() {
                     </span>}
                   </div>
                 </h3>
-                <p className="mt-2 pl-10 text-sm leading-relaxed text-[var(--color-text-secondary)]">
+                <p className="mt-2 pl-10 text-body leading-relaxed text-[var(--color-text-secondary)]">
                   {!isMechanic
                     ? "Recorded mechanic selections, notes, parts, and costs for this work order."
                     : canMechanicStartTask
@@ -2669,7 +2670,7 @@ export default function WorkOrders() {
               </div>
 
                   <div className={executionTableClasses}>
-                  <div className={isMechanic ? tableHeaderClasses : "grid grid-cols-[minmax(12rem,1fr)_minmax(10rem,1.1fr)_88px] items-center gap-2 border-b border-[var(--color-divider)] bg-[var(--color-card-bg)] px-3 py-2.5 text-sm font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]"}>
+                  <div className={isMechanic ? tableHeaderClasses : "grid grid-cols-[minmax(12rem,1fr)_minmax(10rem,1.1fr)_88px] items-center gap-2 border-b border-[var(--color-divider)] bg-[var(--color-card-bg)] px-3 py-2.5 text-body font-semibold text-[var(--color-text-secondary)]"}>
                     <div>Execution Item</div>
                     {isMechanic && <>
                       <div className="text-center">Checked</div>
@@ -2684,31 +2685,31 @@ export default function WorkOrders() {
                           key={item.id}
                           className={`grid ${isMechanic ? "grid-cols-[minmax(12rem,1fr)_64px_64px_minmax(10rem,1.1fr)_88px]" : "grid-cols-[minmax(12rem,1fr)_minmax(10rem,1.1fr)_88px]"} items-center gap-2 px-3 py-3 transition-colors duration-200 ${
                             item.status === "notChecked"
-                              ? "bg-amber-500/10"
+                              ? "bg-[var(--color-warning-bg)]"
                               : item.status === "changed"
-                                ? "bg-sky-500/10"
+                                ? "bg-[var(--color-info-bg)]"
                                 : item.status === "checked"
-                                  ? "bg-emerald-500/10"
+                                  ? "bg-[var(--color-success-bg)]"
                                   : "hover:bg-[var(--color-card-bg-hover)]"
                           }`}
                         >
-                          <div className="text-base font-medium text-[var(--color-text-primary)]">
+                          <div className="text-group font-medium text-[var(--color-text-primary)]">
                             <div>{item.text}</div>
-                            {item.instruction && <p className="mt-1 text-xs font-normal text-[var(--color-text-secondary)]">{item.instruction}</p>}
-                            {item.requiresNote && <p className="mt-1 text-xs font-semibold text-[var(--color-text-secondary)]">A note is required</p>}
-                            {item.requiresPhoto && <p className="mt-1 text-xs font-semibold text-[var(--color-text-secondary)]">Photo evidence is required</p>}
-                            {item.expectedResult && <p className="mt-1 text-xs font-normal text-[var(--color-text-secondary)]">Expected: {item.expectedResult}</p>}
+                            {item.instruction && <p className="mt-1 text-caption font-normal text-[var(--color-text-secondary)]">{item.instruction}</p>}
+                            {item.requiresNote && <p className="mt-1 text-caption font-semibold text-[var(--color-text-secondary)]">A note is required</p>}
+                            {item.requiresPhoto && <p className="mt-1 text-caption font-semibold text-[var(--color-text-secondary)]">Photo evidence is required</p>}
+                            {item.expectedResult && <p className="mt-1 text-caption font-normal text-[var(--color-text-secondary)]">Expected: {item.expectedResult}</p>}
                             {item.measurementLabel && (
-                              <label className="mt-2 block max-w-xs text-xs font-semibold text-[var(--color-text-secondary)]">
+                              <label className="mt-2 block max-w-xs text-caption font-semibold text-[var(--color-text-secondary)]">
                                 {item.measurementLabel}{item.measurementUnit ? ` (${item.measurementUnit})` : ""}
-                                {item.measurementMinimum != null || item.measurementMaximum != null ? <span className="ml-1 font-normal">Range: {item.measurementMinimum ?? "any"}–{item.measurementMaximum ?? "any"}</span> : null}
-                                <input type="number" step="any" value={item.measurementValue ?? ""} disabled={!canModifySelectedTask || currentExecution.done || !canMechanicStartTask} onChange={(event) => updateMeasurementValue(selectedTask.id, item.id, event.target.value)} className="mt-1 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-2 py-1.5 text-sm font-normal text-[var(--color-text-primary)]" />
-                                {item.measurementOutOfRange && <span className="mt-1 block font-semibold text-rose-700">Outside the specified range. Record as a failed inspection for repair.</span>}
+                                {item.measurementMinimum != null || item.measurementMaximum != null ? <span className="ml-1 font-normal">Range: {item.measurementMinimum ?? "any"}â€“{item.measurementMaximum ?? "any"}</span> : null}
+                                <input type="number" step="any" value={item.measurementValue ?? ""} disabled={!canModifySelectedTask || currentExecution.done || !canMechanicStartTask} onChange={(event) => updateMeasurementValue(selectedTask.id, item.id, event.target.value)} className="mt-1 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-2 py-1.5 text-body font-normal text-[var(--color-text-primary)]" />
+                                {item.measurementOutOfRange && <span className="mt-1 block font-semibold text-[var(--color-brand-danger)]">Outside the specified range. Record as a failed inspection for repair.</span>}
                               </label>
                             )}
                             {isMechanic && (
                               <div className="mt-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] p-3">
-                                <label className="block text-xs font-semibold text-[var(--color-text-secondary)]">
+                                <label className="block text-caption font-semibold text-[var(--color-text-secondary)]">
                                   Photos / Attachments {(item.requiresPhoto || item.status === "changed") && <span className="text-[var(--color-brand-danger)]">*</span>}
                                   <input
                                     type="file"
@@ -2716,27 +2717,27 @@ export default function WorkOrders() {
                                     multiple
                                     disabled={!canModifySelectedTask || currentExecution.done || !canMechanicStartTask}
                                     onChange={(event) => updateExecutionItemAttachments(selectedTask.id, item.id, event.target.files)}
-                                    className="mt-1 w-full text-xs text-[var(--color-text-secondary)] disabled:cursor-not-allowed disabled:opacity-60"
+                                    className="mt-1 w-full text-caption text-[var(--color-text-secondary)] disabled:cursor-not-allowed disabled:opacity-60"
                                   />
                                 </label>
                                 {item.attachments?.some((attachment) => !attachment.storageName) ? (
-                                  <p className="mt-2 text-xs text-amber-800">
+                                  <p className="mt-2 text-caption text-[var(--color-brand-warning)]">
                                     An older attachment only has a filename. Select the original file again to restore viewing.
                                   </p>
                                 ) : null}
                                 {item.attachments?.length ? (
                                   <div className="mt-2 space-y-1">
                                     {item.attachments.map((attachment) => (
-                                      <div key={attachment.id || attachment.name} className="flex items-center gap-2 text-xs">
+                                      <div key={attachment.id || attachment.name} className="flex items-center gap-2 text-caption">
                                         {attachment.storageName ? (
                                           <WorkOrderAttachmentPreview taskId={selectedTask.id} attachment={attachment} />
                                         ) : (
-                                          <span className="text-amber-800">Re-upload “{attachment.name}” to make it viewable.</span>
+                                          <span className="text-[var(--color-brand-warning)]">Re-upload â€œ{attachment.name}â€ to make it viewable.</span>
                                         )}
                                         {currentUser?.id === selectedTask.assignedMechanicId && attachment.storageName ? (
                                           <button
                                             type="button"
-                                            className="text-red-700 underline"
+                                            className="text-[var(--color-brand-danger)] underline"
                                             onClick={() => {
                                               setAttachmentDeleteError("");
                                               setAttachmentDeleteTarget({ taskId: selectedTask.id, itemId: item.id, attachment });
@@ -2749,7 +2750,7 @@ export default function WorkOrders() {
                                     ))}
                                   </div>
                                 ) : (
-                                  <p className="mt-2 text-xs text-[var(--color-text-secondary)]">
+                                  <p className="mt-2 text-caption text-[var(--color-text-secondary)]">
                                     {item.requiresPhoto || item.status === "changed" ? "Required photo not uploaded." : "No photo or attachment uploaded."}
                                   </p>
                                 )}
@@ -2770,12 +2771,12 @@ export default function WorkOrders() {
                               }
                               className={`flex h-8 w-8 items-center justify-center rounded-full border-2 bg-white transition-all duration-200 ${
                                 item.status === "checked"
-                                  ? "border-emerald-400 bg-emerald-400/20"
-                                  : "border-[var(--color-border)] hover:border-emerald-500/60"
+                                  ? "border-[var(--color-brand-success)] bg-[var(--color-success-bg)]"
+                                  : "border-[var(--color-border)] hover:border-[var(--color-brand-success)]"
                               } ${!canModifySelectedTask || currentExecution.done || !canMechanicStartTask ? "cursor-not-allowed opacity-60" : ""}`}
                             >
                               {item.status === "checked" && (
-                                <span className="h-3.5 w-3.5 rounded-full bg-emerald-400" />
+                                <span className="h-3.5 w-3.5 rounded-full bg-[var(--color-success-bg)]" />
                               )}
                             </button>
                           </div>
@@ -2792,12 +2793,12 @@ export default function WorkOrders() {
                               }
                               className={`flex h-8 w-8 items-center justify-center rounded-full border-2 bg-white transition-all duration-200 ${
                                 item.status === "changed"
-                                  ? "border-sky-400 bg-sky-400/20"
-                                  : "border-[var(--color-border)] hover:border-sky-500/60"
+                                  ? "border-[var(--color-brand-primary)] bg-[var(--color-info-bg)]"
+                                  : "border-[var(--color-border)] hover:border-[var(--color-brand-primary)]"
                               } ${!canModifySelectedTask || currentExecution.done || !canMechanicStartTask ? "cursor-not-allowed opacity-60" : ""}`}
                             >
                               {item.status === "changed" && (
-                                <span className="h-3.5 w-3.5 rounded-full bg-sky-400" />
+                                <span className="h-3.5 w-3.5 rounded-full bg-[var(--color-info-bg)]" />
                               )}
                             </button>
                           </div>
@@ -2812,31 +2813,31 @@ export default function WorkOrders() {
                                 disabled={!canModifySelectedTask || currentExecution.done || !canMechanicStartTask}
                                 onChange={(e) => updateExecutionItemNote(selectedTask.id, item.id, e.target.value)}
                                 placeholder="Add note"
-                                className={`w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-1.5 text-sm outline-none transition-colors focus:border-[var(--color-brand-primary)] focus:bg-[var(--color-input-bg-hover)] text-[var(--color-text-primary)] ${!canModifySelectedTask || currentExecution.done || !canMechanicStartTask ? "opacity-70" : ""}`}
+                                className={`w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-1.5 text-body outline-none transition-colors focus:border-[var(--color-brand-primary)] focus:bg-[var(--color-input-bg-hover)] text-[var(--color-text-primary)] ${!canModifySelectedTask || currentExecution.done || !canMechanicStartTask ? "opacity-70" : ""}`}
                               />
                             ) : (
-                              <p className="text-base leading-6 text-[var(--color-text-secondary)]">{item.note || "No note recorded"}</p>
+                              <p className="text-group leading-6 text-[var(--color-text-secondary)]">{item.note || "No note recorded"}</p>
                             )}
                           </div>
 
                           <div className="flex justify-center">
                             {item.status === "checked" && (
-                              <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-emerald-700">
+                              <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-success-bg)] px-2 text-caption font-semibold text-[var(--color-brand-success)]">
                                 Checked
                               </span>
                             )}
                             {item.status === "changed" && (
-                              <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-sky-700">
+                              <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-info-bg)] px-2 text-caption font-semibold text-[var(--color-brand-primary)]">
                                 Changed
                               </span>
                             )}
                             {item.status === "notChecked" && (
-                              <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-amber-700">
+                              <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-warning-bg)] px-2 text-caption font-semibold text-[var(--color-brand-warning)]">
                                 Not Checked
                               </span>
                             )}
                             {item.status === "pending" && (
-                              <span className="rounded-full border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-1 text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                              <span className="rounded-md bg-[var(--color-input-bg)] px-3 py-1 text-caption font-semibold text-[var(--color-text-secondary)]">
                                 Pending
                               </span>
                             )}
@@ -2847,10 +2848,10 @@ export default function WorkOrders() {
 
                     <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3 px-6 pb-6">
                       <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-3">
-                        <span className="block text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                        <span className="block text-caption font-semibold text-[var(--color-text-secondary)]">
                           Assigned Chief Mechanic
                         </span>
-                        <p className="mt-1 text-sm font-bold text-[var(--color-text-primary)]">
+                        <p className="mt-1 text-body font-bold text-[var(--color-text-primary)]">
                           {selectedTask.chiefMechanic || currentExecution.technicianSignature || "Not Assigned"}
                         </p>
                       </div>
@@ -2858,13 +2859,13 @@ export default function WorkOrders() {
 
                     {isMechanic && (
                       <div className="mx-6 mb-6 grid gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4 md:grid-cols-2">
-                        <div className="space-y-1 text-sm font-semibold text-[var(--color-text-secondary)]">
+                        <div className="space-y-1 text-body font-semibold text-[var(--color-text-secondary)]">
                           Maintenance type
-                          <p className="rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]">
+                          <p className="rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)]">
                             Preventive
                           </p>
                         </div>
-                        <label className="space-y-1 text-sm font-semibold text-[var(--color-text-secondary)]">
+                        <label className="space-y-1 text-body font-semibold text-[var(--color-text-secondary)]">
                           Odometer at service <span className="text-[var(--color-brand-danger)]">*</span>
                           <input
                             type="number"
@@ -2875,10 +2876,10 @@ export default function WorkOrders() {
                             onChange={(event) =>
                               updateExecutionField(selectedTask.id, "serviceOdometerReading", event.target.value)
                             }
-                            className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]"
+                            className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)]"
                           />
                         </label>
-                        <label className="space-y-1 text-sm font-semibold text-[var(--color-text-secondary)] md:col-span-2">
+                        <label className="space-y-1 text-body font-semibold text-[var(--color-text-secondary)] md:col-span-2">
                           Work performed <span className="text-[var(--color-brand-danger)]">*</span>
                           <textarea
                             value={currentExecution.maintenanceRemarks ?? ""}
@@ -2887,23 +2888,23 @@ export default function WorkOrders() {
                               updateExecutionField(selectedTask.id, "maintenanceRemarks", event.target.value)
                             }
                             placeholder="Describe the maintenance work performed"
-                            className="min-h-20 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]"
+                            className="min-h-20 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)]"
                           />
                         </label>
                       </div>
                     )}
 
                     {isMechanic && canMechanicStartTask && !canCompleteExecution && !currentExecution.done && (
-                      <div className="mt-6 flex items-start gap-3 rounded-lg border border-rose-500/20 bg-rose-500/10 px-5 py-4">
+                      <div className="mt-6 flex items-start gap-3 rounded-lg border border-[var(--color-brand-danger)] bg-[var(--color-error-bg)] px-5 py-4">
                         <AlertTriangle
-                          className="mt-0.5 text-rose-400"
+                          className="mt-0.5 text-[var(--color-brand-danger)]"
                           size={20}
                         />
                         <div>
-                          <h3 className="font-semibold text-rose-700">
+                          <h3 className="font-semibold text-[var(--color-brand-danger)]">
                             {"Cannot complete execution"}
                           </h3>
-                          <p className="mt-1 text-sm text-rose-700/80">
+                          <p className="mt-1 text-body text-[var(--color-brand-danger)]">
                             {executionPendingCount > 0
                               ? `${executionPendingCount} item(s) still need proof of check/change.`
                               : `${executionEvidencePendingCount} required note, photo, or measurement value(s) are missing.`}
@@ -2928,7 +2929,7 @@ export default function WorkOrders() {
                     </div>
                   ) : isMechanic ? (
                     <div className="mt-4 border-t border-[var(--color-divider)] px-6 py-4">
-                      <p className="text-sm text-emerald-700">
+                      <p className="text-body text-[var(--color-brand-success)]">
                         Execution checklist completed. The section remains visible for review until the work order is fully closed.
                       </p>
                     </div>
@@ -2939,10 +2940,10 @@ export default function WorkOrders() {
           {selectedTask && !isMechanic && (
             <div className="mb-6 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
               <div className="border-b border-[var(--color-divider)] px-6 py-4">
-                <h3 className="text-lg font-bold text-[var(--color-text-primary)]">
+                <h3 className="text-subheading font-bold text-[var(--color-text-primary)]">
                   Parts Used, Cost, and Photos
                 </h3>
-                <p className="text-sm text-[var(--color-text-secondary)]">
+                <p className="text-body text-[var(--color-text-secondary)]">
                   Record parts, quantities, unit prices, line totals, and supporting files.
                 </p>
               </div>
@@ -2951,12 +2952,12 @@ export default function WorkOrders() {
                 {materialItems.map((item) => (
                   <div key={item.id} className={`grid gap-4 px-6 py-4 ${isMechanic ? "lg:grid-cols-[1fr_1.2fr]" : "lg:grid-cols-[1.2fr_1fr_100px_160px_1.2fr]"}`}>
                     <div>
-                      <p className="text-sm font-semibold text-[var(--color-text-primary)]">
+                      <p className="text-body font-semibold text-[var(--color-text-primary)]">
                         {item.text}
                       </p>
-                      <p className="mt-1 text-xs uppercase tracking-wider text-[var(--color-text-secondary)]">
+                      <p className="mt-1 text-caption text-[var(--color-text-secondary)]">
                         {isMechanicReturnedItem(item.id)
-                          ? "Returned item — parts required if changed"
+                          ? "Returned item â€” parts required if changed"
                           : item.status === "changed"
                             ? "Changed item"
                             : "No part change recorded"}
@@ -2964,7 +2965,7 @@ export default function WorkOrders() {
                     </div>
                     {!isMechanic && <>
                     <div>
-                      <label className="block text-xs font-semibold text-[var(--color-text-secondary)]">
+                      <label className="block text-caption font-semibold text-[var(--color-text-secondary)]">
                         Parts Used {item.status === "changed" && <span className="text-[var(--color-brand-danger)]">*</span>}
                       </label>
                       {canEditPartsForItem(item) ? (
@@ -2976,16 +2977,16 @@ export default function WorkOrders() {
                             disabled={!canModifySelectedTask}
                             onChange={(value) => updateExecutionItemField(selectedTask.id, item.id, "partsUsed", value)}
                             placeholder="Part(s) used"
-                            className="mt-1 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-70"
+                            className="mt-1 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-70"
                           />
-                          <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Suggestions come from prior work orders; new part names are allowed.</p>
+                          <p className="mt-1 text-caption text-[var(--color-text-secondary)]">Suggestions come from prior work orders; new part names are allowed.</p>
                         </>
                       ) : (
-                        <p className="mt-1 text-sm font-medium text-[var(--color-text-primary)]">{item.partsUsed?.trim() || "Not recorded"}</p>
+                        <p className="mt-1 text-body font-medium text-[var(--color-text-primary)]">{item.partsUsed?.trim() || "Not recorded"}</p>
                       )}
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-[var(--color-text-secondary)]">
+                      <label className="block text-caption font-semibold text-[var(--color-text-secondary)]">
                         Quantity {item.status === "changed" && <span className="text-[var(--color-brand-danger)]">*</span>}
                       </label>
                       {canEditPartsForItem(item) ? (
@@ -2997,14 +2998,14 @@ export default function WorkOrders() {
                           value={item.quantity || "1"}
                           disabled={!canModifySelectedTask}
                           onChange={(event) => updateExecutionItemField(selectedTask.id, item.id, "quantity", event.target.value)}
-                          className="mt-1 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-70"
+                          className="mt-1 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-70"
                         />
                       ) : (
-                        <p className="mt-1 text-sm font-medium tabular-nums text-[var(--color-text-primary)]">{getItemQuantity(item) || "Not recorded"}</p>
+                        <p className="mt-1 text-body font-medium tabular-nums text-[var(--color-text-primary)]">{getItemQuantity(item) || "Not recorded"}</p>
                       )}
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-[var(--color-text-secondary)]">
+                      <label className="block text-caption font-semibold text-[var(--color-text-secondary)]">
                         Unit price {item.status === "changed" && <span className="text-[var(--color-brand-danger)]">*</span>}
                       </label>
                       {canEditPartsForItem(item) ? (
@@ -3017,18 +3018,18 @@ export default function WorkOrders() {
                           disabled={!canModifySelectedTask}
                           onChange={(event) => updateExecutionItemField(selectedTask.id, item.id, "partsCost", event.target.value)}
                           placeholder="0.00"
-                          className="mt-1 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-70"
+                          className="mt-1 w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-70"
                         />
                       ) : (
-                        <p className="mt-1 text-sm font-medium tabular-nums text-[var(--color-text-primary)]">{formatCurrency(parseCostValue(item.partsCost))}</p>
+                        <p className="mt-1 text-body font-medium tabular-nums text-[var(--color-text-primary)]">{formatCurrency(parseCostValue(item.partsCost))}</p>
                       )}
-                      <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
+                      <p className="mt-1 text-caption text-[var(--color-text-secondary)]">
                         Line total: {formatCurrency(getItemLineTotal(item))}
                       </p>
                     </div>
                     </>}
                     <div>
-                      <label className="block text-xs font-semibold text-[var(--color-text-secondary)]">
+                      <label className="block text-caption font-semibold text-[var(--color-text-secondary)]">
                         Photos / Attachments
                       </label>
                       {isMechanic && (
@@ -3038,30 +3039,30 @@ export default function WorkOrders() {
                           multiple
                           disabled={!canModifySelectedTask}
                           onChange={(event) => updateExecutionItemAttachments(selectedTask.id, item.id, event.target.files)}
-                          className="mt-1 w-full text-xs text-[var(--color-text-secondary)] disabled:cursor-not-allowed disabled:opacity-60"
+                          className="mt-1 w-full text-caption text-[var(--color-text-secondary)] disabled:cursor-not-allowed disabled:opacity-60"
                         />
                       )}
                       {item.attachments?.some((attachment) => !attachment.storageName) ? (
-                        <p className="mt-2 text-xs text-amber-800">
+                        <p className="mt-2 text-caption text-[var(--color-brand-warning)]">
                           Older records saved only the filename. The assigned mechanic can select the original file again with the same filename to restore viewing.
                         </p>
                       ) : null}
                       {item.attachments && item.attachments.length > 0 ? (
                         <div className="mt-2 space-y-1">
                           {item.attachments.map((attachment) => (
-                            <div key={attachment.id || attachment.name} className="flex items-center gap-2 text-xs">
+                            <div key={attachment.id || attachment.name} className="flex items-center gap-2 text-caption">
                               {attachment.storageName ? (
                                 <WorkOrderAttachmentPreview
                                   taskId={selectedTask.id}
                                   attachment={attachment}
                                 />
                               ) : (
-                                <span className="text-amber-800">Re-upload “{attachment.name}” to make it viewable.</span>
+                                <span className="text-[var(--color-brand-warning)]">Re-upload â€œ{attachment.name}â€ to make it viewable.</span>
                               )}
                               {isMechanic && currentUser?.id === selectedTask.assignedMechanicId && attachment.storageName ? (
                                 <button
                                   type="button"
-                                  className="text-red-700 underline"
+                                  className="text-[var(--color-brand-danger)] underline"
                                   onClick={() => {
                                     setAttachmentDeleteError("");
                                     setAttachmentDeleteTarget({ taskId: selectedTask.id, itemId: item.id, attachment });
@@ -3074,38 +3075,38 @@ export default function WorkOrders() {
                           ))}
                         </div>
                       ) : (
-                        <p className="mt-2 text-xs text-[var(--color-text-secondary)]">
+                        <p className="mt-2 text-caption text-[var(--color-text-secondary)]">
                           No supporting documentation uploaded.
                         </p>
                       )}
                     </div>
                   </div>
                 ))}
-                {!materialItems.length && <p className="px-6 py-5 text-sm text-[var(--color-text-secondary)]">{isMechanic ? "No photos or evidence uploaded." : "No parts or material attachments were recorded."}</p>}
+                {!materialItems.length && <p className="px-6 py-5 text-body text-[var(--color-text-secondary)]">{isMechanic ? "No photos or evidence uploaded." : "No parts or material attachments were recorded."}</p>}
               </div>
 
               {!isMechanic && <div className="grid gap-3 border-t border-[var(--color-divider)] bg-[var(--color-input-bg)] px-6 py-4 md:grid-cols-3">
                 <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                  <p className="text-caption font-semibold text-[var(--color-text-secondary)]">
                     Material subtotal
                   </p>
-                  <p className="mt-2 text-lg font-bold text-[var(--color-text-primary)]">
+                  <p className="mt-2 text-subheading font-bold text-[var(--color-text-primary)]">
                     {formatCurrency(materialCostTotal)}
                   </p>
                 </div>
                 <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                  <p className="text-caption font-semibold text-[var(--color-text-secondary)]">
                     Labor
                   </p>
-                  <p className="mt-2 text-lg font-bold text-[var(--color-text-primary)]">
+                  <p className="mt-2 text-subheading font-bold text-[var(--color-text-primary)]">
                     {formatCurrency(laborCost)}
                   </p>
                 </div>
                 <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                  <p className="text-caption font-semibold text-[var(--color-text-secondary)]">
                     Total Cost
                   </p>
-                  <p className="mt-2 text-lg font-bold text-[var(--color-text-primary)]">
+                  <p className="mt-2 text-subheading font-bold text-[var(--color-text-primary)]">
                     {formatCurrency(workOrderCostTotal)}
                   </p>
                 </div>
@@ -3117,23 +3118,23 @@ export default function WorkOrders() {
             <section className="mb-6 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5">
               <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-base font-bold text-[var(--color-text-primary)]">Service record</h3>
-                  <p className="mt-1 text-sm text-[var(--color-text-secondary)]">The mechanic records the odometer and work notes. The Chief Mechanic records labor cost during inspection.</p>
+                  <h3 className="text-group font-bold text-[var(--color-text-primary)]">Service record</h3>
+                  <p className="mt-1 text-body text-[var(--color-text-secondary)]">The mechanic records the odometer and work notes. The Chief Mechanic records labor cost during inspection.</p>
                 </div>
-                <span className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800">Preventive maintenance</span>
+                <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-info-bg)] px-2 text-caption font-semibold text-[var(--color-brand-primary)]">Preventive maintenance</span>
               </div>
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
-                  <label htmlFor="service-odometer" className="block text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">Odometer at service (km) <span className="text-[var(--color-brand-danger)]">*</span></label>
+                  <label htmlFor="service-odometer" className="block text-caption font-semibold text-[var(--color-text-secondary)]">Odometer at service (km) <span className="text-[var(--color-brand-danger)]">*</span></label>
                   {isMechanic ? (
-                    <input id="service-odometer" type="number" min="1" step="1" value={currentExecution.serviceOdometerReading ?? ""} disabled={!canModifySelectedTask} onChange={(event) => updateExecutionField(selectedTask.id, "serviceOdometerReading", event.target.value)} className="mt-2 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] disabled:opacity-60" />
-                  ) : <p className="mt-2 rounded-lg bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]">{currentExecution.serviceOdometerReading || "Not recorded"}</p>}
+                    <input id="service-odometer" type="number" min="1" step="1" value={currentExecution.serviceOdometerReading ?? ""} disabled={!canModifySelectedTask} onChange={(event) => updateExecutionField(selectedTask.id, "serviceOdometerReading", event.target.value)} className="mt-2 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)] disabled:opacity-60" />
+                  ) : <p className="mt-2 rounded-lg bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)]">{currentExecution.serviceOdometerReading || "Not recorded"}</p>}
                 </div>
                 <div className="md:col-span-2">
-                  <label htmlFor="maintenance-remarks" className="block text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">Maintenance work remarks <span className="text-[var(--color-brand-danger)]">*</span></label>
+                  <label htmlFor="maintenance-remarks" className="block text-caption font-semibold text-[var(--color-text-secondary)]">Maintenance work remarks <span className="text-[var(--color-brand-danger)]">*</span></label>
                   {isMechanic ? (
-                    <textarea id="maintenance-remarks" rows={3} value={currentExecution.maintenanceRemarks ?? ""} disabled={!canModifySelectedTask} onChange={(event) => updateExecutionField(selectedTask.id, "maintenanceRemarks", event.target.value)} placeholder="Describe the work performed" className="mt-2 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] disabled:opacity-60" />
-                  ) : <p className="mt-2 min-h-16 whitespace-pre-wrap rounded-lg bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]">{currentExecution.maintenanceRemarks || "No remarks recorded"}</p>}
+                    <textarea id="maintenance-remarks" rows={3} value={currentExecution.maintenanceRemarks ?? ""} disabled={!canModifySelectedTask} onChange={(event) => updateExecutionField(selectedTask.id, "maintenanceRemarks", event.target.value)} placeholder="Describe the work performed" className="mt-2 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)] disabled:opacity-60" />
+                  ) : <p className="mt-2 min-h-16 whitespace-pre-wrap rounded-lg bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)]">{currentExecution.maintenanceRemarks || "No remarks recorded"}</p>}
                 </div>
               </div>
             </section>
@@ -3143,9 +3144,9 @@ export default function WorkOrders() {
           {(!isMechanic || workOrderStep === 2) && (
             <>
           <div
-            className="mb-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-5 py-4 shadow-sm sm:px-6"
+            className="mb-4 rounded-2xl border border-transparent bg-[var(--color-card-bg)] px-5 py-4 shadow-card sm:px-6"
           >
-            <h3 className="text-lg font-bold text-[var(--color-text-primary)]">
+            <h3 className="text-subheading font-bold text-[var(--color-text-primary)]">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 <span className="flex items-center gap-2.5">
                   <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--color-status-success)]/10 text-[var(--color-status-success)]">
@@ -3154,12 +3155,12 @@ export default function WorkOrders() {
                   <span>Inspection Checklist</span>
                 </span>
                 {isMechanic && <span
-                  className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
+                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-caption font-semibold ${
                     !canMechanicStartTask
-                      ? "border border-amber-500/30 bg-amber-500/10 text-amber-700"
+                      ? "bg-[var(--color-warning-bg)] text-[var(--color-brand-warning)]"
                       : currentExecution.done
-                      ? "border border-emerald-500/30 bg-emerald-500/10 text-emerald-700"
-                      : "border border-amber-500/30 bg-amber-500/10 text-amber-700"
+                      ? "bg-[var(--color-success-bg)] text-[var(--color-brand-success)]"
+                      : "bg-[var(--color-warning-bg)] text-[var(--color-brand-warning)]"
                   }`}
                 >
                   {!canMechanicStartTask
@@ -3170,7 +3171,7 @@ export default function WorkOrders() {
                 </span>}
               </div>
             </h3>
-            <p className="mt-2 pl-10 text-sm leading-relaxed text-[var(--color-text-secondary)]">
+            <p className="mt-2 pl-10 text-body leading-relaxed text-[var(--color-text-secondary)]">
               {!isMechanic
                 ? "Recorded inspection results, item notes, and mechanic remarks."
                 : canMechanicStartTask
@@ -3181,7 +3182,7 @@ export default function WorkOrders() {
           <div
             className={`w-full overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] ${isMechanic && (!currentExecution.done || !canMechanicStartTask) ? "opacity-60 pointer-events-none" : ""}`}
           >
-            <div className={canChiefReviewSelectedTask ? checklistHeaderClasses : "grid grid-cols-[minmax(12rem,1fr)_minmax(10rem,1fr)_88px] items-center gap-2 border-b border-[var(--color-divider)] bg-[var(--color-card-bg)] px-3 py-2.5 text-sm font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]"}>
+            <div className={canChiefReviewSelectedTask ? checklistHeaderClasses : "grid grid-cols-[minmax(12rem,1fr)_minmax(10rem,1fr)_88px] items-center gap-2 border-b border-[var(--color-divider)] bg-[var(--color-card-bg)] px-3 py-2.5 text-body font-semibold text-[var(--color-text-secondary)]"}>
               <div>{"Checklist Item"}</div>
               {canChiefReviewSelectedTask && <>
                 <div className="text-center">{"Pass"}</div>
@@ -3202,11 +3203,11 @@ export default function WorkOrders() {
                   key={item.id}
                   className={`grid ${canChiefReviewSelectedTask ? "grid-cols-[minmax(12rem,1fr)_64px_64px_64px_minmax(10rem,1fr)_88px]" : "grid-cols-[minmax(12rem,1fr)_minmax(10rem,1fr)_88px]"} items-center gap-2 px-3 py-3 transition-colors duration-200 ${
                     item.status === "fail"
-                      ? "bg-rose-500/10"
+                      ? "bg-[var(--color-error-bg)]"
                       : "hover:bg-[var(--color-card-bg)]/80"
                   }`}
                 >
-                  <div className="text-base font-medium text-[var(--color-text-primary)]">
+                  <div className="text-group font-medium text-[var(--color-text-primary)]">
                     {item.text}
                   </div>
 
@@ -3217,12 +3218,12 @@ export default function WorkOrders() {
                       disabled={!canChiefReviewSelectedTask}
                       className={`flex h-8 w-8 items-center justify-center rounded-full border-2 bg-white transition-all duration-200 ${
                         item.status === "pass"
-                          ? "border-emerald-400 bg-emerald-400/20"
-                          : "border-[var(--color-border)] hover:border-emerald-500/60"
+                          ? "border-[var(--color-brand-success)] bg-[var(--color-success-bg)]"
+                          : "border-[var(--color-border)] hover:border-[var(--color-brand-success)]"
                       } ${!canChiefReviewSelectedTask ? "cursor-not-allowed opacity-50" : ""}`}
                     >
                       {item.status === "pass" && (
-                        <span className="h-3.5 w-3.5 rounded-full bg-emerald-400" />
+                        <span className="h-3.5 w-3.5 rounded-full bg-[var(--color-success-bg)]" />
                       )}
                     </button>
                   </div>
@@ -3233,12 +3234,12 @@ export default function WorkOrders() {
                       disabled={!canChiefReviewSelectedTask}
                       className={`flex h-8 w-8 items-center justify-center rounded-full border-2 bg-white transition-all duration-200 ${
                         item.status === "fail"
-                          ? "border-rose-400 bg-rose-400/20"
-                          : "border-[var(--color-border)] hover:border-rose-500/60"
+                          ? "border-[var(--color-brand-danger)] bg-[var(--color-error-bg)]"
+                          : "border-[var(--color-border)] hover:border-[var(--color-brand-danger)]"
                       } ${!canChiefReviewSelectedTask ? "cursor-not-allowed opacity-50" : ""}`}
                     >
                       {item.status === "fail" && (
-                        <span className="h-3.5 w-3.5 rounded-full bg-rose-400" />
+                        <span className="h-3.5 w-3.5 rounded-full bg-[var(--color-error-bg)]" />
                       )}
                     </button>
                   </div>
@@ -3248,13 +3249,13 @@ export default function WorkOrders() {
                       onClick={() => handleStatusChange(item.id, "notChecked")}
                       className={`flex h-8 w-8 items-center justify-center rounded-full border-2 bg-white transition-all duration-200 ${
                         item.status === "notChecked"
-                          ? "border-amber-400 bg-amber-400/20"
-                          : "border-[var(--color-border)] hover:border-amber-500/60"
+                          ? "border-[var(--color-brand-warning)] bg-[var(--color-warning-bg)]"
+                          : "border-[var(--color-border)] hover:border-[var(--color-brand-warning)]"
                       }`}
                       aria-label={`Mark ${item.text} as not checked`}
                     >
                       {item.status === "notChecked" && (
-                        <span className="h-3.5 w-3.5 rounded-full bg-amber-400" />
+                        <span className="h-3.5 w-3.5 rounded-full bg-[var(--color-warning-bg)]" />
                       )}
                     </button>
                   </div>
@@ -3267,13 +3268,13 @@ export default function WorkOrders() {
                         value={displayNote}
                         onChange={(e) => handleNoteChange(item.id, e.target.value)}
                         placeholder="Add inspection note"
-                        className={`w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-1.5 text-sm outline-none transition-colors focus:border-[var(--color-brand-primary)] focus:bg-[var(--color-input-bg-hover)] ${item.status === "fail" ? "text-rose-700 placeholder:text-rose-500/60" : "text-[var(--color-text-primary)]"}`}
+                        className={`w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-1.5 text-body outline-none transition-colors focus:border-[var(--color-brand-primary)] focus:bg-[var(--color-input-bg-hover)] ${item.status === "fail" ? "text-[var(--color-brand-danger)] placeholder:text-[var(--color-brand-danger)]" : "text-[var(--color-text-primary)]"}`}
                       />
                     ) : (
-                      <p className="text-base leading-6 text-[var(--color-text-secondary)]">{displayNote || "No note recorded"}</p>
+                      <p className="text-group leading-6 text-[var(--color-text-secondary)]">{displayNote || "No note recorded"}</p>
                     )}
                     {item.status === "fail" && (
-                      <span className="text-xs font-semibold text-rose-700">
+                      <span className="text-caption font-semibold text-[var(--color-brand-danger)]">
                         Requires repair or corrective action
                       </span>
                     )}
@@ -3281,22 +3282,22 @@ export default function WorkOrders() {
 
                   <div className="flex justify-center">
                     {item.status === "pass" && (
-                      <span className="flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-emerald-700">
+                      <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-success-bg)] px-2 text-caption font-semibold text-[var(--color-brand-success)]">
                         {"Pass"}
                       </span>
                     )}
                     {item.status === "fail" && (
-                      <span className="flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-rose-700">
+                      <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-error-bg)] px-2 text-caption font-semibold text-[var(--color-brand-danger)]">
                         {"Failed"}
                       </span>
                     )}
                     {item.status === "notChecked" && (
-                      <span className="flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-amber-700">
+                      <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-warning-bg)] px-2 text-caption font-semibold text-[var(--color-brand-warning)]">
                         {"Not Checked"}
                       </span>
                     )}
                     {item.status === "pending" && (
-                      <span className="flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-1 text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                      <span className="inline-flex items-center rounded-md bg-[var(--color-page-bg)] px-3 py-1 text-caption font-semibold text-[var(--color-text-secondary)]">
                         {"Pending"}
                       </span>
                     )}
@@ -3309,7 +3310,7 @@ export default function WorkOrders() {
 
           <div className="mt-4 grid gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5 md:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
+              <label className="block text-caption font-semibold text-[var(--color-text-secondary)]">
                 Inspector Remarks {inspectionAction !== "APPROVE" && <span className="text-[var(--color-brand-danger)]">*</span>}
               </label>
               {canChiefReviewSelectedTask ? (
@@ -3317,20 +3318,20 @@ export default function WorkOrders() {
                   value={currentExecution.remarks || ""}
                   onChange={(event) => updateExecutionField(selectedTask.id, "remarks", event.target.value)}
                   placeholder="Add inspection remarks"
-                  className="mt-2 min-h-24 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)]"
+                  className="mt-2 min-h-24 w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)]"
                 />
               ) : (
-                <p className="mt-2 min-h-24 whitespace-pre-wrap rounded-lg bg-[var(--color-input-bg)] px-3 py-2 text-sm leading-5 text-[var(--color-text-secondary)]">
+                <p className="mt-2 min-h-24 whitespace-pre-wrap rounded-lg bg-[var(--color-input-bg)] px-3 py-2 text-body leading-5 text-[var(--color-text-secondary)]">
                   {currentExecution.remarks || "No inspector remarks recorded."}
                 </p>
               )}
             </div>
             <div className="space-y-3">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                <p className="text-caption font-semibold text-[var(--color-text-secondary)]">
                   Inspection Results
                 </p>
-                <p className="mt-2 text-sm font-semibold text-[var(--color-text-primary)]">
+                <p className="mt-2 text-body font-semibold text-[var(--color-text-primary)]">
                   {notCheckedCount > 0
                     ? `${notCheckedCount} item(s) not checked; return for more maintenance`
                     : failedCount > 0
@@ -3341,10 +3342,10 @@ export default function WorkOrders() {
                 </p>
               </div>
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                <p className="text-caption font-semibold text-[var(--color-text-secondary)]">
                   Approval / Verification
                 </p>
-                <p className="mt-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm font-semibold text-[var(--color-text-primary)]">
+                <p className="mt-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body font-semibold text-[var(--color-text-primary)]">
                   {selectedTask.status === MaintenanceStatus.COMPLETED
                     ? "Verified and completed"
                     : canSubmitInspection
@@ -3353,7 +3354,7 @@ export default function WorkOrders() {
                 </p>
               </div>
               {isChiefMechanic && (
-                <label className="space-y-1 text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">
+                <label className="space-y-1 text-caption font-semibold text-[var(--color-text-secondary)]">
                   Labor cost {inspectionAction === "APPROVE" && <span className="text-[var(--color-brand-danger)]">*</span>}
                   <input
                     type="number"
@@ -3363,7 +3364,7 @@ export default function WorkOrders() {
                     onChange={(event) =>
                       updateExecutionField(selectedTask.id, "laborCost", event.target.value)
                     }
-                    className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm font-normal text-[var(--color-text-primary)]"
+                    className="w-full rounded-md border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body font-normal text-[var(--color-text-primary)]"
                   />
                 </label>
               )}
@@ -3372,12 +3373,12 @@ export default function WorkOrders() {
 
           {(mapWorkOrderProgress(selectedTask.workOrderProgress)?.inspectionHistory?.length ?? 0) > 0 && (
             <section className="mt-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5">
-              <h3 className="text-sm font-bold text-[var(--color-text-primary)]">Inspection History</h3>
+              <h3 className="text-body font-bold text-[var(--color-text-primary)]">Inspection History</h3>
               <div className="mt-3 space-y-4">
                 {mapWorkOrderProgress(selectedTask.workOrderProgress)?.inspectionHistory?.map((review, index) => (
                   <div key={`${review.reviewedAt}-${index}`} className="border-t border-[var(--color-divider)] pt-3">
                     <p className="font-semibold text-[var(--color-text-primary)]">
-                      Review {index + 1} · {review.outcome === "NOT_CHECKED"
+                      Review {index + 1} Â· {review.outcome === "NOT_CHECKED"
                         ? "Not Checked"
                         : review.outcome === "FAILED"
                           ? "Failed"
@@ -3385,18 +3386,18 @@ export default function WorkOrders() {
                             ? "Pass"
                             : "Returned"}
                     </p>
-                    <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
+                    <p className="mt-1 text-caption text-[var(--color-text-secondary)]">
                       {new Date(review.reviewedAt).toLocaleString()}
                     </p>
-                    <p className="mt-2 whitespace-pre-wrap text-sm text-[var(--color-text-secondary)]">{review.remarks}</p>
-                    <ul className="mt-2 space-y-1 text-sm text-[var(--color-text-secondary)]">
+                    <p className="mt-2 whitespace-pre-wrap text-body text-[var(--color-text-secondary)]">{review.remarks}</p>
+                    <ul className="mt-2 space-y-1 text-body text-[var(--color-text-secondary)]">
                       {review.items.map((item) => (
                         <li key={item.id}>
                           {item.label}: {item.status === "notChecked"
                             ? "Not Checked"
                             : item.status === "fail"
                               ? "Failed"
-                              : "Pass"}{item.note ? ` — ${item.note}` : ""}
+                              : "Pass"}{item.note ? ` â€” ${item.note}` : ""}
                         </li>
                       ))}
                     </ul>
@@ -3409,12 +3410,12 @@ export default function WorkOrders() {
           {/* Warning Banner */}
           {isMechanic && workOrderStep === 2 && !canSubmitWorkOrder && (
             <div className={warningBannerClasses}>
-              <AlertTriangle className="mt-0.5 text-rose-400" size={20} />
+              <AlertTriangle className="mt-0.5 text-[var(--color-brand-danger)]" size={20} />
               <div>
-                <h3 className="font-semibold text-rose-700">
+                <h3 className="font-semibold text-[var(--color-brand-danger)]">
                   {"Cannot submit work order"}
                 </h3>
-                <p className="mt-1 text-sm text-rose-700/80">
+                <p className="mt-1 text-body text-[var(--color-brand-danger)]">
                   {executionPendingCount > 0 ? `${executionPendingCount} execution item(s) need to be Checked or Changed. ` : ""}
                   {!currentExecution.done ? "Mark execution complete. " : ""}
                   {!currentExecution.maintenanceRemarks?.trim() ? "Add work performed remarks. " : ""}
@@ -3427,7 +3428,7 @@ export default function WorkOrders() {
 
           {canChiefReviewSelectedTask && (
             <div className="mt-6 flex flex-col gap-3 border-t border-[var(--color-divider)] pt-6 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm text-[var(--color-text-secondary)]">
+              <p className="text-body text-[var(--color-text-secondary)]">
                 {inspectionAction === "APPROVE"
                   ? !partsDetailsComplete || !changedPartsCostsComplete
                     ? "Record the part, quantity, and unit price for every changed item before approval."
@@ -3463,7 +3464,7 @@ export default function WorkOrders() {
                 Previous
               </ActionButton>
 
-              <span className="text-sm font-semibold text-[var(--color-text-secondary)]">
+              <span className="text-body font-semibold text-[var(--color-text-secondary)]">
                 Page {workOrderStep} of 2
               </span>
 
@@ -3477,13 +3478,13 @@ export default function WorkOrders() {
                 </ActionButton>
               ) : selectedTask?.status === MaintenanceStatus.COMPLETED ? (
                 <button
-                  className="no-print flex items-center gap-2 rounded-lg bg-emerald-500 px-6 py-2.5 text-sm font-bold text-white"
+                  className="no-print flex items-center gap-2 rounded-lg bg-[var(--color-brand-success)] px-6 py-2.5 text-body font-bold text-white"
                   disabled
                 >
                   Completed
                 </button>
               ) : selectedTask?.status === MaintenanceStatus.DONE ? (
-                <button className="no-print flex items-center gap-2 rounded-lg bg-emerald-100 px-6 py-2.5 text-sm font-bold text-emerald-800" disabled>
+                <button className="no-print flex items-center gap-2 rounded-lg bg-[var(--color-success-bg)] px-6 py-2.5 text-body font-bold text-[var(--color-brand-success)]" disabled>
                   Submitted for review
                 </button>
               ) : (
@@ -3503,7 +3504,7 @@ export default function WorkOrders() {
         isOpen={Boolean(cancellationTarget)}
         title="Request maintenance-log void"
         message="The log will remain Completed until another Admin approves this request. It will stay in history after approval."
-        submitLabel={cancellingTaskId ? "Submitting…" : "Submit void request"}
+        submitLabel={cancellingTaskId ? "Submittingâ€¦" : "Submit void request"}
         confirmVariant="danger"
         busy={cancellingTaskId === cancellationTarget?.id}
         onSubmit={confirmMaintenanceLogCancellation}
@@ -3516,7 +3517,7 @@ export default function WorkOrders() {
         submitDisabled={cancellingTaskId === cancellationTarget?.id}
       >
         <div className="space-y-2">
-          <label htmlFor="cancellationReason" className="block text-sm font-semibold text-[var(--color-text-primary)]">
+          <label htmlFor="cancellationReason" className="block text-body font-semibold text-[var(--color-text-primary)]">
             Void reason <span className="text-[var(--color-brand-danger)]">*</span>
           </label>
           <textarea
@@ -3527,11 +3528,11 @@ export default function WorkOrders() {
             data-autofocus
             rows={4}
             maxLength={2000}
-            className="w-full resize-y rounded-xl border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-4 py-3 text-sm text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)]/20"
+            className="w-full resize-y rounded-xl border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-4 py-3 text-body text-[var(--color-text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)]/20"
             aria-invalid={Boolean(cancellationError)}
             aria-describedby={cancellationError ? "cancellationReason-error" : undefined}
           />
-          {cancellationError && <p id="cancellationReason-error" role="alert" className="text-sm text-[var(--color-brand-danger)]">{cancellationError}</p>}
+          {cancellationError && <p id="cancellationReason-error" role="alert" className="text-body text-[var(--color-brand-danger)]">{cancellationError}</p>}
         </div>
       </FormModal>
       <ConfirmationModal
@@ -3570,10 +3571,10 @@ export default function WorkOrders() {
           <div className="space-y-2 text-left">
             <p>Delete this uploaded file? It will be removed from the work order and cannot be recovered from this page.</p>
             <p className="font-semibold break-all">{attachmentDeleteTarget.attachment.name}</p>
-            {attachmentDeleteError && <p role="alert" className="text-sm text-red-700">{attachmentDeleteError}</p>}
+            {attachmentDeleteError && <p role="alert" className="text-body text-[var(--color-brand-danger)]">{attachmentDeleteError}</p>}
           </div>
         ) : ""}
-        confirmLabel={attachmentDeleteBusy ? "Deleting…" : "Delete attachment"}
+        confirmLabel={attachmentDeleteBusy ? "Deletingâ€¦" : "Delete attachment"}
         onConfirm={() => {
           if (attachmentDeleteTarget) {
             void removeExecutionItemAttachment(

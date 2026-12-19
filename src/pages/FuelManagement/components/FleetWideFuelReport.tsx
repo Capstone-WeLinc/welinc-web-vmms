@@ -84,7 +84,7 @@ export default function FleetWideReport({
       <TableToolbar
         search={<SearchInput value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} onClear={() => { setSearch(''); setPage(1); }} placeholder="Search vehicle or model..." aria-label="Search fleet-wide fuel costs" />}
         actions={<FilterDropdown open={showFilters} onToggle={() => setShowFilters((current) => !current)} statuses={[]} selectedStatuses={[]} onStatusChange={() => {}} dateFrom="" dateTo="" onDateFromChange={() => {}} onDateToChange={() => {}} onClear={() => { setSort('cost-desc'); setShowFilters(false); }} showStatuses={false} showDateRange={false} notifyOnChange={false}>
-          <label className="block text-sm font-semibold text-[#141827]">Sort by
+          <label className="block text-body font-semibold text-[var(--color-text-primary)]">Sort by
             <SortSelect className="mt-2 w-full" label="Sort fleet-wide fuel costs" value={sort} onChange={(value) => { setSort(value); setPage(1); }} options={[
               { value: 'cost-desc', label: 'Fuel cost: highest first' },
               { value: 'cost-asc', label: 'Fuel cost: lowest first' },
@@ -113,8 +113,8 @@ export default function FleetWideReport({
           ]}
         />
         {filteredRows.length > 0 && (
-          <div className="grid gap-2 border-t border-[var(--color-divider)] bg-[var(--color-input-bg)] px-4 py-3 text-xs text-[var(--color-text-secondary)] sm:grid-cols-2 xl:grid-cols-6">
-            <strong className="text-sm text-[var(--color-text-primary)]">Fleet total · {filteredRows.length} vehicles</strong>
+          <div className="grid gap-2 border-t border-[var(--color-divider)] bg-[var(--color-input-bg)] px-4 py-3 text-caption text-[var(--color-text-secondary)] sm:grid-cols-2 xl:grid-cols-6">
+            <strong className="text-body text-[var(--color-text-primary)]">Fleet total · {filteredRows.length} vehicles</strong>
             <span>{fleetTotals.fillUps.toLocaleString()} fill-ups</span>
             <span>{fleetTotals.liters.toLocaleString('en-PH', { maximumFractionDigits: 2 })} L</span>
             <span className="font-semibold text-[var(--color-text-primary)]">₱{fleetTotals.cost.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>

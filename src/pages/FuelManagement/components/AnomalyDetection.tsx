@@ -44,11 +44,11 @@ export default function AnomalyDetection({ anomalies }: AnomalyDetectionProps) {
       {/* Summary Metric Counters */}
       <div className={metricsGridClasses}>
         <div className={`${countCardClasses} border-[var(--color-brand-danger)]/20 bg-[var(--color-brand-danger)]/10`}>
-          <div className="text-sm font-bold text-[var(--color-brand-danger)]">Anomaly Detections</div>
+          <div className="text-body font-bold text-[var(--color-brand-danger)]">Anomaly Detections</div>
           <div className="mt-2 text-3xl font-bold text-[var(--color-text-primary)] font-sans tabular-nums">{anomalyCount}</div>
         </div>
         <div className={`${countCardClasses} border-[var(--color-brand-warning)]/20 bg-[var(--color-brand-warning)]/10`}>
-          <div className="text-sm font-bold text-[var(--color-brand-warning)]">Below Average</div>
+          <div className="text-body font-bold text-[var(--color-brand-warning)]">Below Average</div>
           <div className="mt-2 text-3xl font-bold text-[var(--color-text-primary)] font-sans tabular-nums">{belowAvgCount}</div>
         </div>
       </div>
@@ -60,7 +60,7 @@ export default function AnomalyDetection({ anomalies }: AnomalyDetectionProps) {
             <div className="flex items-center gap-2">
               <h3 className="font-bold text-[var(--color-brand-warning)]">Anomaly Detection</h3>
             </div>
-            <p className="mt-2 text-sm text-[var(--color-text-secondary)]">
+            <p className="mt-2 text-body text-[var(--color-text-secondary)]">
               Vehicles with fuel efficiency significantly below fleet average may indicate mechanical issues or potential fuel theft. Fleet average: 8.3 km/L
             </p>
           </div>
@@ -91,13 +91,13 @@ export default function AnomalyDetection({ anomalies }: AnomalyDetectionProps) {
           activeCount={statusFilter === 'All' ? 0 : 1}
           notifyOnChange={false}
         >
-          <label htmlFor="anomaly-status-filter" className="grid gap-1 text-xs font-medium text-[var(--color-text-secondary)]">
+          <label htmlFor="anomaly-status-filter" className="grid gap-1 text-caption font-medium text-[var(--color-text-secondary)]">
             Status
             <select
               id="anomaly-status-filter"
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value)}
-              className="h-10 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 text-sm text-[var(--color-text-primary)]"
+              className="h-10 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 text-body text-[var(--color-text-primary)]"
             >
               <option value="All">All Statuses</option>
               <option value="Anomaly">Anomaly</option>
@@ -125,29 +125,29 @@ export default function AnomalyDetection({ anomalies }: AnomalyDetectionProps) {
                 <div className="flex items-start justify-between gap-3 mb-4">
                   <div>
                     <h3 className="font-bold text-[var(--color-text-primary)]">{anomaly.vehicleName}</h3>
-                    <p className="text-xs text-[var(--color-text-secondary)]">{anomaly.model}</p>
+                    <p className="text-caption text-[var(--color-text-secondary)]">{anomaly.model}</p>
                   </div>
                   <FuelStatusBadge status={anomaly.status} size="sm" />
                 </div>
 
                 <div className="mt-4 space-y-4">
                   <div className="flex items-baseline gap-3">
-                    <div className="text-2xl font-bold text-[var(--color-text-primary)] font-sans tabular-nums">{anomaly.efficiency.toFixed(1)}</div>
-                    <div className="text-xs text-[var(--color-text-secondary)]">km/L</div>
-                    <div className={`ml-auto text-xs font-bold ${diffColor}`}>{diff >= 0 ? '+' : ''}{diffPercent}%</div>
+                    <div className="text-title font-bold text-[var(--color-text-primary)] font-sans tabular-nums">{anomaly.efficiency.toFixed(1)}</div>
+                    <div className="text-caption text-[var(--color-text-secondary)]">km/L</div>
+                    <div className={`ml-auto text-caption font-bold ${diffColor}`}>{diff >= 0 ? '+' : ''}{diffPercent}%</div>
                   </div>
 
                   <div className="flex items-center gap-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 py-2">
                     <Zap size={16} className="text-[var(--color-text-secondary)]" strokeWidth={1.8} />
                     <div>
-                      <div className="text-[10px] uppercase tracking-[0.18em] text-[var(--color-text-secondary)]">Fleet avg</div>
+                      <div className="text-caption text-[var(--color-text-secondary)]">Fleet avg</div>
                       <div className="font-bold text-[var(--color-text-primary)] font-sans tabular-nums">{anomaly.fleetAvg.toFixed(1)} km/L</div>
                     </div>
                   </div>
 
                   {anomaly.recommendation && (
                     <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-3">
-                      <p className="text-sm text-[var(--color-text-secondary)]">{anomaly.recommendation}</p>
+                      <p className="text-body text-[var(--color-text-secondary)]">{anomaly.recommendation}</p>
                     </div>
                   )}
                 </div>
@@ -158,7 +158,7 @@ export default function AnomalyDetection({ anomalies }: AnomalyDetectionProps) {
       ) : (
 
         <div className="rounded-[14px] border border-dashed border-[var(--color-border)] p-12 text-center">
-          <p className="text-sm text-[var(--color-text-secondary)]">No vehicles match your search or filter configuration.</p>
+          <p className="text-body text-[var(--color-text-secondary)]">No vehicles match your search or filter configuration.</p>
         </div>
       )}
     </div>

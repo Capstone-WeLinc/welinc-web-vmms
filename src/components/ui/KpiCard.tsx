@@ -26,14 +26,14 @@ export default function KpiCard({
   const contents = (
     <>
       <div className="min-w-0 text-left">
-        <div className="break-words text-[13px] font-medium leading-5 text-[var(--color-text-secondary)]">
+        <div className="break-words text-label leading-5">
           {label}
         </div>
-        <div className="mt-1 break-words text-[30px] font-semibold leading-none tabular-nums text-[var(--color-text-primary)]">
+        <div className="mt-1 break-words text-stat leading-none text-[var(--color-text-primary)]">
           {value}
         </div>
         {hint && (
-          <div className="mt-1 break-words text-[13px] leading-5 text-[var(--color-text-secondary)]">
+          <div className="mt-1 break-words text-small leading-5 text-[var(--color-text-secondary)]">
             {hint}
           </div>
         )}
@@ -41,7 +41,7 @@ export default function KpiCard({
     </>
   );
   const cardClassName =
-    `flex h-full w-full min-w-0 items-center rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] text-left shadow-sm transition duration-200 hover:border-[var(--color-brand-primary)] hover:shadow-md ${sizeClassName}`;
+    `flex h-full w-full min-w-0 items-center rounded-xl border border-transparent bg-[var(--color-card-bg)] text-left shadow-card transition-colors duration-200 ${sizeClassName}`;
 
   if (onClick) {
     return (

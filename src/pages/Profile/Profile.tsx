@@ -139,7 +139,7 @@ export default function Profile() {
       <PageHeader title="My Profile" subtitle="Manage your shared WeLinc account and security." icon={CircleUserRound} />
 
       {(message || error) && (
-        <div className={`rounded-lg border px-4 py-3 text-sm ${error ? 'border-[var(--color-brand-danger)]/30 bg-[var(--color-brand-danger)]/5 text-[var(--color-brand-danger)]' : 'border-[var(--color-brand-success)]/30 bg-[var(--color-brand-success)]/5 text-[var(--color-text-primary)]'}`} role={error ? 'alert' : 'status'}>
+        <div className={`rounded-lg border px-4 py-3 text-body ${error ? 'border-[var(--color-brand-danger)]/30 bg-[var(--color-brand-danger)]/5 text-[var(--color-brand-danger)]' : 'border-[var(--color-brand-success)]/30 bg-[var(--color-brand-success)]/5 text-[var(--color-text-primary)]'}`} role={error ? 'alert' : 'status'}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span>{error || message}</span>
             {error && !profile && <Button type="button" size="sm" variant="secondary" onClick={() => setAttempt((value) => value + 1)}>Try again</Button>}
@@ -148,19 +148,19 @@ export default function Profile() {
       )}
 
       {loading ? (
-        <Card className="text-sm text-[var(--color-text-secondary)]" role="status">Loading your account details…</Card>
+        <Card className="text-body text-[var(--color-text-secondary)]" role="status">Loading your account details…</Card>
       ) : profile ? (
       <>
       <Card padding="md" className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="flex min-w-0 items-start gap-4">
-          <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--color-border)] bg-[var(--color-input-bg)] text-lg font-semibold text-[var(--color-text-secondary)]" aria-label={`${name || profile.name} profile photo`}>
+          <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--color-border)] bg-[var(--color-input-bg)] text-subheading font-semibold text-[var(--color-text-secondary)]" aria-label={`${name || profile.name} profile photo`}>
             {photo ? <img src={photo} alt="" className="size-full object-cover" /> : initials(name || profile.name)}
           </div>
           <div className="min-w-0">
             <p className="truncate font-semibold text-[var(--color-text-primary)]">{name || profile.name}</p>
-            <p className="truncate text-sm text-[var(--color-text-secondary)]">{profile.email}</p>
+            <p className="truncate text-body text-[var(--color-text-secondary)]">{profile.email}</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-sm font-medium text-[var(--color-text-primary)] transition hover:bg-[var(--color-input-bg)] focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--color-brand-primary)] has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
+              <label className="inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-body font-medium text-[var(--color-text-primary)] transition hover:bg-[var(--color-input-bg)] focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--color-brand-primary)] has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60">
                 <ImagePlus aria-hidden="true" className="size-4" />
                 {uploading ? 'Uploading…' : photo ? 'Change photo' : 'Upload photo'}
                 <input className="sr-only" type="file" accept="image/png,image/jpeg,image/gif,image/webp" disabled={uploading || removingPhoto} onChange={(event) => void uploadPicture(event)} />
@@ -173,9 +173,9 @@ export default function Profile() {
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2 text-xs sm:justify-end">
-          <span className="rounded-full bg-[var(--color-input-bg)] px-3 py-1.5 font-medium text-[var(--color-text-secondary)]">VMMS · {user?.role?.replaceAll('_', ' ') ?? 'User'}</span>
-          {profile.emailVerified && <span className="flex items-center gap-1 rounded-full bg-[var(--color-brand-success)]/10 px-3 py-1.5 font-medium text-[var(--color-brand-success)]"><BadgeCheck aria-hidden="true" className="size-3.5" /> Verified email</span>}
+        <div className="flex flex-wrap gap-2 text-caption sm:justify-end">
+          <span className="rounded-md bg-[var(--color-info-bg)] px-3 py-1.5 font-medium text-[var(--color-brand-primary)]">VMMS · {user?.role?.replaceAll('_', ' ') ?? 'User'}</span>
+          {profile.emailVerified && <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-success-bg)] px-2 text-caption font-semibold text-[var(--color-brand-success)]">Verified email</span>}
         </div>
       </Card>
 
@@ -184,11 +184,11 @@ export default function Profile() {
         <form className="space-y-5" onSubmit={(event) => void saveProfile(event)}>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label htmlFor="profile-name" className="mb-1.5 block text-sm font-medium text-[var(--color-text-primary)]">Full name <span className="text-[var(--color-brand-danger)]">*</span></label>
+                  <label htmlFor="profile-name" className="mb-1.5 block text-body font-medium text-[var(--color-text-primary)]">Full name <span className="text-[var(--color-brand-danger)]">*</span></label>
                   <FormInput id="profile-name" value={name} autoComplete="name" validationType="letters" onChange={(event) => setName(event.target.value)} maxLength={120} required disabled={saving || loading} />
                 </div>
                 <div>
-                  <label htmlFor="profile-contact" className="mb-1.5 block text-sm font-medium text-[var(--color-text-primary)]">Phone number <span className="font-normal text-[var(--color-text-secondary)]">(optional)</span></label>
+                  <label htmlFor="profile-contact" className="mb-1.5 block text-body font-medium text-[var(--color-text-primary)]">Phone number <span className="font-normal text-[var(--color-text-secondary)]">(optional)</span></label>
                   <FormInput id="profile-contact" type="tel" autoComplete="tel" validationType="phone" icon={<Phone className="size-4" aria-hidden="true" />} value={contact} onChange={(event) => setContact(event.target.value)} maxLength={30} disabled={saving || loading} />
                 </div>
               </div>
@@ -214,7 +214,7 @@ export default function Profile() {
       <PasswordCard />
       </div>
       </>
-      ) : <p className="text-sm text-[var(--color-text-secondary)]">Account details are unavailable. Try again to reload them.</p>}
+      ) : <p className="text-body text-[var(--color-text-secondary)]">Account details are unavailable. Try again to reload them.</p>}
       <ConfirmationModal
         isOpen={confirmRemovePhoto}
         title="Remove profile photo?"

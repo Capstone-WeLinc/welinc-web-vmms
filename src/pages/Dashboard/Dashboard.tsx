@@ -56,14 +56,14 @@ function Panel({
     <section className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--color-divider)] px-5 py-4">
         <div>
-          <h2 className="text-base font-bold text-[var(--color-text-primary)]">{title}</h2>
-          {subtitle ? <p className="mt-1 text-sm text-[var(--color-text-secondary)]">{subtitle}</p> : null}
+          <h2 className="text-group font-bold text-[var(--color-text-primary)]">{title}</h2>
+          {subtitle ? <p className="mt-1 text-body text-[var(--color-text-secondary)]">{subtitle}</p> : null}
         </div>
         {!loading && !unavailable ? action : null}
       </div>
-      {loading ? <p role="status" className="px-5 py-8 text-sm text-[var(--color-text-secondary)]">Loading {title.toLowerCase()}…</p>
-        : unavailable ? <p role="alert" className="px-5 py-8 text-sm text-[var(--color-text-secondary)]">{notice || "This section is unavailable. Use Refresh to retry."}</p>
-          : <>{notice ? <p role="alert" className="px-5 pt-4 text-sm text-[var(--color-status-error)]">{notice}</p> : null}{children}</>}
+      {loading ? <p role="status" className="px-5 py-8 text-body text-[var(--color-text-secondary)]">Loading {title.toLowerCase()}â€¦</p>
+        : unavailable ? <p role="alert" className="px-5 py-8 text-body text-[var(--color-text-secondary)]">{notice || "This section is unavailable. Use Refresh to retry."}</p>
+          : <>{notice ? <p role="alert" className="px-5 pt-4 text-body text-[var(--color-status-error)]">{notice}</p> : null}{children}</>}
     </section>
   );
 }
@@ -78,7 +78,7 @@ function QueueList({
   onNavigate: (path: string) => void;
 }) {
   if (items.length === 0) {
-    return <div className="px-5 py-8 text-sm text-[var(--color-text-secondary)]">{emptyText}</div>;
+    return <div className="px-5 py-8 text-body text-[var(--color-text-secondary)]">{emptyText}</div>;
   }
   return (
     <ul className="divide-y divide-[var(--color-divider)]">
@@ -90,17 +90,17 @@ function QueueList({
               {item.status && (Object.values(MaintenanceStatus) as string[]).includes(item.status) ? (
                 <MaintenanceStatusBadge status={item.status as MaintenanceStatus} />
               ) : item.status ? (
-                <span className="inline-flex rounded-full border border-[var(--color-border)] bg-[var(--color-input-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--color-text-secondary)]">
+                <span className="inline-flex rounded-md bg-[var(--color-input-bg)] px-2 py-0.5 text-caption font-semibold text-[var(--color-text-secondary)]">
                   {item.status}
                 </span>
               ) : null}
             </div>
-            <p className="mt-1 text-sm text-[var(--color-text-secondary)]">{item.secondary}</p>
-            {item.meta ? <p className="mt-1 text-xs font-medium text-[var(--color-text-secondary)]">{item.meta}</p> : null}
+            <p className="mt-1 text-body text-[var(--color-text-secondary)]">{item.secondary}</p>
+            {item.meta ? <p className="mt-1 text-caption font-medium text-[var(--color-text-secondary)]">{item.meta}</p> : null}
           </div>
           <button
             type="button"
-            className="shrink-0 rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-semibold text-[var(--color-text-primary)] hover:border-[var(--color-brand-primary)]"
+            className="shrink-0 rounded-lg border border-[var(--color-border)] px-3 py-2 text-body font-semibold text-[var(--color-text-primary)] hover:border-[var(--color-brand-primary)]"
             onClick={() => onNavigate(item.href)}
           >
             {item.ctaLabel}
@@ -113,17 +113,17 @@ function QueueList({
 
 function QueuePanelAction({ shown, total, to }: { shown: number; total: number; to: string }) {
   if (total === 0) {
-    return <span className="whitespace-nowrap text-xs text-[var(--color-text-secondary)]">0 items</span>;
+    return <span className="whitespace-nowrap text-caption text-[var(--color-text-secondary)]">0 items</span>;
   }
 
   return (
     <div className="flex shrink-0 flex-col items-end gap-1 text-right">
-      <span className="whitespace-nowrap text-xs text-[var(--color-text-secondary)]">
+      <span className="whitespace-nowrap text-caption text-[var(--color-text-secondary)]">
         Showing {shown} of {total}
       </span>
       <Link
         to={to}
-        className="whitespace-nowrap rounded font-semibold text-sm text-[var(--color-brand-primary)] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
+        className="whitespace-nowrap rounded font-semibold text-body text-[var(--color-brand-primary)] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
       >
         View all
       </Link>
@@ -191,8 +191,8 @@ export default function Dashboard() {
         href: `/maintenance-scheduling?search=${encodeURIComponent(prediction.workOrderNumber)}`,
         ctaLabel: "Open schedule",
         meta: prediction.daysUntilDue === 0
-          ? `Estimated due today · ${prediction.remainingKm.toLocaleString("en-PH")} km remaining`
-          : `Estimated due in ${prediction.daysUntilDue} days · ${prediction.remainingKm.toLocaleString("en-PH")} km remaining`,
+          ? `Estimated due today Â· ${prediction.remainingKm.toLocaleString("en-PH")} km remaining`
+          : `Estimated due in ${prediction.daysUntilDue} days Â· ${prediction.remainingKm.toLocaleString("en-PH")} km remaining`,
       }];
     });
 
@@ -250,8 +250,8 @@ export default function Dashboard() {
     path: string;
     dataSource: "fleet" | "fuel";
   }> = [
-    { label: "Total Vehicles", value: model.current.totalVehicles, icon: Truck, color: "#2563eb", path: "/vehicles", dataSource: "fleet" },
-    { label: "Vehicles Under Maintenance", value: model.current.vehiclesUnderMaintenance, icon: Wrench, color: "#d97706", path: "/vehicles", dataSource: "fleet" },
+    { label: "Total Vehicles", value: model.current.totalVehicles, icon: Truck, color: "var(--color-brand-primary)", path: "/vehicles", dataSource: "fleet" },
+    { label: "Vehicles Under Maintenance", value: model.current.vehiclesUnderMaintenance, icon: Wrench, color: "var(--color-brand-warning)", path: "/vehicles", dataSource: "fleet" },
     { label: "Open Work Orders", value: model.current.activeWorkOrders, icon: ClipboardList, color: maintenanceStatusColors.IN_PROGRESS, path: "/work-orders", dataSource: "fleet" },
     { label: "Due Maintenance", value: model.current.due, icon: CalendarClock, color: maintenanceStatusColors.DUE, path: "/maintenance-scheduling", dataSource: "fleet" },
     { label: "Overdue Maintenance", value: model.current.overdue, icon: AlertTriangle, color: maintenanceStatusColors.OVERDUE, path: "/maintenance-scheduling", dataSource: "fleet" },
@@ -264,7 +264,7 @@ export default function Dashboard() {
               ? model.current.openFuelAnomalies
               : "Unavailable",
           icon: AlertTriangle,
-          color: "#b91c1c",
+          color: "var(--color-brand-danger)",
           path: "/fuel-management?period=all&view=anomaly-detection",
           dataSource: "fuel" as const,
         }]
@@ -282,7 +282,7 @@ export default function Dashboard() {
             count: (requestReviewCounts.registration?.count ?? 0) + (requestReviewCounts.retirement?.count ?? 0),
             hasMore: Boolean(requestReviewCounts.retirement?.hasMore),
           },
-          tone: "bg-blue-50 text-blue-800",
+          tone: "bg-[var(--color-info-bg)] text-[var(--color-brand-primary)]",
         },
         {
           key: "odometer-evidence",
@@ -291,13 +291,13 @@ export default function Dashboard() {
               count: (requestReviewCounts.odometer?.count ?? 0) + (requestReviewCounts.bmsHandoffs?.odometerEvidence.count ?? 0),
               hasMore: Boolean(requestReviewCounts.odometer?.hasMore),
             },
-          tone: "bg-amber-50 text-amber-800",
+          tone: "bg-[var(--color-warning-bg)] text-[var(--color-brand-warning)]",
         },
         {
           key: "bms-handoffs",
           label: "Trip handoffs",
           count: requestReviewCounts.bmsHandoffs?.handoffs ?? null,
-          tone: "bg-blue-50 text-blue-800",
+          tone: "bg-[var(--color-info-bg)] text-[var(--color-brand-primary)]",
         },
       ].filter((queue) => (queue.count?.count ?? 0) > 0)
     : [];
@@ -314,7 +314,7 @@ export default function Dashboard() {
       />
 
       {error ? (
-        <div className="flex items-center justify-between gap-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div className="flex items-center justify-between gap-4 rounded-xl border border-[var(--color-brand-danger)] bg-[var(--color-error-bg)] p-4 text-body text-[var(--color-brand-danger)]">
           <span>{error}</span>
           <button type="button" disabled={refreshing} className="min-h-11 font-bold underline-offset-2 hover:underline disabled:opacity-50" onClick={refresh}>
             Retry
@@ -322,7 +322,7 @@ export default function Dashboard() {
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-[var(--color-text-secondary)]">
+      <div className="flex flex-wrap items-center justify-between gap-3 text-body text-[var(--color-text-secondary)]">
         <h2 className="font-semibold text-[var(--color-text-primary)]">Current operations</h2>
         <p role="status">{lastUpdated ? "Fleet data updated " + formatDateTime(lastUpdated) + " (Manila)" : loading ? "Loading dashboard..." : "Fleet data unavailable"}</p>
       </div>
@@ -354,13 +354,13 @@ export default function Dashboard() {
             })}
       </div>
 
-      {canManageVehicleRequests && snapshot?.requests.error ? <p role="alert" className="rounded-xl border border-[var(--color-border)] p-4 text-sm">{snapshot.requests.error}</p> : null}
+      {canManageVehicleRequests && snapshot?.requests.error ? <p role="alert" className="rounded-xl border border-[var(--color-border)] p-4 text-body">{snapshot.requests.error}</p> : null}
       {canManageVehicleRequests && requestsLoading ? <p role="status">Loading requests and reviews...</p> : null}
       {canManageVehicleRequests && requestReviewQueues.length > 0 && (
         <section aria-labelledby="pending-vrms-queues-title" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4 sm:p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 id="pending-vrms-queues-title" className="text-base font-bold text-[var(--color-text-primary)]">Requests &amp; reviews</h2>
-            <span className="rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">
+            <h2 id="pending-vrms-queues-title" className="text-group font-bold text-[var(--color-text-primary)]">Requests &amp; reviews</h2>
+            <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-warning-bg)] px-2 text-caption font-semibold text-[var(--color-brand-warning)]">
               {requestReviewTotal}{requestReviewHasMore ? "+" : ""} {snapshot?.requests.error ? "known pending" : "pending"}
             </span>
           </div>
@@ -369,14 +369,14 @@ export default function Dashboard() {
               <Link
                 key={queue.key}
                 to={`/requests-reviews?queue=${queue.key}`}
-                className="flex min-h-14 items-center gap-3 rounded-lg border border-[var(--color-border)] px-3 py-2.5 transition-colors hover:border-[#b8c4d6] hover:bg-[var(--color-input-bg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]"
+                className="flex min-h-14 items-center gap-3 rounded-lg border border-[var(--color-border)] px-3 py-2.5 transition-colors hover:border-[var(--color-border)] hover:bg-[var(--color-input-bg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
               >
-                <span className={`inline-flex h-9 min-w-9 items-center justify-center rounded-lg px-2 text-sm font-bold ${queue.tone}`}>
+                <span className={`inline-flex h-9 min-w-9 items-center justify-center rounded-lg px-2 text-body font-bold ${queue.tone}`}>
                   {queue.count?.count ?? 0}{queue.count?.hasMore ? "+" : ""}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold text-[var(--color-text-primary)]">{queue.label}</span>
-                  <span className="block text-xs text-[var(--color-text-secondary)]">Waiting for action</span>
+                  <span className="block truncate text-body font-semibold text-[var(--color-text-primary)]">{queue.label}</span>
+                  <span className="block text-caption text-[var(--color-text-secondary)]">Waiting for action</span>
                 </span>
                 <ArrowRight aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--color-text-secondary)]" />
               </Link>
@@ -434,13 +434,13 @@ export default function Dashboard() {
               const maxCount = Math.max(1, ...model.statusBreakdown.map((item) => item.count));
               return (
                 <>
-                  <div className="flex items-center justify-between text-xs font-semibold text-[var(--color-text-secondary)]">
+                  <div className="flex items-center justify-between text-caption font-semibold text-[var(--color-text-secondary)]">
                     <span>Work orders by status</span>
                     <span className="font-bold text-[var(--color-text-primary)]">{total} total</span>
                   </div>
-                  <p className="text-xs text-[var(--color-text-secondary)]">Percentages show each status&apos;s share of the total; bar lengths compare counts to the largest status.</p>
+                  <p className="text-caption text-[var(--color-text-secondary)]">Percentages show each status&apos;s share of the total; bar lengths compare counts to the largest status.</p>
                   {total === 0 ? (
-                    <div className="rounded-xl border border-dashed border-[var(--color-border)] bg-[var(--color-input-bg)] px-4 py-8 text-center text-sm text-[var(--color-text-secondary)]">
+                    <div className="rounded-xl border border-dashed border-[var(--color-border)] bg-[var(--color-input-bg)] px-4 py-8 text-center text-body text-[var(--color-text-secondary)]">
                       No work orders in the current view.
                     </div>
                   ) : (
@@ -451,7 +451,7 @@ export default function Dashboard() {
                         const color = maintenanceStatusColors[status];
                         return (
                           <div key={status} className="space-y-1.5">
-                            <div className="flex items-center justify-between gap-3 text-sm">
+                            <div className="flex items-center justify-between gap-3 text-body">
                               <div className="flex min-w-0 items-center gap-2.5">
                                 <span className="h-3 w-3 shrink-0 rounded-sm" style={{ backgroundColor: color }} />
                                 <span className="truncate font-semibold text-[var(--color-text-primary)]">
@@ -460,7 +460,7 @@ export default function Dashboard() {
                               </div>
                               <div className="shrink-0 text-right">
                                 <span className="font-bold text-[var(--color-text-primary)]">{count}</span>
-                                <span className="ml-1.5 text-xs text-[var(--color-text-secondary)]">({pctOfTotal}%)</span>
+                                <span className="ml-1.5 text-caption text-[var(--color-text-secondary)]">({pctOfTotal}%)</span>
                               </div>
                             </div>
                             <ChartTooltip
@@ -493,7 +493,7 @@ export default function Dashboard() {
           subtitle="Work orders in progress or awaiting review by garage"
           action={(
             <div className="flex shrink-0 flex-col items-end gap-1 text-right">
-              <span className="whitespace-nowrap text-xs text-[var(--color-text-secondary)]">
+              <span className="whitespace-nowrap text-caption text-[var(--color-text-secondary)]">
                 Showing {Math.min(showAllGarageWorkload ? model.garageWorkload.length : 6, model.garageWorkload.length)} of {model.garageWorkload.length} groups
               </span>
               {model.garageWorkload.length > 6 ? (
@@ -502,7 +502,7 @@ export default function Dashboard() {
                   aria-expanded={showAllGarageWorkload}
                   aria-controls="dashboard-garage-workload-list"
                   onClick={() => setShowAllGarageWorkload((current) => !current)}
-                  className="whitespace-nowrap rounded font-semibold text-sm text-[var(--color-brand-primary)] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
+                  className="whitespace-nowrap rounded font-semibold text-body text-[var(--color-brand-primary)] underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
                 >
                   {showAllGarageWorkload ? "Show top 6" : "View all"}
                 </button>
@@ -511,13 +511,13 @@ export default function Dashboard() {
           )}
         >
           {model.garageWorkload.length === 0 ? (
-            <div className="px-5 py-8 text-sm text-[var(--color-text-secondary)]">No active garage workload.</div>
+            <div className="px-5 py-8 text-body text-[var(--color-text-secondary)]">No active garage workload.</div>
           ) : (
             <div id="dashboard-garage-workload-list" className="divide-y divide-[var(--color-divider)]">
               {(showAllGarageWorkload ? model.garageWorkload : model.garageWorkload.slice(0, 6)).map((item) => (
                 <div key={item.id} className="flex items-center justify-between px-5 py-4">
                   <span className="font-medium text-[var(--color-text-primary)]">{item.name}</span>
-                  <span className="inline-flex min-w-10 items-center justify-center rounded-full bg-[var(--color-input-bg)] px-2.5 py-1 text-sm font-bold text-[var(--color-text-primary)]">
+                  <span className="inline-flex min-w-10 items-center justify-center rounded-full bg-[var(--color-input-bg)] px-2.5 py-1 text-body font-bold text-[var(--color-text-primary)]">
                     {item.active}
                   </span>
                 </div>
@@ -541,20 +541,20 @@ export default function Dashboard() {
                 {item.status && (Object.values(MaintenanceStatus) as string[]).includes(item.status) ? (
                   <MaintenanceStatusBadge status={item.status as MaintenanceStatus} />
                 ) : (
-                  <span className="shrink-0 text-sm text-[var(--color-text-secondary)]">{item.status ?? "—"}</span>
+                  <span className="shrink-0 text-body text-[var(--color-text-secondary)]">{item.status ?? "â€”"}</span>
                 )}
               </div>
-              <p className="mt-1 break-words text-sm text-[var(--color-text-primary)]">{item.secondary}</p>
-              <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Recorded {item.meta ?? "—"}</p>
+              <p className="mt-1 break-words text-body text-[var(--color-text-primary)]">{item.secondary}</p>
+              <p className="mt-1 text-caption text-[var(--color-text-secondary)]">Recorded {item.meta ?? "â€”"}</p>
             </article>
           ))}
           {!loading && model.recentWorkOrders.length === 0 ? (
-            <p className="px-4 py-8 text-center text-sm text-[var(--color-text-secondary)]">No work orders found.</p>
+            <p className="px-4 py-8 text-center text-body text-[var(--color-text-secondary)]">No work orders found.</p>
           ) : null}
         </div>
         <div className="hidden overflow-x-auto sm:block">
-          <table className="w-full min-w-[40rem] text-left text-sm">
-            <thead className="bg-[#070b45] text-xs uppercase text-white">
+          <table className="w-full min-w-[40rem] text-left text-body">
+            <thead className="bg-[var(--color-brand-primary)] text-caption text-white">
               <tr>
                 {["Work Order", "Vehicle / Assignee", "Recorded Date", "Status"].map((heading) => (
                   <th key={heading} className="px-3 py-2">{heading}</th>
@@ -573,12 +573,12 @@ export default function Dashboard() {
                 <tr key={item.id} className="hover:bg-[var(--color-input-bg)]">
                   <td className="px-3 py-2 font-bold text-[var(--color-text-primary)]">{item.primary}</td>
                   <td className="px-3 py-2 text-[var(--color-text-primary)]">{item.secondary}</td>
-                  <td className="px-3 py-2 text-[var(--color-text-secondary)]">{item.meta ?? "—"}</td>
+                  <td className="px-3 py-2 text-[var(--color-text-secondary)]">{item.meta ?? "â€”"}</td>
                   <td className="px-3 py-2">
                     {item.status && (Object.values(MaintenanceStatus) as string[]).includes(item.status) ? (
                       <MaintenanceStatusBadge status={item.status as MaintenanceStatus} />
                     ) : (
-                      item.status ?? "—"
+                      item.status ?? "â€”"
                     )}
                   </td>
                 </tr>

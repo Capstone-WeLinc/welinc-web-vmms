@@ -109,10 +109,10 @@ function actionLabel(action: string) {
 }
 
 function actionTone(action: string) {
-  if (/REJECT|VOIDED/.test(action)) return "border-red-200 bg-red-50 text-red-800";
-  if (/APPROVED|RESOLVED|EDITED/.test(action)) return "border-emerald-200 bg-emerald-50 text-emerald-800";
-  if (/REQUESTED|DETECTED/.test(action)) return "border-amber-200 bg-amber-50 text-amber-900";
-  return "border-[var(--color-border)] bg-[var(--color-page-bg)] text-[var(--color-text-primary)]";
+  if (/REJECT|VOIDED/.test(action)) return "bg-[var(--color-error-bg)] text-[var(--color-brand-danger)]";
+  if (/APPROVED|RESOLVED|EDITED/.test(action)) return "bg-[var(--color-success-bg)] text-[var(--color-brand-success)]";
+  if (/REQUESTED|DETECTED/.test(action)) return "bg-[var(--color-warning-bg)] text-[var(--color-brand-warning)]";
+  return "bg-[var(--color-page-bg)] text-[var(--color-text-primary)]";
 }
 
 function displayDetail(key: string, value: unknown) {
@@ -164,7 +164,7 @@ function AuditValue({ value, fieldName = "" }: { value: string | null; fieldName
   if (value == null || value === "") return <span className="text-[var(--color-text-secondary)]">—</span>;
 
   if (isTechnicalIdentifierKey(fieldName) || isUuid(value)) {
-    return <span className="text-sm text-[var(--color-text-secondary)]">Related record</span>;
+    return <span className="text-body text-[var(--color-text-secondary)]">Related record</span>;
   }
 
   const entries = parseStructuredAuditValue(value);
@@ -172,14 +172,14 @@ function AuditValue({ value, fieldName = "" }: { value: string | null; fieldName
     if (entries.length === 0) return <span className="text-[var(--color-text-secondary)]">No user-facing details</span>;
     return (
       <details className="min-w-0 max-w-full">
-        <summary className="w-fit cursor-pointer rounded-md px-1 py-0.5 text-sm font-semibold text-[var(--color-brand-primary)] underline decoration-[var(--color-border)] underline-offset-2 hover:bg-[var(--color-page-bg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]">
+        <summary className="w-fit cursor-pointer rounded-md px-1 py-0.5 text-body font-semibold text-[var(--color-brand-primary)] underline decoration-[var(--color-border)] underline-offset-2 hover:bg-[var(--color-page-bg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]">
           View {entries.length} {entries.length === 1 ? "value" : "values"}
         </summary>
         <dl className="mt-2 grid min-w-0 gap-x-4 gap-y-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-page-bg)] p-3 sm:grid-cols-2">
           {entries.map(([key, detail]) => (
             <div key={key} className="min-w-0">
-              <dt className="text-xs font-semibold text-[var(--color-text-secondary)]">{detailLabel(key)}</dt>
-              <dd className="mt-0.5 break-words text-sm text-[var(--color-text-primary)]">
+              <dt className="text-caption font-semibold text-[var(--color-text-secondary)]">{detailLabel(key)}</dt>
+              <dd className="mt-0.5 break-words text-body text-[var(--color-text-primary)]">
                 {displayDetail(key.split(".").at(-1) ?? key, detail)}
               </dd>
             </div>
@@ -299,13 +299,13 @@ export default function AuditLogs() {
 
         {error ? (
           <div className="p-8 text-center">
-            <p className="font-medium text-red-700">Could not load audit logs.</p>
-            <button type="button" onClick={() => void load()} className="mt-2 text-sm font-semibold text-[var(--color-brand-primary)]">Try again</button>
+            <p className="font-medium text-[var(--color-brand-danger)]">Could not load audit logs.</p>
+            <button type="button" onClick={() => void load()} className="mt-2 text-body font-semibold text-[var(--color-brand-primary)]">Try again</button>
           </div>
         ) : loading ? (
-          <p className="p-8 text-center text-sm text-[var(--color-text-secondary)]">Loading audit logs…</p>
+          <p className="p-8 text-center text-body text-[var(--color-text-secondary)]">Loading audit logs…</p>
         ) : filteredRecords.length === 0 ? (
-          <p className="p-8 text-center text-sm text-[var(--color-text-secondary)]">No audit entries match this view.</p>
+          <p className="p-8 text-center text-body text-[var(--color-text-secondary)]">No audit entries match this view.</p>
         ) : (
           <div className="min-w-0">
             <DataTable<AuditLogRecord>
@@ -315,9 +315,9 @@ export default function AuditLogs() {
               containerClassName="min-w-0 overflow-x-auto overscroll-x-contain"
               columns={[
                 { key: "date", header: "Date and time", width: "170px", render: (record) => <span className="whitespace-nowrap text-[var(--color-text-secondary)]">{dateTime(record.createdAt)}</span> },
-                { key: "type", header: "Type", width: "150px", render: (record) => <span className="inline-flex rounded-full border border-[var(--color-border)] bg-[var(--color-page-bg)] px-2.5 py-1 text-xs font-semibold capitalize text-[var(--color-text-secondary)]">{record.category.replaceAll("_", " ")}</span> },
+                { key: "type", header: "Type", width: "150px", render: (record) => <span className="inline-flex rounded-md bg-[var(--color-page-bg)] px-2.5 py-1 text-caption font-semibold capitalize text-[var(--color-text-secondary)]">{record.category.replaceAll("_", " ")}</span> },
                 { key: "actor", header: "Actor", width: "150px", render: (record) => <span className="break-words">{record.actor}</span> },
-                { key: "action", header: "Action", width: "210px", render: (record) => <span className={`inline-flex max-w-full rounded-full border px-2.5 py-1 text-xs font-semibold ${actionTone(record.action)}`}>{actionLabel(record.action)}</span> },
+                { key: "action", header: "Action", width: "210px", render: (record) => <span className={`inline-flex max-w-full rounded-md px-2.5 py-1 text-caption font-semibold ${actionTone(record.action)}`}>{actionLabel(record.action)}</span> },
                 { key: "record", header: "Record", width: "160px", render: (record) => <span className="break-words font-medium">{record.entity}</span> },
                 {
                   key: "details",
@@ -333,25 +333,25 @@ export default function AuditLogs() {
 
                     return (
                       <div className="min-w-0 space-y-2">
-                        {fieldName && <p className="text-sm font-semibold text-[var(--color-text-primary)]">{detailLabel(fieldName)}</p>}
+                        {fieldName && <p className="text-body font-semibold text-[var(--color-text-primary)]">{detailLabel(fieldName)}</p>}
                         {hideReference ? (
-                          <p className="rounded-md bg-[var(--color-page-bg)] px-2.5 py-2 text-sm text-[var(--color-text-secondary)]">
+                          <p className="rounded-md bg-[var(--color-page-bg)] px-2.5 py-2 text-body text-[var(--color-text-secondary)]">
                             Related record assignment updated.
                           </p>
                         ) : (
                           <div className="grid min-w-0 gap-2 sm:grid-cols-2">
                             <div className="min-w-0 rounded-md border border-[var(--color-border)] bg-[var(--color-page-bg)] px-2.5 py-2">
-                              <span className="block text-[11px] font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]">Previous</span>
-                              <span className="mt-1 block break-words text-sm font-medium text-[var(--color-text-primary)]"><AuditValue value={record.previousValue} fieldName={fieldName} /></span>
+                              <span className="block text-caption font-semibold text-[var(--color-text-secondary)]">Previous</span>
+                              <span className="mt-1 block break-words text-body font-medium text-[var(--color-text-primary)]"><AuditValue value={record.previousValue} fieldName={fieldName} /></span>
                             </div>
-                            <div className="min-w-0 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-2">
-                              <span className="block text-[11px] font-semibold uppercase tracking-wide text-emerald-800">New</span>
-                              <span className="mt-1 block break-words text-sm font-semibold text-emerald-950"><AuditValue value={record.newValue} fieldName={fieldName} /></span>
+                            <div className="min-w-0 rounded-md border border-[var(--color-brand-success)]/25 bg-[var(--color-success-bg)] px-2.5 py-2">
+                              <span className="block text-caption font-semibold text-[var(--color-brand-success)]">New</span>
+                              <span className="mt-1 block break-words text-body font-semibold text-[var(--color-text-primary)]"><AuditValue value={record.newValue} fieldName={fieldName} /></span>
                             </div>
                           </div>
                         )}
                         {record.action.startsWith("LOG_FIELD_") && record.details && (
-                          <div className="text-xs text-[var(--color-text-secondary)]">
+                          <div className="text-caption text-[var(--color-text-secondary)]">
                             <span className="font-semibold">Reason:</span> <AuditValue value={record.details} />
                           </div>
                         )}
@@ -365,7 +365,7 @@ export default function AuditLogs() {
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--color-border)] px-4 py-3">
-          <p className="text-xs text-[var(--color-text-secondary)]">
+          <p className="text-caption text-[var(--color-text-secondary)]">
             Showing {firstVisibleRecord}–{lastVisibleRecord} of {filteredRecords.length} business events ({records.length} loaded).
           </p>
           <Pagination

@@ -4,7 +4,6 @@ import {
 } from "../../types/maintenance";
 import {
   getMaintenanceStatusClasses,
-  maintenanceStatusColors,
 } from "../../lib/utils/maintenanceStatusPresentation";
 
 const statusItems = [
@@ -46,19 +45,14 @@ export default function MaintenanceStatusLegend({
       aria-label="Schedule and work order status legend"
       className={`flex flex-wrap items-center gap-2 ${className}`}
     >
-      <span className="text-xs font-semibold text-[var(--color-text-secondary)]">
+      <span className="text-caption font-semibold text-[var(--color-text-secondary)]">
         Schedule and work order status
       </span>
       {statusItems.map(({ key, status, label }) => (
         <span
           key={key}
-          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold ${getMaintenanceStatusClasses(status)}`}
+          className={`inline-flex h-6 items-center rounded-pill px-2 text-caption font-semibold ${getMaintenanceStatusClasses(status)}`}
         >
-          <span
-            aria-hidden="true"
-            className="h-1.5 w-1.5 rounded-full"
-            style={{ backgroundColor: maintenanceStatusColors[status] }}
-          />
           {label}
         </span>
       ))}

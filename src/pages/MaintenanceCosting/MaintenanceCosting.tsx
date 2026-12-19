@@ -92,12 +92,12 @@ function CostBreakdownTable({
   return (
     <section className="flex h-full flex-col overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
       <div className="border-b border-[var(--color-divider)] px-5 py-4">
-        <h2 className="text-base font-bold text-[var(--color-text-primary)]">{title}</h2>
-        <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Eligible completed work in the selected scope.</p>
+        <h2 className="text-group font-bold text-[var(--color-text-primary)]">{title}</h2>
+        <p className="mt-1 text-body text-[var(--color-text-secondary)]">Eligible completed work in the selected scope.</p>
       </div>
       <div className="min-h-0 flex-1 overflow-x-auto">
-        <table className="h-full w-full min-w-[420px] text-left text-sm">
-          <thead className="bg-[var(--color-input-bg)] text-xs uppercase text-[var(--color-text-secondary)]">
+        <table className="h-full w-full min-w-[420px] text-left text-body">
+          <thead className="bg-[var(--color-input-bg)] text-caption text-[var(--color-text-secondary)]">
             <tr><th className="px-5 py-3">Category</th><th className="px-5 py-3">Completed Cost</th><th className="px-5 py-3">Completed Records</th></tr>
           </thead>
           <tbody>
@@ -431,48 +431,48 @@ export default function MaintenanceCosting() {
               }}
             >
               {periodType === 'monthly' && (
-                <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">
+                <label className="grid gap-1 text-caption font-semibold text-[var(--color-text-secondary)]">
                   Month
                   <input aria-label="Cost month" type="month" value={`${periodYear}-${String(periodMonth).padStart(2, '0')}`} onChange={(event) => {
                     const [year, month] = event.target.value.split('-').map(Number);
                     if (year && month) { setPeriodYear(year); setPeriodMonth(month); }
-                  }} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]" />
+                  }} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)]" />
                 </label>
               )}
               {periodType === 'semiannual' && (
                 <>
-                  <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">
+                  <label className="grid gap-1 text-caption font-semibold text-[var(--color-text-secondary)]">
                     Half-year
-                    <select aria-label="Cost half-year" value={periodHalf} onChange={(event) => setPeriodHalf(event.target.value as MaintenanceCostHalf)} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]">
-                      <option value="first">First half (Jan–Jun)</option>
-                      <option value="second">Second half (Jul–Dec)</option>
+                    <select aria-label="Cost half-year" value={periodHalf} onChange={(event) => setPeriodHalf(event.target.value as MaintenanceCostHalf)} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)]">
+                      <option value="first">First half (Janâ€“Jun)</option>
+                      <option value="second">Second half (Julâ€“Dec)</option>
                     </select>
                   </label>
-                  <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">
+                  <label className="grid gap-1 text-caption font-semibold text-[var(--color-text-secondary)]">
                     Year
-                    <input aria-label="Cost year" type="number" min="1900" max="9999" value={periodYear} onChange={(event) => setPeriodYear(Number(event.target.value))} className="w-28 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]" />
+                    <input aria-label="Cost year" type="number" min="1900" max="9999" value={periodYear} onChange={(event) => setPeriodYear(Number(event.target.value))} className="w-28 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)]" />
                   </label>
                 </>
               )}
               {periodType === 'bimonthly' && (
                 <>
-                  <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">
+                  <label className="grid gap-1 text-caption font-semibold text-[var(--color-text-secondary)]">
                     Two-month period
-                    <select aria-label="Cost two-month period" value={twoMonthBlock} onChange={(event) => setTwoMonthBlock(Number(event.target.value))} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]">
-                      <option value={1}>Jan–Feb</option><option value={2}>Mar–Apr</option><option value={3}>May–Jun</option>
-                      <option value={4}>Jul–Aug</option><option value={5}>Sep–Oct</option><option value={6}>Nov–Dec</option>
+                    <select aria-label="Cost two-month period" value={twoMonthBlock} onChange={(event) => setTwoMonthBlock(Number(event.target.value))} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)]">
+                      <option value={1}>Janâ€“Feb</option><option value={2}>Marâ€“Apr</option><option value={3}>Mayâ€“Jun</option>
+                      <option value={4}>Julâ€“Aug</option><option value={5}>Sepâ€“Oct</option><option value={6}>Novâ€“Dec</option>
                     </select>
                   </label>
-                  <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">
+                  <label className="grid gap-1 text-caption font-semibold text-[var(--color-text-secondary)]">
                     Year
-                    <input aria-label="Cost year" type="number" min="1900" max="9999" value={periodYear} onChange={(event) => setPeriodYear(Number(event.target.value))} className="w-28 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]" />
+                    <input aria-label="Cost year" type="number" min="1900" max="9999" value={periodYear} onChange={(event) => setPeriodYear(Number(event.target.value))} className="w-28 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)]" />
                   </label>
                 </>
               )}
               {periodType === 'annual' && (
-                <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">
+                <label className="grid gap-1 text-caption font-semibold text-[var(--color-text-secondary)]">
                   Year
-                  <input aria-label="Cost year" type="number" min="1900" max="9999" value={periodYear} onChange={(event) => setPeriodYear(Number(event.target.value))} className="w-28 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]" />
+                  <input aria-label="Cost year" type="number" min="1900" max="9999" value={periodYear} onChange={(event) => setPeriodYear(Number(event.target.value))} className="w-28 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)]" />
                 </label>
               )}
             </DatePeriodFilter>
@@ -497,25 +497,25 @@ export default function MaintenanceCosting() {
         }
       />
       {(exportingPdf || exportingXlsx) && <div className="flex flex-wrap gap-2">
-        {exportingPdf && <span role="status" className="text-sm text-[var(--color-text-secondary)]">Authorizing PDF export…</span>}
-        {exportingXlsx && <span role="status" className="text-sm text-[var(--color-text-secondary)]">Preparing Excel export…</span>}
+        {exportingPdf && <span role="status" className="text-body text-[var(--color-text-secondary)]">Authorizing PDF exportâ€¦</span>}
+        {exportingXlsx && <span role="status" className="text-body text-[var(--color-text-secondary)]">Preparing Excel exportâ€¦</span>}
       </div>}
 
       {dashboardError && (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--color-brand-danger)] bg-[var(--color-error-bg)] px-4 py-3 text-body text-[var(--color-brand-danger)]">
           <span>{dashboardError}</span>
           <button
             type="button"
             onClick={() => void load(appliedPeriod, appliedPeriodType, false)}
             disabled={refreshing}
-            className="rounded-md border border-red-400 px-3 py-1.5 font-semibold disabled:opacity-50"
+            className="rounded-md border border-[var(--color-brand-danger)] px-3 py-1.5 font-semibold disabled:opacity-50"
           >
-            {refreshing ? 'Retrying…' : 'Retry'}
+            {refreshing ? 'Retryingâ€¦' : 'Retry'}
           </button>
         </div>
       )}
-      {error && <div role="alert" className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
-      {loading && <p role="status" className="text-sm text-[var(--color-text-secondary)]">Loading maintenance costs…</p>}
+      {error && <div role="alert" className="rounded-lg border border-[var(--color-brand-danger)] bg-[var(--color-error-bg)] px-4 py-3 text-body text-[var(--color-brand-danger)]">{error}</div>}
+      {loading && <p role="status" className="text-body text-[var(--color-text-secondary)]">Loading maintenance costsâ€¦</p>}
       {!loading && data && !error && (
         <>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -527,32 +527,32 @@ export default function MaintenanceCosting() {
 
           {appliedPeriodType === 'all-time' ? (
             <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5">
-              <h2 className="text-base font-bold text-[var(--color-text-primary)]">Period Comparison</h2>
-              <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Comparison is unavailable for the all-time view. Select a bounded period to compare it with the previous equivalent period.</p>
+              <h2 className="text-group font-bold text-[var(--color-text-primary)]">Period Comparison</h2>
+              <p className="mt-1 text-body text-[var(--color-text-secondary)]">Comparison is unavailable for the all-time view. Select a bounded period to compare it with the previous equivalent period.</p>
             </section>
           ) : <section className="grid gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5 md:grid-cols-3">
             <div className="md:col-span-3">
-              <h2 className="text-base font-bold text-[var(--color-text-primary)]">Period Comparison</h2>
-              <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+              <h2 className="text-group font-bold text-[var(--color-text-primary)]">Period Comparison</h2>
+              <p className="mt-1 text-body text-[var(--color-text-secondary)]">
                 {appliedPeriod.from} to {appliedPeriod.to} compared with {comparisonData?.period.from} to {comparisonData?.period.to}
                 {selectedTruck ? ` for ${selectedTruck.plateNumber}` : ' for the fleet'}.
               </p>
             </div>
             <div>
-              <p className="text-xs font-semibold uppercase text-[var(--color-text-secondary)]">Selected period</p>
-              <p className="mt-1 text-lg font-bold text-[var(--color-text-primary)]">{formatCurrency(currentCost)}</p>
+              <p className="text-caption font-semibold text-[var(--color-text-secondary)]">Selected period</p>
+              <p className="mt-1 text-subheading font-bold text-[var(--color-text-primary)]">{formatCurrency(currentCost)}</p>
             </div>
             <div>
-              <p className="text-xs font-semibold uppercase text-[var(--color-text-secondary)]">Previous equivalent period</p>
-              <p className="mt-1 text-lg font-bold text-[var(--color-text-primary)]">{formatCurrency(previousCost)}</p>
+              <p className="text-caption font-semibold text-[var(--color-text-secondary)]">Previous equivalent period</p>
+              <p className="mt-1 text-subheading font-bold text-[var(--color-text-primary)]">{formatCurrency(previousCost)}</p>
             </div>
             <div>
-              <p className="text-xs font-semibold uppercase text-[var(--color-text-secondary)]">
+              <p className="text-caption font-semibold text-[var(--color-text-secondary)]">
                 {costDifference > 0 ? 'Increase' : costDifference < 0 ? 'Decrease' : 'No change'}
               </p>
-              <p className="mt-1 text-lg font-bold text-[var(--color-text-primary)]">
+              <p className="mt-1 text-subheading font-bold text-[var(--color-text-primary)]">
                 {formatCurrency(Math.abs(costDifference))}
-                {previousCost > 0 && <span className="ml-2 text-sm font-medium">({(Math.abs(costDifference / previousCost) * 100).toFixed(1)}%)</span>}
+                {previousCost > 0 && <span className="ml-2 text-body font-medium">({(Math.abs(costDifference / previousCost) * 100).toFixed(1)}%)</span>}
               </p>
             </div>
           </section>}
@@ -563,14 +563,14 @@ export default function MaintenanceCosting() {
           </div>
 
           {data.trucks.some((truck) => (truck.effectiveThreshold ?? data.threshold) == null) && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-brand-warning)] bg-[var(--color-warning-bg)] px-4 py-3 text-body text-[var(--color-brand-warning)]">
               <p>No fleet default is configured. Vehicle-specific thresholds still apply; other vehicles have no high-cost threshold. Thresholds are managed in Admin Settings.</p>
             </div>
           )}
 
           <section className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]" aria-labelledby="maintenance-costs-by-truck-title">
             <div className="border-b border-[var(--color-divider)] px-5 py-4">
-              <h2 id="maintenance-costs-by-truck-title" className="text-base font-bold text-[var(--color-text-primary)]">Maintenance costs by truck</h2>
+              <h2 id="maintenance-costs-by-truck-title" className="text-group font-bold text-[var(--color-text-primary)]">Maintenance costs by truck</h2>
             </div>
             <div className="space-y-4 px-5 pb-5 pt-4">
             <TableToolbar
@@ -635,7 +635,7 @@ export default function MaintenanceCosting() {
             <DataTable
               data={pageTrucks}
               getRowKey={(truck) => truck.vehicleId}
-              getRowClassName={(truck) => truck.flagged || truck.recurringHighCost ? 'bg-amber-50/70' : ''}
+              getRowClassName={(truck) => truck.flagged || truck.recurringHighCost ? 'bg-[var(--color-warning-bg)]' : ''}
               minWidth="1040px"
               emptyMessage={data.trucks.length === 0 ? 'No vehicles found.' : 'No trucks match your search and filters.'}
               columns={[
@@ -645,11 +645,11 @@ export default function MaintenanceCosting() {
                   width: '12%',
                   render: (truck) => <>
                     <button type="button" onClick={() => { setSelectedTruckId(truck.vehicleId); setRecordPage(1); }} className="font-bold text-[var(--color-brand-primary)] underline-offset-2 hover:underline">{truck.plateNumber}</button>
-                    {!truck.isActive && <span className="ml-2 text-xs text-[var(--color-text-secondary)]">Inactive</span>}
+                    {!truck.isActive && <span className="ml-2 text-caption text-[var(--color-text-secondary)]">Inactive</span>}
                   </>,
                 },
-                { key: 'makeModel', header: 'Make / Model', width: '23%', render: (truck) => <span className="text-[var(--color-text-primary)]">{[truck.make, truck.model].filter(Boolean).join(' ') || '—'}</span> },
-                { key: 'garage', header: 'Garage', width: '14%', render: (truck) => <span className="text-[var(--color-text-primary)]">{truck.garageName ?? '—'}</span> },
+                { key: 'makeModel', header: 'Make / Model', width: '23%', render: (truck) => <span className="text-[var(--color-text-primary)]">{[truck.make, truck.model].filter(Boolean).join(' ') || 'â€”'}</span> },
+                { key: 'garage', header: 'Garage', width: '14%', render: (truck) => <span className="text-[var(--color-text-primary)]">{truck.garageName ?? 'â€”'}</span> },
                 { key: 'completedCost', header: 'Completed Cost', width: '16%', render: (truck) => <span className="font-semibold text-[var(--color-text-primary)]">{formatCurrency(truck.totalCost)}</span> },
                 {
                   key: 'threshold',
@@ -661,8 +661,8 @@ export default function MaintenanceCosting() {
                     const hasOverride = truck.thresholdSource === 'VEHICLE_OVERRIDE' || truck.overrideThreshold != null;
                     return <div>
                       <span className="font-semibold text-[var(--color-text-primary)]">{threshold == null ? 'Not set' : formatCurrency(threshold)}</span>
-                      {threshold != null && <span className="mt-0.5 block text-xs text-[var(--color-text-secondary)]">{thresholdPeriod === 'ANNUAL' ? 'Annual' : 'Monthly'}</span>}
-                      <span className="mt-0.5 block text-xs text-[var(--color-text-secondary)]">{hasOverride ? 'Vehicle override' : threshold == null ? 'No threshold' : 'Fleet default'}</span>
+                      {threshold != null && <span className="mt-0.5 block text-caption text-[var(--color-text-secondary)]">{thresholdPeriod === 'ANNUAL' ? 'Annual' : 'Monthly'}</span>}
+                      <span className="mt-0.5 block text-caption text-[var(--color-text-secondary)]">{hasOverride ? 'Vehicle override' : threshold == null ? 'No threshold' : 'Fleet default'}</span>
                     </div>;
                   },
                 },
@@ -671,9 +671,9 @@ export default function MaintenanceCosting() {
                   header: 'Management Flag',
                   width: '18%',
                   render: (truck) => <div className="flex flex-wrap gap-1.5">
-                    {truck.flagged && <span className="inline-flex rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900">High cost</span>}
-                    {truck.recurringHighCost && <span className="inline-flex rounded-full bg-red-100 px-2.5 py-1 text-xs font-bold text-red-900">Recurring candidate</span>}
-                    {!truck.flagged && !truck.recurringHighCost && <span className="text-[var(--color-text-secondary)]">—</span>}
+                    {truck.flagged && <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-warning-bg)] px-2 text-caption font-semibold text-[var(--color-brand-warning)]">High cost</span>}
+                    {truck.recurringHighCost && <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-error-bg)] px-2 text-caption font-semibold text-[var(--color-brand-danger)]">Recurring candidate</span>}
+                    {!truck.flagged && !truck.recurringHighCost && <span className="text-[var(--color-text-secondary)]">â€”</span>}
                   </div>,
                 },
               ]}
@@ -688,14 +688,14 @@ export default function MaintenanceCosting() {
             <section className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-divider)] px-5 py-4">
                 <div>
-                  <h2 className="text-base font-bold text-[var(--color-text-primary)]">Completed Maintenance — {selectedTruck.plateNumber}</h2>
-                  <p className="mt-1 text-sm text-[var(--color-text-secondary)]">{formatCurrency(selectedTruck.totalCost)} during the selected period</p>
+                  <h2 className="text-group font-bold text-[var(--color-text-primary)]">Completed Maintenance â€” {selectedTruck.plateNumber}</h2>
+                  <p className="mt-1 text-body text-[var(--color-text-secondary)]">{formatCurrency(selectedTruck.totalCost)} during the selected period</p>
                 </div>
-                <button type="button" onClick={() => { setSelectedTruckId(null); setRecordPage(1); }} className="rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-sm font-semibold">Close</button>
+                <button type="button" onClick={() => { setSelectedTruckId(null); setRecordPage(1); }} className="rounded-lg border border-[var(--color-border)] px-3 py-1.5 text-body font-semibold">Close</button>
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[650px] text-left text-sm">
-                  <thead className="bg-[var(--color-input-bg)] text-xs uppercase text-[var(--color-text-secondary)]"><tr><th className="px-5 py-3">Completed</th><th className="px-5 py-3">Work Order</th><th className="px-5 py-3">Type</th><th className="px-5 py-3">Mechanic</th><th className="px-5 py-3">Cost</th></tr></thead>
+                <table className="w-full min-w-[650px] text-left text-body">
+                  <thead className="bg-[var(--color-input-bg)] text-caption text-[var(--color-text-secondary)]"><tr><th className="px-5 py-3">Completed</th><th className="px-5 py-3">Work Order</th><th className="px-5 py-3">Type</th><th className="px-5 py-3">Mechanic</th><th className="px-5 py-3">Cost</th></tr></thead>
                   <tbody>
                     {pageRecords.map((record) => (
                       <tr key={record.id} className="border-t border-[var(--color-divider)]">
@@ -721,19 +721,19 @@ export default function MaintenanceCosting() {
       <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]" aria-labelledby="scheduled-cost-snapshots-title">
         <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
           <div>
-            <h2 id="scheduled-cost-snapshots-title" className="text-base font-bold text-[var(--color-text-primary)]">Scheduled cost snapshots</h2>
-            <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Monthly fleet cost summaries.</p>
+            <h2 id="scheduled-cost-snapshots-title" className="text-group font-bold text-[var(--color-text-primary)]">Scheduled cost snapshots</h2>
+            <p className="mt-1 text-body text-[var(--color-text-secondary)]">Monthly fleet cost summaries.</p>
           </div>
           <div className="flex items-center gap-2">
-            <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
-              {scheduledSnapshotsError ? 'Unavailable' : scheduledSnapshotsLoaded ? `${scheduledCostSnapshots.length} saved` : 'Loading…'}
+            <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-page-bg)] px-2 text-caption font-semibold text-[var(--color-text-secondary)]">
+              {scheduledSnapshotsError ? 'Unavailable' : scheduledSnapshotsLoaded ? `${scheduledCostSnapshots.length} saved` : 'Loadingâ€¦'}
             </span>
             <button
               type="button"
               aria-expanded={scheduledSnapshotsOpen}
               aria-controls="scheduled-cost-snapshots-content"
               onClick={() => setScheduledSnapshotsOpen((open) => !open)}
-              className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-sm font-semibold text-[var(--color-text-primary)] hover:bg-[var(--color-input-bg)]"
+              className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-body font-semibold text-[var(--color-text-primary)] hover:bg-[var(--color-input-bg)]"
             >
               {scheduledSnapshotsOpen ? 'Hide snapshots' : 'View snapshots'}
             </button>
@@ -741,27 +741,27 @@ export default function MaintenanceCosting() {
         </div>
         {scheduledSnapshotsOpen && (
           <div id="scheduled-cost-snapshots-content" className="space-y-3 border-t border-[var(--color-divider)] px-5 py-3">
-            {scheduledSnapshotsLoading && <p role="status" className="py-3 text-sm text-[var(--color-text-secondary)]">Loading scheduled cost snapshots…</p>}
+            {scheduledSnapshotsLoading && <p role="status" className="py-3 text-body text-[var(--color-text-secondary)]">Loading scheduled cost snapshotsâ€¦</p>}
             {scheduledSnapshotsError && (
-              <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+              <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--color-brand-danger)] bg-[var(--color-error-bg)] p-3 text-body text-[var(--color-brand-danger)]">
                 <span>{scheduledSnapshotsError}</span>
-                <button type="button" onClick={() => { setScheduledSnapshotsLoaded(false); setScheduledSnapshotsReload((value) => value + 1); }} className="rounded-md border border-red-400 px-3 py-1.5 font-semibold">Retry</button>
+                <button type="button" onClick={() => { setScheduledSnapshotsLoaded(false); setScheduledSnapshotsReload((value) => value + 1); }} className="rounded-md border border-[var(--color-brand-danger)] px-3 py-1.5 font-semibold">Retry</button>
               </div>
             )}
-            {scheduledSnapshotsLoaded && scheduledCostSnapshots.length === 0 && <p className="py-3 text-sm text-[var(--color-text-secondary)]">No monthly cost snapshots have been generated yet.</p>}
+            {scheduledSnapshotsLoaded && scheduledCostSnapshots.length === 0 && <p className="py-3 text-body text-[var(--color-text-secondary)]">No monthly cost snapshots have been generated yet.</p>}
             {scheduledCostSnapshots.map((snapshot) => {
               const snapshotData = snapshot.data;
               return (
                 <article key={snapshot.id} className="border-t border-[var(--color-divider)] py-4 first:border-t-0">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="font-bold text-[var(--color-text-primary)]">Period {snapshot.periodKey}</h3>
-                    <span className="text-sm text-[var(--color-text-secondary)]">Generated {new Date(snapshot.generatedAt).toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' })}</span>
+                    <span className="text-body text-[var(--color-text-secondary)]">Generated {new Date(snapshot.generatedAt).toLocaleString('en-PH', { timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'short' })}</span>
                   </div>
                   <dl className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-                    <div><dt className="text-xs text-[var(--color-text-secondary)]">Maintenance parts</dt><dd className="mt-1 font-bold">{formatSnapshotCurrency(snapshotData.maintenancePartsCost)}</dd></div>
-                    <div><dt className="text-xs text-[var(--color-text-secondary)]">Maintenance labor</dt><dd className="mt-1 font-bold">{formatSnapshotCurrency(snapshotData.maintenanceLaborCost)}</dd></div>
-                    <div><dt className="text-xs text-[var(--color-text-secondary)]">Fuel</dt><dd className="mt-1 font-bold">{formatSnapshotCurrency(snapshotData.fuelTotalCost)}</dd></div>
-                    <div><dt className="text-xs text-[var(--color-text-secondary)]">Total maintenance</dt><dd className="mt-1 font-bold">{formatSnapshotCurrency(snapshotData.maintenanceTotalCost)}</dd></div>
+                    <div><dt className="text-caption text-[var(--color-text-secondary)]">Maintenance parts</dt><dd className="mt-1 font-bold">{formatSnapshotCurrency(snapshotData.maintenancePartsCost)}</dd></div>
+                    <div><dt className="text-caption text-[var(--color-text-secondary)]">Maintenance labor</dt><dd className="mt-1 font-bold">{formatSnapshotCurrency(snapshotData.maintenanceLaborCost)}</dd></div>
+                    <div><dt className="text-caption text-[var(--color-text-secondary)]">Fuel</dt><dd className="mt-1 font-bold">{formatSnapshotCurrency(snapshotData.fuelTotalCost)}</dd></div>
+                    <div><dt className="text-caption text-[var(--color-text-secondary)]">Total maintenance</dt><dd className="mt-1 font-bold">{formatSnapshotCurrency(snapshotData.maintenanceTotalCost)}</dd></div>
                   </dl>
                 </article>
               );

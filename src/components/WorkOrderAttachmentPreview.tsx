@@ -48,11 +48,11 @@ export default function WorkOrderAttachmentPreview({
   }, [attachment.contentType, attachment.id, attachment.name, attachment.storageName, isImage, taskId]);
 
   if (!attachment.storageName) {
-    return <span className="text-amber-800">{attachment.name} - filename only; the file must be uploaded again to view it.</span>;
+    return <span className="text-[var(--color-brand-warning)]">{attachment.name} - filename only; the file must be uploaded again to view it.</span>;
   }
 
   if (isImage) {
-    if (loadError) return <span className="text-red-700" role="alert">{loadError}</span>;
+    if (loadError) return <span className="text-[var(--color-brand-danger)]" role="alert">{loadError}</span>;
     return previewUrl ? (
       <a
         href={previewUrl}
@@ -64,7 +64,7 @@ export default function WorkOrderAttachmentPreview({
         <img src={previewUrl} alt={attachment.name} loading="lazy" className="size-20 rounded-md object-cover" />
       </a>
     ) : (
-      <span className="inline-flex size-16 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] text-xs text-[var(--color-text-secondary)]" role="status">
+      <span className="inline-flex size-16 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] text-caption text-[var(--color-text-secondary)]" role="status">
         Loading photo...
       </span>
     );

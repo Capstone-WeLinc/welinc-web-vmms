@@ -188,21 +188,21 @@ export default function EmailAddress({ email, emailVerified, pendingEmail, onPen
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-[var(--color-text-primary)]">Email address</p>
-          <p className="break-all text-sm text-[var(--color-text-secondary)]">{email}</p>
+          <p className="text-body font-semibold text-[var(--color-text-primary)]">Email address</p>
+          <p className="break-all text-body text-[var(--color-text-secondary)]">{email}</p>
         </div>
         <Button type="button" variant="secondary" size="sm" onClick={() => openDetails()}>
           Change email
         </Button>
       </div>
-      <p className="flex items-center gap-2 text-xs text-[var(--color-text-secondary)]" role="status">
+      <p className="flex items-center gap-2 text-caption text-[var(--color-text-secondary)]" role="status">
         {emailVerified
           ? <><BadgeCheck aria-hidden="true" className="size-4 text-[var(--color-brand-success)]" /> Email verified</>
           : <><MailWarning aria-hidden="true" className="size-4 text-[var(--color-brand-warning)]" /> Confirm this address the next time you sign in</>}
       </p>
       {pendingEmail && (
         <div className="flex flex-col gap-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] p-3 sm:flex-row sm:items-center sm:justify-between">
-          <p className="flex min-w-0 items-start gap-2 text-sm text-[var(--color-text-primary)]" role="status">
+          <p className="flex min-w-0 items-start gap-2 text-body text-[var(--color-text-primary)]" role="status">
             <Mail aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-[var(--color-text-secondary)]" />
             <span className="break-all">Waiting for you to confirm {pendingEmail}</span>
           </p>
@@ -245,9 +245,9 @@ export default function EmailAddress({ email, emailVerified, pendingEmail, onPen
       >
         {step === 'details' && (
           <form id="profile-email-details" className="space-y-4" onSubmit={(event) => void startChange(event)}>
-            {notice && <p className="text-sm text-[var(--color-text-secondary)]" role="status">{notice}</p>}
+            {notice && <p className="text-body text-[var(--color-text-secondary)]" role="status">{notice}</p>}
             <div>
-              <label htmlFor="profile-new-email" className="mb-1.5 block text-sm font-medium text-[var(--color-text-primary)]">New email address <span className="text-[var(--color-brand-danger)]">*</span></label>
+              <label htmlFor="profile-new-email" className="mb-1.5 block text-body font-medium text-[var(--color-text-primary)]">New email address <span className="text-[var(--color-brand-danger)]">*</span></label>
               <FormInput
                 id="profile-new-email"
                 type="email"
@@ -259,7 +259,7 @@ export default function EmailAddress({ email, emailVerified, pendingEmail, onPen
               />
             </div>
             <div>
-              <label htmlFor="profile-email-password" className="mb-1.5 block text-sm font-medium text-[var(--color-text-primary)]">Current password <span className="text-[var(--color-brand-danger)]">*</span></label>
+              <label htmlFor="profile-email-password" className="mb-1.5 block text-body font-medium text-[var(--color-text-primary)]">Current password <span className="text-[var(--color-brand-danger)]">*</span></label>
               <FormInput
                 id="profile-email-password"
                 type="password"
@@ -269,16 +269,16 @@ export default function EmailAddress({ email, emailVerified, pendingEmail, onPen
                 required
                 disabled={busy}
               />
-              <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Confirm your password to protect this change.</p>
+              <p className="mt-1 text-caption text-[var(--color-text-secondary)]">Confirm your password to protect this change.</p>
             </div>
-            {error && <p className="text-sm text-[var(--color-brand-danger)]" role="alert">{error}</p>}
+            {error && <p className="text-body text-[var(--color-brand-danger)]" role="alert">{error}</p>}
           </form>
         )}
         {step === 'code' && (
           <form id="profile-email-code" className="space-y-4" onSubmit={(event) => void verifyCode(event)}>
-            {notice && <p className="text-sm text-[var(--color-text-secondary)]" role="status">{notice}</p>}
+            {notice && <p className="text-body text-[var(--color-text-secondary)]" role="status">{notice}</p>}
             <div>
-              <label htmlFor="profile-email-code-input" className="mb-1.5 block text-sm font-medium text-[var(--color-text-primary)]">Six-digit code <span className="text-[var(--color-brand-danger)]">*</span></label>
+              <label htmlFor="profile-email-code-input" className="mb-1.5 block text-body font-medium text-[var(--color-text-primary)]">Six-digit code <span className="text-[var(--color-brand-danger)]">*</span></label>
               <FormInput
                 id="profile-email-code-input"
                 type="text"
@@ -291,7 +291,7 @@ export default function EmailAddress({ email, emailVerified, pendingEmail, onPen
                 disabled={busy}
               />
             </div>
-            {error && <p className="text-sm text-[var(--color-brand-danger)]" role="alert">{error}</p>}
+            {error && <p className="text-body text-[var(--color-brand-danger)]" role="alert">{error}</p>}
             <Button type="button" variant="secondary" size="sm" disabled={busy || resendWait > 0} onClick={() => void resendCode()}>
               {resendWait > 0 ? `Resend in ${resendWait} seconds` : 'Resend code'}
             </Button>
