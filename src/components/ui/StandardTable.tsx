@@ -3,6 +3,7 @@ import type {
   ChangeEvent,
   ComponentType,
   InputHTMLAttributes,
+  KeyboardEvent,
   MouseEvent,
   ReactNode,
 } from "react";
@@ -46,17 +47,17 @@ export type StandardStatus =
   | string;
 
 export const tableShellClasses =
-  "overflow-hidden rounded-xl border border-[#dde4ef] bg-white shadow-sm";
+  "rounded-xl border border-[var(--color-border)] bg-white shadow-sm";
 export const tableClasses =
-  "w-full border-collapse text-left text-sm text-[#141827]";
+  "w-full border-collapse text-left text-sm text-[var(--color-text-primary)]";
 export const tableHeadClasses =
-  "bg-[#070b45] text-white";
+  "bg-[var(--color-table-head)] text-[var(--color-table-header-text)]";
 export const tableHeaderCellClasses =
-  "px-3 py-2 text-xs font-bold uppercase tracking-wide align-middle";
+  "px-4 py-3 text-[13px] font-medium align-middle";
 export const tableCellClasses =
-  "border-b border-[#dde4ef] px-3 py-2 align-middle text-sm";
+  "border-b border-[var(--color-divider)] px-4 py-3 align-middle text-sm";
 export const tableRowClasses =
-  "transition-colors hover:bg-[#f8fafc]";
+  "transition-colors hover:bg-[var(--color-card-bg-hover)]";
 export const checkboxClasses =
   "h-4 w-4 rounded border-2 border-[#9aabc1] bg-white text-[#2f7cff] focus:ring-2 focus:ring-[#2f7cff]/30";
 
@@ -733,18 +734,22 @@ export function DataTable<T>({
   // Keep row spacing consistent even when a caller requests compact density.
   const headerCellClasses = tableHeaderCellClasses;
   const bodyCellClasses = tableCellClasses;
+  const primaryColumn = columns.find((column) => column.key.toLowerCase() !== "actions");
+  const statusColumn = columns.find((column) => column.key.toLowerCase().includes("status"));
+  const mobileDetailColumns = columns.filter((column) =>
+    column !== primaryColumn && column !== statusColumn && column.key.toLowerCase() !== "actions",
+  );
+  const actionColumn = columns.find((column) => column.key.toLowerCase() === "actions");
 
   return (
-    <div
-      className={`w-full min-w-0 max-w-full ${containerClassName} overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2`}
-      role="region"
-      aria-label="Scrollable results table"
-      aria-busy={loading || undefined}
-      tabIndex={0}
-    >
-      <p className="border-b border-[#dde4ef] px-3 py-2 text-xs text-[#5f6d82] sm:hidden">
-        Swipe horizontally to see all columns.
-      </p>
+    <div className="w-full min-w-0 max-w-full">
+      <div
+        className={`hidden w-full overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2 md:block ${containerClassName}`}
+        role="region"
+        aria-label="Results table"
+        aria-busy={loading || undefined}
+        tabIndex={0}
+      >
       <table className={tableClasses} style={{ minWidth, tableLayout: "fixed" }}>
         <thead className={tableHeadClasses}>
           <tr>
@@ -822,6 +827,70 @@ export function DataTable<T>({
           )}
         </tbody>
       </table>
+      </div>
+      <div
+        className={`divide-y divide-[var(--color-divider)] overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] md:hidden ${containerClassName.includes("shadow") ? "shadow-sm" : ""}`}
+        role="list"
+        aria-label="Results"
+        aria-busy={loading || undefined}
+      >
+        {loading ? Array.from({ length: 5 }, (_, index) => (
+          <div key={`mobile-loading-${index}`} role="status" className="space-y-3 px-4 py-4">
+            <span className="block h-4 w-2/3 animate-pulse rounded bg-[var(--color-card-bg-hover)]" />
+            <span className="block h-3 w-1/2 animate-pulse rounded bg-[var(--color-card-bg-hover)]" />
+          </div>
+        )) : data.length === 0 ? (
+          <p className="px-4 py-6 text-center text-sm text-[var(--color-text-secondary)]">{emptyMessage}</p>
+        ) : data.map((row) => {
+          const handleRowClick = (event: MouseEvent<HTMLDivElement>) => {
+            const target = event.target;
+            const interactiveTarget = target instanceof Element
+              ? target.closest("a, button, input, select, textarea, [role='button']")
+              : null;
+            if (interactiveTarget && interactiveTarget !== event.currentTarget) return;
+            onRowClick?.(row);
+          };
+          const handleRowKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+            const target = event.target;
+            const interactiveTarget = target instanceof Element
+              ? target.closest("a, button, input, select, textarea, [role='button']")
+              : null;
+            if (interactiveTarget && interactiveTarget !== event.currentTarget) return;
+            if (onRowClick && (event.key === "Enter" || event.key === " ")) {
+              event.preventDefault();
+              onRowClick(row);
+            }
+          };
+          return (
+            <div
+              key={getRowKey(row)}
+              role={onRowClick ? "button" : "listitem"}
+              tabIndex={onRowClick ? 0 : undefined}
+              onClick={onRowClick ? handleRowClick : undefined}
+              onKeyDown={onRowClick ? handleRowKeyDown : undefined}
+              className={`min-w-0 px-4 py-4 ${onRowClick ? "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-brand-primary)]" : ""} ${getRowClassName?.(row) ?? ""}`}
+            >
+              <div className="flex min-w-0 items-start justify-between gap-3">
+                <div className="min-w-0 flex-1 text-sm font-semibold text-[var(--color-text-primary)]">
+                  {primaryColumn?.render(row)}
+                </div>
+                {statusColumn ? <div className="shrink-0">{statusColumn.render(row)}</div> : null}
+                {actionColumn ? <div className="shrink-0">{actionColumn.render(row)}</div> : null}
+              </div>
+              {mobileDetailColumns.length > 0 ? (
+                <dl className="mt-3 grid min-w-0 grid-cols-2 gap-x-4 gap-y-2">
+                  {mobileDetailColumns.map((column) => (
+                    <div key={column.key} className="min-w-0">
+                      <dt className="text-[11px] font-medium text-[var(--color-text-secondary)]">{column.header}</dt>
+                      <dd className="mt-0.5 min-w-0 break-words text-sm text-[var(--color-text-primary)]">{column.render(row)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -830,27 +899,26 @@ export const StatusBadge = ({ status }: { status: StandardStatus }) => {
   const normalized = status.toLowerCase();
   const displayStatus = status
     .replace(/_/g, " ")
-    .toLowerCase()
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+    .toLocaleLowerCase()
+    .replace(/^\w/, (letter) => letter.toUpperCase());
   const tone =
-    normalized === "available" || normalized === "active" || normalized.includes("complete")
-      ? { classes: "border-emerald-200 bg-emerald-50 text-emerald-800", icon: "#15803d" }
+    normalized === "available" || normalized === "active" || normalized === "complete" || normalized === "completed"
+      ? { classes: "bg-[var(--color-success-bg)] text-[var(--color-brand-success)]" }
       : normalized === "in transit" || normalized === "in use" || normalized.includes("progress") || normalized === "under maintenance"
-        ? { classes: "border-blue-200 bg-blue-50 text-blue-800", icon: "#1d4ed8" }
+        ? { classes: "bg-[var(--color-maintenance-progress-bg)] text-[var(--color-maintenance-progress-fg)]" }
       : normalized === "under repair"
-        ? { classes: "border-orange-200 bg-orange-50 text-orange-800", icon: "#c2410c" }
+        ? { classes: "bg-[var(--color-maintenance-due-bg)] text-[var(--color-maintenance-due-fg)]" }
       : normalized === "due" || normalized.includes("pending") || normalized.includes("hold") || normalized === "reserved"
-        ? { classes: "border-amber-200 bg-amber-50 text-amber-900", icon: "#a16207" }
+        ? { classes: "bg-[var(--color-maintenance-due-bg)] text-[var(--color-maintenance-due-fg)]" }
       : normalized === "overdue" || normalized === "out of service" || normalized === "unavailable" || normalized.includes("failed") || normalized.includes("flag") || normalized.includes("reject")
-        ? { classes: "border-red-200 bg-red-50 text-red-800", icon: "#b91c1c" }
-      : { classes: "border-slate-200 bg-slate-50 text-slate-700", icon: "#64748b" };
+        ? { classes: "bg-[var(--color-maintenance-overdue-bg)] text-[var(--color-maintenance-overdue-fg)]" }
+      : { classes: "bg-[var(--color-maintenance-cancelled-bg)] text-[var(--color-maintenance-cancelled-fg)]" };
 
   return (
     <span
       title={displayStatus}
-      className={`inline-flex min-w-0 max-w-full items-center justify-center gap-1.5 whitespace-normal break-words rounded-full border px-2 py-1 text-center text-xs font-bold uppercase leading-tight tracking-wide ${tone.classes}`}
+      className={`inline-flex min-h-6 min-w-0 max-w-full items-center justify-center whitespace-normal break-words rounded-md px-2 py-1 text-center text-[13px] font-semibold leading-tight ${tone.classes}`}
     >
-      <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: tone.icon }} />
       {displayStatus}
     </span>
   );
@@ -858,6 +926,7 @@ export const StatusBadge = ({ status }: { status: StandardStatus }) => {
 
 interface ActionMenuProps {
   open: boolean;
+  menuGroupId?: string;
   onToggle: (event: MouseEvent<HTMLButtonElement>) => void;
   onDismiss: () => void;
   items?: {
@@ -873,6 +942,7 @@ interface ActionMenuProps {
 
 export const ActionMenu = ({
   open,
+  menuGroupId,
   onToggle,
   onDismiss,
   items,
@@ -923,7 +993,10 @@ export const ActionMenu = ({
     if (!open || !hasActions) return;
     const closeOnOutsidePointer = (event: PointerEvent) => {
       const target = event.target as Node;
-      if (!buttonRef.current?.contains(target) && !menuRef.current?.contains(target)) onDismiss();
+      const targetElement = target instanceof Element ? target : null;
+      const targetMenuGroup = targetElement?.closest<HTMLElement>("[data-action-menu-group]")?.dataset.actionMenuGroup;
+      const isSameMenuGroup = Boolean(menuGroupId && targetMenuGroup === menuGroupId);
+      if (!buttonRef.current?.contains(target) && !menuRef.current?.contains(target) && !isSameMenuGroup) onDismiss();
     };
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -956,7 +1029,7 @@ export const ActionMenu = ({
       document.removeEventListener("pointerdown", closeOnOutsidePointer);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [hasActions, itemCount, onDismiss, open]);
+  }, [hasActions, itemCount, menuGroupId, onDismiss, open]);
 
   useEffect(() => {
     if (open && hasActions) itemRefs.current[0]?.focus();
@@ -975,6 +1048,7 @@ export const ActionMenu = ({
       id={menuId}
       role="menu"
       aria-label="Row actions"
+      data-action-menu-group={menuGroupId}
       className="fixed z-[100] max-h-[calc(100dvh-1rem)] w-40 overflow-y-auto rounded-xl border border-[#dce3ed] bg-white py-1.5 text-left shadow-lg"
       style={position}
       onClick={(event) => event.stopPropagation()}

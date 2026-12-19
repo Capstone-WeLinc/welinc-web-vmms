@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Droplet, PhilippinePeso, TrendingUp, Truck } from "lucide-react";
-import { ChartTooltip, DataTable, DatePeriodFilter, ExportButton, KpiCard } from "../../components/ui";
+import { ChartTooltip, DataTable, DatePeriodFilter, ExportButton, KpiCard, PlateText } from "../../components/ui";
 import FleetWideFuelReport from "../FuelManagement/components/FleetWideFuelReport";
 import FuelCostSummary from "../FuelManagement/components/FuelCostSummary";
 import {
@@ -416,7 +416,7 @@ export default function FuelReports({ onHeaderActionsChange }: { onHeaderActions
                 containerClassName="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] shadow-sm"
                 emptyMessage={fuelReportUnavailable ? "Fuel anomaly data is unavailable for this period." : "No anomaly history for this period."}
                 columns={[
-                  { key: "vehicle", header: "Vehicle", width: "8%", render: (item) => <span className="whitespace-nowrap font-semibold">{item.vehicle.plateNumber}</span> },
+                  { key: "vehicle", header: "Vehicle", width: "8%", render: (item) => <PlateText plate={item.vehicle.plateNumber} /> },
                   { key: "fill-up", header: "Fill-up date", width: "10%", render: (item) => <span className="whitespace-nowrap tabular-nums">{formatFuelEntryDate(item.fillUp.entryDate ?? item.fillUp.date)}</span> },
                   { key: "station", header: "Station", width: "12%", render: (item) => <span className="line-clamp-2">{item.fillUp.station.name}</span> },
                   { key: "detected", header: "Detected at", width: "12%", render: (item) => <><span className="block">{getManilaDateKey(item.createdAt) ?? "Unavailable"}</span><span className="text-xs text-[var(--color-text-secondary)]">{new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", hour: "2-digit", minute: "2-digit" }).format(new Date(item.createdAt))}</span></> },

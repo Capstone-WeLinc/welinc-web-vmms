@@ -19,7 +19,9 @@ import {
   ExportButton,
   FilterDropdown,
   FilterSelect,
+  MaintenancePriorityText,
   MaintenanceStatusBadge,
+  PlateText,
   Pagination,
   SearchInput,
   SearchableSelect,
@@ -1155,9 +1157,9 @@ export default function WorkOrders() {
               key={detail.label}
               label={detail.label}
               value={detail.label === "Priority" ? (
-                <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${detail.value === MaintenancePriority.HIGH ? "bg-rose-100 text-rose-800" : detail.value === MaintenancePriority.LOW ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
-                  {maintenancePriorityLabels[detail.value as MaintenancePriority]}
-                </span>
+                <MaintenancePriorityText priority={detail.value as MaintenancePriority} />
+              ) : detail.label === "Vehicle" ? (
+                <PlateText plate={detail.value} />
               ) : detail.label === "Account Type" ? (
                 <span className="inline-flex rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg-hover)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text-primary)]">
                   {detail.value}
@@ -2103,7 +2105,7 @@ export default function WorkOrders() {
                 key: "plate no",
                 header: "Plate No.",
                 width: "9%",
-                render: (task) => getVehiclePlateNumber(task.vehicleId),
+                render: (task) => <PlateText plate={getVehiclePlateNumber(task.vehicleId)} />,
               },
               {
                 key: "type",
@@ -2117,12 +2119,7 @@ export default function WorkOrders() {
                 width: "8%",
                 render: (task) => {
                   const priority = task.priority ?? MaintenancePriority.MEDIUM;
-                  const color = priority === MaintenancePriority.HIGH
-                    ? "bg-rose-100 text-rose-800"
-                    : priority === MaintenancePriority.LOW
-                      ? "bg-emerald-100 text-emerald-800"
-                      : "bg-amber-100 text-amber-800";
-                  return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${color}`}>{maintenancePriorityLabels[priority]}</span>;
+                  return <MaintenancePriorityText priority={priority} />;
                 },
               },
               {
@@ -2250,24 +2247,20 @@ export default function WorkOrders() {
           <section className="mb-6" aria-labelledby="work-order-overview-title">
               <div className="flex flex-col gap-4 border-b border-[var(--color-divider)] pb-5 lg:flex-row lg:items-start lg:justify-between">
                 <div className="min-w-0">
-                  <h1 id="work-order-overview-title" className="break-words text-2xl font-bold text-[var(--color-text-primary)]">
-                    {selectedTask.workOrderNumber ? (
-                      <span title={selectedTask.workOrderNumber}>
-                        {formatWorkOrderNumberForDisplay(selectedTask.workOrderNumber)}
-                      </span>
-                    ) : "Work order number not recorded"}
-                  </h1>
-                  <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+                  <h1 id="work-order-overview-title" className="break-words text-2xl font-semibold text-[var(--color-text-primary)]">
+                    <PlateText plate={getVehiclePlateNumber(selectedTask.vehicleId)} />
+                    <span aria-hidden="true" className="px-2 text-[var(--color-text-secondary)]">·</span>
                     {selectedTask.title}
+                  </h1>
+                  <p className="mt-1 whitespace-nowrap font-mono text-[13px] text-[var(--color-text-secondary)]" title={selectedTask.workOrderNumber ?? undefined}>
+                    {selectedTask.workOrderNumber ? formatWorkOrderNumberForDisplay(selectedTask.workOrderNumber) : "Work order number not recorded"}
                   </p>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <MaintenanceStatusBadge
                       status={getDisplayStatus(selectedTask)}
                       label={getWorkOrderStatusLabel(getDisplayStatus(selectedTask), selectedTask.workOrderProgress)}
                     />
-                    <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${selectedTask.priority === MaintenancePriority.HIGH ? "bg-rose-100 text-rose-800" : selectedTask.priority === MaintenancePriority.LOW ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
-                      {maintenancePriorityLabels[selectedTask.priority ?? MaintenancePriority.MEDIUM]} priority
-                    </span>
+                    <MaintenancePriorityText priority={selectedTask.priority ?? MaintenancePriority.MEDIUM} fullLabel />
                   </div>
                 </div>
                 {!isMechanic && <div className="flex shrink-0 flex-wrap gap-2">

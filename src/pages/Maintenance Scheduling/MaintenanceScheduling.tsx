@@ -28,7 +28,9 @@ import {
   Modal,
   Pagination,
   SearchInput,
+  MaintenancePriorityText,
   MaintenanceStatusBadge,
+  PlateText,
   MaintenanceStatusLegend,
   ToastNotification,
 } from "../../components/ui";
@@ -1424,7 +1426,7 @@ const MaintenanceSchedulingCombined = () => {
                     width: "10%",
                     render: (task) => (
                       <span className="font-medium">
-                        {getVehiclePlateNumber(task.vehicleId)}
+                        <PlateText plate={getVehiclePlateNumber(task.vehicleId)} />
                       </span>
                     ),
                   },
@@ -1440,12 +1442,7 @@ const MaintenanceSchedulingCombined = () => {
                     width: "9%",
                     render: (task) => {
                       const priority = task.priority ?? MaintenancePriority.MEDIUM;
-                      const color = priority === MaintenancePriority.HIGH
-                        ? "bg-rose-100 text-rose-800"
-                        : priority === MaintenancePriority.LOW
-                          ? "bg-emerald-100 text-emerald-800"
-                          : "bg-amber-100 text-amber-800";
-                      return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${color}`}>{maintenancePriorityLabels[priority]}</span>;
+                      return <MaintenancePriorityText priority={priority} />;
                     },
                   },
                   {
@@ -1721,7 +1718,7 @@ const MaintenanceSchedulingCombined = () => {
                                     {task.title}
                                   </span>
                                   <span className="block truncate text-[11px] opacity-80">
-                                    {getVehiclePlateNumber(task.vehicleId)} ·{" "}
+                                    <PlateText plate={getVehiclePlateNumber(task.vehicleId)} /> ·{" "}
                                     {task.workOrderNumber ?? "No work order"}
                                   </span>
                                   {calendarDate.isEstimate ? (
@@ -1788,7 +1785,7 @@ const MaintenanceSchedulingCombined = () => {
                                         >
                                           <span className="block truncate text-sm font-semibold text-[var(--color-text-primary)]">{task.title}</span>
                                           <span className="mt-0.5 block truncate text-xs text-[var(--color-text-secondary)]">
-                                            {getVehiclePlateNumber(task.vehicleId)} · {task.workOrderNumber ?? "No work order"}
+                                            <PlateText plate={getVehiclePlateNumber(task.vehicleId)} /> · {task.workOrderNumber ?? "No work order"}
                                           </span>
                                           {calendarDate.isEstimate ? (
                                             <span className="mt-1 inline-flex rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
@@ -1900,15 +1897,17 @@ const MaintenanceSchedulingCombined = () => {
             >
               <header className="flex flex-col gap-4 border-b border-[var(--color-divider)] pb-5 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
-                  <h3 className="break-words text-2xl font-bold text-[var(--color-text-primary)]">
-                    {selectedSchedule.workOrderNumber || "Work Order"}
+                  <h3 className="break-words text-2xl font-semibold text-[var(--color-text-primary)]">
+                    <PlateText plate={getVehiclePlateNumber(selectedSchedule.vehicleId)} />
+                    <span aria-hidden="true" className="px-2 text-[var(--color-text-secondary)]">·</span>
+                    {selectedSchedule.title}
                   </h3>
-                  <p className="mt-1 break-words text-sm text-[var(--color-text-secondary)]">{selectedSchedule.title}</p>
+                  <p className="mt-1 whitespace-nowrap font-mono text-[13px] text-[var(--color-text-secondary)]">
+                    {selectedSchedule.workOrderNumber ?? "Work order number not recorded"}
+                  </p>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <MaintenanceStatusBadge status={selectedSchedule.status} />
-                    <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${selectedSchedule.priority === MaintenancePriority.HIGH ? "bg-rose-100 text-rose-800" : selectedSchedule.priority === MaintenancePriority.LOW ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
-                      {maintenancePriorityLabels[selectedSchedule.priority ?? MaintenancePriority.MEDIUM]} priority
-                    </span>
+                    <MaintenancePriorityText priority={selectedSchedule.priority ?? MaintenancePriority.MEDIUM} fullLabel />
                   </div>
                   {odometerOverdueBy != null && (
                     <p className="mt-3 max-w-2xl text-sm text-[var(--color-text-secondary)]">

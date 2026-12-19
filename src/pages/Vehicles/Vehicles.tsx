@@ -43,6 +43,7 @@ import {
   ConfirmationModal,
   SearchInput,
   StatusBadge,
+  PlateText,
   ActionMenu,
   ToastNotification,
   Pagination,
@@ -1557,7 +1558,7 @@ export default function Vehicles() {
       header: "Plate Number",
       width: "12%",
       render: (v) => (
-        <span className="font-bold text-[var(--color-text-primary)]">{v.plateNumber}</span>
+        <PlateText plate={v.plateNumber} />
       ),
     },
     {

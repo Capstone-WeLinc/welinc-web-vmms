@@ -8,32 +8,52 @@
   /* Brand Colors */
   --color-brand-primary: #1a1f6e;
   --color-brand-dark: #151b4f;
-  --color-brand-black: #0d0d0d;
+  --color-brand-black: #0f172a;
   --color-focus-ring: #1a1f6e;
   --color-focus-halo: #ffffff;
-  --color-brand-danger: #ef4444;
-  --color-brand-warning: #f59e0b;
-  --color-brand-success: #10b981;
+  --color-brand-danger: #b42318;
+  --color-brand-warning: #93370d;
+  --color-brand-success: #067647;
   --color-brand-surface: #ffffff;
+  --color-error-bg: #fef3f2;
+  --color-success-bg: #ecfdf3;
+  --color-warning-bg: #fffaeb;
+  --color-info-bg: #eef0f8;
 
   /* Status Colors */
-  --color-status-success: #10b981;
-  --color-status-info: #3b82f6;
-  --color-status-secondary: #6366f1;
-  --color-status-warning: #f59e0b;
-  --color-status-caution: #f97316;
-  --color-status-error: #ef4444;
-  --color-status-pending: #eab308;
-  --color-status-special: #a855f7;
-  --color-status-neutral: #64748b;
+  --color-status-success: #067647;
+  --color-status-info: #1a1f6e;
+  --color-status-secondary: #5b21b6;
+  --color-status-warning: #93370d;
+  --color-status-caution: #8a3b0c;
+  --color-status-error: #b42318;
+  --color-status-pending: #8a3b0c;
+  --color-status-special: #9d1c5a;
+  --color-status-neutral: #475569;
+
+  /* VMMS lifecycle pills */
+  --color-maintenance-upcoming-bg: #f1f3f6;
+  --color-maintenance-upcoming-fg: #334155;
+  --color-maintenance-due-bg: #fdf0d5;
+  --color-maintenance-due-fg: #8a3b0c;
+  --color-maintenance-progress-bg: #e2f3f5;
+  --color-maintenance-progress-fg: #0e5761;
+  --color-maintenance-review-bg: #f1edfd;
+  --color-maintenance-review-fg: #5b21b6;
+  --color-maintenance-completed-bg: #e3f5ec;
+  --color-maintenance-completed-fg: #05603a;
+  --color-maintenance-overdue-bg: #fef3f2;
+  --color-maintenance-overdue-fg: #b42318;
+  --color-maintenance-cancelled-bg: #f1f3f6;
+  --color-maintenance-cancelled-fg: #475569;
 
   /* Surface Palette */
-  --color-surface-light-bg: #f1f5f9;
+  --color-surface-light-bg: #f6f7f9;
   --color-surface-light-card: #ffffff;
-  --color-surface-light-border: #e2e8f0;
+  --color-surface-light-border: #e7eaf0;
   --color-surface-light-input-bg: #ffffff;
   --color-surface-light-input-border: #cbd5e1;
-  --color-surface-light-divider: #e2e8f0;
+  --color-surface-light-divider: #eef1f6;
 
   /* Text Hierarchy */
   --color-light-headline: #0f172a;
@@ -42,16 +62,20 @@
   --color-light-muted: #94a3b8;
 
   /* Theme Defaults */
-  --color-page-bg: #f1f5f9;
+  --color-page-bg: #f6f7f9;
   --color-card-bg: #ffffff;
-  --color-text-primary: #0d0d0d;
-  --color-text-secondary: #64748b;
+  --color-text-primary: #0f172a;
+  --color-text-secondary: #475569;
   --color-border: #e2e8f0;
   --color-input-bg: #ffffff;
   --color-input-border: #cbd5e1;
-  --color-divider: #e2e8f0;
-  --color-card-bg-hover: #f1f5f9;
-  --color-input-bg-hover: #f1f5f9;
+  --color-divider: #eef1f6;
+  --color-card-bg-hover: #eef1f6;
+  --color-input-bg-hover: #eef1f6;
+  --color-table-head: #f6f7fb;
+  --color-table-header-text: #475569;
+  --color-highlight: #e8b800;
+  --color-highlight-foreground: #0f1445;
 }
 
 /* Base Styles */
@@ -137,8 +161,8 @@
     [tabindex]:not([tabindex="-1"]),
     [contenteditable="true"]
   ):focus-visible {
-    outline: 3px solid var(--color-focus-ring) !important;
-    outline-offset: 3px !important;
+    outline: 2px solid var(--color-focus-ring) !important;
+    outline-offset: 2px !important;
     box-shadow: 0 0 0 2px var(--color-focus-halo) !important;
   }
 
@@ -173,12 +197,9 @@
   }
 
   /* Tables */
-  :where(div, section):has(> table) {
-    @apply border border-[var(--color-border)];
-  }
-
   thead {
-    @apply bg-[#1a1f6e] text-white;
+    background-color: var(--color-table-head);
+    color: var(--color-table-header-text);
   }
 
   tbody tr {
@@ -186,7 +207,7 @@
   }
 
   tbody tr:hover {
-    @apply bg-slate-50/50;
+    background-color: var(--color-card-bg-hover);
   }
 
   /* Dividers and Borders */

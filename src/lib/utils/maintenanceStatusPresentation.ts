@@ -5,23 +5,23 @@ import {
 } from "../../types/maintenance";
 
 export const maintenanceStatusColors: Record<MaintenanceStatus, string> = {
-  [MaintenanceStatus.UPCOMING]: "#64748b",
-  [MaintenanceStatus.DUE]: "#a16207",
-  [MaintenanceStatus.IN_PROGRESS]: "#1d4ed8",
-  [MaintenanceStatus.DONE]: "#1d4ed8",
-  [MaintenanceStatus.COMPLETED]: "#15803d",
-  [MaintenanceStatus.OVERDUE]: "#b91c1c",
-  [MaintenanceStatus.CANCELLED]: "#64748b",
+  [MaintenanceStatus.UPCOMING]: "var(--color-maintenance-upcoming-fg)",
+  [MaintenanceStatus.DUE]: "var(--color-maintenance-due-fg)",
+  [MaintenanceStatus.IN_PROGRESS]: "var(--color-maintenance-progress-fg)",
+  [MaintenanceStatus.DONE]: "var(--color-maintenance-review-fg)",
+  [MaintenanceStatus.COMPLETED]: "var(--color-maintenance-completed-fg)",
+  [MaintenanceStatus.OVERDUE]: "var(--color-maintenance-overdue-fg)",
+  [MaintenanceStatus.CANCELLED]: "var(--color-maintenance-cancelled-fg)",
 };
 
 const maintenanceStatusClasses: Record<MaintenanceStatus, string> = {
-  [MaintenanceStatus.UPCOMING]: "border-slate-200 bg-slate-50 text-slate-700",
-  [MaintenanceStatus.DUE]: "border-amber-200 bg-amber-50 text-amber-900",
-  [MaintenanceStatus.IN_PROGRESS]: "border-blue-200 bg-blue-50 text-blue-800",
-  [MaintenanceStatus.DONE]: "border-blue-200 bg-blue-50 text-blue-800",
-  [MaintenanceStatus.COMPLETED]: "border-green-200 bg-green-50 text-green-800",
-  [MaintenanceStatus.OVERDUE]: "border-red-200 bg-red-50 text-red-800",
-  [MaintenanceStatus.CANCELLED]: "border-slate-200 bg-slate-50 text-slate-600",
+  [MaintenanceStatus.UPCOMING]: "bg-[var(--color-maintenance-upcoming-bg)] text-[var(--color-maintenance-upcoming-fg)]",
+  [MaintenanceStatus.DUE]: "bg-[var(--color-maintenance-due-bg)] text-[var(--color-maintenance-due-fg)]",
+  [MaintenanceStatus.IN_PROGRESS]: "bg-[var(--color-maintenance-progress-bg)] text-[var(--color-maintenance-progress-fg)]",
+  [MaintenanceStatus.DONE]: "bg-[var(--color-maintenance-review-bg)] text-[var(--color-maintenance-review-fg)]",
+  [MaintenanceStatus.COMPLETED]: "bg-[var(--color-maintenance-completed-bg)] text-[var(--color-maintenance-completed-fg)]",
+  [MaintenanceStatus.OVERDUE]: "bg-[var(--color-maintenance-overdue-bg)] text-[var(--color-maintenance-overdue-fg)]",
+  [MaintenanceStatus.CANCELLED]: "bg-[var(--color-maintenance-cancelled-bg)] text-[var(--color-maintenance-cancelled-fg)]",
 };
 
 const workOrderLabelPresentation: Record<
@@ -29,20 +29,20 @@ const workOrderLabelPresentation: Record<
   { className: string; color: string }
 > = {
   "for repair": {
-    className: "border-orange-200 bg-orange-50 text-orange-800",
-    color: "#c2410c",
+    className: "bg-[var(--color-maintenance-due-bg)] text-[var(--color-maintenance-due-fg)]",
+    color: "var(--color-maintenance-due-fg)",
   },
   "sent back": {
-    className: "border-red-200 bg-red-50 text-red-800",
-    color: "#b91c1c",
+    className: "bg-[var(--color-error-bg)] text-[var(--color-brand-danger)]",
+    color: "var(--color-brand-danger)",
   },
   rejected: {
-    className: "border-red-200 bg-red-50 text-red-800",
-    color: "#b91c1c",
+    className: "bg-[var(--color-error-bg)] text-[var(--color-brand-danger)]",
+    color: "var(--color-brand-danger)",
   },
   returned: {
-    className: "border-red-200 bg-red-50 text-red-800",
-    color: "#b91c1c",
+    className: "bg-[var(--color-error-bg)] text-[var(--color-brand-danger)]",
+    color: "var(--color-brand-danger)",
   },
 };
 
@@ -71,7 +71,7 @@ export function getWorkOrderStatusLabel(
     .filter((value): value is string => typeof value === "string")
     .map((value) => value.trim().toUpperCase().replace(/[\s-]+/g, "_"));
 
-  if (status === MaintenanceStatus.DONE) return "Done";
+  if (status === MaintenanceStatus.DONE) return maintenanceStatusLabels[status];
   if (
     status === MaintenanceStatus.IN_PROGRESS &&
     progressStatuses.includes("FOR_REPAIR")

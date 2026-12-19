@@ -22,6 +22,7 @@ import {
   SearchInput,
   DatePeriodFilter,
   MaintenanceStatusBadge,
+  PlateText,
   TableToolbar,
 } from "../../components/ui";
 import { getVmmsDashboardData, type VmmsDashboardData } from "../../lib/api/dashboardService";
@@ -680,7 +681,7 @@ export default function MaintenanceReports() {
                 emptyMessage="No completed work orders match this search."
                 columns={[
                   { key: "work-order", header: "Work order", width: "18%", render: (task) => <span className="font-semibold">{task.workOrderNumber ?? task.logNumber ?? task.id}</span> },
-                  { key: "vehicle", header: "Vehicle", width: "17%", render: (task) => <span className="font-semibold">{vehicleById.get(task.vehicleId)?.plateNumber ?? task.vehicleId}</span> },
+                  { key: "vehicle", header: "Vehicle", width: "17%", render: (task) => <PlateText plate={vehicleById.get(task.vehicleId)?.plateNumber ?? task.vehicleId} /> },
                   { key: "completed", header: "Completed", width: "15%", render: (task) => getManilaDateKey(task.startReferenceDate || task.date) ?? "Unavailable" },
                   { key: "service", header: "Service", width: "20%", render: (task) => task.title },
                   { key: "mechanic", header: "Mechanic", width: "18%", render: (task) => task.chiefMechanic || task.assignedDriver || "Unassigned" },
@@ -885,7 +886,7 @@ export default function MaintenanceReports() {
                 width: "18%",
                 render: (task) => {
                   const vehicle = vehicleById.get(task.vehicleId);
-                  return <span className="font-semibold">{vehicle?.plateNumber ?? vehicle?.value ?? task.vehicleId}</span>;
+                  return <PlateText plate={vehicle?.plateNumber ?? vehicle?.value ?? task.vehicleId} />;
                 },
               },
               { key: "service", header: "Service", width: "28%", render: (task) => task.title },
