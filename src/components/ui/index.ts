@@ -11,6 +11,8 @@ export { default as DatePicker } from './DatePicker';
 export { default as DatePeriodFilter } from './DatePeriodFilter';
 export { default as KpiCard } from './KpiCard';
 export { default as MaintenanceStatusBadge } from './MaintenanceStatusBadge';
+export { default as MaintenancePriorityText } from './MaintenancePriorityText';
+export { default as PlateText } from './PlateText';
 export { default as MaintenanceStatusLegend } from './MaintenanceStatusLegend';
 export { default as ChartTooltip } from './ChartTooltip';
 export { default as SearchableSelect } from './SearchableSelect';

@@ -19,7 +19,9 @@ import {
   ExportButton,
   FilterDropdown,
   FilterSelect,
+  MaintenancePriorityText,
   MaintenanceStatusBadge,
+  PlateText,
   Pagination,
   SearchInput,
   SearchableSelect,
@@ -302,6 +304,7 @@ export default function WorkOrders() {
   const [selectedTask, setSelectedTask] = useState<MaintenanceTask | null>(
     null,
   );
+  const [resumingRepairHeldWorkOrder, setResumingRepairHeldWorkOrder] = useState(false);
   const [attachmentDeleteTarget, setAttachmentDeleteTarget] = useState<{
     taskId: string;
     itemId: string;
@@ -881,6 +884,8 @@ export default function WorkOrders() {
   const selectedWorkOrderProgress = mapWorkOrderProgress(
     selectedTask?.workOrderProgress,
   );
+  const maintenanceRepairHold = selectedWorkOrderProgress?.maintenanceRepairHold ?? null;
+  const repairHoldActive = maintenanceRepairHold !== null;
   const mechanicReturnedItemIds = new Set(
     selectedWorkOrderProgress?.mechanicReturnedItemIds ?? [],
   );
@@ -928,7 +933,7 @@ export default function WorkOrders() {
   }, [tasks]);
 
   useEffect(() => {
-    if (!selectedTask || !isMechanic || !isInProgressStatus(selectedTask.status)) return;
+    if (!selectedTask || !isMechanic || !isInProgressStatus(selectedTask.status) || repairHoldActive) return;
 
     const checklist = checklists.get(selectedTask.id);
     const execution = executions.get(selectedTask.id);
@@ -954,7 +959,7 @@ export default function WorkOrders() {
     }, 400);
 
     return () => window.clearTimeout(timeout);
-  }, [selectedTask, checklists, executions, isMechanic]);
+  }, [selectedTask, checklists, executions, isMechanic, repairHoldActive]);
 
   const selectedTaskForStartCheck = selectedTask
     ? {
@@ -964,10 +969,20 @@ export default function WorkOrders() {
           selectedTask.odometerReading,
       }
     : null;
+  const selectedTaskVehicle = selectedTask
+    ? vehicles.find(
+        (vehicle) =>
+          vehicle.value === selectedTask.vehicleId ||
+          vehicle.id === selectedTask.vehicleId ||
+          vehicle.plateNumber === selectedTask.vehicleId,
+      )
+    : undefined;
+  const selectedVehicleUnderRepair = selectedTaskVehicle?.status === "UNDER_REPAIR";
   const canMechanicStartTask =
     !selectedTask ||
     !isMechanic ||
-    (isOdometerScheduleReadyForMechanic(selectedTaskForStartCheck!) &&
+    (!selectedVehicleUnderRepair &&
+      isOdometerScheduleReadyForMechanic(selectedTaskForStartCheck!) &&
       isUpcomingTimeScheduleReadyForMechanic(selectedTaskForStartCheck!));
   const canModifySelectedTask =
     isMechanic &&
@@ -975,7 +990,8 @@ export default function WorkOrders() {
     selectedTask?.status !== MaintenanceStatus.CANCELLED &&
     selectedTask?.status !== MaintenanceStatus.DONE &&
     selectedTask?.status !== MaintenanceStatus.COMPLETED &&
-    canMechanicStartTask;
+    canMechanicStartTask &&
+    !repairHoldActive;
 
   const formatDateForDisplay = (date: Date) =>
     new Intl.DateTimeFormat("en-US", {
@@ -1141,9 +1157,9 @@ export default function WorkOrders() {
               key={detail.label}
               label={detail.label}
               value={detail.label === "Priority" ? (
-                <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${detail.value === MaintenancePriority.HIGH ? "bg-rose-100 text-rose-800" : detail.value === MaintenancePriority.LOW ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
-                  {maintenancePriorityLabels[detail.value as MaintenancePriority]}
-                </span>
+                <MaintenancePriorityText priority={detail.value as MaintenancePriority} />
+              ) : detail.label === "Vehicle" ? (
+                <PlateText plate={detail.value} />
               ) : detail.label === "Account Type" ? (
                 <span className="inline-flex rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg-hover)] px-2.5 py-1 text-xs font-semibold text-[var(--color-text-primary)]">
                   {detail.value}
@@ -1441,6 +1457,41 @@ export default function WorkOrders() {
         type: "error",
         message: error instanceof Error ? error.message : "Failed to start work order.",
       });
+    }
+  };
+
+  const resumeRepairHeldWorkOrder = async () => {
+    if (
+      resumingRepairHeldWorkOrder ||
+      !selectedTask ||
+      !isMechanic ||
+      selectedTask.assignedMechanicId !== currentUser?.id ||
+      maintenanceRepairHold?.state !== "READY_TO_RESUME"
+    ) return;
+
+    setResumingRepairHeldWorkOrder(true);
+    try {
+      const result = await updateWorkOrderProgress(selectedTask.id, {
+        action: "RESUME",
+        workOrderProgress: {},
+      });
+      const resumedTask = {
+        ...selectedTask,
+        status: result.status ?? selectedTask.status,
+        workOrderProgress: result.workOrderProgress,
+      };
+      setTasks((previous) =>
+        previous.map((task) => task.id === resumedTask.id ? resumedTask : task),
+      );
+      setSelectedTask(resumedTask);
+      setToast({ type: "success", message: "Work resumed. Your saved progress is ready to continue." });
+    } catch (error) {
+      setToast({
+        type: "error",
+        message: error instanceof Error ? error.message : "Could not resume this work order.",
+      });
+    } finally {
+      setResumingRepairHeldWorkOrder(false);
     }
   };
 
@@ -2054,7 +2105,7 @@ export default function WorkOrders() {
                 key: "plate no",
                 header: "Plate No.",
                 width: "9%",
-                render: (task) => getVehiclePlateNumber(task.vehicleId),
+                render: (task) => <PlateText plate={getVehiclePlateNumber(task.vehicleId)} />,
               },
               {
                 key: "type",
@@ -2068,12 +2119,7 @@ export default function WorkOrders() {
                 width: "8%",
                 render: (task) => {
                   const priority = task.priority ?? MaintenancePriority.MEDIUM;
-                  const color = priority === MaintenancePriority.HIGH
-                    ? "bg-rose-100 text-rose-800"
-                    : priority === MaintenancePriority.LOW
-                      ? "bg-emerald-100 text-emerald-800"
-                      : "bg-amber-100 text-amber-800";
-                  return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${color}`}>{maintenancePriorityLabels[priority]}</span>;
+                  return <MaintenancePriorityText priority={priority} />;
                 },
               },
               {
@@ -2201,24 +2247,20 @@ export default function WorkOrders() {
           <section className="mb-6" aria-labelledby="work-order-overview-title">
               <div className="flex flex-col gap-4 border-b border-[var(--color-divider)] pb-5 lg:flex-row lg:items-start lg:justify-between">
                 <div className="min-w-0">
-                  <h1 id="work-order-overview-title" className="break-words text-2xl font-bold text-[var(--color-text-primary)]">
-                    {selectedTask.workOrderNumber ? (
-                      <span title={selectedTask.workOrderNumber}>
-                        {formatWorkOrderNumberForDisplay(selectedTask.workOrderNumber)}
-                      </span>
-                    ) : "Work order number not recorded"}
-                  </h1>
-                  <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+                  <h1 id="work-order-overview-title" className="break-words text-2xl font-semibold text-[var(--color-text-primary)]">
+                    <PlateText plate={getVehiclePlateNumber(selectedTask.vehicleId)} />
+                    <span aria-hidden="true" className="px-2 text-[var(--color-text-secondary)]">·</span>
                     {selectedTask.title}
+                  </h1>
+                  <p className="mt-1 whitespace-nowrap font-mono text-[13px] text-[var(--color-text-secondary)]" title={selectedTask.workOrderNumber ?? undefined}>
+                    {selectedTask.workOrderNumber ? formatWorkOrderNumberForDisplay(selectedTask.workOrderNumber) : "Work order number not recorded"}
                   </p>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <MaintenanceStatusBadge
                       status={getDisplayStatus(selectedTask)}
                       label={getWorkOrderStatusLabel(getDisplayStatus(selectedTask), selectedTask.workOrderProgress)}
                     />
-                    <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${selectedTask.priority === MaintenancePriority.HIGH ? "bg-rose-100 text-rose-800" : selectedTask.priority === MaintenancePriority.LOW ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
-                      {maintenancePriorityLabels[selectedTask.priority ?? MaintenancePriority.MEDIUM]} priority
-                    </span>
+                    <MaintenancePriorityText priority={selectedTask.priority ?? MaintenancePriority.MEDIUM} fullLabel />
                   </div>
                 </div>
                 {!isMechanic && <div className="flex shrink-0 flex-wrap gap-2">
@@ -2341,6 +2383,54 @@ export default function WorkOrders() {
               </p>
             )}
           </section>
+
+          {maintenanceRepairHold && (
+            <section
+              className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-5"
+              aria-live="polite"
+              role="status"
+            >
+              <h2 className="text-base font-bold text-amber-900">
+                {maintenanceRepairHold.state === "BLOCKED"
+                  ? "Maintenance paused while repair is open"
+                  : "Repair closed — ready to resume"}
+              </h2>
+              <p className="mt-2 text-sm text-amber-900/80">
+                {maintenanceRepairHold.state === "BLOCKED"
+                  ? `Your progress is saved. Resume after all open repair tickets close${maintenanceRepairHold.repairTickets.length ? ` (${maintenanceRepairHold.repairTickets.map((ticket) => ticket.number ?? ticket.id).join(", ")})` : ""}.`
+                  : "Your progress is saved. Resume this work order when you are ready to continue."}
+              </p>
+              {maintenanceRepairHold.state === "READY_TO_RESUME" &&
+                isMechanic &&
+                selectedTask.assignedMechanicId === currentUser?.id && (
+                  <ActionButton
+                    className="mt-4"
+                    variant="primary"
+                    disabled={resumingRepairHeldWorkOrder}
+                    onClick={() => void resumeRepairHeldWorkOrder()}
+                  >
+                    {resumingRepairHeldWorkOrder ? "Resuming…" : "Resume Work Order"}
+                  </ActionButton>
+                )}
+            </section>
+          )}
+
+          {isMechanic &&
+            selectedVehicleUnderRepair &&
+            isQueuedWorkOrder(selectedTask) && (
+              <section
+                className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-5"
+                aria-live="polite"
+                role="status"
+              >
+                <h2 className="text-base font-bold text-amber-900">
+                  Waiting for vehicle repair to close
+                </h2>
+                <p className="mt-2 text-sm text-amber-900/80">
+                  This work order stays queued while the truck is Under Repair. After the repair closes, refresh the work order and start it when you are ready; it will not start automatically.
+                </p>
+              </section>
+            )}
 
           {selectedTask.repairReferral && (
             <section

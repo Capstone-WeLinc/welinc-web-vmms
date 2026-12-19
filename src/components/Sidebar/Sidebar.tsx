@@ -198,8 +198,8 @@ function SidebarNavigation({
                 <span
                   aria-hidden="true"
                   className={collapsed
-                    ? "absolute right-0 top-0 z-10 inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-500 px-1 text-[9px] font-bold leading-none text-white ring-2 ring-[#0f1445]"
-                    : "ml-auto inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white"}
+                    ? "absolute right-0 top-0 z-10 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--color-brand-danger)] px-1 text-[13px] font-semibold leading-none text-white ring-2 ring-[#0f1445]"
+                    : "ml-auto inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-brand-danger)] px-1.5 text-[13px] font-semibold leading-none text-white"}
                 >
                   {attentionCountText}
                 </span>
@@ -267,7 +267,7 @@ function SidebarNavigation({
                     <span className="min-w-0 flex-1 truncate">{child.label}</span>
                     {childAttention.count > 0 && (
                       <>
-                        <span aria-hidden="true" className="ml-auto inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">{formatAttentionCount(childAttention)}</span>
+                        <span aria-hidden="true" className="ml-auto inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-brand-danger)] px-1.5 text-[13px] font-semibold leading-none text-white">{formatAttentionCount(childAttention)}</span>
                         <span className="sr-only">{formatAttentionCount(childAttention)} items need action</span>
                       </>
                     )}
@@ -358,7 +358,6 @@ export default function Sidebar({
   }, [currentUser]);
   const userId = currentUser?.id ?? null;
   const canViewOperationsQueues = Boolean(currentUser && ["ADMIN", "OPERATIONS"].includes(currentUser.role));
-  const canViewFuelQueue = Boolean(currentUser && ["ADMIN", "OPERATIONS", "CHIEF_MECHANIC"].includes(currentUser.role));
   const isAdmin = currentUser?.role === "ADMIN";
   const canReviewExtensions = canManageSchedules(currentUser);
   const canViewVehicleQueue = canSeeVmmsNavigationPath("/requests-reviews", currentUser) && !isAdmin;
@@ -374,7 +373,7 @@ export default function Sidebar({
     const refreshCounts = async () => {
       const [schedulesResult, anomaliesResult, registrationsResult, retirementsResult, odometerResult, extensionsResult, handoffsResult, fuelEntriesResult] = await Promise.allSettled([
         canViewOperationsQueues ? getMaintenanceSchedules() : Promise.resolve(null),
-        canViewFuelQueue ? getFuelAnomalies() : Promise.resolve(null),
+        canViewOperationsQueues ? getFuelAnomalies() : Promise.resolve(null),
         canViewVehicleQueue ? getPendingVrmsVehicleRegisterRequests() : Promise.resolve(null),
         canViewVehicleQueue ? getPendingVrmsRetirementRequestCountSummary() : Promise.resolve(null),
         canViewVehicleQueue ? getPendingVrmsOdometerReviewCountSummary() : Promise.resolve(null),
@@ -437,7 +436,7 @@ export default function Sidebar({
       active = false;
       window.clearInterval(interval);
     };
-  }, [canReviewExtensions, canViewFuelQueue, canViewOperationsQueues, canViewVehicleQueue, isAdmin, userId]);
+  }, [canReviewExtensions, canViewOperationsQueues, canViewVehicleQueue, isAdmin, userId]);
 
   return (
     <>

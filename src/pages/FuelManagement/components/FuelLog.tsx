@@ -538,6 +538,7 @@ export default function FuelLog({ fillUps = [], loading = false, onVoid, onRevie
                 const pendingVoidRequest = requests.find((request) => request.kind === 'VOID' && request.reviewStatus === 'PENDING');
                 return <ActionMenu
                   open={openActionMenuId === fillUp.id}
+                  menuGroupId={`fuel-entry-${fillUp.id}`}
                   onDismiss={() => setOpenActionMenuId(null)}
                   onToggle={(event) => {
                     event.stopPropagation();
