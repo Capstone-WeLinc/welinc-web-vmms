@@ -16,6 +16,7 @@ import {
   Pagination,
   SearchInput,
   FilterDropdown,
+  DatePicker,
 } from "../../../components/ui";
 import type { RegisterFuelReportExportActions } from '../../FuelReports/fuelReportExport';
 
@@ -360,13 +361,15 @@ export default function FuelLog({ fillUps = [], loading = false, onVoid, onRevie
                 value={stationFilter}
                 onChange={(e) => { resetPagination(); setStationFilter(e.target.value); }}
               />
-              <InputField
-                id="fuelDateFilter"
-                label="Date"
-                type="date"
-                value={dateFilter}
-                onChange={(e) => { resetPagination(); setDateFilter(e.target.value); }}
-              />
+              <div className="flex w-full flex-col gap-1">
+                <label htmlFor="fuelDateFilter" className="text-caption font-medium text-[var(--color-text-secondary)]">Date</label>
+                <DatePicker
+                  id="fuelDateFilter"
+                  value={dateFilter}
+                  onChange={(value) => { resetPagination(); setDateFilter(value); }}
+                  className="w-full"
+                />
+              </div>
             </div>
           </FilterDropdown>
         </div>
@@ -500,10 +503,10 @@ export default function FuelLog({ fillUps = [], loading = false, onVoid, onRevie
                 );
               },
             },
-            { key: 'date', header: 'Date / Status', width: '15%', render: (fillUp) => <span>{formatFuelEntryDate(fillUp.date)}{fillUp.isVoided && <strong className="ml-2 text-[var(--color-brand-danger)]">VOID</strong>}{fillUp.changeRequests?.filter((request) => request.reviewStatus === 'PENDING').map((request) => <strong key={request.id} className="ml-2 text-[var(--color-brand-warning)]">{request.kind} REQUEST</strong>)}<small className="block text-caption">{fillUp.isFullTank ? 'Full tank' : 'Partial'} Â· {fillUp.isVoided ? 'Excluded' : fillUp.fuelClassification}</small></span> },
+            { key: 'date', header: 'Date / Status', width: '15%', render: (fillUp) => <span>{formatFuelEntryDate(fillUp.date)}{fillUp.isVoided && <strong className="ml-2 text-[var(--color-brand-danger)]">VOID</strong>}{fillUp.changeRequests?.filter((request) => request.reviewStatus === 'PENDING').map((request) => <strong key={request.id} className="ml-2 text-[var(--color-brand-warning)]">{request.kind} REQUEST</strong>)}<small className="block text-caption">{fillUp.isFullTank ? 'Full tank' : 'Partial'} · {fillUp.isVoided ? 'Excluded' : fillUp.fuelClassification}</small></span> },
             { key: 'liters', header: 'Liters', width: '8%', render: (fillUp) => <span className="font-sans tabular-nums">{fillUp.liters}L</span> },
-            { key: 'price', header: 'Price/L', width: '8%', render: (fillUp) => <span className="font-sans tabular-nums">â‚±{fillUp.pricePerLiter?.toFixed(2)}</span> },
-            { key: 'total', header: 'Total Cost', width: '10%', render: (fillUp) => <span className="font-bold font-sans tabular-nums">â‚±{fillUp.totalCost?.toLocaleString()}</span> },
+            { key: 'price', header: 'Price/L', width: '8%', render: (fillUp) => <span className="font-sans tabular-nums">₱{fillUp.pricePerLiter?.toFixed(2)}</span> },
+            { key: 'total', header: 'Total Cost', width: '10%', render: (fillUp) => <span className="font-bold font-sans tabular-nums">₱{fillUp.totalCost?.toLocaleString()}</span> },
             { key: 'odometer', header: 'Odometer', width: '10%', render: (fillUp) => <span className="font-sans tabular-nums">{fillUp.odometer?.toLocaleString()} km</span> },
             {
               key: 'efficiency',
@@ -511,7 +514,7 @@ export default function FuelLog({ fillUps = [], loading = false, onVoid, onRevie
               width: '10%',
               render: (fillUp) => (
                 <span className={`font-bold font-sans tabular-nums ${fillUp.isVoided ? 'text-[var(--color-text-secondary)]' : fillUp.anomaly ? 'text-[var(--color-brand-danger)]' : 'text-[var(--color-brand-success)]'}`}>
-                  {fillUp.isVoided ? 'â€”' : fillUp.efficiency == null ? 'N/A' : `${fillUp.efficiency.toFixed(1)} km/L`}
+                  {fillUp.isVoided ? '—' : fillUp.efficiency == null ? 'N/A' : `${fillUp.efficiency.toFixed(1)} km/L`}
                 </span>
               ),
             },
@@ -677,7 +680,7 @@ export default function FuelLog({ fillUps = [], loading = false, onVoid, onRevie
         isOpen={reviewTarget !== null}
         title="Review fuel void request"
         variant={reviewDecision === 'REJECT' ? 'danger' : 'primary'}
-        confirmLabel={reviewingRequest ? 'Savingâ€¦' : reviewDecision === 'APPROVE' ? 'Approve request' : 'Reject request'}
+        confirmLabel={reviewingRequest ? 'Saving…' : reviewDecision === 'APPROVE' ? 'Approve request' : 'Reject request'}
         busy={reviewingRequest}
         confirmDisabled={reviewDecision === 'REJECT' && !reviewReason.trim()}
         message={(
@@ -685,7 +688,7 @@ export default function FuelLog({ fillUps = [], loading = false, onVoid, onRevie
             <p>{reviewDecision === 'APPROVE'
               ? 'Approval voids the fill-up and excludes it from fuel totals and efficiency calculations. It remains in the audit history.'
               : 'Reject this request? The existing fuel record remains unchanged.'}</p>
-            <p className="font-semibold">{reviewTarget?.fillUp.vehicleName} Â· {formatFuelEntryDate(reviewTarget?.fillUp.date ?? '')}</p>
+            <p className="font-semibold">{reviewTarget?.fillUp.vehicleName} · {formatFuelEntryDate(reviewTarget?.fillUp.date ?? '')}</p>
             <p className="whitespace-pre-wrap text-body">Request reason: {reviewTarget?.request.reason}</p>
             <label className="block text-body font-medium">
               Decision

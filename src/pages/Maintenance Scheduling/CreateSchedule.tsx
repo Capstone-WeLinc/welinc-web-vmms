@@ -793,7 +793,7 @@ export default function CreateScheduleModal({
             onClick={() => onNavigate(-1)}
             className="h-9 w-9 rounded-full border border-[var(--color-border)] bg-[var(--color-card-bg)] text-[var(--color-text-secondary)] hover:bg-[var(--color-card-bg-hover)]"
           >
-            <span className="font-bold">â€¹</span>
+            <span className="font-bold">‹</span>
           </button>
           <div className="text-body font-medium text-[var(--color-text-primary)]">
             {formatCalendarLabel(calendarDate)}
@@ -803,7 +803,7 @@ export default function CreateScheduleModal({
             onClick={() => onNavigate(1)}
             className="h-9 w-9 rounded-full border border-[var(--color-border)] bg-[var(--color-card-bg)] text-[var(--color-text-secondary)] hover:bg-[var(--color-card-bg-hover)]"
           >
-            <span className="font-bold">â€º</span>
+            <span className="font-bold">›</span>
           </button>
         </div>
         <div className="mb-2 grid grid-cols-7 gap-1 text-caption font-semibold text-[var(--color-text-secondary)]">
@@ -857,7 +857,7 @@ export default function CreateScheduleModal({
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p role="status" className="text-caption text-[var(--color-text-secondary)]">
               {isSaving
-                ? "Saving scheduleâ€¦"
+                ? "Saving schedule…"
                 : isFormComplete
                   ? "All required information is ready."
                   : "Complete the required fields to enable saving."}
@@ -865,7 +865,7 @@ export default function CreateScheduleModal({
             <div className="flex items-center justify-end gap-3">
               <Button type="button" variant="secondary" onClick={onClose} disabled={isSaving}>Cancel</Button>
               <Button type="button" onClick={() => void handleSaveSchedule()} disabled={isSaving} loading={isSaving}>
-                {isSaving ? "Savingâ€¦" : submitLabel}
+                {isSaving ? "Saving…" : submitLabel}
               </Button>
             </div>
           </div>
@@ -900,13 +900,13 @@ export default function CreateScheduleModal({
                           { timeZone: "Asia/Manila", dateStyle: "medium" },
                         )
                       : ""}
-                    placeholder={odometerEstimateLoading ? "Calculating estimateâ€¦" : "Estimate unavailable"}
+                    placeholder={odometerEstimateLoading ? "Calculating estimate…" : "Estimate unavailable"}
                     aria-describedby="schedule-estimated-due-date-help"
                     className={SCHEDULE_FIELD_CONTROL_CLASS}
                   />
                   <p id="schedule-estimated-due-date-help" className="mt-1 text-caption text-[var(--color-text-secondary)]">
                     {odometerEstimateLoading
-                      ? "Calculating from recent odometer readingsâ€¦"
+                      ? "Calculating from recent odometer readings…"
                       : odometerEstimate
                         ? `Estimated at ${odometerEstimate.dueOdometer.toLocaleString("en-PH")} km, based on ${odometerEstimate.historyCount} readings.`
                         : odometerEstimateError
@@ -928,14 +928,14 @@ export default function CreateScheduleModal({
               {triggerType === MaintenanceTriggerType.TIME && (
                 <div>
                   <label htmlFor="schedule-due-date" className={SCHEDULE_FIELD_LABEL_CLASS}>Due Date <span className="text-[var(--color-brand-danger)]">*</span></label>
-                  <input id="schedule-due-date" type="date" required value={targetDueDate}
-                    min={internalStartDate}
-                    onChange={(event) => {
+                  <DatePicker id="schedule-due-date" value={targetDueDate}
+                    minDate={internalStartDate}
+                    onChange={(value) => {
                       setDueDateTouched(true);
-                      setTargetDueDate(event.target.value);
+                      setTargetDueDate(value);
                     }}
                     aria-invalid={Boolean(targetDueDateError)} aria-describedby="schedule-due-date-error"
-                    className={SCHEDULE_FIELD_CONTROL_CLASS} />
+                    className="w-full" />
                   {targetDueDateError && <p id="schedule-due-date-error" role="alert" className="mt-1 text-body text-[var(--color-brand-danger)]">{targetDueDateError}</p>}
                 </div>
               )}
@@ -1207,7 +1207,7 @@ export default function CreateScheduleModal({
                       </span>
                       <span className="mt-1 block text-caption text-[var(--color-text-secondary)]">
                         {maintenanceDefaultsLoading
-                          ? "Loading defaultsâ€¦"
+                          ? "Loading defaults…"
                           : resolvedMaintenanceDefault
                             ? `${resolvedMaintenanceDefault.source}: ${resolvedMaintenanceDefault.intervalKm.toLocaleString()} km interval, ${resolvedMaintenanceDefault.bufferDistanceKm.toLocaleString()} km buffer`
                             : "No applicable default is configured."}
@@ -1432,7 +1432,7 @@ export default function CreateScheduleModal({
                         { year: "numeric", month: "short", day: "numeric" },
                       )
                     : odometerEstimateLoading
-                      ? "Calculating estimateâ€¦"
+                      ? "Calculating estimate…"
                       : "Not estimated"}
                 </p>
                 <p className="mt-1 text-caption text-[var(--color-text-secondary)]">
@@ -1469,7 +1469,7 @@ export default function CreateScheduleModal({
                     ]}
                     onChange={setChecklistTemplateName}
                     placeholder={isTemplatesLoading
-                      ? "Loading templatesâ€¦"
+                      ? "Loading templates…"
                       : selectableTemplateNames.length === 0
                         ? "No templates with checklist items available"
                         : "Select a checklist template"}

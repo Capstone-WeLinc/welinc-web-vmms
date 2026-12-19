@@ -61,13 +61,13 @@ export default function ViewFuelLogModal({ isOpen, onClose, fillUp }: ViewFuelLo
                 </div>
                 <div>
                   <span className="text-caption text-[var(--color-text-secondary)]">Price Per Liter</span>
-                  <div className="text-body font-bold text-[var(--color-text-primary)] font-sans tabular-nums mt-0.5">â‚±{fillUp.pricePerLiter?.toFixed(2)}</div>
+                  <div className="text-body font-bold text-[var(--color-text-primary)] font-sans tabular-nums mt-0.5">₱{fillUp.pricePerLiter?.toFixed(2)}</div>
                 </div>
               </div>
               <div className="pt-2 border-t border-[var(--color-border)]">
                 <span className="text-caption text-[var(--color-text-secondary)]">Total Transaction Cost</span>
                   <div className="text-heading font-bold text-[var(--color-brand-primary)] font-sans tabular-nums mt-0.5">
-                  â‚±{fillUp.totalCost?.toLocaleString()}
+                  ₱{fillUp.totalCost?.toLocaleString()}
                 </div>
               </div>
             </div>

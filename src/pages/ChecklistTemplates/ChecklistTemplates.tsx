@@ -817,7 +817,7 @@ export default function ChecklistTemplates() {
               </h2>
               {activeVersions[selectedType]?.version ? (
                 <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-info-bg)] px-2 text-caption font-semibold text-[var(--color-text-secondary)]">
-                  v{activeVersions[selectedType].version} Â· {activeVersions[selectedType].historyCount} prior
+                  v{activeVersions[selectedType].version} · {activeVersions[selectedType].historyCount} prior
                 </span>
               ) : null}
             </div>
@@ -862,7 +862,7 @@ export default function ChecklistTemplates() {
               }}
               disabled={!hasSelectedTemplate || (!canSaveTemplate && isEditingChecklist) || isPublishingChecklist}
             >
-              {isPublishingChecklist ? "Publishingâ€¦" : isEditingChecklist ? "Publish" : "Edit Checklist"}
+              {isPublishingChecklist ? "Publishing…" : isEditingChecklist ? "Publish" : "Edit Checklist"}
             </ActionButton> : null}
             {canManage && isEditingChecklist ? <ActionButton
               className="shrink-0 px-3"
@@ -1143,7 +1143,7 @@ export default function ChecklistTemplates() {
         message={(
           <p>Publish the current {selectedType} checklist with {editingItems.filter((item) => item.text.trim()).length} item(s)? New work orders will use this version; existing work orders keep their assigned version.</p>
         )}
-        confirmLabel={isPublishingChecklist ? "Publishingâ€¦" : "Publish checklist"}
+        confirmLabel={isPublishingChecklist ? "Publishing…" : "Publish checklist"}
         confirmDisabled={!canSaveTemplate || isPublishingChecklist}
         onConfirm={() => void handleSave()}
         onCancel={() => {

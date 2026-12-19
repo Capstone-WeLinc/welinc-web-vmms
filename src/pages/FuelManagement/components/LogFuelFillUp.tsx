@@ -553,7 +553,7 @@ export default function LogFuelFillUp({ onClose, onAdd, onCreateStation, vehicle
                   <input
                     id="fuel-po-number"
                     maxLength={100}
-                    pattern="[\\p{L}\\p{M}\\p{N} #,/.:_()â€™'\\-]+"
+                    pattern="[\\p{L}\\p{M}\\p{N} #,/.:_()’'\\-]+"
                     title="Use letters and numbers with common invoice-reference separators."
                     className={fieldClass}
                     value={form.poNumber}

@@ -9,9 +9,13 @@ interface DatePickerProps {
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;
+  "aria-label"?: string;
+  "aria-invalid"?: boolean;
+  "aria-describedby"?: string;
   minDate?: string;
   maxDate?: string;
   displayFormat?: "ISO" | "DD/MM/YYYY";
+  selectionMode?: "date" | "month";
   placeholder?: string;
   className?: string;
 }
@@ -23,17 +27,23 @@ const formatLocalDate = (date: Date) => {
   return `${year}-${month}-${day}`;
 };
 
-const getInitialMonth = (value: string) =>
-  value ? new Date(value.replace(/-/g, "/")) : new Date();
+const getInitialMonth = (value: string) => {
+  const [year, month] = value.split("-").map(Number);
+  return value && year && month ? new Date(year, month - 1, 1) : new Date();
+};
 
 export default function DatePicker({
   id,
   value,
   onChange,
   disabled = false,
+  "aria-label": ariaLabel,
+  "aria-invalid": ariaInvalid,
+  "aria-describedby": ariaDescribedBy,
   minDate,
   maxDate,
   displayFormat = "ISO",
+  selectionMode = "date",
   placeholder = "MM / DD / YYYY",
   className = "",
 }: DatePickerProps) {
@@ -98,6 +108,9 @@ export default function DatePicker({
     month: "long",
     year: "numeric",
   }).format(calendarMonth);
+  const monthOptions = Array.from({ length: 12 }, (_, index) =>
+    new Intl.DateTimeFormat("en-US", { month: "long" }).format(new Date(year, index, 1)),
+  );
   const displayValue = value && displayFormat === "DD/MM/YYYY"
     ? (() => {
         const [yearPart, monthPart, dayPart] = value.split("-");
@@ -105,7 +118,9 @@ export default function DatePicker({
           ? `${dayPart}/${monthPart}/${yearPart}`
           : value;
       })()
-    : value;
+    : value && selectionMode === "month"
+      ? label
+      : value;
 
   const navigateMonth = (offset: number) => {
     setCalendarMonth(new Date(year, month + offset, 1));
@@ -117,6 +132,12 @@ export default function DatePicker({
     triggerRef.current?.focus();
   };
 
+  const selectMonth = (monthIndex: number) => {
+    onChange(`${year}-${String(monthIndex + 1).padStart(2, "0")}`);
+    setOpen(false);
+    triggerRef.current?.focus();
+  };
+
   return (
     <div ref={wrapperRef} className={`relative ${className}`}>
       <button
@@ -124,6 +145,9 @@ export default function DatePicker({
         id={id}
         type="button"
         disabled={disabled}
+        aria-label={ariaLabel}
+        aria-invalid={ariaInvalid}
+        aria-describedby={ariaDescribedBy}
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-controls={calendarId}
@@ -166,7 +190,7 @@ export default function DatePicker({
           data-filter-dropdown-portal
           id={calendarId}
           role="dialog"
-          aria-label={`Choose date, ${label}`}
+          aria-label={`Choose ${selectionMode}, ${label}`}
           onKeyDownCapture={(event) => {
             if (moveTabOutOfPopover(event, triggerRef.current, calendarRef.current)) setOpen(false);
           }}
@@ -183,23 +207,46 @@ export default function DatePicker({
           <div className="mb-4 flex items-center justify-between">
             <button
               type="button"
-              onClick={() => navigateMonth(-1)}
+              onClick={() => navigateMonth(selectionMode === "month" ? -12 : -1)}
               className="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--color-border)] text-[var(--color-text-secondary)] transition hover:border-[var(--color-brand-primary)] hover:bg-[var(--color-card-bg-hover)] hover:text-[var(--color-brand-primary)]"
-              aria-label="Previous month"
+              aria-label={selectionMode === "month" ? "Previous year" : "Previous month"}
             >
               <ChevronLeft className="h-5 w-5" />
             </button>
             <p className="text-group font-bold text-[var(--color-text-primary)]">{label}</p>
             <button
               type="button"
-              onClick={() => navigateMonth(1)}
+              onClick={() => navigateMonth(selectionMode === "month" ? 12 : 1)}
               className="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--color-border)] text-[var(--color-text-secondary)] transition hover:border-[var(--color-brand-primary)] hover:bg-[var(--color-card-bg-hover)] hover:text-[var(--color-brand-primary)]"
-              aria-label="Next month"
+              aria-label={selectionMode === "month" ? "Next year" : "Next month"}
             >
               <ChevronRight className="h-5 w-5" />
             </button>
           </div>
 
+          {selectionMode === "month" ? (
+            <div className="grid grid-cols-3 gap-2 text-center text-body text-[var(--color-text-primary)] sm:grid-cols-4">
+              {monthOptions.map((monthName, index) => {
+                const monthValue = `${year}-${String(index + 1).padStart(2, "0")}`;
+                return (
+                  <button
+                    key={monthName}
+                    type="button"
+                    onClick={() => selectMonth(index)}
+                    aria-pressed={value === monthValue}
+                    className={`min-h-10 rounded-lg px-2 transition ${
+                      value === monthValue
+                        ? "bg-[var(--color-brand-primary)] font-semibold text-white"
+                        : "hover:bg-[var(--color-info-bg)] hover:text-[var(--color-brand-primary)]"
+                    }`}
+                  >
+                    {monthName}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <>
           <div className="mb-2 grid grid-cols-7 text-center text-caption font-semibold text-[var(--color-text-secondary)]">
             {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
               <div key={day}>{day}</div>
@@ -230,6 +277,8 @@ export default function DatePicker({
               );
             })}
           </div>
+            </>
+          )}
         </div>,
         document.body,
       ) : null}

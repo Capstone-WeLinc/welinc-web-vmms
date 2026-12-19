@@ -924,6 +924,15 @@ export const StatusBadge = ({ status }: { status: StandardStatus }) => {
   );
 };
 
+const isHiddenByDisplay = (element: HTMLElement | null) => {
+  let ancestor = element;
+  while (ancestor) {
+    if (window.getComputedStyle(ancestor).display === "none") return true;
+    ancestor = ancestor.parentElement;
+  }
+  return false;
+};
+
 interface ActionMenuProps {
   open: boolean;
   menuGroupId?: string;
@@ -965,6 +974,11 @@ export const ActionMenu = ({
       const button = buttonRef.current;
       if (!button) return;
 
+      if (isHiddenByDisplay(button)) {
+        setPosition(null);
+        return;
+      }
+
       const rect = button.getBoundingClientRect();
       const menuWidth = Math.min(160, window.innerWidth - 16);
       const estimatedHeight = Math.min(itemCount * 42 + 12, window.innerHeight - 16);
@@ -992,6 +1006,7 @@ export const ActionMenu = ({
   useEffect(() => {
     if (!open || !hasActions) return;
     const closeOnOutsidePointer = (event: PointerEvent) => {
+      if (isHiddenByDisplay(buttonRef.current)) return;
       const target = event.target as Node;
       const targetElement = target instanceof Element ? target : null;
       const targetMenuGroup = targetElement?.closest<HTMLElement>("[data-action-menu-group]")?.dataset.actionMenuGroup;
@@ -999,6 +1014,7 @@ export const ActionMenu = ({
       if (!buttonRef.current?.contains(target) && !menuRef.current?.contains(target) && !isSameMenuGroup) onDismiss();
     };
     const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (isHiddenByDisplay(buttonRef.current)) return;
       if (event.key === "Escape") {
         event.preventDefault();
         onDismiss();
@@ -1032,7 +1048,9 @@ export const ActionMenu = ({
   }, [hasActions, itemCount, menuGroupId, onDismiss, open]);
 
   useEffect(() => {
-    if (open && hasActions) itemRefs.current[0]?.focus();
+    if (open && hasActions && !isHiddenByDisplay(buttonRef.current)) {
+      itemRefs.current[0]?.focus();
+    }
   }, [hasActions, open]);
 
   const runAction = (action: () => void) => {

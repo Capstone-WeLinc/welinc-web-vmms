@@ -61,7 +61,7 @@ function Panel({
         </div>
         {!loading && !unavailable ? action : null}
       </div>
-      {loading ? <p role="status" className="px-5 py-8 text-body text-[var(--color-text-secondary)]">Loading {title.toLowerCase()}â€¦</p>
+      {loading ? <p role="status" className="px-5 py-8 text-body text-[var(--color-text-secondary)]">Loading {title.toLowerCase()}…</p>
         : unavailable ? <p role="alert" className="px-5 py-8 text-body text-[var(--color-text-secondary)]">{notice || "This section is unavailable. Use Refresh to retry."}</p>
           : <>{notice ? <p role="alert" className="px-5 pt-4 text-body text-[var(--color-status-error)]">{notice}</p> : null}{children}</>}
     </section>
@@ -191,8 +191,8 @@ export default function Dashboard() {
         href: `/maintenance-scheduling?search=${encodeURIComponent(prediction.workOrderNumber)}`,
         ctaLabel: "Open schedule",
         meta: prediction.daysUntilDue === 0
-          ? `Estimated due today Â· ${prediction.remainingKm.toLocaleString("en-PH")} km remaining`
-          : `Estimated due in ${prediction.daysUntilDue} days Â· ${prediction.remainingKm.toLocaleString("en-PH")} km remaining`,
+          ? `Estimated due today · ${prediction.remainingKm.toLocaleString("en-PH")} km remaining`
+          : `Estimated due in ${prediction.daysUntilDue} days · ${prediction.remainingKm.toLocaleString("en-PH")} km remaining`,
       }];
     });
 
@@ -541,11 +541,11 @@ export default function Dashboard() {
                 {item.status && (Object.values(MaintenanceStatus) as string[]).includes(item.status) ? (
                   <MaintenanceStatusBadge status={item.status as MaintenanceStatus} />
                 ) : (
-                  <span className="shrink-0 text-body text-[var(--color-text-secondary)]">{item.status ?? "â€”"}</span>
+                  <span className="shrink-0 text-body text-[var(--color-text-secondary)]">{item.status ?? "—"}</span>
                 )}
               </div>
               <p className="mt-1 break-words text-body text-[var(--color-text-primary)]">{item.secondary}</p>
-              <p className="mt-1 text-caption text-[var(--color-text-secondary)]">Recorded {item.meta ?? "â€”"}</p>
+              <p className="mt-1 text-caption text-[var(--color-text-secondary)]">Recorded {item.meta ?? "—"}</p>
             </article>
           ))}
           {!loading && model.recentWorkOrders.length === 0 ? (
@@ -573,12 +573,12 @@ export default function Dashboard() {
                 <tr key={item.id} className="hover:bg-[var(--color-input-bg)]">
                   <td className="px-3 py-2 font-bold text-[var(--color-text-primary)]">{item.primary}</td>
                   <td className="px-3 py-2 text-[var(--color-text-primary)]">{item.secondary}</td>
-                  <td className="px-3 py-2 text-[var(--color-text-secondary)]">{item.meta ?? "â€”"}</td>
+                  <td className="px-3 py-2 text-[var(--color-text-secondary)]">{item.meta ?? "—"}</td>
                   <td className="px-3 py-2">
                     {item.status && (Object.values(MaintenanceStatus) as string[]).includes(item.status) ? (
                       <MaintenanceStatusBadge status={item.status as MaintenanceStatus} />
                     ) : (
-                      item.status ?? "â€”"
+                      item.status ?? "—"
                     )}
                   </td>
                 </tr>

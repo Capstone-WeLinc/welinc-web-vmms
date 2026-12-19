@@ -13,7 +13,6 @@ interface DatePeriodFilterProps {
   options: DatePeriodOption[];
   onChange: (value: string) => void;
   children?: ReactNode;
-  datePicker?: boolean;
   customRange?: {
     from: string;
     to: string;
@@ -25,7 +24,6 @@ interface DatePeriodFilterProps {
 }
 
 const selectClasses = 'h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 text-body text-[var(--color-text-primary)] focus:border-[var(--color-brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--color-brand-primary)]/10';
-const dateClasses = `${selectClasses} w-full min-w-0`;
 const periodOrder: Record<string, number> = {
   today: 10,
   this_week: 20,
@@ -50,7 +48,6 @@ export default function DatePeriodFilter({
   options,
   onChange,
   children,
-  datePicker = false,
   customRange,
 }: DatePeriodFilterProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -200,49 +197,27 @@ export default function DatePeriodFilter({
                     <label htmlFor={`${dropdownId}-from`} className="text-caption font-semibold text-[var(--color-text-secondary)]">
                       {customRange.fromLabel ?? 'From'}
                     </label>
-                    {datePicker ? (
-                      <DatePicker
-                        id={`${dropdownId}-from`}
-                        value={customRange.from}
-                        onChange={customRange.onFromChange}
-                        displayFormat="DD/MM/YYYY"
-                        placeholder="Select start date"
-                        className="w-full"
-                      />
-                    ) : (
-                      <input
-                        id={`${dropdownId}-from`}
-                        aria-label={customRange.fromLabel ?? `${label} start date`}
-                        type="date"
-                        value={customRange.from}
-                        onChange={(event) => customRange.onFromChange(event.target.value)}
-                        className={dateClasses}
-                      />
-                    )}
+                    <DatePicker
+                      id={`${dropdownId}-from`}
+                      value={customRange.from}
+                      onChange={customRange.onFromChange}
+                      displayFormat="DD/MM/YYYY"
+                      placeholder="Select start date"
+                      className="w-full"
+                    />
                   </div>
                   <div className="grid min-w-0 gap-1">
                     <label htmlFor={`${dropdownId}-to`} className="text-caption font-semibold text-[var(--color-text-secondary)]">
                       {customRange.toLabel ?? 'To'}
                     </label>
-                    {datePicker ? (
-                      <DatePicker
-                        id={`${dropdownId}-to`}
-                        value={customRange.to}
-                        onChange={customRange.onToChange}
-                        displayFormat="DD/MM/YYYY"
-                        placeholder="Select end date"
-                        className="w-full"
-                      />
-                    ) : (
-                      <input
-                        id={`${dropdownId}-to`}
-                        aria-label={customRange.toLabel ?? `${label} end date`}
-                        type="date"
-                        value={customRange.to}
-                        onChange={(event) => customRange.onToChange(event.target.value)}
-                        className={dateClasses}
-                      />
-                    )}
+                    <DatePicker
+                      id={`${dropdownId}-to`}
+                      value={customRange.to}
+                      onChange={customRange.onToChange}
+                      displayFormat="DD/MM/YYYY"
+                      placeholder="Select end date"
+                      className="w-full"
+                    />
                   </div>
                 </div>
               </section>

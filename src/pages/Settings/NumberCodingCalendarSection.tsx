@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { AlertCircle, CalendarDays, CheckCircle2, ExternalLink, LoaderCircle } from 'lucide-react';
 import Button from '../../components/ui/Button';
+import DatePicker from '../../components/ui/DatePicker';
 import {
   createNumberCodingException,
   getNumberCodingCalendar,
@@ -180,7 +181,7 @@ export default function NumberCodingCalendarSection({ currentAdminId }: { curren
           <p className="mt-1 text-body text-[var(--color-text-secondary)]">Use the notice’s service date and link the issuing authority’s public source.</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <label className={labelClass}>Service date<input required type="date" value={draft.serviceDate} onChange={(event) => updateField('serviceDate', event.target.value)} disabled={busy} className={inputClass} /></label>
+          <label className={labelClass}>Service date<DatePicker id="number-coding-service-date" value={draft.serviceDate} onChange={(value) => updateField('serviceDate', value)} disabled={busy} className="w-full" /></label>
           <label className={labelClass}>Calendar title<input required maxLength={120} value={draft.label} onChange={(event) => updateField('label', event.target.value)} placeholder="Eid al-Fitr holiday" disabled={busy} className={inputClass} /></label>
           <label className={labelClass}>Applies to<select value={draft.scope} onChange={(event) => updateField('scope', event.target.value)} disabled={busy} className={inputClass}><option value="ALL_ROUTES">All routes</option><option value="MAKATI_ONLY">Trips including Makati</option></select></label>
           <label className={labelClass}>Suspension starts (optional)<input type="time" value={draft.suspendFrom} onChange={(event) => updateField('suspendFrom', event.target.value)} disabled={busy} className={inputClass} /><span className="font-normal">Leave both blank for all day; use one to suspend from/to midnight.</span></label>

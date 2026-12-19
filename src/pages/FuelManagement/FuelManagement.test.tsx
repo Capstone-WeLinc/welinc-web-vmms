@@ -38,6 +38,11 @@ const selectFuelPeriod = async (user: ReturnType<typeof userEvent.setup>, option
   await user.click(screen.getByRole('button', { name: 'Fuel period' }));
   await user.click(screen.getByRole('button', { name: new RegExp(`^${option}$`) }));
 };
+const selectFuelMonth = async (user: ReturnType<typeof userEvent.setup>) => {
+  await user.click(screen.getByLabelText('Fuel month'));
+  const monthDialog = await screen.findByRole('dialog', { name: 'Choose month, November 2026' });
+  await user.click(within(monthDialog).getByRole('button', { name: /^November$/ }));
+};
 const enterFuelMultiSelect = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(screen.getAllByRole('button', { name: 'Open row actions' })[0]);
   await user.click(firstMenuItem('Select multiple'));
@@ -171,13 +176,17 @@ describe('Fuel Management period and log filters', () => {
 
     await waitFor(() => expect(getFuelEntries).toHaveBeenCalled());
     await selectFuelPeriod(user, 'Monthly');
-    fireEvent.change(screen.getByLabelText('Fuel month'), { target: { value: '2026-11' } });
+    await user.click(screen.getByLabelText('Fuel month'));
+    const monthDialog = await screen.findByRole('dialog', { name: 'Choose month, November 2026' });
+    await user.click(within(monthDialog).getByRole('button', { name: /^November$/ }));
     await waitFor(() => expect(getFuelEntries).toHaveBeenCalledWith('2026-11-01', '2026-11-30'));
     await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('3'));
 
     await user.click(screen.getByRole('button', { name: 'Filters' }));
     await user.selectOptions(screen.getByLabelText('Vehicle'), 'truck-a');
-    await user.type(screen.getByLabelText('Date'), '2026-11-10');
+    await user.click(screen.getByLabelText('Date'));
+    const dateDialog = await screen.findByRole('dialog', { name: 'Choose date, November 2026' });
+    await user.click(within(dateDialog).getByRole('button', { name: /^10$/ }));
     await user.type(screen.getByLabelText('Station'), 'Petron');
     await waitFor(() => {
       expect(kpiValue('Total Fill-ups')).toBe('1');
@@ -249,7 +258,7 @@ describe('Fuel Management period and log filters', () => {
 
     await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('3'));
     await selectFuelPeriod(user, 'Monthly');
-    fireEvent.change(screen.getByLabelText('Fuel month'), { target: { value: '2026-11' } });
+    await selectFuelMonth(user);
     await waitFor(() => expect(getFuelEntries).toHaveBeenLastCalledWith('2026-11-01', '2026-11-30'));
 
     await user.click(screen.getByRole('button', { name: 'Filters' }));
@@ -291,7 +300,7 @@ describe('Fuel Management period and log filters', () => {
 
     await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('3'));
     await selectFuelPeriod(user, 'Monthly');
-    fireEvent.change(screen.getByLabelText('Fuel month'), { target: { value: '2026-11' } });
+    await selectFuelMonth(user);
     await waitFor(() => expect(getFuelEntries).toHaveBeenLastCalledWith('2026-11-01', '2026-11-30'));
 
     await user.click(screen.getByRole('button', { name: 'Filters' }));
@@ -338,7 +347,7 @@ describe('Fuel Management period and log filters', () => {
 
     await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('3'));
     await selectFuelPeriod(user, 'Monthly');
-    fireEvent.change(screen.getByLabelText('Fuel month'), { target: { value: '2026-11' } });
+    await selectFuelMonth(user);
     await waitFor(() => expect(getFuelEntries).toHaveBeenLastCalledWith('2026-11-01', '2026-11-30'));
 
     await enterFuelMultiSelect(user);
@@ -375,7 +384,7 @@ describe('Fuel Management period and log filters', () => {
 
     await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('3'));
     await selectFuelPeriod(user, 'Monthly');
-    fireEvent.change(screen.getByLabelText('Fuel month'), { target: { value: '2026-11' } });
+    await selectFuelMonth(user);
     await waitFor(() => expect(getFuelEntries).toHaveBeenLastCalledWith('2026-11-01', '2026-11-30'));
 
     await enterFuelMultiSelect(user);
@@ -422,7 +431,7 @@ describe('Fuel Management period and log filters', () => {
 
     await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('3'));
     await selectFuelPeriod(user, 'Monthly');
-    fireEvent.change(screen.getByLabelText('Fuel month'), { target: { value: '2026-11' } });
+    await selectFuelMonth(user);
     await waitFor(() => expect(getFuelEntries).toHaveBeenLastCalledWith('2026-11-01', '2026-11-30'));
 
     await enterFuelMultiSelect(user);

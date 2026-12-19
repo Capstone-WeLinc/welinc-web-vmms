@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Droplet, TrendingUp, AlertTriangle, BarChart3, Settings2 } from 'lucide-react';
-import { FormModal } from '../../components/ui';
+import { DatePicker, FormModal } from '../../components/ui';
 import DatePeriodFilter from '../../components/ui/DatePeriodFilter';
 import KpiCard from '../../components/ui/KpiCard';
 import { Pagination } from '../../components/ui/Pagination';
@@ -533,7 +533,6 @@ export default function FuelManagement() {
                 label="Fuel period"
                 value={periodType}
                 options={FUEL_PERIOD_OPTIONS}
-                datePicker
                 onChange={(value) => {
                   const next = value as MaintenanceCostPeriodType | 'all';
                   setPeriodType(next);
@@ -558,7 +557,19 @@ export default function FuelManagement() {
                 }}
               >
                 {periodType === 'monthly' && <label className="grid gap-1 text-caption font-semibold text-[var(--color-text-secondary)]">Month
-                  <input aria-label="Fuel month" type="month" value={`${periodYear}-${String(periodMonth).padStart(2, '0')}`} onChange={(event) => { const [year, month] = event.target.value.split('-').map(Number); if (year && month) { setPeriodYear(year); setPeriodMonth(month); } }} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)]" />
+                  <DatePicker
+                    id="fuel-month"
+                    aria-label="Fuel month"
+                    selectionMode="month"
+                    value={`${periodYear}-${String(periodMonth).padStart(2, '0')}`}
+                    onChange={(value) => {
+                      const [year, month] = value.split('-').map(Number);
+                      if (year && month) { setPeriodYear(year); setPeriodMonth(month); }
+                    }}
+                    displayFormat="ISO"
+                    placeholder="Select month"
+                    className="w-full"
+                  />
                 </label>}
                 {periodType === 'bimonthly' && <>
                   <label className="grid gap-1 text-caption font-semibold text-[var(--color-text-secondary)]">Two-month period
