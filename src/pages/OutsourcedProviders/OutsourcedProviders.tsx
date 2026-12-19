@@ -251,7 +251,7 @@ export default function OutsourcedProviders() {
         const contact = provider.contactPerson?.trim();
         const phone = provider.phone?.trim();
         return (
-          <div className="min-w-0 space-y-1.5 text-sm">
+          <div className="min-w-0 space-y-1.5 text-body">
             <p className="flex min-w-0 items-center gap-2 break-words font-medium text-[var(--color-text-primary)]">
               <UserRound className="h-3.5 w-3.5 shrink-0 text-[var(--color-text-secondary)]" aria-hidden="true" />
               {contact || <span className="font-normal text-[var(--color-text-secondary)]">Contact not listed</span>}
@@ -259,13 +259,13 @@ export default function OutsourcedProviders() {
             {phone ? (
               <a
                 href={`tel:${phone.replace(/[^\d+]/g, "")}`}
-                className="flex min-w-0 items-center gap-2 break-all text-sm text-[var(--color-brand-primary)] underline-offset-2 hover:underline"
+                className="flex min-w-0 items-center gap-2 break-all text-body text-[var(--color-brand-primary)] underline-offset-2 hover:underline"
               >
                 <Phone className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 {phone}
               </a>
             ) : (
-              <p className="text-xs text-[var(--color-text-secondary)]">Phone not provided</p>
+              <p className="text-caption text-[var(--color-text-secondary)]">Phone not provided</p>
             )}
           </div>
         );
@@ -276,11 +276,11 @@ export default function OutsourcedProviders() {
       header: "Service address",
       width: canManage ? "23%" : "25%",
       render: (provider) => provider.address?.trim() ? (
-        <p className="flex min-w-0 items-start gap-2 break-words text-sm text-[var(--color-text-primary)]">
+        <p className="flex min-w-0 items-start gap-2 break-words text-body text-[var(--color-text-primary)]">
           <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--color-text-secondary)]" aria-hidden="true" />
           <span>{provider.address.trim()}</span>
         </p>
-      ) : <span className="text-sm text-[var(--color-text-secondary)]">Address not provided</span>,
+      ) : <span className="text-body text-[var(--color-text-secondary)]">Address not provided</span>,
     },
     {
       key: "usageCount",
@@ -312,10 +312,10 @@ export default function OutsourcedProviders() {
         const isBusy = busyProviderId === provider.id;
         const isUsed = provider.usageCount > 0;
         if (loadError) {
-          return <span className="text-xs text-[var(--color-text-secondary)]" title="Retry to refresh provider data before making changes.">Actions unavailable</span>;
+          return <span className="text-caption text-[var(--color-text-secondary)]" title="Retry to refresh provider data before making changes.">Actions unavailable</span>;
         }
         if (isBusy) {
-          return <span className="text-xs text-[#64748b]">Updating…</span>;
+          return <span className="text-caption text-[var(--color-text-secondary)]">Updating…</span>;
         }
 
         return (
@@ -370,13 +370,13 @@ export default function OutsourcedProviders() {
       />
 
       {loadError && (
-        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-brand-danger)] bg-[var(--color-error-bg)] p-3 text-body text-[var(--color-brand-danger)]">
           <span>{loadError}</span>
           <button
             type="button"
             onClick={() => void refresh()}
             disabled={loading}
-            className="rounded-lg border border-red-300 px-3 py-1.5 font-semibold text-red-800 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-lg border border-[var(--color-brand-danger)] px-3 py-1.5 font-semibold text-[var(--color-brand-danger)] transition hover:bg-[var(--color-error-bg)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {loading ? "Retrying…" : "Retry"}
           </button>
@@ -384,13 +384,13 @@ export default function OutsourcedProviders() {
       )}
 
       {error && (
-        <p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        <p role="alert" className="mb-4 rounded-xl border border-[var(--color-brand-danger)] bg-[var(--color-error-bg)] p-3 text-body text-[var(--color-brand-danger)]">
           {error}
         </p>
       )}
 
       <div className="min-w-0">
-        <div className="border-b border-[#dde4ef] p-5">
+        <div className="border-b border-[var(--color-divider)] p-5">
           <TableToolbar
             className="!mb-0"
             search={<SearchInput
@@ -461,7 +461,7 @@ export default function OutsourcedProviders() {
               ? "No providers match the current search and filters."
               : "No providers registered yet."}
         />
-        {!loading && filteredProviders.length > pageSize && <div className="border-t border-[#dde4ef] px-5">
+        {!loading && filteredProviders.length > pageSize && <div className="border-t border-[var(--color-divider)] px-5">
           <Pagination
             page={currentPage}
             totalPages={totalPages}
@@ -496,7 +496,7 @@ export default function OutsourcedProviders() {
           onChange={(event) => setName(event.target.value)}
           placeholder="e.g. Northline Auto Services"
           disabled={providerNameLocked}
-          className={providerNameLocked ? "disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-600" : ""}
+          className={providerNameLocked ? "disabled:cursor-not-allowed disabled:bg-[var(--color-page-bg)] disabled:text-[var(--color-text-secondary)]" : ""}
           helperText={providerNameLocked ? "This name is fixed because schedules reference this provider. Contact details can still be updated." : undefined}
         />
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -527,7 +527,7 @@ export default function OutsourcedProviders() {
             />
           </div>
         </div>
-        {error && <p role="alert" className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+        {error && <p role="alert" className="mt-4 rounded-lg border border-[var(--color-brand-danger)] bg-[var(--color-error-bg)] p-3 text-body text-[var(--color-brand-danger)]">{error}</p>}
       </Modal>
 
 

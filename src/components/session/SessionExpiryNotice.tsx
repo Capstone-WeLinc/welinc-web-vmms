@@ -107,7 +107,7 @@ export default function SessionExpiryNotice() {
         <div
           role="status"
           aria-live="polite"
-          className="flex items-center justify-center gap-2 border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-950"
+          className="flex items-center justify-center gap-2 border-b border-[var(--color-border)] bg-[var(--color-warning-bg)] px-4 py-2 text-body text-[var(--color-brand-warning)]"
         >
           <Clock aria-hidden="true" size={16} className="shrink-0" />
           <span>

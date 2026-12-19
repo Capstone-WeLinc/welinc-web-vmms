@@ -5,7 +5,7 @@ export function PageHeaderButton({ className = "", ...props }: ButtonHTMLAttribu
   return (
     <button
       type="button"
-      className={`min-h-11 rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm font-semibold text-[var(--color-text-primary)] transition-colors hover:bg-[var(--color-input-bg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
+      className={`min-h-11 rounded-lg border border-[var(--color-border)] px-4 py-2 text-body font-semibold text-[var(--color-text-primary)] transition-colors hover:bg-[var(--color-input-bg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
       {...props}
     />
   );
@@ -51,11 +51,11 @@ export default function PageHeader({
           <Icon aria-hidden="true" size={22} strokeWidth={1.8} />
         </div>
         <div className="min-w-0">
-          <h1 className="break-words text-xl font-semibold tracking-tight text-[var(--color-text-primary)]">
+          <h1 className="break-words text-heading font-semibold tracking-tight text-[var(--color-text-primary)]">
             {title}
           </h1>
           {subtitle && (
-            <p className="mt-0.5 break-words text-sm text-[var(--color-text-secondary)]">
+            <p className="mt-0.5 break-words text-body text-[var(--color-text-secondary)]">
               {subtitle}
             </p>
           )}

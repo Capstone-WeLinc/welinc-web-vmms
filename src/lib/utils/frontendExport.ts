@@ -1,5 +1,5 @@
 import { showUiNotice } from './uiNotice';
-import { standaloneTypographyStyles } from './standaloneTypography';
+import { standaloneColorTokenStyles, standaloneTypographyStyles } from './standaloneTypography';
 
 export type ExportCellValue = string | number | boolean | null | undefined;
 
@@ -121,12 +121,13 @@ export function printRowsAsPdf(
     <title>${escapeHtml(title)}</title>
     <style>
       ${standaloneTypographyStyles}
-      body { color: #111827; margin: 24px; }
-      h1 { margin-bottom: 16px; font-size: 20px; text-transform: uppercase; color: #070b45; }
+      ${standaloneColorTokenStyles()}
+      body { color: var(--color-text-primary); margin: 24px; }
+      h1 { margin-bottom: 16px; font-size: 24px; line-height: 1.2; font-weight: 600; color: var(--color-brand-primary); }
       table { border-collapse: collapse; width: 100%; margin-top: 12px; }
-      th { background-color: #070b45; color: #ffffff; padding: 10px; text-align: left; font-size: 12px; text-transform: uppercase; }
-      td { border-bottom: 1px solid #dde4ef; padding: 10px; font-size: 13px; }
-      tr:nth-child(even) { background-color: #f8fafc; }
+      th { background-color: var(--color-brand-primary); color: var(--color-card-bg); padding: 10px; text-align: left; font-size: 13px; font-weight: 500; }
+      td { border-bottom: 1px solid var(--color-divider); padding: 10px; font-size: 13px; }
+      tr:nth-child(even) { background-color: var(--color-page-bg); }
       @media print { body { margin: 0; } }
     </style>
   </head>

@@ -606,9 +606,9 @@ export default function ChecklistTemplates() {
           />
 
           {isAddingType && canManage ? (
-            <div className="flex w-full flex-col gap-2 rounded-xl border border-[#d8dee8] bg-white p-3">
-              <label htmlFor="new-template-name" className="text-xs font-semibold text-[#344158]">
-                Type name <span className="text-red-600">*</span>
+            <div className="flex w-full flex-col gap-2 rounded-xl border border-[var(--color-border)] bg-white p-3">
+              <label htmlFor="new-template-name" className="text-caption font-semibold text-[var(--color-text-secondary)]">
+                Type name <span className="text-[var(--color-brand-danger)]">*</span>
               </label>
               <input
                 id="new-template-name"
@@ -623,7 +623,7 @@ export default function ChecklistTemplates() {
                   setNewTypeNameError("");
                 }}
                 placeholder="Type name..."
-                className={`h-10 rounded-lg border bg-white px-3 text-sm text-[#141827] outline-none transition focus:ring-2 focus:ring-[#070b45]/10 ${newTypeNameError ? "border-red-600 focus:border-red-700" : "border-[#cbd3df] focus:border-[#070b45]"}`}
+                className={`h-10 rounded-lg border bg-white px-3 text-body text-[var(--color-text-primary)] outline-none transition focus:ring-2 focus:ring-[var(--color-brand-primary)]/10 ${newTypeNameError ? "border-[var(--color-brand-danger)] focus:border-[var(--color-brand-danger)]" : "border-[var(--color-border)] focus:border-[var(--color-brand-primary)]"}`}
                 autoFocus
                 onKeyDown={(event) => {
                   if (event.key === "Enter") handleRequestAddType();
@@ -633,10 +633,10 @@ export default function ChecklistTemplates() {
                   }
                 }}
               />
-              <span id="new-template-name-count" className="text-right text-[11px] text-[#64748b]">
+              <span id="new-template-name-count" className="text-right text-caption text-[var(--color-text-secondary)]">
                 {newTypeName.trim().length}/{MAX_TEMPLATE_NAME_LENGTH}
               </span>
-              {newTypeNameError ? <p id="new-template-name-error" className="text-xs text-red-700">{newTypeNameError}</p> : null}
+              {newTypeNameError ? <p id="new-template-name-error" className="text-caption text-[var(--color-brand-danger)]">{newTypeNameError}</p> : null}
               <div className="grid grid-cols-2 gap-2">
                 <ActionButton
                   variant="secondary"
@@ -683,8 +683,8 @@ export default function ChecklistTemplates() {
               render: (type) =>
                 editingType === type ? (
                   <div className="grid gap-1">
-                    <label htmlFor="edit-template-name" className="text-xs font-semibold text-[#344158]">
-                      Template type <span className="text-red-600">*</span>
+                    <label htmlFor="edit-template-name" className="text-caption font-semibold text-[var(--color-text-secondary)]">
+                      Template type <span className="text-[var(--color-brand-danger)]">*</span>
                     </label>
                     <input
                       id="edit-template-name"
@@ -703,25 +703,25 @@ export default function ChecklistTemplates() {
                         if (event.key === "Enter") handleSubmitEditType(type);
                         if (event.key === "Escape") handleCancelEditType();
                       }}
-                      className={`h-9 w-full rounded-lg border bg-white px-3 text-sm font-semibold text-[#141827] outline-none focus:border-[#070b45] ${editingTypeError ? "border-red-600" : "border-[#cbd3df]"}`}
+                      className={`h-9 w-full rounded-lg border bg-white px-3 text-body font-semibold text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] ${editingTypeError ? "border-[var(--color-brand-danger)]" : "border-[var(--color-border)]"}`}
                       autoFocus
                     />
-                    <span id="edit-template-name-count" className="text-right text-[11px] font-normal text-[#64748b]">
+                    <span id="edit-template-name-count" className="text-right text-caption font-normal text-[var(--color-text-secondary)]">
                       {editingTypeValue.trim().length}/{MAX_TEMPLATE_NAME_LENGTH}
                     </span>
-                    {editingTypeError ? <span id="edit-template-name-error" className="text-xs font-normal text-red-700">{editingTypeError}</span> : null}
+                    {editingTypeError ? <span id="edit-template-name-error" className="text-caption font-normal text-[var(--color-brand-danger)]">{editingTypeError}</span> : null}
                   </div>
                 ) : (
                   <div className="flex flex-wrap items-center gap-2">
                     <span
                       className={`font-semibold ${
-                        selectedType === type ? "text-[#070b45]" : "text-[#2f3b52]"
+                        selectedType === type ? "text-[var(--color-brand-primary)]" : "text-[var(--color-text-secondary)]"
                       }`}
                     >
                       {type}
                     </span>
                     {selectedType === type ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-[#070b45] bg-[#eef2ff] px-2.5 py-1 text-[10px] font-bold uppercase text-[#070b45]">
+                      <span className="inline-flex h-6 items-center gap-1 rounded-pill bg-[var(--color-info-bg)] px-2 text-caption font-semibold text-[var(--color-brand-primary)]">
                         <CheckCircle2 className="h-3 w-3" />
                         Current
                       </span>
@@ -749,7 +749,7 @@ export default function ChecklistTemplates() {
                         event.stopPropagation();
                         handleSubmitEditType(type);
                       }}
-                      className="rounded-lg p-2 text-[#070b45] transition hover:bg-[#eef2ff]"
+                      className="rounded-lg p-2 text-[var(--color-brand-primary)] transition hover:bg-[var(--color-info-bg)]"
                       title="Save Type"
                     >
                       <Save className="h-4 w-4" />
@@ -760,7 +760,7 @@ export default function ChecklistTemplates() {
                         event.stopPropagation();
                         handleCancelEditType();
                       }}
-                      className="rounded-lg p-2 text-[#ff4040] transition hover:bg-[#fff1f1]"
+                      className="rounded-lg p-2 text-[var(--color-brand-danger)] transition hover:bg-[var(--color-error-bg)]"
                       title="Cancel Type Edit"
                     >
                       <X className="h-4 w-4" />
@@ -809,38 +809,38 @@ export default function ChecklistTemplates() {
       </section>
 
       <section className="min-w-0 space-y-5">
-        <div className="flex flex-col gap-4 border-b border-[#dde4ef] pb-5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-4 border-b border-[var(--color-divider)] pb-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg font-bold text-[#141827]">
+              <h2 className="text-subheading font-bold text-[var(--color-text-primary)]">
                 {hasSelectedTemplate ? selectedType : "Checklist Items"}
               </h2>
               {activeVersions[selectedType]?.version ? (
-                <span className="rounded-full bg-[#eef2ff] px-2.5 py-1 text-xs font-semibold text-[#344158]">
-                  v{activeVersions[selectedType].version} · {activeVersions[selectedType].historyCount} prior
+                <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-info-bg)] px-2 text-caption font-semibold text-[var(--color-text-secondary)]">
+                  v{activeVersions[selectedType].version} Â· {activeVersions[selectedType].historyCount} prior
                 </span>
               ) : null}
             </div>
-            <p className="mt-1 text-sm text-[#6f7790]">
+            <p className="mt-1 text-body text-[var(--color-text-secondary)]">
               Set instructions, expected results, and evidence mechanics must provide before completing execution.
             </p>
             {!canManage ? (
-              <p className="mt-2 text-xs font-medium text-[#64748b]">
+              <p className="mt-2 text-caption font-medium text-[var(--color-text-secondary)]">
                 Checklist templates are read-only for this role. Admin and Operations can publish template changes.
               </p>
             ) : null}
             {canManage && isEditingChecklist && !hasNamedChecklistItem ? (
-              <p role="status" className="mt-2 text-xs font-medium text-amber-800">
+              <p role="status" className="mt-2 text-caption font-medium text-[var(--color-brand-warning)]">
                 Add at least one named checklist item before publishing.
               </p>
             ) : null}
             {canManage && isEditingChecklist && hasNamedChecklistItem && !allChecklistItemsNamed ? (
-              <p role="status" className="mt-2 text-xs font-medium text-amber-800">
+              <p role="status" className="mt-2 text-caption font-medium text-[var(--color-brand-warning)]">
                 Every checklist item needs a name before publishing.
               </p>
             ) : null}
             {canManage && isEditingChecklist && allChecklistItemsNamed && !allOptionalGuidanceValid ? (
-              <p role="status" className="mt-2 text-xs font-medium text-amber-800">
+              <p role="status" className="mt-2 text-caption font-medium text-[var(--color-brand-warning)]">
                 Optional guidance must contain text or be cleared before publishing.
               </p>
             ) : null}
@@ -862,7 +862,7 @@ export default function ChecklistTemplates() {
               }}
               disabled={!hasSelectedTemplate || (!canSaveTemplate && isEditingChecklist) || isPublishingChecklist}
             >
-              {isPublishingChecklist ? "Publishing…" : isEditingChecklist ? "Publish" : "Edit Checklist"}
+              {isPublishingChecklist ? "Publishingâ€¦" : isEditingChecklist ? "Publish" : "Edit Checklist"}
             </ActionButton> : null}
             {canManage && isEditingChecklist ? <ActionButton
               className="shrink-0 px-3"
@@ -884,7 +884,7 @@ export default function ChecklistTemplates() {
             }}
             placeholder="Filter checklist items..."
           />
-          <p className="text-sm text-[#6f7790]">
+          <p className="text-body text-[var(--color-text-secondary)]">
             Showing {paginatedItems.length} of {filteredItems.length} matching item{filteredItems.length === 1 ? "" : "s"}
           </p>
         </div>
@@ -892,11 +892,11 @@ export default function ChecklistTemplates() {
         {templatesLoading ? (
           <div role="status" className="space-y-3" aria-label="Loading checklist items">
             {Array.from({ length: 4 }, (_, index) => (
-              <div key={index} className="h-20 animate-pulse rounded-xl border border-[#dde4ef] bg-white" />
+              <div key={index} className="h-20 animate-pulse rounded-xl border border-[var(--color-divider)] bg-white" />
             ))}
           </div>
         ) : paginatedItems.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-[#cbd3df] px-5 py-8 text-center text-sm text-[#6f7790]">
+          <div className="rounded-xl border border-dashed border-[var(--color-border)] px-5 py-8 text-center text-body text-[var(--color-text-secondary)]">
             {hasChecklistItemSearch
               ? "No checklist items match your filter."
               : hasSelectedTemplate
@@ -920,12 +920,12 @@ export default function ChecklistTemplates() {
                 }}
                 className={`min-w-0 rounded-xl border p-4 transition-colors ${
                   draggedItemId === item.id
-                    ? "border-[#070b45] bg-[#f5f6ff]"
-                    : "border-[#dde4ef] bg-white"
+                    ? "border-[var(--color-brand-primary)] bg-[var(--color-info-bg)]"
+                    : "border-[var(--color-divider)] bg-white"
                 }`}
               >
                 <div className="flex min-w-0 items-start gap-3">
-                  <span className="mt-1 inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-md bg-slate-100 px-2 text-xs font-semibold tabular-nums text-[#536078]">
+                  <span className="mt-1 inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-md bg-[var(--color-page-bg)] px-2 text-caption font-semibold tabular-nums text-[var(--color-text-secondary)]">
                     {(activeChecklistPage - 1) * itemsPerPage + index + 1}
                   </span>
                   {canManage && isEditingChecklist ? (
@@ -933,7 +933,7 @@ export default function ChecklistTemplates() {
                       draggable={!isPublishingChecklist}
                       onDragStart={() => setDraggedItemId(item.id)}
                       onDragEnd={() => setDraggedItemId(null)}
-                      className="mt-2 shrink-0 cursor-grab text-[#6f7790] active:cursor-grabbing"
+                      className="mt-2 shrink-0 cursor-grab text-[var(--color-text-secondary)] active:cursor-grabbing"
                       aria-label="Drag to reorder"
                     >
                       <GripVertical className="h-4 w-4" aria-hidden="true" />
@@ -942,8 +942,8 @@ export default function ChecklistTemplates() {
                   <div className="min-w-0 flex-1">
                     {isEditingChecklist ? (
                       <>
-                        <label htmlFor={`checklist-item-${item.id}-name`} className="text-xs font-semibold text-[#344158]">
-                          Checklist item name <span className="text-red-600">*</span>
+                        <label htmlFor={`checklist-item-${item.id}-name`} className="text-caption font-semibold text-[var(--color-text-secondary)]">
+                          Checklist item name <span className="text-[var(--color-brand-danger)]">*</span>
                         </label>
                         <input
                           id={`checklist-item-${item.id}-name`}
@@ -955,13 +955,13 @@ export default function ChecklistTemplates() {
                           aria-describedby={`checklist-item-${item.id}-name-count${!item.text.trim() ? ` checklist-item-${item.id}-error` : ""}`}
                           onChange={(event) => handleUpdateItem(item.id, { text: event.target.value })}
                           placeholder="Checklist item name"
-                          className={`h-10 w-full min-w-0 rounded-lg border bg-white px-3 text-sm font-semibold text-[#141827] outline-none focus:border-[#070b45] ${!item.text.trim() ? "border-red-600" : "border-[#cbd3df]"}`}
+                          className={`h-10 w-full min-w-0 rounded-lg border bg-white px-3 text-body font-semibold text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] ${!item.text.trim() ? "border-[var(--color-brand-danger)]" : "border-[var(--color-border)]"}`}
                         />
-                        <span id={`checklist-item-${item.id}-name-count`} className="mt-1 block text-right text-[11px] text-[#64748b]">{item.text.trim().length}/{MAX_CHECKLIST_ITEM_TEXT_LENGTH}</span>
-                        {!item.text.trim() ? <span id={`checklist-item-${item.id}-error`} className="mt-1 block text-xs font-medium text-red-700">Checklist item name is required.</span> : null}
+                        <span id={`checklist-item-${item.id}-name-count`} className="mt-1 block text-right text-caption text-[var(--color-text-secondary)]">{item.text.trim().length}/{MAX_CHECKLIST_ITEM_TEXT_LENGTH}</span>
+                        {!item.text.trim() ? <span id={`checklist-item-${item.id}-error`} className="mt-1 block text-caption font-medium text-[var(--color-brand-danger)]">Checklist item name is required.</span> : null}
                       </>
                     ) : (
-                      <h3 className="font-semibold text-[#141827]">{item.text || "Untitled checklist item"}</h3>
+                      <h3 className="font-semibold text-[var(--color-text-primary)]">{item.text || "Untitled checklist item"}</h3>
                     )}
                   </div>
                   {canManage ? (
@@ -974,7 +974,7 @@ export default function ChecklistTemplates() {
                         event.stopPropagation();
                         handleDeleteItem(item);
                       }}
-                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#64748b] transition hover:bg-red-50 hover:text-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--color-text-secondary)] transition hover:bg-[var(--color-error-bg)] hover:text-[var(--color-brand-danger)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </button>
@@ -983,7 +983,7 @@ export default function ChecklistTemplates() {
 
                 {isEditingChecklist ? (
                   <div className="mt-3 ml-[4.25rem] grid min-w-0 items-start gap-3 lg:grid-cols-2">
-                    <label className="flex min-w-0 flex-col gap-1.5 self-start text-xs font-semibold text-[#536078]">
+                    <label className="flex min-w-0 flex-col gap-1.5 self-start text-caption font-semibold text-[var(--color-text-secondary)]">
                       <span className="flex items-baseline gap-1.5">
                         Mechanic instruction <span className="font-normal">(Optional)</span>
                       </span>
@@ -995,12 +995,12 @@ export default function ChecklistTemplates() {
                         aria-invalid={Boolean(item.instruction && !item.instruction.trim())}
                         aria-describedby={`checklist-item-${item.id}-instruction-limit${item.instruction && !item.instruction.trim() ? ` checklist-item-${item.id}-instruction-error` : ""}`}
                         placeholder="Explain how to perform this check"
-                        className={`h-24 min-h-24 max-h-48 w-full resize-y rounded-lg border bg-white px-3 py-2 text-sm font-normal text-[#141827] outline-none focus:border-[#070b45] ${item.instruction && !item.instruction.trim() ? "border-red-600" : "border-[#cbd3df]"}`}
+                        className={`h-24 min-h-24 max-h-48 w-full resize-y rounded-lg border bg-white px-3 py-2 text-body font-normal text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] ${item.instruction && !item.instruction.trim() ? "border-[var(--color-brand-danger)]" : "border-[var(--color-border)]"}`}
                       />
-                      {item.instruction && !item.instruction.trim() ? <span id={`checklist-item-${item.id}-instruction-error`} className="text-xs font-medium text-red-700">Enter instruction text or clear this optional field.</span> : null}
-                      <span id={`checklist-item-${item.id}-instruction-limit`} className="text-right text-[11px] font-normal text-[#64748b]">{(item.instruction ?? "").length}/{MAX_CHECKLIST_GUIDANCE_LENGTH}</span>
+                      {item.instruction && !item.instruction.trim() ? <span id={`checklist-item-${item.id}-instruction-error`} className="text-caption font-medium text-[var(--color-brand-danger)]">Enter instruction text or clear this optional field.</span> : null}
+                      <span id={`checklist-item-${item.id}-instruction-limit`} className="text-right text-caption font-normal text-[var(--color-text-secondary)]">{(item.instruction ?? "").length}/{MAX_CHECKLIST_GUIDANCE_LENGTH}</span>
                     </label>
-                    <label className="flex min-w-0 flex-col gap-1.5 self-start text-xs font-semibold text-[#536078]">
+                    <label className="flex min-w-0 flex-col gap-1.5 self-start text-caption font-semibold text-[var(--color-text-secondary)]">
                       <span className="flex items-baseline gap-1.5">
                         Expected result <span className="font-normal">(Optional)</span>
                       </span>
@@ -1012,51 +1012,51 @@ export default function ChecklistTemplates() {
                         aria-invalid={Boolean(item.expectedResult && !item.expectedResult.trim())}
                         aria-describedby={`checklist-item-${item.id}-expected-limit${item.expectedResult && !item.expectedResult.trim() ? ` checklist-item-${item.id}-expected-error` : ""}`}
                         placeholder="Describe a passing result"
-                        className={`h-24 min-h-24 max-h-48 w-full resize-y rounded-lg border bg-white px-3 py-2 text-sm font-normal text-[#141827] outline-none focus:border-[#070b45] ${item.expectedResult && !item.expectedResult.trim() ? "border-red-600" : "border-[#cbd3df]"}`}
+                        className={`h-24 min-h-24 max-h-48 w-full resize-y rounded-lg border bg-white px-3 py-2 text-body font-normal text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] ${item.expectedResult && !item.expectedResult.trim() ? "border-[var(--color-brand-danger)]" : "border-[var(--color-border)]"}`}
                       />
-                      {item.expectedResult && !item.expectedResult.trim() ? <span id={`checklist-item-${item.id}-expected-error`} className="text-xs font-medium text-red-700">Enter an expected result or clear this optional field.</span> : null}
-                      <span id={`checklist-item-${item.id}-expected-limit`} className="text-right text-[11px] font-normal text-[#64748b]">{(item.expectedResult ?? "").length}/{MAX_CHECKLIST_GUIDANCE_LENGTH}</span>
+                      {item.expectedResult && !item.expectedResult.trim() ? <span id={`checklist-item-${item.id}-expected-error`} className="text-caption font-medium text-[var(--color-brand-danger)]">Enter an expected result or clear this optional field.</span> : null}
+                      <span id={`checklist-item-${item.id}-expected-limit`} className="text-right text-caption font-normal text-[var(--color-text-secondary)]">{(item.expectedResult ?? "").length}/{MAX_CHECKLIST_GUIDANCE_LENGTH}</span>
                     </label>
                     <div className="grid min-w-0 gap-3 lg:col-span-2">
-                      <fieldset className="grid min-w-0 gap-2 rounded-lg border border-[#dde4ef] p-3 sm:grid-cols-2">
-                        <legend className="px-1 text-xs font-semibold text-[#536078]">Optional measurement check</legend>
-                        <label className="grid gap-1 text-xs font-semibold text-[#536078]">
+                      <fieldset className="grid min-w-0 gap-2 rounded-lg border border-[var(--color-divider)] p-3 sm:grid-cols-2">
+                        <legend className="px-1 text-caption font-semibold text-[var(--color-text-secondary)]">Optional measurement check</legend>
+                        <label className="grid gap-1 text-caption font-semibold text-[var(--color-text-secondary)]">
                           Measurement name
                           <input value={item.measurementLabel ?? ""} maxLength={100}
                             onChange={(event) => handleUpdateItem(item.id, { measurementLabel: event.target.value })}
                             placeholder="e.g., brake pad thickness"
-                            className="h-9 rounded-lg border border-[#cbd3df] bg-white px-3 text-sm font-normal text-[#141827] outline-none focus:border-[#070b45]" />
+                            className="h-9 rounded-lg border border-[var(--color-border)] bg-white px-3 text-body font-normal text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)]" />
                         </label>
-                        <label className="grid gap-1 text-xs font-semibold text-[#536078]">
+                        <label className="grid gap-1 text-caption font-semibold text-[var(--color-text-secondary)]">
                           Unit
                           <input value={item.measurementUnit ?? ""} maxLength={30}
                             onChange={(event) => handleUpdateItem(item.id, { measurementUnit: event.target.value })}
                             placeholder="e.g., mm"
-                            className="h-9 rounded-lg border border-[#cbd3df] bg-white px-3 text-sm font-normal text-[#141827] outline-none focus:border-[#070b45]" />
+                            className="h-9 rounded-lg border border-[var(--color-border)] bg-white px-3 text-body font-normal text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)]" />
                         </label>
-                        <label className="grid gap-1 text-xs font-semibold text-[#536078]">
+                        <label className="grid gap-1 text-caption font-semibold text-[var(--color-text-secondary)]">
                           Minimum
                           <input type="number" step="any" value={item.measurementMinimum ?? ""}
                             onChange={(event) => handleUpdateItem(item.id, { measurementMinimum: event.target.value === "" ? null : Number(event.target.value) })}
                             placeholder="No minimum"
-                            className="h-9 rounded-lg border border-[#cbd3df] bg-white px-3 text-sm font-normal text-[#141827] outline-none focus:border-[#070b45]" />
+                            className="h-9 rounded-lg border border-[var(--color-border)] bg-white px-3 text-body font-normal text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)]" />
                         </label>
-                        <label className="grid gap-1 text-xs font-semibold text-[#536078]">
+                        <label className="grid gap-1 text-caption font-semibold text-[var(--color-text-secondary)]">
                           Maximum
                           <input type="number" step="any" value={item.measurementMaximum ?? ""}
                             onChange={(event) => handleUpdateItem(item.id, { measurementMaximum: event.target.value === "" ? null : Number(event.target.value) })}
                             placeholder="No maximum"
-                            className="h-9 rounded-lg border border-[#cbd3df] bg-white px-3 text-sm font-normal text-[#141827] outline-none focus:border-[#070b45]" />
+                            className="h-9 rounded-lg border border-[var(--color-border)] bg-white px-3 text-body font-normal text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)]" />
                         </label>
-                        {measurementConfigurationError(item) ? <p role="alert" className="text-xs font-medium text-red-700 sm:col-span-2">{measurementConfigurationError(item)}</p> : null}
+                        {measurementConfigurationError(item) ? <p role="alert" className="text-caption font-medium text-[var(--color-brand-danger)] sm:col-span-2">{measurementConfigurationError(item)}</p> : null}
                       </fieldset>
                     </div>
-                    <fieldset className="grid min-w-0 gap-2 border-t border-[#edf1f6] pt-3 lg:col-span-2 sm:grid-cols-2">
-                      <legend className="text-xs font-semibold text-[#536078]">Required during mechanic execution</legend>
-                      <label className={`flex min-w-0 cursor-pointer items-center justify-between gap-4 rounded-xl border px-3 py-2.5 transition-colors ${item.requiresNote ? "border-[#070b45] bg-[#f5f6ff]" : "border-[#dde4ef] bg-white hover:bg-slate-50"}`}>
+                    <fieldset className="grid min-w-0 gap-2 border-t border-[var(--color-page-bg)] pt-3 lg:col-span-2 sm:grid-cols-2">
+                      <legend className="text-caption font-semibold text-[var(--color-text-secondary)]">Required during mechanic execution</legend>
+                      <label className={`flex min-w-0 cursor-pointer items-center justify-between gap-4 rounded-xl border px-3 py-2.5 transition-colors ${item.requiresNote ? "border-[var(--color-brand-primary)] bg-[var(--color-info-bg)]" : "border-[var(--color-divider)] bg-white hover:bg-[var(--color-page-bg)]"}`}>
                         <span className="min-w-0">
-                          <span className="block text-sm font-semibold text-[#344158]">Require note</span>
-                          <span className="mt-0.5 block text-xs font-normal text-[#64748b]">Mechanic adds a note before submitting.</span>
+                          <span className="block text-body font-semibold text-[var(--color-text-secondary)]">Require note</span>
+                          <span className="mt-0.5 block text-caption font-normal text-[var(--color-text-secondary)]">Mechanic adds a note before submitting.</span>
                         </span>
                         <input
                           type="checkbox"
@@ -1066,12 +1066,12 @@ export default function ChecklistTemplates() {
                           disabled={isPublishingChecklist}
                           className="peer sr-only"
                         />
-                        <span aria-hidden="true" className="relative h-6 w-11 shrink-0 rounded-full bg-slate-300 transition-colors after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-transform after:content-[''] peer-checked:bg-[#070b45] peer-checked:after:translate-x-5 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#070b45]" />
+                        <span aria-hidden="true" className="relative h-6 w-11 shrink-0 rounded-full bg-[var(--color-input-border)] transition-colors after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-transform after:content-[''] peer-checked:bg-[var(--color-brand-primary)] peer-checked:after:translate-x-5 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--color-brand-primary)]" />
                       </label>
-                      <label className={`flex min-w-0 cursor-pointer items-center justify-between gap-4 rounded-xl border px-3 py-2.5 transition-colors ${item.requiresPhoto ? "border-[#070b45] bg-[#f5f6ff]" : "border-[#dde4ef] bg-white hover:bg-slate-50"}`}>
+                      <label className={`flex min-w-0 cursor-pointer items-center justify-between gap-4 rounded-xl border px-3 py-2.5 transition-colors ${item.requiresPhoto ? "border-[var(--color-brand-primary)] bg-[var(--color-info-bg)]" : "border-[var(--color-divider)] bg-white hover:bg-[var(--color-page-bg)]"}`}>
                         <span className="min-w-0">
-                          <span className="block text-sm font-semibold text-[#344158]">Require photo</span>
-                          <span className="mt-0.5 block text-xs font-normal text-[#64748b]">Mechanic uploads a photo before submitting.</span>
+                          <span className="block text-body font-semibold text-[var(--color-text-secondary)]">Require photo</span>
+                          <span className="mt-0.5 block text-caption font-normal text-[var(--color-text-secondary)]">Mechanic uploads a photo before submitting.</span>
                         </span>
                         <input
                           type="checkbox"
@@ -1081,17 +1081,17 @@ export default function ChecklistTemplates() {
                           disabled={isPublishingChecklist}
                           className="peer sr-only"
                         />
-                        <span aria-hidden="true" className="relative h-6 w-11 shrink-0 rounded-full bg-slate-300 transition-colors after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-transform after:content-[''] peer-checked:bg-[#070b45] peer-checked:after:translate-x-5 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[#070b45]" />
+                        <span aria-hidden="true" className="relative h-6 w-11 shrink-0 rounded-full bg-[var(--color-input-border)] transition-colors after:absolute after:left-0.5 after:top-0.5 after:h-5 after:w-5 after:rounded-full after:bg-white after:shadow after:transition-transform after:content-[''] peer-checked:bg-[var(--color-brand-primary)] peer-checked:after:translate-x-5 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-[var(--color-brand-primary)]" />
                       </label>
                     </fieldset>
                   </div>
                 ) : (
-                  <div className="ml-10 mt-2 space-y-1 text-sm text-[#64748b]">
+                  <div className="ml-10 mt-2 space-y-1 text-body text-[var(--color-text-secondary)]">
                     {item.instruction ? <p>{item.instruction}</p> : null}
-                    {item.expectedResult ? <p><span className="font-semibold text-[#536078]">Expected:</span> {item.expectedResult}</p> : null}
-                    {item.measurementLabel && item.measurementUnit ? <p><span className="font-semibold text-[#536078]">Measure:</span> {item.measurementLabel} ({item.measurementUnit}); acceptable range {item.measurementMinimum ?? "no minimum"} to {item.measurementMaximum ?? "no maximum"}.</p> : null}
+                    {item.expectedResult ? <p><span className="font-semibold text-[var(--color-text-secondary)]">Expected:</span> {item.expectedResult}</p> : null}
+                    {item.measurementLabel && item.measurementUnit ? <p><span className="font-semibold text-[var(--color-text-secondary)]">Measure:</span> {item.measurementLabel} ({item.measurementUnit}); acceptable range {item.measurementMinimum ?? "no minimum"} to {item.measurementMaximum ?? "no maximum"}.</p> : null}
                     {item.requiresNote || item.requiresPhoto ? (
-                      <p className="text-xs font-semibold text-[#536078]">
+                      <p className="text-caption font-semibold text-[var(--color-text-secondary)]">
                         Required evidence: {[item.requiresNote ? "note" : null, item.requiresPhoto ? "photo" : null].filter(Boolean).join(" and ")}
                       </p>
                     ) : null}
@@ -1143,7 +1143,7 @@ export default function ChecklistTemplates() {
         message={(
           <p>Publish the current {selectedType} checklist with {editingItems.filter((item) => item.text.trim()).length} item(s)? New work orders will use this version; existing work orders keep their assigned version.</p>
         )}
-        confirmLabel={isPublishingChecklist ? "Publishing…" : "Publish checklist"}
+        confirmLabel={isPublishingChecklist ? "Publishingâ€¦" : "Publish checklist"}
         confirmDisabled={!canSaveTemplate || isPublishingChecklist}
         onConfirm={() => void handleSave()}
         onCancel={() => {
@@ -1178,7 +1178,7 @@ export default function ChecklistTemplates() {
           </div>
         )}
       >
-        <p className="text-sm text-[var(--color-text-secondary)]">
+        <p className="text-body text-[var(--color-text-secondary)]">
           A template named <span className="font-semibold text-[var(--color-text-primary)]">{duplicateType}</span> already exists.
         </p>
       </Modal>

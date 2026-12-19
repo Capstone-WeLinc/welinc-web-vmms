@@ -11,7 +11,7 @@ export default function PlateText({
   return (
     <span
       translate="no"
-      className={`whitespace-nowrap font-sans text-[13px] font-semibold tracking-[0.01em] tabular-nums text-[var(--color-text-primary)] ${className}`}
+      className={`whitespace-nowrap font-sans text-small font-semibold tracking-[0.01em] tabular-nums text-[var(--color-text-primary)] ${className}`}
     >
       {normalizedPlate}
     </span>

@@ -306,7 +306,7 @@ export default function Garages() {
       key: "address",
       header: "Address",
       width: "34%",
-      render: (garage) => <p className="break-words text-sm text-[var(--color-text-secondary)]">{garage.address || "Address not provided"}</p>,
+      render: (garage) => <p className="break-words text-body text-[var(--color-text-secondary)]">{garage.address || "Address not provided"}</p>,
     },
     {
       key: "vehicles",
@@ -315,18 +315,18 @@ export default function Garages() {
       render: (garage) => {
         const assigned = vehiclesByGarage?.get(garage.id) ?? [];
         if (vehiclesByGarage === null) {
-          return <span className="text-sm text-[var(--color-text-secondary)]">Assignment details unavailable</span>;
+          return <span className="text-body text-[var(--color-text-secondary)]">Assignment details unavailable</span>;
         }
         if (!vehicleAssignmentsAvailable) {
-          return <span className="text-sm text-[var(--color-text-secondary)]">Last known: {assigned.length} assigned</span>;
+          return <span className="text-body text-[var(--color-text-secondary)]">Last known: {assigned.length} assigned</span>;
         }
         return (
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="flex items-center gap-2 text-sm font-semibold text-[var(--color-text-primary)]">
+            <span className="flex items-center gap-2 text-body font-semibold text-[var(--color-text-primary)]">
               <Truck className="h-4 w-4 shrink-0 text-[var(--color-text-secondary)]" aria-hidden="true" />
               <span>{assigned.length} assigned</span>
             </span>
-            {assigned.length === 0 && <span className="text-sm text-[var(--color-text-secondary)]">No vehicles assigned</span>}
+            {assigned.length === 0 && <span className="text-body text-[var(--color-text-secondary)]">No vehicles assigned</span>}
           </div>
         );
       },
@@ -347,9 +347,9 @@ export default function Garages() {
       width: "7%",
       align: "center",
       render: (g) => garageLoadError ? (
-        <span className="text-xs text-[#64748b]">Actions unavailable</span>
+        <span className="text-caption text-[var(--color-text-secondary)]">Actions unavailable</span>
       ) : busyGarageId === g.id ? (
-        <span className="text-xs text-[#64748b]">Updating…</span>
+        <span className="text-caption text-[var(--color-text-secondary)]">Updating…</span>
       ) : (
         <ActionMenu
           open={openMenuId === g.id}
@@ -398,13 +398,13 @@ export default function Garages() {
       />
 
       {(garageLoadError || vehicleLoadError) && (
-        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+        <div role="alert" className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--color-brand-danger)] bg-[var(--color-error-bg)] p-3 text-body text-[var(--color-brand-danger)]">
           <span>{[garageLoadError, vehicleLoadError].filter(Boolean).join(" ")}</span>
           <button
             type="button"
             onClick={() => void load()}
             disabled={loading}
-            className="rounded-lg border border-red-300 px-3 py-1.5 font-semibold text-red-800 transition hover:bg-red-100 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-lg border border-[var(--color-brand-danger)] px-3 py-1.5 font-semibold text-[var(--color-brand-danger)] transition hover:bg-[var(--color-error-bg)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {loading ? "Retrying…" : "Retry"}
           </button>
@@ -412,7 +412,7 @@ export default function Garages() {
       )}
 
       <div className="min-w-0">
-        <div className="border-b border-[#dde4ef] p-5">
+        <div className="border-b border-[var(--color-divider)] p-5">
           <TableToolbar
             className="!mb-0"
             search={<SearchInput
@@ -473,7 +473,7 @@ export default function Garages() {
               ? "No garages match the current search and filters."
               : "No garages registered yet."}
         />
-        {!loading && filtered.length > pageSize && <div className="border-t border-[#dde4ef] px-5">
+        {!loading && filtered.length > pageSize && <div className="border-t border-[var(--color-divider)] px-5">
           <Pagination
             page={currentPage}
             totalPages={totalPages}
@@ -502,7 +502,7 @@ export default function Garages() {
       >
         <div className="space-y-4">
           {formError && (
-            <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-600">
+            <div className="rounded-lg border border-[var(--color-brand-danger)] bg-[var(--color-error-bg)] p-3 text-caption font-semibold text-[var(--color-brand-danger)]">
               {formError}
             </div>
           )}
@@ -566,7 +566,7 @@ export default function Garages() {
         message={(
           <>
             <p>Are you sure you want to delete garage "{deleteName}"? This action cannot be undone.</p>
-            {deleteError && <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{deleteError}</p>}
+            {deleteError && <p role="alert" className="mt-3 rounded-lg border border-[var(--color-brand-danger)] bg-[var(--color-error-bg)] p-3 text-body text-[var(--color-brand-danger)]">{deleteError}</p>}
           </>
         )}
         confirmLabel={busyGarageId === deleteId ? "Deleting…" : "Delete"}

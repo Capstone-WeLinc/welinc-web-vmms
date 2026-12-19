@@ -304,7 +304,7 @@ export default function Settings() {
       width: '28%',
       render: (vehicle) => <div className="min-w-0">
         <p className="font-semibold text-[var(--color-text-primary)]">{vehicle.plateNumber}</p>
-        <p className="mt-0.5 truncate text-xs text-[var(--color-text-secondary)]">{[vehicle.make, vehicle.model].filter(Boolean).join(' ') || 'Model not recorded'}{vehicle.isActive ? '' : ' · Inactive'}</p>
+        <p className="mt-0.5 truncate text-caption text-[var(--color-text-secondary)]">{[vehicle.make, vehicle.model].filter(Boolean).join(' ') || 'Model not recorded'}{vehicle.isActive ? '' : ' · Inactive'}</p>
       </div>,
     },
     {
@@ -328,10 +328,10 @@ export default function Settings() {
             }}
             disabled={savingVehicleId === vehicle.vehicleId}
             placeholder="Inherit fleet default"
-            className="min-h-11 w-full rounded-lg border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm tabular-nums text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/20 disabled:opacity-60"
+            className="min-h-11 w-full rounded-lg border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body tabular-nums text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/20 disabled:opacity-60"
           />
         </label>
-        <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">
+        <label className="grid gap-1 text-caption font-semibold text-[var(--color-text-secondary)]">
           Override cadence
           <select
             aria-label={`Threshold override cadence for ${vehicle.plateNumber}`}
@@ -342,15 +342,15 @@ export default function Settings() {
               setNotice('');
             }}
             disabled={savingVehicleId === vehicle.vehicleId}
-            className="min-h-11 rounded-lg border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-3 text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/20"
+            className="min-h-11 rounded-lg border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-3 text-body text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/20"
           >
             <option value="MONTHLY">Monthly</option>
             <option value="ANNUAL">Annual</option>
           </select>
         </label>
-      </div> : <div className="text-sm text-[var(--color-text-secondary)]">
+      </div> : <div className="text-body text-[var(--color-text-secondary)]">
         <p>{vehicle.overrideThreshold == null ? 'None' : formatPhp(vehicle.overrideThreshold)}</p>
-        {vehicle.overrideThreshold != null && <p className="mt-0.5 text-xs">{vehicle.overrideThresholdPeriod === 'ANNUAL' ? 'Annual' : 'Monthly'}</p>}
+        {vehicle.overrideThreshold != null && <p className="mt-0.5 text-caption">{vehicle.overrideThresholdPeriod === 'ANNUAL' ? 'Annual' : 'Monthly'}</p>}
       </div>,
     },
     {
@@ -359,7 +359,7 @@ export default function Settings() {
       width: '22%',
       render: (vehicle) => <div>
         <p className="font-semibold tabular-nums text-[var(--color-text-primary)]">{formatPhp(vehicle.effectiveThreshold)}</p>
-        <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">
+        <p className="mt-0.5 text-caption text-[var(--color-text-secondary)]">
           {vehicle.thresholdSource === 'VEHICLE_OVERRIDE' ? 'Vehicle override' : vehicle.thresholdSource === 'FLEET_DEFAULT' ? 'Fleet default' : 'No threshold set'}
           {vehicle.effectiveThreshold != null && ` · ${vehicle.effectiveThresholdPeriod === 'ANNUAL' ? 'Annual' : 'Monthly'}`}
         </p>
@@ -392,7 +392,7 @@ export default function Settings() {
           onClick={() => void applyFleetDefault(vehicle)}
           aria-label={`Use fleet default for ${vehicle.plateNumber}`}
         >Use fleet default</Button>}
-      </div> : <span className="text-sm text-[var(--color-text-secondary)]">Read only</span>,
+      </div> : <span className="text-body text-[var(--color-text-secondary)]">Read only</span>,
     },
   ];
 
@@ -405,13 +405,13 @@ export default function Settings() {
       />
 
       {error && (
-        <div role="alert" className="flex items-start gap-2 rounded-xl border border-[var(--color-brand-danger)]/25 bg-[var(--color-brand-danger)]/5 px-4 py-3 text-sm">
+        <div role="alert" className="flex items-start gap-2 rounded-xl border border-[var(--color-brand-danger)]/25 bg-[var(--color-brand-danger)]/5 px-4 py-3 text-body">
           <AlertCircle size={17} className="mt-0.5 shrink-0 text-[var(--color-brand-danger)]" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
       {notice && (
-        <div role="status" className="flex items-start gap-2 rounded-xl border border-[var(--color-brand-success)]/25 bg-[var(--color-brand-success)]/5 px-4 py-3 text-sm">
+        <div role="status" className="flex items-start gap-2 rounded-xl border border-[var(--color-brand-success)]/25 bg-[var(--color-brand-success)]/5 px-4 py-3 text-body">
           <CheckCircle2 size={17} className="mt-0.5 shrink-0 text-[var(--color-brand-success)]" aria-hidden="true" />
           <span>{notice}</span>
         </div>
@@ -430,7 +430,7 @@ export default function Settings() {
               tabIndex={activeTab === tab.id ? 0 : -1}
               onClick={() => setActiveTab(tab.id)}
               onKeyDown={selectAdjacentTab}
-              className={`inline-flex min-h-12 items-center border-b-2 px-1 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--color-brand-primary)] ${activeTab === tab.id ? 'border-[var(--color-brand-primary)] text-[var(--color-brand-primary)]' : 'border-transparent text-[var(--color-text-secondary)] hover:border-[var(--color-border)] hover:text-[var(--color-text-primary)]'}`}
+              className={`inline-flex min-h-12 items-center border-b-2 px-1 text-body font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--color-brand-primary)] ${activeTab === tab.id ? 'border-[var(--color-brand-primary)] text-[var(--color-brand-primary)]' : 'border-transparent text-[var(--color-text-secondary)] hover:border-[var(--color-border)] hover:text-[var(--color-text-primary)]'}`}
             >
               {tab.label}
             </button>
@@ -440,12 +440,12 @@ export default function Settings() {
 
       <section id="settings-panel-fleet" role="tabpanel" aria-labelledby="settings-tab-fleet" tabIndex={0} hidden={activeTab !== 'fleet'} className="space-y-6">
       {loading ? (
-        <div role="status" className="flex min-h-40 items-center justify-center gap-2 text-sm text-[var(--color-text-secondary)]">
+        <div role="status" className="flex min-h-40 items-center justify-center gap-2 text-body text-[var(--color-text-secondary)]">
           <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
           Loading settings…
         </div>
       ) : entries.length === 0 ? (
-        <p className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-8 text-center text-sm text-[var(--color-text-secondary)]">
+        <p className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-8 text-center text-body text-[var(--color-text-secondary)]">
           No configurable settings are available.
         </p>
       ) : (
@@ -459,8 +459,8 @@ export default function Settings() {
             >
               <div>
                 <h2 className="font-semibold text-[var(--color-text-primary)]">{entry.label}</h2>
-                <p className="mt-1 max-w-2xl text-sm text-[var(--color-text-secondary)]">{entry.description}</p>
-                <p className="mt-2 text-xs text-[var(--color-text-secondary)]">
+                <p className="mt-1 max-w-2xl text-body text-[var(--color-text-secondary)]">{entry.description}</p>
+                <p className="mt-2 text-caption text-[var(--color-text-secondary)]">
                   Effective value: <span className="font-semibold text-[var(--color-text-primary)]">{formatValue(entry)}</span>
                   {entry.updatedAt
                     ? ` · Updated ${new Date(entry.updatedAt).toLocaleString()}`
@@ -470,7 +470,7 @@ export default function Settings() {
 
               {isAdmin && entry.editable ? (
                 <form onSubmit={(event) => void save(event, entry)} className="flex items-end gap-2">
-                  <label className="grid min-w-0 flex-1 gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">
+                  <label className="grid min-w-0 flex-1 gap-1 text-caption font-semibold text-[var(--color-text-secondary)]">
                     {entry.unit === 'PHP' ? 'Amount (PHP)' : 'Percentage'}
                     <input
                       type="number"
@@ -485,11 +485,11 @@ export default function Settings() {
                         setNotice('');
                       }}
                       disabled={savingKey === entry.key}
-                      className="min-h-11 w-full rounded-lg border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/20"
+                      className="min-h-11 w-full rounded-lg border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/20"
                     />
                   </label>
                   {entry.key === 'maintenance_cost_threshold' && (
-                    <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">
+                    <label className="grid gap-1 text-caption font-semibold text-[var(--color-text-secondary)]">
                       Cadence
                       <select
                         aria-label="Fleet maintenance cost threshold cadence"
@@ -500,7 +500,7 @@ export default function Settings() {
                           setNotice('');
                         }}
                         disabled={savingKey === entry.key}
-                        className="min-h-11 rounded-lg border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-3 text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/20"
+                        className="min-h-11 rounded-lg border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-3 text-body text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/20"
                       >
                         <option value="MONTHLY">Monthly</option>
                         <option value="ANNUAL">Annual</option>
@@ -522,7 +522,7 @@ export default function Settings() {
                 </form>
               ) : (
                 <div className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2.5">
-                  <span className="text-xs font-semibold text-[var(--color-text-secondary)]">Read only</span>
+                  <span className="text-caption font-semibold text-[var(--color-text-secondary)]">Read only</span>
                   <p className="mt-0.5 font-semibold tabular-nums text-[var(--color-text-primary)]">{formatValue(entry)}</p>
                 </div>
               )}
@@ -537,9 +537,9 @@ export default function Settings() {
         <section aria-labelledby="vehicle-threshold-heading" className="space-y-4">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h2 id="vehicle-threshold-heading" className="text-lg font-bold text-[var(--color-text-primary)]">Maintenance cost overrides by vehicle</h2>
-              <p className="mt-1 max-w-3xl text-sm text-[var(--color-text-secondary)]">The fleet threshold is the default. Add an override only when a vehicle needs a different high-cost threshold. Clearing an override restores the fleet default.</p>
-              <p className="mt-2 text-xs text-[var(--color-text-secondary)]">{thresholdSettings.vehicles.filter((vehicle) => vehicle.overrideThreshold != null).length} overrides · {thresholdSettings.vehicles.length} vehicles</p>
+              <h2 id="vehicle-threshold-heading" className="text-subheading font-bold text-[var(--color-text-primary)]">Maintenance cost overrides by vehicle</h2>
+              <p className="mt-1 max-w-3xl text-body text-[var(--color-text-secondary)]">The fleet threshold is the default. Add an override only when a vehicle needs a different high-cost threshold. Clearing an override restores the fleet default.</p>
+              <p className="mt-2 text-caption text-[var(--color-text-secondary)]">{thresholdSettings.vehicles.filter((vehicle) => vehicle.overrideThreshold != null).length} overrides · {thresholdSettings.vehicles.length} vehicles</p>
             </div>
             <div className="flex w-full flex-wrap items-end gap-3 sm:w-auto">
               <SearchInput
@@ -549,13 +549,13 @@ export default function Settings() {
                 onClear={() => setVehicleSearch('')}
                 placeholder="Search plate or model..."
               />
-              <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">
+              <label className="grid gap-1 text-caption font-semibold text-[var(--color-text-secondary)]">
                 Show
                 <select
                   aria-label="Filter vehicles by threshold override"
                   value={vehicleScope}
                   onChange={(event) => setVehicleScope(event.target.value as typeof vehicleScope)}
-                  className="min-h-11 min-w-44 rounded-lg border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-3 text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/20"
+                  className="min-h-11 min-w-44 rounded-lg border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-3 text-body text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/20"
                 >
                   <option value="all">All vehicles</option>
                   <option value="overrides">Overrides only</option>
@@ -573,12 +573,12 @@ export default function Settings() {
           />
         </section>
       ) : loading ? (
-        <div role="status" className="flex min-h-40 items-center justify-center gap-2 text-sm text-[var(--color-text-secondary)]">
+        <div role="status" className="flex min-h-40 items-center justify-center gap-2 text-body text-[var(--color-text-secondary)]">
           <LoaderCircle size={18} className="animate-spin" aria-hidden="true" />
           Loading vehicle thresholds…
         </div>
       ) : (
-        <p className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-8 text-center text-sm text-[var(--color-text-secondary)]">Vehicle threshold settings are unavailable.</p>
+        <p className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-8 text-center text-body text-[var(--color-text-secondary)]">Vehicle threshold settings are unavailable.</p>
       )}
       </section>
 

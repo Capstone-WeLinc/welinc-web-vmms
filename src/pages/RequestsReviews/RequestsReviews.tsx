@@ -3,6 +3,7 @@ import { ArrowRight, Check, ClipboardCheck, Search, X } from "lucide-react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import PageHeader, { PageHeaderRefreshButton } from "../../components/PageHeader/PageHeader";
 import Button from "../../components/ui/Button";
+import DatePicker from "../../components/ui/DatePicker";
 import { ConfirmationModal } from "../../components/ui/StandardTable";
 import CreateScheduleModal from "../Maintenance Scheduling/CreateSchedule";
 import {
@@ -45,13 +46,13 @@ type ScheduleAction = { vehicleId?: string; task?: MaintenanceTask };
 type GuidanceTone = "info" | "warning" | "success" | "neutral";
 function GuidancePanel({ title, children, tone = "info" }: { title: string; children: ReactNode; tone?: GuidanceTone }) {
   const toneClass = {
-    info: "border-blue-200 bg-blue-50 text-blue-950",
-    warning: "border-amber-300 bg-amber-50 text-amber-950",
-    success: "border-emerald-200 bg-emerald-50 text-emerald-950",
+    info: "border-[var(--color-brand-primary)] bg-[var(--color-info-bg)] text-[var(--color-brand-primary)]",
+    warning: "border-[var(--color-brand-warning)] bg-[var(--color-warning-bg)] text-[var(--color-brand-warning)]",
+    success: "border-[var(--color-brand-success)] bg-[var(--color-success-bg)] text-[var(--color-brand-success)]",
     neutral: "border-[var(--color-border)] bg-[var(--color-page-bg)] text-[var(--color-text-primary)]",
   }[tone];
-  return <aside className={`rounded-lg border px-3 py-2.5 text-sm ${toneClass}`}>
-    <p className="text-xs font-bold uppercase tracking-wide">{title}</p>
+  return <aside className={`rounded-lg border px-3 py-2.5 text-body ${toneClass}`}>
+    <p className="text-caption font-bold">{title}</p>
     <div className="mt-1">{children}</div>
   </aside>;
 }
@@ -72,6 +73,12 @@ const groupDescriptions: Record<Exclude<Queue, "all">, string> = {
 const formatDate = (value: string) => {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString("en-PH", { timeZone: "Asia/Manila" });
+};
+const nextDateOnly = (value: string | null) => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value ?? "");
+  if (!match) return undefined;
+  const next = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + 1);
+  return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-${String(next.getDate()).padStart(2, "0")}`;
 };
 const titleForHandoff = (type: BmsOperationalHandoff["handoffType"]) => ({
   TRIP_ODOMETER: "Completed trip odometer",
@@ -130,7 +137,7 @@ function reviewDetails(item: ReviewItem): Array<{ label: string; value: ReactNod
         const failed = typeof entry === "object" && entry !== null ? entry as Record<string, unknown> : {};
         return <li key={`${String(failed.itemCode ?? "item")}-${index}`} className="flex flex-wrap items-center justify-between gap-2">
           <span>{String(failed.itemCode ?? `Item ${index + 1}`)}</span>
-          <span className="rounded-full bg-[var(--color-page-bg)] px-2 py-0.5 text-xs font-semibold text-[var(--color-text-secondary)]">{String(failed.severity ?? "Severity not provided")}</span>
+          <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-page-bg)] px-2 text-caption font-semibold text-[var(--color-text-secondary)]">{String(failed.severity ?? "Severity not provided")}</span>
         </li>;
       })}</ul> : "No item details provided" });
   }
@@ -435,14 +442,14 @@ function OperationsRequestsReviews() {
             : decision.item.kind === "bms" && decision.item.handoff.handoffType === "UTILIZATION_SUMMARY" && decision.value === "CONFIRMED"
               ? "This records the utilization summary as reviewed. Any schedule change must be made separately in Maintenance Scheduling."
             : "This decision is recorded in the review audit history."}</p>
-      {decision.item.kind === "extension" && <div className="space-y-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-page-bg)] p-3 text-sm">
+      {decision.item.kind === "extension" && <div className="space-y-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-page-bg)] p-3 text-body">
         <p>Current due date: <strong>{formatDate(decision.item.request.schedule.targetDueDate ?? "")}</strong></p>
-        {decision.value === "EXTENSION_APPROVED" && <label className="block font-medium" htmlFor="requests-review-extension-date">New due date <span className="text-red-700">*</span><input id="requests-review-extension-date" type="date" min={decision.item.request.schedule.targetDueDate?.slice(0, 10)} value={extensionDueDate} onChange={(event) => setExtensionDueDate(event.target.value)} className="mt-1 block h-11 w-full rounded-lg border border-[var(--color-input-border)] bg-white px-3" /></label>}
+        {decision.value === "EXTENSION_APPROVED" && <label className="block font-medium" htmlFor="requests-review-extension-date">New due date <span className="text-[var(--color-brand-danger)]">*</span><DatePicker id="requests-review-extension-date" value={extensionDueDate} onChange={setExtensionDueDate} minDate={nextDateOnly(decision.item.request.schedule.targetDueDate)} placeholder="Select new due date" className="mt-1" /></label>}
         <p className="whitespace-pre-wrap">Request reason: {decision.item.request.reason}</p>
       </div>}
-      {(decision.item.kind === "bms" || decision.value === "DECLINED" || decision.value === "EXTENSION_REJECTED") && <label className="block text-sm font-medium" htmlFor="requests-review-reason">
-        Decision reason <span className="text-red-700">*</span>
-        <textarea id="requests-review-reason" required value={reason} onChange={(event) => setReason(event.target.value)} maxLength={1000} rows={3} className="mt-1 block w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 py-2 text-sm" />
+      {(decision.item.kind === "bms" || decision.value === "DECLINED" || decision.value === "EXTENSION_REJECTED") && <label className="block text-body font-medium" htmlFor="requests-review-reason">
+        Decision reason <span className="text-[var(--color-brand-danger)]">*</span>
+        <textarea id="requests-review-reason" required value={reason} onChange={(event) => setReason(event.target.value)} maxLength={1000} rows={3} className="mt-1 block w-full rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 py-2 text-body" />
       </label>}
     </div>
   ) : null;
@@ -476,15 +483,15 @@ function OperationsRequestsReviews() {
     const dismissActionLabel = item.kind === "bms"
       ? item.handoff.handoffType === "TRIP_ODOMETER" ? "Dismiss reading" : isInspectionDefect(item.handoff.handoffType) ? "Dismiss report" : "Dismiss summary"
       : item.kind === "service-odometer" ? "Dismiss reading" : "Dismiss";
-    return <li key={`${item.kind}-${item.id}`} className={`grid min-w-0 gap-4 px-4 py-4 sm:px-5 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-start ${item.kind === "bms" && selectedHandoffId === item.id ? "bg-[#f2f3fb]" : ""}`}>
+    return <li key={`${item.kind}-${item.id}`} className={`grid min-w-0 gap-4 px-4 py-4 sm:px-5 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-start ${item.kind === "bms" && selectedHandoffId === item.id ? "bg-[var(--color-page-bg)]" : ""}`}>
       <div className="min-w-0 space-y-2">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="font-semibold text-[var(--color-text-primary)]">{item.plate}</h3>
-          <span className="rounded-full bg-[var(--color-page-bg)] px-2.5 py-1 text-xs font-medium text-[var(--color-text-secondary)]">{item.title}</span>
+          <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-page-bg)] px-2 text-caption font-medium text-[var(--color-text-secondary)]">{item.title}</span>
         </div>
-        <dl aria-label={`${item.title} details`} className="grid gap-2 rounded-lg bg-[var(--color-page-bg)] p-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+        <dl aria-label={`${item.title} details`} className="grid gap-2 rounded-lg bg-[var(--color-page-bg)] p-3 text-body sm:grid-cols-2 lg:grid-cols-3">
           {reviewDetails(item).map(({ label, value }) => <div key={label} className="min-w-0 rounded-md bg-[var(--color-card-bg)] px-3 py-2">
-            <dt className="text-xs font-medium text-[var(--color-text-secondary)]">{label}</dt>
+            <dt className="text-caption font-medium text-[var(--color-text-secondary)]">{label}</dt>
             <dd className="mt-0.5 break-words font-medium text-[var(--color-text-primary)]">{value}</dd>
           </div>)}
         </dl>
@@ -493,7 +500,7 @@ function OperationsRequestsReviews() {
           const tone: GuidanceTone = assessment.unavailable ? "neutral" : assessment.high ? "warning" : "success";
           return <GuidancePanel title={assessment.high ? "High-cost estimate" : assessment.unavailable ? "Cost comparison" : "Within high-cost threshold"} tone={tone}>
             <p>{assessment.label}</p>
-            {!assessment.unavailable && <p className="mt-1 text-xs opacity-80">Compared with the configured {item.costThreshold?.effectiveThresholdPeriod === "ANNUAL" ? "annual" : "monthly"} threshold. VMMS cost flags use completed, approved costs across full calendar periods.</p>}
+            {!assessment.unavailable && <p className="mt-1 text-caption opacity-80">Compared with the configured {item.costThreshold?.effectiveThresholdPeriod === "ANNUAL" ? "annual" : "monthly"} threshold. VMMS cost flags use completed, approved costs across full calendar periods.</p>}
           </GuidancePanel>;
         })()}
         {item.kind === "bms" && <GuidancePanel title="Recommended next step" tone={item.recommendationUrgent ? "warning" : "info"}>
@@ -522,16 +529,16 @@ function OperationsRequestsReviews() {
         {item.kind === "registration" && <GuidancePanel title="Adds a new vehicle to VMMS" tone="info">
           <p>VRMS submitted Make and Model together. Separate the description into the VMMS Make and Model fields before creating the new truck record. This does not edit or replace an existing vehicle.</p>
         </GuidancePanel>}
-        {item.kind === "registration" && item.request.garageId && <p className="text-xs text-[var(--color-text-secondary)]">Requested garage ID: {item.request.garageId}</p>}
-        {item.kind === "bms" && item.blockedReason && <p className="text-xs text-[var(--color-status-warning)]">{item.blockedReason}</p>}
-        {item.kind === "bms" && item.handoff.handoffType === "UTILIZATION_SUMMARY" && <p className="text-xs text-[var(--color-text-secondary)]">Advisory projection only; confirming records the review and does not change an odometer, schedule, or work order.</p>}
-        <p className="text-xs text-[var(--color-text-secondary)]">Received {formatDate(item.date)}</p>
+        {item.kind === "registration" && item.request.garageId && <p className="text-caption text-[var(--color-text-secondary)]">Requested garage ID: {item.request.garageId}</p>}
+        {item.kind === "bms" && item.blockedReason && <p className="text-caption text-[var(--color-status-warning)]">{item.blockedReason}</p>}
+        {item.kind === "bms" && item.handoff.handoffType === "UTILIZATION_SUMMARY" && <p className="text-caption text-[var(--color-text-secondary)]">Advisory projection only; confirming records the review and does not change an odometer, schedule, or work order.</p>}
+        <p className="text-caption text-[var(--color-text-secondary)]">Received {formatDate(item.date)}</p>
 
       </div>
       <div role="group" aria-label={`${item.plate} ${item.title} actions`} className="flex w-full flex-col gap-2 sm:w-full sm:flex-row sm:flex-wrap sm:justify-start xl:w-auto xl:justify-end">
         {item.kind === "registration" ? canReview
-          ? <Link to={`/vehicles?registerRequestId=${encodeURIComponent(item.request.requestId)}`} className="inline-flex min-h-11 w-full items-center justify-center whitespace-nowrap rounded-lg bg-[#1a1f6e] px-4 text-sm font-semibold text-white hover:bg-[#252b82] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45] sm:w-auto">Register new truck<ArrowRight aria-hidden="true" className="ml-2 size-4" /></Link>
-          : <span className="px-2 text-xs text-[var(--color-text-secondary)]">Operations registration required</span>
+          ? <Link to={`/vehicles?registerRequestId=${encodeURIComponent(item.request.requestId)}`} className="inline-flex min-h-11 w-full items-center justify-center whitespace-nowrap rounded-lg bg-[var(--color-brand-primary)] px-4 text-body font-semibold text-white hover:bg-[var(--color-brand-dark)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus-ring)] sm:w-auto">Register new truck<ArrowRight aria-hidden="true" className="ml-2 size-4" /></Link>
+          : <span className="px-2 text-caption text-[var(--color-text-secondary)]">Operations registration required</span>
           : canReview ? <>
             {item.kind === "extension" ? <>
               <Button className="inline-flex min-h-11 w-full items-center justify-center whitespace-nowrap sm:w-auto sm:min-w-[9rem]" onClick={() => { setDecision({ item, value: "EXTENSION_APPROVED" }); setReason(""); setExtensionDueDate(""); }}>Approve extension</Button>
@@ -546,22 +553,22 @@ function OperationsRequestsReviews() {
               <Button className="inline-flex min-h-11 w-full items-center justify-center whitespace-nowrap sm:w-auto sm:min-w-[9rem]" disabled={!confirmAllowed} title={!confirmAllowed && item.kind === "bms" ? item.blockedReason : undefined} onClick={() => { setDecision({ item, value: "CONFIRMED" }); setReason(""); }}><Check aria-hidden="true" className="size-4" />{confirmActionLabel}</Button>
               <Button className="inline-flex min-h-11 w-full items-center justify-center whitespace-nowrap sm:w-auto sm:min-w-[8rem]" variant="danger" onClick={() => { setDecision({ item, value: "DISMISSED" }); setReason(""); }}><X aria-hidden="true" className="size-4" />{dismissActionLabel}</Button>
             </>}
-          </> : <span className="px-2 text-xs text-[var(--color-text-secondary)]">Operations review required</span>}
+          </> : <span className="px-2 text-caption text-[var(--color-text-secondary)]">Operations review required</span>}
       </div>
     </li>;
   };
 
   return <div className="space-y-5">
     <PageHeader icon={ClipboardCheck} title="Requests & reviews" subtitle="Review schedule extensions, vehicle requests, and evidence submitted by VRMS and BMS." action={<PageHeaderRefreshButton aria-label="Refresh requests and reviews" refreshing={refreshing} onClick={() => void load(true)} />} />
-    {actionNotice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-950">{actionNotice}</p>}
-    {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--color-status-error)]/30 bg-[var(--color-status-error)]/5 p-3 text-sm text-[var(--color-status-error)]"><span>{error}</span><button type="button" className="font-semibold underline" onClick={() => void load(true)}>Retry</button></div>}
+    {actionNotice && <p role="status" className="rounded-lg border border-[var(--color-brand-success)] bg-[var(--color-success-bg)] px-4 py-3 text-body text-[var(--color-brand-success)]">{actionNotice}</p>}
+    {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--color-status-error)]/30 bg-[var(--color-status-error)]/5 p-3 text-body text-[var(--color-status-error)]"><span>{error}</span><button type="button" className="font-semibold underline" onClick={() => void load(true)}>Retry</button></div>}
     <nav aria-label="Request and review filters" className="flex flex-wrap gap-2 border-b border-[var(--color-border)] pb-3">
-      {groups.map((group) => <button key={group.id} type="button" aria-pressed={selectedGroup === group.id} onClick={() => { const next = new URLSearchParams(searchParams); if (group.id === "all") next.delete("queue"); else next.set("queue", group.id); setSearchParams(next, { replace: true }); }} className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45] ${selectedGroup === group.id ? "border-[#1a1f6e] bg-[#1a1f6e] text-white" : "border-[var(--color-border)] bg-[var(--color-card-bg)] text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)]"}`}>
-        {group.label}<span className={`rounded-full px-2 py-0.5 text-xs tabular-nums ${selectedGroup === group.id ? "bg-white/15 text-white" : "bg-[var(--color-page-bg)] text-[var(--color-text-secondary)]"}`}>{counts[group.id]}</span>
+      {groups.map((group) => <button key={group.id} type="button" aria-pressed={selectedGroup === group.id} onClick={() => { const next = new URLSearchParams(searchParams); if (group.id === "all") next.delete("queue"); else next.set("queue", group.id); setSearchParams(next, { replace: true }); }} className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 py-2 text-body font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] ${selectedGroup === group.id ? "border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)] text-white" : "border-[var(--color-border)] bg-[var(--color-card-bg)] text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)]"}`}>
+        {group.label}<span className={`rounded-full px-2 py-0.5 text-caption tabular-nums ${selectedGroup === group.id ? "bg-white/15 text-white" : "bg-[var(--color-page-bg)] text-[var(--color-text-secondary)]"}`}>{counts[group.id]}</span>
       </button>)}
     </nav>
-    <label className="flex max-w-xl items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3"><Search aria-hidden="true" className="size-4 text-[var(--color-text-secondary)]" /><span className="sr-only">Search requests and reviews</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by plate, request, or evidence..." className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-[var(--color-text-secondary)]" /></label>
-    {loading ? <p role="status" className="py-8 text-center text-sm text-[var(--color-text-secondary)]">Loading requests and reviews...</p> : visibleItems.length === 0 ? <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-5 py-12 text-center"><ClipboardCheck aria-hidden="true" className="mx-auto size-8 text-[var(--color-text-secondary)]" /><h2 className="mt-3 font-semibold">{items.length ? "No matching items" : "Nothing is waiting for review"}</h2><p className="mt-1 text-sm text-[var(--color-text-secondary)]">{items.length ? "Change the filter or search term." : "New vehicle requests and cross-system evidence will appear here."}</p></div> : <div className="space-y-4">
+    <label className="flex max-w-xl items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3"><Search aria-hidden="true" className="size-4 text-[var(--color-text-secondary)]" /><span className="sr-only">Search requests and reviews</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by plate, request, or evidence..." className="h-11 min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-[var(--color-text-secondary)]" /></label>
+    {loading ? <p role="status" className="py-8 text-center text-body text-[var(--color-text-secondary)]">Loading requests and reviews...</p> : visibleItems.length === 0 ? <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-5 py-12 text-center"><ClipboardCheck aria-hidden="true" className="mx-auto size-8 text-[var(--color-text-secondary)]" /><h2 className="mt-3 font-semibold">{items.length ? "No matching items" : "Nothing is waiting for review"}</h2><p className="mt-1 text-body text-[var(--color-text-secondary)]">{items.length ? "Change the filter or search term." : "New vehicle requests and cross-system evidence will appear here."}</p></div> : <div className="space-y-4">
       {reviewGroups.filter((group) => selectedGroup === "all" || selectedGroup === group.id).map((group) => {
         const groupItems = visibleItems.filter((item) => item.group === group.id);
         if (groupItems.length === 0) return null;
@@ -569,9 +576,9 @@ function OperationsRequestsReviews() {
           <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-divider)] px-4 py-3 sm:px-5">
             <div>
               <h2 id={"requests-review-group-" + group.id} className="font-semibold text-[var(--color-text-primary)]">{group.label}</h2>
-              <p className="mt-0.5 text-sm text-[var(--color-text-secondary)]">{groupDescriptions[group.id]}</p>
+              <p className="mt-0.5 text-body text-[var(--color-text-secondary)]">{groupDescriptions[group.id]}</p>
             </div>
-            <span className="rounded-full bg-[var(--color-page-bg)] px-2.5 py-1 text-xs font-semibold tabular-nums text-[var(--color-text-secondary)]">{groupItems.length} {groupItems.length === 1 ? "request" : "requests"}</span>
+            <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-page-bg)] px-2 text-caption font-semibold tabular-nums text-[var(--color-text-secondary)]">{groupItems.length} {groupItems.length === 1 ? "request" : "requests"}</span>
           </header>
           <ul className="divide-y divide-[var(--color-divider)]">{groupItems.map(renderReviewItem)}</ul>
         </section>;

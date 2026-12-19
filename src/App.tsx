@@ -100,10 +100,10 @@ export default function App() {
         {sessionStatus === 'unavailable' ? (
           <div role="alert" className="max-w-md">
             <p className="font-semibold">Can't reach the shared sign in service</p>
-            <p className="mt-2 text-sm text-[var(--color-text-secondary)]">Check your connection, then try again.</p>
+            <p className="mt-2 text-body text-[var(--color-text-secondary)]">Check your connection, then try again.</p>
             <button
               type="button"
-              className="mt-4 inline-flex min-h-10 items-center rounded-lg bg-[var(--color-brand-primary)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--color-brand-dark)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]/30 focus-visible:ring-offset-2"
+              className="mt-4 inline-flex min-h-10 items-center rounded-lg bg-[var(--color-brand-primary)] px-4 py-2 text-body font-semibold text-white transition hover:bg-[var(--color-brand-dark)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]/30 focus-visible:ring-offset-2"
               onClick={() => void bootSession()}
             >
               Retry
@@ -120,8 +120,8 @@ export default function App() {
     return (
       <div className="grid min-h-screen place-items-center p-6 text-center">
         <div className="max-w-md">
-          <h1 className="text-xl font-semibold">Use the VMMS mobile app</h1>
-          <p className="mt-2 text-sm text-[var(--color-text-secondary)]">
+          <h1 className="text-heading font-semibold">Use the VMMS mobile app</h1>
+          <p className="mt-2 text-body text-[var(--color-text-secondary)]">
             This account does not have access to the VMMS web app. Mechanics and Chief Mechanics use the mobile app.
           </p>
           <a className="mt-4 inline-block font-semibold underline" href={`${PORTAL_URL}/?from=VMMS`}>
@@ -146,7 +146,7 @@ export default function App() {
         <Navbar onMenuClick={() => setIsMobileNavigationOpen(true)} />
         <main id="vmms-main" tabIndex={-1} className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
           {adminCodeRequired && (
-            <div role="alert" className="mb-5 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+            <div role="alert" className="mb-5 rounded-lg border border-[var(--color-brand-warning)] bg-[var(--color-warning-bg)] p-4 text-body text-[var(--color-brand-warning)]">
               Confirm your sign in in the portal to continue.{' '}
               <a className="font-semibold underline" href={`${PORTAL_URL}/admin`} target="_blank" rel="noreferrer">Open portal administration</a>
             </div>

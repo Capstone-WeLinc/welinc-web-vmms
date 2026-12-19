@@ -47,19 +47,19 @@ export type StandardStatus =
   | string;
 
 export const tableShellClasses =
-  "rounded-xl border border-[var(--color-border)] bg-white shadow-sm";
+  "rounded-xl border border-transparent bg-[var(--color-card-bg)] shadow-card";
 export const tableClasses =
-  "w-full border-collapse text-left text-sm text-[var(--color-text-primary)]";
+  "w-full border-collapse text-left text-body text-[var(--color-text-primary)]";
 export const tableHeadClasses =
   "bg-[var(--color-table-head)] text-[var(--color-table-header-text)]";
 export const tableHeaderCellClasses =
-  "px-4 py-3 text-[13px] font-medium align-middle";
+  "px-4 py-3 text-small font-medium align-middle";
 export const tableCellClasses =
-  "border-b border-[var(--color-divider)] px-4 py-3 align-middle text-sm";
+  "border-b border-[var(--color-divider)] px-4 py-3 align-middle text-body";
 export const tableRowClasses =
   "transition-colors hover:bg-[var(--color-card-bg-hover)]";
 export const checkboxClasses =
-  "h-4 w-4 rounded border-2 border-[#9aabc1] bg-white text-[#2f7cff] focus:ring-2 focus:ring-[#2f7cff]/30";
+  "h-4 w-4 rounded border-2 border-[var(--color-input-border)] bg-[var(--color-card-bg)] text-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/30";
 
 type ActionButtonVariant = "primary" | "warning" | "danger" | "secondary";
 
@@ -75,19 +75,19 @@ export const ActionButton = ({
 }: ActionButtonProps) => {
   const variants = {
     primary:
-      "bg-[#070b45] text-white hover:bg-[#11175f] disabled:bg-[#444c7c] disabled:text-[#9b9b9b]",
+      "bg-[var(--color-brand-primary)] text-white hover:bg-[var(--color-brand-dark)]",
     warning:
-      "bg-[#e7b900] text-black hover:bg-[#d7ad00] disabled:bg-[#ffeda8] disabled:text-[#777]",
+      "text-[var(--color-brand-warning)] hover:bg-[var(--color-warning-bg)]",
     danger:
-      "bg-[#a90000] text-white hover:bg-[#920000] disabled:bg-[#a7a2a2] disabled:text-[#777]",
+      "text-[var(--color-brand-danger)] hover:bg-[var(--color-error-bg)]",
     secondary:
-      "border border-[#c8ced8] bg-white text-[#141827] hover:bg-[#f8fafc] disabled:bg-[#a7a2a2] disabled:text-[#777]",
+      "border border-[var(--color-border)] bg-[var(--color-card-bg)] text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)]",
   }[variant];
 
   return (
     <button
       type="button"
-      className={`inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-bold transition disabled:cursor-not-allowed ${variants} ${className}`}
+      className={`inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-body font-bold transition focus-ring disabled:cursor-not-allowed disabled:opacity-50 ${variants} ${className}`}
       {...props}
     >
       {children}
@@ -151,7 +151,7 @@ export const ConfirmationModal = ({
             onChange={(event) => onPasswordChange?.(event.target.value)}
             placeholder={passwordPlaceholder}
             aria-label="Password confirmation"
-            className="h-11 w-full rounded-lg border border-[#c8ced8] bg-white px-3 text-sm text-[#141827] outline-none transition focus:border-[#070b45] focus:ring-2 focus:ring-[#070b45]/10"
+            className="h-11 w-full rounded-lg border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-3 text-body text-[var(--color-text-primary)] outline-none transition focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/10"
           />
         ) : null}
         <div className="flex flex-wrap justify-end gap-3">
@@ -249,7 +249,7 @@ export const SearchInput = ({ className = "", onClear, value, onChange, onFocus,
 
   return (
     <div className={`relative w-full min-w-0 sm:w-80 ${className}`}>
-      <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#9aa3b2]" />
+      <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-secondary)]" />
       <input
         ref={inputRef}
         value={value}
@@ -272,7 +272,7 @@ export const SearchInput = ({ className = "", onClear, value, onChange, onFocus,
           if (event.key === "Escape") setHistoryOpen(false);
           onKeyDown?.(event);
         }}
-        className={`h-11 w-full rounded-xl border border-[#c8ced8] bg-white pl-10 ${clearable ? "pr-10" : "pr-4"} text-sm text-[#141827] placeholder:text-[var(--color-text-secondary)] outline-none transition focus:border-[#070b45] focus:ring-2 focus:ring-[#070b45]/10`}
+        className={`h-11 w-full rounded-xl border border-[var(--color-input-border)] bg-[var(--color-input-bg)] pl-10 ${clearable ? "pr-10" : "pr-4"} text-body text-[var(--color-text-primary)] placeholder:text-[var(--color-text-secondary)] outline-none transition focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/10`}
         {...props}
       />
       {clearable ? (
@@ -281,22 +281,22 @@ export const SearchInput = ({ className = "", onClear, value, onChange, onFocus,
           aria-label="Clear search"
           title="Clear search"
           onClick={handleClear}
-          className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-[#9aa3b2] transition hover:bg-[#eef2f7] hover:text-[#141827]"
+          className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-[var(--color-text-secondary)] transition hover:bg-[var(--color-card-bg-hover)] hover:text-[var(--color-text-primary)]"
         >
           <X className="h-4 w-4" />
         </button>
       ) : null}
       {historyOpen && visibleHistory.length > 0 ? (
-        <div className="absolute inset-x-0 top-full z-40 mt-1 overflow-hidden rounded-xl border border-[#d8dee8] bg-white shadow-xl" onMouseDown={(event) => event.preventDefault()}>
-          <div className="flex items-center justify-between border-b border-[#edf0f5] px-3 py-2">
-            <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-[#6d7788]"><History className="h-3.5 w-3.5" /> Recent searches</span>
-            <button type="button" onClick={clearHistory} className="text-xs font-medium text-[#64748b] hover:text-[#070b45]">Clear history</button>
+        <div className="absolute inset-x-0 top-full z-40 mt-1 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] shadow-pop" onMouseDown={(event) => event.preventDefault()}>
+          <div className="flex items-center justify-between border-b border-[var(--color-divider)] px-3 py-2">
+            <span className="flex items-center gap-2 text-caption font-semibold text-[var(--color-text-secondary)]"><History className="h-3.5 w-3.5" /> Recent searches</span>
+            <button type="button" onClick={clearHistory} className="text-caption font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-brand-primary)]">Clear history</button>
           </div>
           <ul className="max-h-56 overflow-y-auto py-1">
             {visibleHistory.map((query) => (
               <li key={query}>
-                <button type="button" onClick={() => selectHistory(query)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-[#273247] hover:bg-[#f3f5f9]">
-                  <History className="h-3.5 w-3.5 shrink-0 text-[#9aa3b2]" />
+                <button type="button" onClick={() => selectHistory(query)} className="flex w-full items-center gap-2 px-3 py-2 text-left text-body text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)]">
+                  <History className="h-3.5 w-3.5 shrink-0 text-[var(--color-text-secondary)]" />
                   <span className="truncate">{query}</span>
                 </button>
               </li>
@@ -337,7 +337,7 @@ export const DropdownSelect = ({
       onChange={onChange}
       placeholder={options.find((option) => option.value === value)?.label ?? "Select option"}
       options={options}
-      className={`h-10 rounded-xl bg-white px-3 text-sm font-semibold ${className}`}
+      className={`h-10 rounded-xl bg-white px-3 text-body font-semibold ${className}`}
     />
   );
 };
@@ -371,7 +371,7 @@ export const SortSelect = ({
       onChange={onChange}
       placeholder={options.find((option) => option.value === value)?.label ?? "Sort"}
       options={options}
-      className={`h-11 rounded-xl bg-white pl-4 pr-10 text-sm font-semibold ${className}`}
+      className={`h-11 rounded-xl bg-white pl-4 pr-10 text-body font-semibold ${className}`}
     />
   );
 };
@@ -418,7 +418,7 @@ export interface FilterSelectProps {
 export function FilterSelect({ label, ariaLabel, value, options, onChange, disabled = false, focusHighlight = true }: FilterSelectProps) {
   const id = useId();
   return (
-    <label htmlFor={id} className="grid min-w-0 gap-1 text-xs font-semibold text-[#344158]">
+    <label htmlFor={id} className="grid min-w-0 gap-1 text-caption font-semibold text-[var(--color-text-primary)]">
       {label}
       <FormSelect
         id={id}
@@ -577,11 +577,11 @@ export const FilterDropdown = ({
         aria-haspopup="dialog"
         aria-controls={panelId}
         aria-label={label}
-        className={`inline-flex h-11 items-center gap-2 rounded-xl border px-3 text-sm font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45] ${open || activeCount > 0 ? "border-[#070b45] bg-[#f6f8fc] text-[#070b45]" : "border-[#d8dee8] bg-white text-[#344158] hover:border-[#070b45] hover:bg-slate-50"}`}
+        className={`inline-flex h-11 items-center gap-2 rounded-xl border px-3 text-body font-semibold transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus-ring)] ${open || activeCount > 0 ? "border-[var(--color-brand-primary)] bg-[var(--color-info-bg)] text-[var(--color-brand-primary)]" : "border-[var(--color-border)] bg-[var(--color-card-bg)] text-[var(--color-text-primary)] hover:border-[var(--color-brand-primary)] hover:bg-[var(--color-card-bg-hover)]"}`}
       >
         <Filter className="h-4 w-4" strokeWidth={2.2} aria-hidden="true" />
         <span>{label}</span>
-        {activeCount > 0 && <span className="flex h-5 min-w-5 animate-in zoom-in duration-150 items-center justify-center rounded-full bg-[#070b45] px-1 text-xs text-white motion-reduce:animate-none">{activeCount}</span>}
+        {activeCount > 0 && <span className="flex h-5 min-w-5 animate-in zoom-in duration-150 items-center justify-center rounded-full bg-[var(--color-info-bg)] px-1 text-caption font-semibold text-[var(--color-brand-primary)] motion-reduce:animate-none">{activeCount}</span>}
       </button>
 
       {open && typeof document !== "undefined" && createPortal(
@@ -593,7 +593,7 @@ export const FilterDropdown = ({
           onKeyDownCapture={(event) => {
             if (moveTabOutOfPopover(event, buttonRef.current, panelRef.current)) onToggle();
           }}
-          className="fixed z-50 w-[min(92vw,430px)] overflow-y-auto rounded-xl border border-[#e0e5ee] bg-white p-5 animate-in fade-in zoom-in-95 duration-150 motion-reduce:animate-none"
+          className="fixed z-50 w-[min(92vw,430px)] overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5 shadow-pop animate-in fade-in zoom-in-95 duration-150 motion-reduce:animate-none"
           style={{
             top: panelPosition?.top ?? 0,
             left: panelPosition?.left ?? 0,
@@ -603,28 +603,28 @@ export const FilterDropdown = ({
           onClick={(event) => event.stopPropagation()}
           onChange={notifyOnChange ? () => showFilterToast("Filters applied.") : undefined}
         >
-          <h3 className="text-lg font-bold uppercase tracking-wide text-[#141827]">{title}</h3>
-          <div className="my-4 h-px bg-[#dde3eb]" />
+          <h3 className="text-subheading font-bold text-[var(--color-text-primary)]">{title}</h3>
+          <div className="my-4 h-px bg-[var(--color-divider)]" />
 
           {showStatuses && <div>
-            <p className="text-sm font-semibold uppercase text-black">Status</p>
+            <p className="text-body font-semibold text-[var(--color-text-primary)]">Status</p>
             <div className="mt-3 grid gap-3 sm:grid-cols-3">
               {statuses.map((status) => {
                 const checked = selectedStatuses.includes(status);
                 return (
                   <label
                     key={status}
-                    className="flex cursor-pointer items-center gap-2 text-sm text-[#141827] focus-within:rounded focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#070b45]"
+                    className="flex cursor-pointer items-center gap-2 text-body text-[var(--color-text-primary)] focus-within:rounded focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--color-focus-ring)]"
                   >
                     <span
                       className={`flex h-5 w-5 items-center justify-center rounded border-2 ${
                         checked
-                          ? "border-[#2f7cff] bg-[#eaf2ff]"
-                          : "border-[#cbd3df] bg-white"
+                          ? "border-[var(--color-brand-primary)] bg-[var(--color-info-bg)]"
+                          : "border-[var(--color-input-border)] bg-[var(--color-card-bg)]"
                       }`}
                     >
                       {checked && (
-                        <Check className="h-4 w-4 text-[#2f7cff]" strokeWidth={3} />
+                        <Check className="h-4 w-4 text-[var(--color-brand-primary)]" strokeWidth={3} />
                       )}
                     </span>
                     <input
@@ -642,7 +642,7 @@ export const FilterDropdown = ({
           </div>}
 
           {showDateRange && <div className={`${showStatuses ? "mt-5" : ""}`}>
-            <p className="text-sm font-semibold uppercase text-black">Date Range</p>
+            <p className="text-body font-semibold text-[var(--color-text-primary)]">Date range</p>
             <div className="mt-3 grid gap-4 sm:grid-cols-2">
               {[
                 {
@@ -659,7 +659,7 @@ export const FilterDropdown = ({
                 },
               ].map((field) => (
                 <label key={field.id} className="block">
-                  <span className="text-sm text-[#141827]">{field.label}</span>
+                  <span className="text-body text-[var(--color-text-primary)]">{field.label}</span>
                   <DatePicker
                     className="mt-2"
                     value={field.value}
@@ -671,7 +671,7 @@ export const FilterDropdown = ({
           </div>}
 
           {children ? (
-            <div className={`${showStatuses || showDateRange ? "mt-5 border-t border-[#dde3eb] pt-4" : ""}`}>
+            <div className={`${showStatuses || showDateRange ? "mt-5 border-t border-[var(--color-divider)] pt-4" : ""}`}>
               {children}
             </div>
           ) : null}
@@ -684,7 +684,7 @@ export const FilterDropdown = ({
                 onClear();
                 showFilterToast("Filters cleared.");
               }}
-              className="h-10 w-full rounded-lg border-2 border-[#070b45] bg-white text-sm font-bold text-[#070b45] transition-colors hover:bg-[#f6f8fc] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#070b45]"
+              className="h-10 w-full rounded-lg border border-[var(--color-brand-primary)] bg-[var(--color-card-bg)] text-body font-bold text-[var(--color-brand-primary)] transition-colors hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus-ring)]"
             >
               Clear
             </button>
@@ -790,7 +790,7 @@ export function DataTable<T>({
             <tr>
               <td
                 colSpan={columns.length}
-                className="border-b border-[#dde4ef] px-3 py-6 text-center text-sm text-[#70747c]"
+                className="border-b border-[var(--color-divider)] px-3 py-6 text-center text-body text-[var(--color-text-secondary)]"
               >
                 {emptyMessage}
               </td>
@@ -829,7 +829,7 @@ export function DataTable<T>({
       </table>
       </div>
       <div
-        className={`divide-y divide-[var(--color-divider)] overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] md:hidden ${containerClassName.includes("shadow") ? "shadow-sm" : ""}`}
+        className={`divide-y divide-[var(--color-divider)] overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] md:hidden ${containerClassName.includes("shadow") ? "shadow-card" : ""}`}
         role="list"
         aria-label="Results"
         aria-busy={loading || undefined}
@@ -840,7 +840,7 @@ export function DataTable<T>({
             <span className="block h-3 w-1/2 animate-pulse rounded bg-[var(--color-card-bg-hover)]" />
           </div>
         )) : data.length === 0 ? (
-          <p className="px-4 py-6 text-center text-sm text-[var(--color-text-secondary)]">{emptyMessage}</p>
+          <p className="px-4 py-6 text-center text-body text-[var(--color-text-secondary)]">{emptyMessage}</p>
         ) : data.map((row) => {
           const handleRowClick = (event: MouseEvent<HTMLDivElement>) => {
             const target = event.target;
@@ -871,7 +871,7 @@ export function DataTable<T>({
               className={`min-w-0 px-4 py-4 ${onRowClick ? "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-brand-primary)]" : ""} ${getRowClassName?.(row) ?? ""}`}
             >
               <div className="flex min-w-0 items-start justify-between gap-3">
-                <div className="min-w-0 flex-1 text-sm font-semibold text-[var(--color-text-primary)]">
+                <div className="min-w-0 flex-1 text-body font-semibold text-[var(--color-text-primary)]">
                   {primaryColumn?.render(row)}
                 </div>
                 {statusColumn ? <div className="shrink-0">{statusColumn.render(row)}</div> : null}
@@ -881,8 +881,8 @@ export function DataTable<T>({
                 <dl className="mt-3 grid min-w-0 grid-cols-2 gap-x-4 gap-y-2">
                   {mobileDetailColumns.map((column) => (
                     <div key={column.key} className="min-w-0">
-                      <dt className="text-[11px] font-medium text-[var(--color-text-secondary)]">{column.header}</dt>
-                      <dd className="mt-0.5 min-w-0 break-words text-sm text-[var(--color-text-primary)]">{column.render(row)}</dd>
+                      <dt className="text-caption font-medium text-[var(--color-text-secondary)]">{column.header}</dt>
+                      <dd className="mt-0.5 min-w-0 break-words text-body text-[var(--color-text-primary)]">{column.render(row)}</dd>
                     </div>
                   ))}
                 </dl>
@@ -917,7 +917,7 @@ export const StatusBadge = ({ status }: { status: StandardStatus }) => {
   return (
     <span
       title={displayStatus}
-      className={`inline-flex min-h-6 min-w-0 max-w-full items-center justify-center whitespace-normal break-words rounded-md px-2 py-1 text-center text-[13px] font-semibold leading-tight ${tone.classes}`}
+      className={`inline-flex min-h-6 min-w-0 max-w-full items-center justify-center whitespace-normal break-words rounded-md px-2 py-1 text-center text-small font-semibold leading-tight ${tone.classes}`}
     >
       {displayStatus}
     </span>
@@ -1049,7 +1049,7 @@ export const ActionMenu = ({
       role="menu"
       aria-label="Row actions"
       data-action-menu-group={menuGroupId}
-      className="fixed z-[100] max-h-[calc(100dvh-1rem)] w-40 overflow-y-auto rounded-xl border border-[#dce3ed] bg-white py-1.5 text-left shadow-lg"
+      className="fixed z-[100] max-h-[calc(100dvh-1rem)] w-40 overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] py-1.5 text-left shadow-pop"
       style={position}
       onClick={(event) => event.stopPropagation()}
     >
@@ -1066,8 +1066,8 @@ export const ActionMenu = ({
                 event.stopPropagation();
                 runAction(item.onClick);
               }}
-              className={`flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm hover:bg-[#f8fafc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#070b45]/30 ${
-                item.danger ? "text-[#ff4040] hover:bg-[#fff1f1]" : "text-[#344158]"
+              className={`flex w-full items-center gap-3 px-4 py-2.5 text-left text-body hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-focus-ring)] ${
+                item.danger ? "text-[var(--color-brand-danger)] hover:bg-[var(--color-error-bg)]" : "text-[var(--color-text-primary)]"
               }`}
             >
               {Icon && <Icon className="h-4 w-4" strokeWidth={1.8} />}
@@ -1076,17 +1076,17 @@ export const ActionMenu = ({
           );
         })}
         {onView && (
-          <button ref={(element) => { itemRefs.current[items?.length ?? 0] = element; }} type="button" role="menuitem" tabIndex={-1} onClick={(event) => { event.stopPropagation(); runAction(onView); }} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-[#344158] hover:bg-[#f8fafc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#070b45]/30">
+          <button ref={(element) => { itemRefs.current[items?.length ?? 0] = element; }} type="button" role="menuitem" tabIndex={-1} onClick={(event) => { event.stopPropagation(); runAction(onView); }} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-body text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-focus-ring)]">
             <Eye className="h-4 w-4" /> View
           </button>
         )}
         {onEdit && (
-          <button ref={(element) => { itemRefs.current[(items?.length ?? 0) + (onView ? 1 : 0)] = element; }} type="button" role="menuitem" tabIndex={-1} onClick={(event) => { event.stopPropagation(); runAction(onEdit); }} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-[#344158] hover:bg-[#f8fafc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#070b45]/30">
+          <button ref={(element) => { itemRefs.current[(items?.length ?? 0) + (onView ? 1 : 0)] = element; }} type="button" role="menuitem" tabIndex={-1} onClick={(event) => { event.stopPropagation(); runAction(onEdit); }} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-body text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-focus-ring)]">
             <Edit2 className="h-4 w-4" /> Edit
           </button>
         )}
         {onDelete && (
-          <button ref={(element) => { itemRefs.current[(items?.length ?? 0) + (onView ? 1 : 0) + (onEdit ? 1 : 0)] = element; }} type="button" role="menuitem" tabIndex={-1} onClick={(event) => { event.stopPropagation(); runAction(onDelete); }} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-sm text-[#ff4040] hover:bg-[#fff1f1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-red-500/30">
+          <button ref={(element) => { itemRefs.current[(items?.length ?? 0) + (onView ? 1 : 0) + (onEdit ? 1 : 0)] = element; }} type="button" role="menuitem" tabIndex={-1} onClick={(event) => { event.stopPropagation(); runAction(onDelete); }} className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-body text-[var(--color-brand-danger)] hover:bg-[var(--color-error-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-brand-danger)]">
             <Trash2 className="h-4 w-4" /> Delete
           </button>
         )}
@@ -1102,7 +1102,7 @@ export const ActionMenu = ({
           event.stopPropagation();
           onToggle(event);
         }}
-        className="flex h-8 w-8 items-center justify-center rounded-full text-[#070b45] transition hover:bg-[#f1f5f9]"
+        className="flex h-10 w-10 items-center justify-center rounded-full text-[var(--color-brand-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-ring"
         aria-expanded={open}
         aria-haspopup="menu"
         aria-controls={menuId}
@@ -1189,7 +1189,7 @@ export const ExportButton = ({ open, disabled = false, onToggle, onDismiss, onPd
           }
         }}
         disabled={disabled}
-        className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#070b45] px-4 text-sm font-bold uppercase text-white transition hover:bg-[#11175f] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
+        className="inline-flex h-11 items-center gap-2 rounded-xl bg-[var(--color-brand-primary)] px-4 text-body font-bold text-white transition hover:bg-[var(--color-brand-dark)] disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-focus-ring)]"
         aria-expanded={menuOpen}
         aria-haspopup="menu"
         aria-controls={menuId}
@@ -1215,7 +1215,7 @@ export const ExportButton = ({ open, disabled = false, onToggle, onDismiss, onPd
               menuItemRefs.current[nextIndex]?.focus();
             }
           }}
-          className="absolute right-0 top-12 z-30 w-40 overflow-hidden rounded-xl border border-[#dce3ed] bg-white py-1.5 shadow-lg"
+          className="absolute right-0 top-12 z-30 w-40 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] py-1.5 shadow-pop"
           onClick={(event) => event.stopPropagation()}
         >
           {exportItems.map((item, index) => (
@@ -1225,7 +1225,7 @@ export const ExportButton = ({ open, disabled = false, onToggle, onDismiss, onPd
               type="button"
               role="menuitem"
               tabIndex={-1}
-              className="block w-full px-4 py-2.5 text-left text-sm text-[#344158] hover:bg-[#f8fafc] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-brand-primary)]"
+              className="block w-full px-4 py-2.5 text-left text-body text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-focus-ring)]"
               onClick={() => runExport(item.action)}
             >
               {item.label}
@@ -1246,10 +1246,10 @@ interface ToastProps {
 
 export const ToastNotification = ({ type, message }: ToastProps) => {
   const styles = {
-    success: "border-[#35c76f] bg-[#e9fbea] text-[#1d6b2d]",
-    error: "border-[#b80f0f] bg-[#fae6e3] text-[#9d1212]",
-    warning: "border-[#f59e0b] bg-[#fff7e6] text-[#92400e]",
-    info: "border-[#168cff] bg-[#e8f3ff] text-[#075fa8]",
+    success: "border-[var(--color-brand-success)]/25 bg-[var(--color-success-bg)] text-[var(--color-brand-success)]",
+    error: "border-[var(--color-brand-danger)]/25 bg-[var(--color-error-bg)] text-[var(--color-brand-danger)]",
+    warning: "border-[var(--color-brand-warning)]/25 bg-[var(--color-warning-bg)] text-[var(--color-brand-warning)]",
+    info: "border-[var(--color-brand-primary)]/25 bg-[var(--color-info-bg)] text-[var(--color-brand-primary)]",
   }[type];
 
   if (typeof document === "undefined") return null;
@@ -1258,7 +1258,7 @@ export const ToastNotification = ({ type, message }: ToastProps) => {
     <div className="pointer-events-none fixed right-4 top-4 z-[100] w-[min(24rem,calc(100vw-2rem))]">
       <div
         role={type === "error" ? "alert" : "status"}
-        className={`pointer-events-auto flex min-h-11 w-full min-w-0 items-center gap-3 rounded-lg border px-4 py-2.5 text-sm font-medium ${styles}`}
+        className={`pointer-events-auto flex min-h-11 w-full min-w-0 items-center gap-3 rounded-lg border px-4 py-2.5 text-body font-medium ${styles}`}
       >
         <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-current/10">
           <Check className="h-3.5 w-3.5" />

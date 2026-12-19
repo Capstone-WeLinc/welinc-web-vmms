@@ -15,8 +15,8 @@ export default function ViewFuelLogModal({ isOpen, onClose, fillUp }: ViewFuelLo
     const infoBannerClasses = 'flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]';
     const cardClasses = 'p-4 rounded-xl space-y-3 border border-[var(--color-border)] bg-[var(--color-card-bg)]';
     const statusBadgeClasses = fillUp.trend === 'above'
-      ? 'mt-2 inline-flex items-center px-3 py-1.5 rounded-md font-sans tabular-nums text-lg font-bold bg-[var(--color-brand-success)]/15 text-[var(--color-brand-success)] border border-[var(--color-brand-success)]/20'
-      : 'mt-2 inline-flex items-center px-3 py-1.5 rounded-md font-sans tabular-nums text-lg font-bold bg-[var(--color-brand-danger)]/15 text-[var(--color-brand-danger)] border border-[var(--color-brand-danger)]/20';
+      ? 'mt-2 inline-flex items-center px-3 py-1.5 rounded-md font-sans tabular-nums text-subheading font-bold bg-[var(--color-brand-success)]/15 text-[var(--color-brand-success)] border border-[var(--color-brand-success)]/20'
+      : 'mt-2 inline-flex items-center px-3 py-1.5 rounded-md font-sans tabular-nums text-subheading font-bold bg-[var(--color-brand-danger)]/15 text-[var(--color-brand-danger)] border border-[var(--color-brand-danger)]/20';
 
   return (
     <Modal
@@ -32,13 +32,13 @@ export default function ViewFuelLogModal({ isOpen, onClose, fillUp }: ViewFuelLo
           {/* Top Info Banner - Vehicle Primary Stats */}
           <div className={infoBannerClasses}>
             <div>
-              <div className="text-xs text-[var(--color-text-secondary)] font-medium uppercase tracking-wider">Vehicle Profile</div>
-              <div className="text-lg font-bold text-[var(--color-text-primary)] mt-0.5">{fillUp.vehicleName ?? 'N/A'}</div>
-              {fillUp.vehicleModel && <div className="mt-0.5 text-xs text-[var(--color-text-secondary)]">{fillUp.vehicleModel}</div>}
+              <div className="text-caption text-[var(--color-text-secondary)] font-medium ">Vehicle Profile</div>
+              <div className="text-subheading font-bold text-[var(--color-text-primary)] mt-0.5">{fillUp.vehicleName ?? 'N/A'}</div>
+              {fillUp.vehicleModel && <div className="mt-0.5 text-caption text-[var(--color-text-secondary)]">{fillUp.vehicleModel}</div>}
             </div>
 
               <div className="flex flex-col items-start sm:items-end">
-              <span className="text-xs text-[var(--color-text-secondary)] font-medium uppercase tracking-wider">Efficiency Metric</span>
+              <span className="text-caption text-[var(--color-text-secondary)] font-medium ">Efficiency Metric</span>
               <div className={statusBadgeClasses}>
                 {fillUp.efficiency} km/L
               </div>
@@ -50,42 +50,42 @@ export default function ViewFuelLogModal({ isOpen, onClose, fillUp }: ViewFuelLo
 
             {/* Transaction Metrics Card */}
             <div className={cardClasses}>
-              <div className="flex items-center gap-2 text-xs font-medium text-[var(--color-text-secondary)] uppercase tracking-wider pb-1 border-b border-[var(--color-border)]">
+              <div className="flex items-center gap-2 text-caption font-medium text-[var(--color-text-secondary)] pb-1 border-b border-[var(--color-border)]">
                 <DollarSign size={14} className="text-[var(--color-brand-primary)]" />
                 Cost Breakdown
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <span className="text-xs text-[var(--color-text-secondary)]">Volume Filled</span>
-                  <div className="text-sm font-bold text-[var(--color-text-primary)] font-sans tabular-nums mt-0.5">{fillUp.liters}L</div>
+                  <span className="text-caption text-[var(--color-text-secondary)]">Volume Filled</span>
+                  <div className="text-body font-bold text-[var(--color-text-primary)] font-sans tabular-nums mt-0.5">{fillUp.liters}L</div>
                 </div>
                 <div>
-                  <span className="text-xs text-[var(--color-text-secondary)]">Price Per Liter</span>
-                  <div className="text-sm font-bold text-[var(--color-text-primary)] font-sans tabular-nums mt-0.5">₱{fillUp.pricePerLiter?.toFixed(2)}</div>
+                  <span className="text-caption text-[var(--color-text-secondary)]">Price Per Liter</span>
+                  <div className="text-body font-bold text-[var(--color-text-primary)] font-sans tabular-nums mt-0.5">â‚±{fillUp.pricePerLiter?.toFixed(2)}</div>
                 </div>
               </div>
               <div className="pt-2 border-t border-[var(--color-border)]">
-                <span className="text-xs text-[var(--color-text-secondary)]">Total Transaction Cost</span>
-                  <div className="text-xl font-bold text-[var(--color-brand-primary)] font-sans tabular-nums mt-0.5">
-                  ₱{fillUp.totalCost?.toLocaleString()}
+                <span className="text-caption text-[var(--color-text-secondary)]">Total Transaction Cost</span>
+                  <div className="text-heading font-bold text-[var(--color-brand-primary)] font-sans tabular-nums mt-0.5">
+                  â‚±{fillUp.totalCost?.toLocaleString()}
                 </div>
               </div>
             </div>
 
             <div className={cardClasses}>
-              <div className="flex items-center gap-2 text-xs font-medium text-[var(--color-text-secondary)] uppercase tracking-wider pb-1 border-b border-[var(--color-border)]">
+              <div className="flex items-center gap-2 text-caption font-medium text-[var(--color-text-secondary)] pb-1 border-b border-[var(--color-border)]">
                 <Gauge size={14} className="text-[var(--color-brand-primary)]" />
                 Telemetry Logs
               </div>
                 <div>
-                <span className="text-xs text-[var(--color-text-secondary)]">Odometer Reading</span>
-                <div className="text-sm font-bold text-[var(--color-text-primary)] font-sans tabular-nums mt-0.5">
+                <span className="text-caption text-[var(--color-text-secondary)]">Odometer Reading</span>
+                <div className="text-body font-bold text-[var(--color-text-primary)] font-sans tabular-nums mt-0.5">
                   {fillUp.odometer?.toLocaleString()} km
                 </div>
               </div>
               <div>
-                <span className="text-xs text-[var(--color-text-secondary)]">Performance Status</span>
-                <div className="text-xs font-medium mt-1">
+                <span className="text-caption text-[var(--color-text-secondary)]">Performance Status</span>
+                <div className="text-caption font-medium mt-1">
                   {fillUp.trend === 'above' ? (
                     <span className="inline-flex items-center px-2 py-1 rounded-md bg-[var(--color-brand-success)]/10 text-[var(--color-brand-success)] font-medium">Optimal / Above Benchmark</span>
                   ) : (
@@ -105,8 +105,8 @@ export default function ViewFuelLogModal({ isOpen, onClose, fillUp }: ViewFuelLo
                 <Calendar size={14} />
               </div>
               <div>
-                <div className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">Date Logged</div>
-                <div className="mt-0.5 text-sm font-medium text-[var(--color-text-primary)]">{formatFuelEntryDate(fillUp.date)}</div>
+                <div className="text-caption font-semibold text-[var(--color-text-secondary)]">Date Logged</div>
+                <div className="mt-0.5 text-body font-medium text-[var(--color-text-primary)]">{formatFuelEntryDate(fillUp.date)}</div>
               </div>
             </div>
 
@@ -116,8 +116,8 @@ export default function ViewFuelLogModal({ isOpen, onClose, fillUp }: ViewFuelLo
                 <Navigation size={14} />
               </div>
               <div>
-                <div className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">Fuel Station</div>
-                <div className="mt-0.5 text-sm font-medium text-[var(--color-text-primary)]">{fillUp.station ?? 'N/A'}</div>
+                <div className="text-caption font-semibold text-[var(--color-text-secondary)]">Fuel Station</div>
+                <div className="mt-0.5 text-body font-medium text-[var(--color-text-primary)]">{fillUp.station ?? 'N/A'}</div>
               </div>
             </div>
 
@@ -127,8 +127,8 @@ export default function ViewFuelLogModal({ isOpen, onClose, fillUp }: ViewFuelLo
                 <User size={14} />
               </div>
               <div>
-                <div className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">Filled By</div>
-                <div className="mt-0.5 text-sm font-medium text-[var(--color-text-primary)]">{fillUp.filledBy ?? 'N/A'}</div>
+                <div className="text-caption font-semibold text-[var(--color-text-secondary)]">Filled By</div>
+                <div className="mt-0.5 text-body font-medium text-[var(--color-text-primary)]">{fillUp.filledBy ?? 'N/A'}</div>
               </div>
             </div>
           </div>
@@ -136,20 +136,20 @@ export default function ViewFuelLogModal({ isOpen, onClose, fillUp }: ViewFuelLo
             <div className="grid grid-cols-1 gap-4 border-t border-[var(--color-border)] pt-4 sm:grid-cols-3">
               {fillUp.poNumber && (
                 <div>
-                  <div className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">PO Number</div>
-                  <div className="mt-0.5 break-words text-sm">{fillUp.poNumber}</div>
+                  <div className="text-caption font-semibold text-[var(--color-text-secondary)]">PO Number</div>
+                  <div className="mt-0.5 break-words text-body">{fillUp.poNumber}</div>
                 </div>
               )}
               {fillUp.siNumber && (
                 <div>
-                  <div className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">SI Number</div>
-                  <div className="mt-0.5 break-words text-sm">{fillUp.siNumber}</div>
+                  <div className="text-caption font-semibold text-[var(--color-text-secondary)]">SI Number</div>
+                  <div className="mt-0.5 break-words text-body">{fillUp.siNumber}</div>
                 </div>
               )}
               {fillUp.product && (
                 <div>
-                  <div className="text-xs font-semibold uppercase tracking-wider text-[var(--color-text-secondary)]">Product</div>
-                  <div className="mt-0.5 break-words text-sm">{fillUp.product}</div>
+                  <div className="text-caption font-semibold text-[var(--color-text-secondary)]">Product</div>
+                  <div className="mt-0.5 break-words text-body">{fillUp.product}</div>
                 </div>
               )}
             </div>

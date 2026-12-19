@@ -49,11 +49,11 @@ const getFuelAnomalyEscalation = (severity: string, status: string) => {
   if (status === "RESOLVED") return null;
 
   switch (severity) {
-    case "OPEN": return { label: "New", timing: "Under 1 day", styles: "border-blue-200 bg-blue-50 text-blue-800" };
-    case "DUE": return { label: "Due", timing: "1+ day", styles: "border-amber-200 bg-amber-50 text-amber-800" };
-    case "ESCALATED": return { label: "Escalated", timing: "3+ days", styles: "border-orange-200 bg-orange-50 text-orange-800" };
-    case "CRITICAL": return { label: "Critical", timing: "7+ days", styles: "border-red-200 bg-red-50 text-red-800" };
-    default: return { label: "Unknown", timing: "Age unavailable", styles: "border-[var(--color-border)] bg-[var(--color-card-bg-hover)] text-[var(--color-text-secondary)]" };
+    case "OPEN": return { label: "New", timing: "Under 1 day", styles: "bg-[var(--color-info-bg)] text-[var(--color-brand-primary)]" };
+    case "DUE": return { label: "Due", timing: "1+ day", styles: "bg-[var(--color-warning-bg)] text-[var(--color-brand-warning)]" };
+    case "ESCALATED": return { label: "Escalated", timing: "3+ days", styles: "bg-[var(--color-warning-bg)] text-[var(--color-brand-warning)]" };
+    case "CRITICAL": return { label: "Critical", timing: "7+ days", styles: "bg-[var(--color-error-bg)] text-[var(--color-brand-danger)]" };
+    default: return { label: "Unknown", timing: "Age unavailable", styles: "bg-[var(--color-card-bg-hover)] text-[var(--color-text-secondary)]" };
   }
 };
 
@@ -293,46 +293,46 @@ export default function FuelReports({ onHeaderActionsChange }: { onHeaderActions
   return (
     <div className="min-w-0 max-w-full space-y-6 overflow-x-clip pt-6">
       {invalidCustomPeriod && (
-        <p role="alert" className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <p role="alert" className="rounded-lg border border-[var(--color-brand-warning)] bg-[var(--color-warning-bg)] px-4 py-3 text-body text-[var(--color-brand-warning)]">
           Choose a valid custom date range. Both dates are required, and the start must not be after the end.
         </p>
       )}
-      {fuelLoading && <p role="status" className="rounded-lg border border-[var(--color-border)] p-4 text-sm text-[var(--color-text-secondary)]">Loading fuel reports for {fuelReportPeriodLabel}…</p>}
+      {fuelLoading && <p role="status" className="rounded-lg border border-[var(--color-border)] p-4 text-body text-[var(--color-text-secondary)]">Loading fuel reports for {fuelReportPeriodLabel}…</p>}
       {fuelError && (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-700">
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--color-brand-danger)] bg-[var(--color-error-bg)] p-4 text-body text-[var(--color-brand-danger)]">
           <span>{fuelError}</span>
-          <button type="button" onClick={refreshReport} disabled={fuelLoading} className="rounded-md border border-red-300 px-3 py-1.5 font-semibold disabled:opacity-50">Retry</button>
+          <button type="button" onClick={refreshReport} disabled={fuelLoading} className="rounded-md border border-[var(--color-brand-danger)] px-3 py-1.5 font-semibold disabled:opacity-50">Retry</button>
         </div>
       )}
       {fuelRefreshError && fuelReport && (
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--color-brand-warning)] bg-[var(--color-warning-bg)] p-4 text-body text-[var(--color-brand-warning)]">
           <span>Could not refresh the fuel report. The last loaded report is still shown. {fuelRefreshError}</span>
-          <button type="button" onClick={refreshReport} className="rounded-md border border-amber-400 px-3 py-1.5 font-semibold">Retry</button>
+          <button type="button" onClick={refreshReport} className="rounded-md border border-[var(--color-brand-warning)] px-3 py-1.5 font-semibold">Retry</button>
         </div>
       )}
-      {fuelExporting && <p role="status" className="text-sm text-[var(--color-text-secondary)]">Authorizing fuel report export…</p>}
-      {fuelExportError && <p role="alert" className="rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-700">{fuelExportError}</p>}
+      {fuelExporting && <p role="status" className="text-body text-[var(--color-text-secondary)]">Authorizing fuel report export…</p>}
+      {fuelExportError && <p role="alert" className="rounded-lg border border-[var(--color-brand-danger)] bg-[var(--color-error-bg)] p-4 text-body text-[var(--color-brand-danger)]">{fuelExportError}</p>}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
-        <KpiCard size="compact" label="Fill-ups" value={fuelLoading && !fuelReport ? "Loading…" : fuelError && !fuelReport ? "Unavailable" : fuelReportSummary.fillUps} icon={<Droplet size={20} />} color="#2563eb" hint={fuelReportPeriodLabel} />
-        <KpiCard size="compact" label="Fuel volume" value={fuelLoading && !fuelReport ? "Loading…" : fuelError && !fuelReport ? "Unavailable" : `${fuelReportSummary.liters.toLocaleString()} L`} icon={<Truck size={20} />} color="#059669" hint="Selected report period" />
-        <KpiCard size="compact" label="Fuel cost" value={fuelLoading && !fuelReport ? "Loading…" : fuelError && !fuelReport ? "Unavailable" : formatCurrency(fuelReportSummary.cost)} icon={<PhilippinePeso size={20} />} color="#d97706" hint="Selected report period" />
-        <KpiCard size="compact" label="Average efficiency" value={fuelLoading && !fuelReport ? "Loading…" : fuelError && !fuelReport ? "Unavailable" : fuelReportSummary.averageEfficiency === null ? "Insufficient data" : `${fuelReportSummary.averageEfficiency.toFixed(1)} km/L`} icon={<TrendingUp size={20} />} color="#10b981" hint={`${fuelReportSummary.validCycleCount} full-tank cycles`} />
-        <KpiCard size="compact" label="Anomalies" value={fuelLoading && !fuelReport ? "Loading…" : fuelError && !fuelReport ? "Unavailable" : fuelReportSummary.anomalies} icon={<Droplet size={20} />} color="#b45309" hint={`${fuelReportSummary.openAnomalies} open · ${fuelReportSummary.resolvedAnomalies} resolved`} />
+        <KpiCard size="compact" label="Fill-ups" value={fuelLoading && !fuelReport ? "Loading…" : fuelError && !fuelReport ? "Unavailable" : fuelReportSummary.fillUps} icon={<Droplet size={20} />} color="var(--color-brand-primary)" hint={fuelReportPeriodLabel} />
+        <KpiCard size="compact" label="Fuel volume" value={fuelLoading && !fuelReport ? "Loading…" : fuelError && !fuelReport ? "Unavailable" : `${fuelReportSummary.liters.toLocaleString()} L`} icon={<Truck size={20} />} color="var(--color-brand-success)" hint="Selected report period" />
+        <KpiCard size="compact" label="Fuel cost" value={fuelLoading && !fuelReport ? "Loading…" : fuelError && !fuelReport ? "Unavailable" : formatCurrency(fuelReportSummary.cost)} icon={<PhilippinePeso size={20} />} color="var(--color-brand-warning)" hint="Selected report period" />
+        <KpiCard size="compact" label="Average efficiency" value={fuelLoading && !fuelReport ? "Loading…" : fuelError && !fuelReport ? "Unavailable" : fuelReportSummary.averageEfficiency === null ? "Insufficient data" : `${fuelReportSummary.averageEfficiency.toFixed(1)} km/L`} icon={<TrendingUp size={20} />} color="var(--color-brand-success)" hint={`${fuelReportSummary.validCycleCount} full-tank cycles`} />
+        <KpiCard size="compact" label="Anomalies" value={fuelLoading && !fuelReport ? "Loading…" : fuelError && !fuelReport ? "Unavailable" : fuelReportSummary.anomalies} icon={<Droplet size={20} />} color="var(--color-brand-warning)" hint={`${fuelReportSummary.openAnomalies} open · ${fuelReportSummary.resolvedAnomalies} resolved`} />
       </div>
 
       {!fuelLoading && !fuelError && monthlyFuelSpend.length > 0 && (
         <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5" aria-labelledby="fuel-monthly-spend-title">
           <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
             <div>
-              <h2 id="fuel-monthly-spend-title" className="text-base font-bold text-[var(--color-text-primary)]">Monthly fuel spend</h2>
-              <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Compare spend and volume for the selected report period.</p>
+              <h2 id="fuel-monthly-spend-title" className="text-group font-bold text-[var(--color-text-primary)]">Monthly fuel spend</h2>
+              <p className="mt-1 text-body text-[var(--color-text-secondary)]">Compare spend and volume for the selected report period.</p>
             </div>
-            <span className="text-xs text-[var(--color-text-secondary)]">Highest month: {formatCurrency(monthlyFuelSpendMax)}</span>
+            <span className="text-caption text-[var(--color-text-secondary)]">Highest month: {formatCurrency(monthlyFuelSpendMax)}</span>
           </div>
           <div className="space-y-3" role="list" aria-label="Monthly fuel spending">
             {monthlyFuelSpend.map((month) => (
-              <div key={month.month} role="listitem" className="grid grid-cols-[5.5rem_minmax(0,1fr)_auto] items-center gap-3 text-sm">
+              <div key={month.month} role="listitem" className="grid grid-cols-[5.5rem_minmax(0,1fr)_auto] items-center gap-3 text-body">
                 <span className="font-medium text-[var(--color-text-secondary)]">
                   {new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", month: "short", year: "numeric" }).format(new Date(`${month.month}-01T00:00:00.000Z`))}
                 </span>
@@ -362,18 +362,18 @@ export default function FuelReports({ onHeaderActionsChange }: { onHeaderActions
           </div>
         </section>
       )}
-      {fuelReport && !fuelReport.entries.length && !fuelReport.anomalies.length && <p role="status" className="rounded-lg border border-[var(--color-border)] p-4 text-sm text-[var(--color-text-secondary)]">No fuel entries or anomalies were found for {fuelReportPeriodLabel}.</p>}
+      {fuelReport && !fuelReport.entries.length && !fuelReport.anomalies.length && <p role="status" className="rounded-lg border border-[var(--color-border)] p-4 text-body text-[var(--color-text-secondary)]">No fuel entries or anomalies were found for {fuelReportPeriodLabel}.</p>}
 
       <section className="min-w-0 space-y-6" aria-label="Fuel report details">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm text-[var(--color-text-secondary)]">Fuel cost and anomaly reporting for the selected period: {fuelReportPeriodLabel}.</p>
+          <p className="text-body text-[var(--color-text-secondary)]">Fuel cost and anomaly reporting for the selected period: {fuelReportPeriodLabel}.</p>
           <div className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] p-1" role="group" aria-label="Fuel reports">
             {([
               ["fleet-wide", "Fleet-wide cost"],
               ["per-vehicle", "Per-vehicle summary"],
               ["anomaly-log", "Anomaly logs"],
             ] as const).map(([tab, label]) => (
-              <button key={tab} type="button" aria-pressed={fuelReportTab === tab} onClick={() => { if (fuelReportTab !== tab) { setFuelExportActions(null); setFuelReportTab(tab); setIsFuelExportMenuOpen(false); } }} className={`inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-lg border px-3 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2 ${fuelReportTab === tab ? "border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)] text-white shadow-sm" : "border-transparent text-[var(--color-text-secondary)] hover:bg-[var(--color-card-bg)] hover:text-[var(--color-text-primary)]"}`}>
+              <button key={tab} type="button" aria-pressed={fuelReportTab === tab} onClick={() => { if (fuelReportTab !== tab) { setFuelExportActions(null); setFuelReportTab(tab); setIsFuelExportMenuOpen(false); } }} className={`inline-flex h-10 shrink-0 items-center whitespace-nowrap rounded-lg border px-3 text-body font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2 ${fuelReportTab === tab ? "border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)] text-white" : "border-transparent text-[var(--color-text-secondary)] hover:bg-[var(--color-card-bg)] hover:text-[var(--color-text-primary)]"}`}>
                 {label}
               </button>
             ))}
@@ -384,7 +384,7 @@ export default function FuelReports({ onHeaderActionsChange }: { onHeaderActions
           {fuelReportTab === "fleet-wide" && (
             <section className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]" aria-labelledby="fleet-wide-fuel-costs-title">
               <div className="border-b border-[var(--color-divider)] px-5 py-4">
-                <h3 id="fleet-wide-fuel-costs-title" className="text-base font-bold text-[var(--color-text-primary)]">Fleet-wide fuel costs</h3>
+                <h3 id="fleet-wide-fuel-costs-title" className="text-group font-bold text-[var(--color-text-primary)]">Fleet-wide fuel costs</h3>
               </div>
               <div className="px-5 pb-5 pt-4">
                 <FleetWideFuelReport fillUps={filteredFuelFillUps} loading={fuelLoading} exportDisabled={fuelReportUnavailable || fuelExporting} onExport={authorizeFleetWideExport} onExportActionsChange={registerFuelExportActions} />
@@ -394,8 +394,8 @@ export default function FuelReports({ onHeaderActionsChange }: { onHeaderActions
           {fuelReportTab === "per-vehicle" && (
             <section className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]" aria-labelledby="fuel-cost-by-vehicle-title">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--color-divider)] px-5 py-4">
-                <h3 id="fuel-cost-by-vehicle-title" className="text-base font-bold text-[var(--color-text-primary)]">Fuel cost by vehicle</h3>
-                <div className="rounded bg-[var(--color-card-bg-hover)] px-2 py-0.5 font-sans tabular-nums text-xs text-[var(--color-text-secondary)]">{fuelReportPeriodLabel}</div>
+                <h3 id="fuel-cost-by-vehicle-title" className="text-group font-bold text-[var(--color-text-primary)]">Fuel cost by vehicle</h3>
+                <div className="rounded bg-[var(--color-card-bg-hover)] px-2 py-0.5 font-sans tabular-nums text-caption text-[var(--color-text-secondary)]">{fuelReportPeriodLabel}</div>
               </div>
               <div className="px-5 pb-5 pt-4">
                 <FuelCostSummary fillUps={filteredFuelFillUps} loading={fuelLoading} exportDisabled={fuelReportUnavailable || fuelExporting} onExport={authorizePerVehicleExport} onExportActionsChange={registerFuelExportActions} />
@@ -405,7 +405,7 @@ export default function FuelReports({ onHeaderActionsChange }: { onHeaderActions
           {fuelReportTab === "anomaly-log" && (
             <section className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]" aria-labelledby="fuel-anomaly-log-title">
               <div className="border-b border-[var(--color-divider)] px-5 py-4">
-                <h3 id="fuel-anomaly-log-title" className="text-base font-bold text-[var(--color-text-primary)]">Fuel anomaly log</h3>
+                <h3 id="fuel-anomaly-log-title" className="text-group font-bold text-[var(--color-text-primary)]">Fuel anomaly log</h3>
               </div>
               <div className="w-full min-w-0 max-w-full overflow-hidden px-5 pb-5 pt-4">
               <DataTable
@@ -413,25 +413,25 @@ export default function FuelReports({ onHeaderActionsChange }: { onHeaderActions
                 loading={fuelLoading}
                 getRowKey={(item) => item.id}
                 minWidth="1280px"
-                containerClassName="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] shadow-sm"
+                containerClassName="rounded-xl border border-transparent bg-[var(--color-card-bg)] shadow-card"
                 emptyMessage={fuelReportUnavailable ? "Fuel anomaly data is unavailable for this period." : "No anomaly history for this period."}
                 columns={[
                   { key: "vehicle", header: "Vehicle", width: "8%", render: (item) => <PlateText plate={item.vehicle.plateNumber} /> },
                   { key: "fill-up", header: "Fill-up date", width: "10%", render: (item) => <span className="whitespace-nowrap tabular-nums">{formatFuelEntryDate(item.fillUp.entryDate ?? item.fillUp.date)}</span> },
                   { key: "station", header: "Station", width: "12%", render: (item) => <span className="line-clamp-2">{item.fillUp.station.name}</span> },
-                  { key: "detected", header: "Detected at", width: "12%", render: (item) => <><span className="block">{getManilaDateKey(item.createdAt) ?? "Unavailable"}</span><span className="text-xs text-[var(--color-text-secondary)]">{new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", hour: "2-digit", minute: "2-digit" }).format(new Date(item.createdAt))}</span></> },
+                  { key: "detected", header: "Detected at", width: "12%", render: (item) => <><span className="block">{getManilaDateKey(item.createdAt) ?? "Unavailable"}</span><span className="text-caption text-[var(--color-text-secondary)]">{new Intl.DateTimeFormat("en-PH", { timeZone: "Asia/Manila", hour: "2-digit", minute: "2-digit" }).format(new Date(item.createdAt))}</span></> },
                   { key: "efficiency", header: "Fuel km/L", align: "right", width: "7%", render: (item) => <span className="tabular-nums">{item.efficiency.toFixed(1)}</span> },
                   { key: "baseline", header: "Rolling average", align: "right", width: "9%", render: (item) => <span className="tabular-nums">{item.rollingAverage.toFixed(1)}</span> },
-                  { key: "drop", header: "Drop", align: "right", width: "7%", render: (item) => <span className="font-semibold tabular-nums text-amber-800">{fuelAnomalyDropPercent(item.efficiency, item.rollingAverage).toFixed(1)}%</span> },
+                  { key: "drop", header: "Drop", align: "right", width: "7%", render: (item) => <span className="font-semibold tabular-nums text-[var(--color-brand-warning)]">{fuelAnomalyDropPercent(item.efficiency, item.rollingAverage).toFixed(1)}%</span> },
                   { key: "severity", header: "Age escalation", width: "9%", render: (item) => {
                     const escalation = getFuelAnomalyEscalation(item.severity, item.status);
                     return escalation ? (
-                      <span title={`${escalation.label}: anomaly open for ${escalation.timing.toLowerCase()}`} className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-semibold ${escalation.styles}`}>
+                      <span title={`${escalation.label}: anomaly open for ${escalation.timing.toLowerCase()}`} className={`inline-flex whitespace-nowrap rounded-md px-2.5 py-1 text-caption font-semibold ${escalation.styles}`}>
                         {escalation.label}
                       </span>
-                    ) : <span className="text-sm text-[var(--color-text-secondary)]" title="Resolved anomalies no longer have an active escalation level">—</span>;
+                    ) : <span className="text-body text-[var(--color-text-secondary)]" title="Resolved anomalies no longer have an active escalation level">—</span>;
                   } },
-                  { key: "status", header: "Status", width: "8%", render: (item) => <span className={`inline-flex rounded-full border px-2.5 py-1 text-xs font-semibold ${item.status === "OPEN" ? "border-blue-200 bg-blue-50 text-blue-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>{item.status === "OPEN" ? "Open" : "Resolved"}</span> },
+                  { key: "status", header: "Status", width: "8%", render: (item) => <span className={`inline-flex h-6 items-center rounded-pill px-2 text-caption font-semibold ${item.status === "OPEN" ? "bg-[var(--color-info-bg)] text-[var(--color-brand-primary)]" : "bg-[var(--color-success-bg)] text-[var(--color-brand-success)]"}`}>{item.status === "OPEN" ? "Open" : "Resolved"}</span> },
                   { key: "note", header: "Note", width: "10%", render: (item) => <span className="line-clamp-2 break-words" title={item.note || "No note"}>{item.note || "No note"}</span> },
                   { key: "actions", header: "Action", width: "8%", render: () => <Link to="/fuel-management?view=anomaly-detection" className="font-semibold text-[var(--color-brand-primary)] underline-offset-2 hover:underline">Review</Link> },
                 ]}

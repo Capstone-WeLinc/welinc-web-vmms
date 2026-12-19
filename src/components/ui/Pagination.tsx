@@ -102,7 +102,7 @@ export const Pagination = ({
   const end = Math.min(page * pageSize, totalItems);
 
   return (
-    <div className="flex flex-col gap-3 px-0 py-4 text-sm text-[#70747c] sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-3 px-0 py-4 text-body text-[var(--color-text-secondary)] sm:flex-row sm:items-center sm:justify-between">
       <span role="status" aria-atomic="true">
         {totalItems === 0 ? "0 items" : start > end ? "No items on this page" : `${start}\u2013${end} of ${totalItems} items`}
       </span>
@@ -115,14 +115,14 @@ export const Pagination = ({
               onClick={() => onPageChange(item)}
               aria-label={`Go to page ${item}`}
               aria-current={item === page ? "page" : undefined}
-              className={`flex h-8 min-w-8 items-center justify-center rounded-full px-1 text-sm font-bold ${
-                item === page ? "bg-[#070b45] text-white" : "text-[#070b45] hover:bg-[#f1f5f9]"
+              className={`flex h-8 min-w-8 items-center justify-center rounded-md px-1 text-body font-bold ${
+                item === page ? "bg-[var(--color-brand-primary)] text-white" : "text-[var(--color-brand-primary)] hover:bg-[var(--color-card-bg-hover)]"
               }`}
             >
               {item}
             </button>
           ) : (
-            <span key={item} className="font-bold text-[#070b45]" aria-hidden="true">
+            <span key={item} className="font-bold text-[var(--color-brand-primary)]" aria-hidden="true">
               ...
             </span>
           ),
@@ -154,7 +154,7 @@ export const Pagination = ({
                 setPageSizeMenuOpen(true);
               }
             }}
-            className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[#c8ced8] bg-white px-4 py-2 text-sm font-bold text-[#070b45] shadow-sm transition hover:border-[#070b45] hover:bg-[#f8f9ff] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#070b45]/25"
+            className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[var(--color-input-border)] bg-[var(--color-card-bg)] px-4 py-2 text-body font-bold text-[var(--color-brand-primary)] transition hover:border-[var(--color-brand-primary)] hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]/25"
           >
             <span id={`${pageSizeMenuId}-value`}>{pageSize} rows</span>
             <ChevronDown aria-hidden="true" className={`h-4 w-4 transition-transform ${pageSizeMenuOpen ? "rotate-180" : ""}`} />
@@ -184,7 +184,7 @@ export const Pagination = ({
                   pageSizeTriggerRef.current?.focus();
                 }
               }}
-              className="fixed z-[90] max-h-[min(20rem,calc(100dvh-1rem))] overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-1.5 shadow-[0_12px_32px_rgba(15,23,42,0.16)]"
+              className="fixed z-[90] max-h-[min(20rem,calc(100dvh-1rem))] overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-1.5 shadow-pop"
               style={{
                 top: position?.top ?? 0,
                 left: position?.left ?? 0,
@@ -208,7 +208,7 @@ export const Pagination = ({
                       setPageSizeMenuOpen(false);
                       pageSizeTriggerRef.current?.focus();
                     }}
-                    className={`flex min-h-10 w-full items-center justify-between gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-brand-primary)]/30 ${selected ? "bg-[#eef2ff] font-semibold text-[var(--color-brand-primary)]" : "text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)]"}`}
+                    className={`flex min-h-10 w-full items-center justify-between gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-left text-body transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--color-brand-primary)]/30 ${selected ? "bg-[var(--color-info-bg)] font-semibold text-[var(--color-brand-primary)]" : "text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)]"}`}
                   >
                     {option} rows
                     {selected && <Check aria-hidden="true" className="h-4 w-4 shrink-0" />}

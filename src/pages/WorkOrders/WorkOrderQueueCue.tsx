@@ -28,10 +28,10 @@ export function WorkOrderQueueCue<T extends WorkOrderQueueTask>({
         event.stopPropagation();
         onOpen(blocker);
       }}
-      className="inline-flex max-w-full items-center gap-1.5 whitespace-nowrap rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-left text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a1f6e]"
+      className="inline-flex max-w-full items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--color-brand-warning)] bg-[var(--color-warning-bg)] px-2.5 py-1.5 text-left text-caption font-semibold text-[var(--color-brand-warning)] transition-colors hover:bg-[var(--color-warning-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]"
       aria-label={`Open blocking work order. ${accessibleLabel}`}
     >
-      <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-700" />
+      <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--color-brand-warning)]" />
       <span className="truncate">{visibleLabel}</span>
     </button>
   );

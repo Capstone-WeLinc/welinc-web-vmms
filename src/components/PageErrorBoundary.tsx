@@ -17,11 +17,11 @@ export default class PageErrorBoundary extends Component<{ children: ReactNode }
             <AlertTriangle aria-hidden="true" size={19} />
           </span>
           <div className="min-w-0">
-            <h1 className="text-lg font-semibold text-[var(--color-text-primary)]">This page couldn’t load</h1>
-            <p className="mt-1 text-sm text-[var(--color-text-secondary)]">Reload the page to try again, or choose another page from the navigation.</p>
+            <h1 className="text-subheading font-semibold text-[var(--color-text-primary)]">This page couldn’t load</h1>
+            <p className="mt-1 text-body text-[var(--color-text-secondary)]">Reload the page to try again, or choose another page from the navigation.</p>
             <button
               type="button"
-              className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--color-brand-primary)] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[var(--color-brand-dark)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]/30 focus-visible:ring-offset-2"
+              className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg bg-[var(--color-brand-primary)] px-4 py-2 text-body font-semibold text-white transition hover:bg-[var(--color-brand-dark)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]/30 focus-visible:ring-offset-2"
               onClick={() => window.location.reload()}
             >
               <RotateCw aria-hidden="true" size={16} />

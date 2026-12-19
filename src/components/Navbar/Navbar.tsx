@@ -536,19 +536,19 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
           type="button"
           onClick={onMenuClick}
           aria-label="Open menu"
-          className="-ml-2 flex size-11 shrink-0 items-center justify-center rounded-lg text-[var(--color-text-primary)] outline-none transition-colors hover:bg-[var(--color-card-bg-hover)] focus-visible:ring-2 focus-visible:ring-[#1a1f6e]/30 xl:hidden"
+          className="-ml-2 flex size-11 shrink-0 items-center justify-center rounded-lg text-[var(--color-text-primary)] outline-none transition-colors hover:bg-[var(--color-card-bg-hover)] focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]/30 xl:hidden"
         >
           <Menu aria-hidden="true" className="size-5" />
         </button>
         <nav aria-label="Breadcrumb" className="min-w-0 flex-1">
-          <ol className="flex min-w-0 items-center gap-1.5 text-sm">
+          <ol className="flex min-w-0 items-center gap-1.5 text-body">
             {breadcrumbs.map((breadcrumb, index) => (
               <li key={`${breadcrumb.label}-${index}`} className={`flex min-w-0 items-center gap-1.5 ${index === breadcrumbs.length - 1 ? "" : "shrink-0 max-sm:hidden"}`}>
                 {index > 0 && <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-[var(--color-text-secondary)]" />}
                 {breadcrumb.to && index < breadcrumbs.length - 1 ? (
                   <Link
                     to={breadcrumb.to}
-                    className="truncate rounded-sm text-[var(--color-text-secondary)] outline-none transition-colors hover:text-[var(--color-text-primary)] hover:underline focus-visible:ring-2 focus-visible:ring-[#1a1f6e]/30"
+                    className="truncate rounded-sm text-[var(--color-text-secondary)] outline-none transition-colors hover:text-[var(--color-text-primary)] hover:underline focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]/30"
                   >
                     {breadcrumb.label}
                   </Link>
@@ -576,11 +576,11 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
           }}
           title="Notifications"
           aria-label={`Notifications${visibleUnreadCount ? `, ${visibleUnreadCount} unread` : ""}`}
-          className="relative inline-flex size-10 items-center justify-center rounded-full text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-card-bg-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a1f6e]/30"
+          className="relative inline-flex size-10 items-center justify-center rounded-full text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-card-bg-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]/30"
         >
           <Bell size={18} strokeWidth={1.8} aria-hidden="true" />
           {visibleUnreadCount > 0 && (
-            <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--color-brand-primary)] px-1 text-xs font-semibold tabular-nums text-white ring-2 ring-white">
+            <span aria-hidden="true" className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--color-brand-primary)] px-1 text-caption font-semibold tabular-nums text-white ring-2 ring-white">
               {visibleUnreadCount > 99 ? "99+" : visibleUnreadCount}
             </span>
           )}
@@ -595,17 +595,17 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
               aria-haspopup="dialog"
               aria-controls="system-switcher-menu"
               onClick={() => setIsSystemSwitcherOpen((open) => !open)}
-              className="flex size-10 items-center justify-center rounded-full text-[var(--color-text-primary)] outline-none transition-colors hover:bg-[var(--color-card-bg-hover)] focus-visible:ring-2 focus-visible:ring-[#1a1f6e]/30"
+              className="flex size-10 items-center justify-center rounded-full text-[var(--color-text-primary)] outline-none transition-colors hover:bg-[var(--color-card-bg-hover)] focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]/30"
             >
               <Grip aria-hidden="true" className="size-5" />
             </button>
             {isSystemSwitcherOpen && (
-              <div id="system-switcher-menu" role="dialog" aria-label="Switch system" className="absolute right-0 top-full z-50 mt-2 w-[min(27rem,calc(100vw-1.5rem))] rounded-2xl border border-[var(--color-border)] bg-white p-3 shadow-xl">
+              <div id="system-switcher-menu" role="dialog" aria-label="Switch system" className="absolute right-0 top-full z-50 mt-2 w-[min(27rem,calc(100vw-1.5rem))] rounded-2xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-3 shadow-pop">
                 <div className="flex items-center px-2 pb-2.5 pt-1">
-                  <span className="flex-1 text-sm font-semibold text-[var(--color-text-secondary)]">Switch to</span>
+                  <span className="flex-1 text-body font-semibold text-[var(--color-text-secondary)]">Switch to</span>
                   <a
                     href={switchSystemUrl()}
-                    className="flex h-8 items-center gap-1.5 rounded-full border border-[var(--color-border)] px-3 text-sm font-semibold text-[#1a1f6e] outline-none hover:bg-[var(--color-card-bg-hover)] focus-visible:ring-2 focus-visible:ring-[#1a1f6e]/30"
+                    className="flex h-8 items-center gap-1.5 rounded-md border border-[var(--color-border)] px-3 text-body font-semibold text-[var(--color-brand-primary)] outline-none hover:bg-[var(--color-card-bg-hover)] focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]/30"
                   >
                     <LayoutGrid aria-hidden="true" className="size-3.5" />
                     Launcher
@@ -615,16 +615,16 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
                   <Link
                     to="/dashboard"
                     aria-current="page"
-                    className="flex items-center gap-3 rounded-2xl border-2 border-[#1a1f6e] bg-[#f1f3f8] px-3 py-2.5 text-left text-[var(--color-text-primary)] outline-none focus-visible:ring-2 focus-visible:ring-[#1a1f6e]/30"
+                    className="flex items-center gap-3 rounded-xl border-2 border-[var(--color-brand-primary)] bg-[var(--color-info-bg)] px-3 py-2.5 text-left text-[var(--color-text-primary)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]/30"
                   >
-                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#1a1f6e] text-[#e8b800]">
+                    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--color-brand-primary)] text-white">
                       <Truck aria-hidden="true" className="size-5" />
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate text-sm font-semibold">VMMS</span>
-                      <span className="truncate text-xs text-[var(--color-text-secondary)]">Maintenance schedules and fleet operations</span>
+                      <span className="truncate text-body font-semibold">VMMS</span>
+                      <span className="truncate text-caption text-[var(--color-text-secondary)]">Maintenance schedules and fleet operations</span>
                     </span>
-                    <span className="rounded-md bg-[#1a1f6e] px-2 py-0.5 text-xs font-semibold text-white">
+                    <span className="rounded-md bg-[var(--color-brand-primary)] px-2 py-0.5 text-caption font-semibold text-white">
                       You are here
                     </span>
                   </Link>
@@ -635,17 +635,17 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
                       <a
                         key={system.code}
                         href={openSystemUrl(system.code)}
-                        className="flex items-center gap-3 rounded-2xl border border-[var(--color-border)] px-3.5 py-3 text-left text-[var(--color-text-primary)] outline-none hover:bg-[var(--color-card-bg-hover)] focus-visible:ring-2 focus-visible:ring-[#1a1f6e]/30"
+                        className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] px-3.5 py-3 text-left text-[var(--color-text-primary)] outline-none hover:bg-[var(--color-card-bg-hover)] focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]/30"
                       >
-                        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#eef0fa] text-[#1a1f6e]">
+                        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--color-info-bg)] text-[var(--color-brand-primary)]">
                           <SystemIcon aria-hidden="true" className="size-5" />
                         </span>
                         <span className="flex min-w-0 flex-1 flex-col">
-                          <span className="truncate text-sm font-semibold">{system.code}</span>
-                          <span className="truncate text-xs text-[var(--color-text-secondary)]">{system.description}</span>
+                          <span className="truncate text-body font-semibold">{system.code}</span>
+                          <span className="truncate text-caption text-[var(--color-text-secondary)]">{system.description}</span>
                         </span>
                         {roleTag && (
-                          <span className="rounded-md bg-[#eef0fa] px-2 py-0.5 text-xs font-semibold text-[#1a1f6e]">
+                          <span className="rounded-md bg-[var(--color-info-bg)] px-2 py-0.5 text-caption font-semibold text-[var(--color-brand-primary)]">
                             {roleTag}
                           </span>
                         )}
@@ -655,16 +655,16 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
                   {canOpenSuiteManagement(currentUser) && (
                     <a
                       href={`${PORTAL_URL || ""}/admin`}
-                      className="flex items-center gap-3 rounded-2xl border border-[var(--color-border)] px-3.5 py-3 text-left text-[var(--color-text-primary)] outline-none hover:bg-[var(--color-card-bg-hover)] focus-visible:ring-2 focus-visible:ring-[#1a1f6e]/30"
+                      className="flex items-center gap-3 rounded-xl border border-[var(--color-border)] px-3.5 py-3 text-left text-[var(--color-text-primary)] outline-none hover:bg-[var(--color-card-bg-hover)] focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]/30"
                     >
-                      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#eef0fa] text-[#1a1f6e]">
+                      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--color-info-bg)] text-[var(--color-brand-primary)]">
                         <ShieldCheck aria-hidden="true" className="size-5" />
                       </span>
                       <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate text-sm font-semibold">Suite management</span>
-                        <span className="truncate text-xs text-[var(--color-text-secondary)]">Users and permissions</span>
+                        <span className="truncate text-body font-semibold">Suite management</span>
+                        <span className="truncate text-caption text-[var(--color-text-secondary)]">Users and permissions</span>
                       </span>
-                      <span className="rounded-md bg-[#eef0fa] px-2 py-0.5 text-xs font-semibold text-[#1a1f6e]">Admin</span>
+                      <span className="rounded-md bg-[var(--color-info-bg)] px-2 py-0.5 text-caption font-semibold text-[var(--color-brand-primary)]">Admin</span>
                     </a>
                   )}
                 </div>
@@ -682,7 +682,7 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
               aria-haspopup="menu"
               aria-controls="account-menu"
               aria-label={`Account menu for ${currentUser.name || currentUser.email}`}
-              className="flex size-10 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[#1a1f6e]/30"
+              className="flex size-10 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]/30"
             >
               {getProfilePictureUrl(currentUser.profilePicture) ? (
                 <img
@@ -692,7 +692,7 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
                   className="size-10 rounded-full object-cover transition-opacity hover:opacity-90"
                 />
               ) : (
-                <span aria-hidden="true" className="flex size-10 items-center justify-center rounded-full bg-[#1a1f6e] text-xs font-semibold text-white transition-opacity hover:opacity-90">
+                <span aria-hidden="true" className="flex size-10 items-center justify-center rounded-full bg-[var(--color-brand-primary)] text-caption font-semibold text-white transition-opacity hover:opacity-90">
                   {(currentUser.name || currentUser.email || "AD").split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase()}
                 </span>
               )}
@@ -715,16 +715,16 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
                     items[nextIndex]?.focus();
                   }
                 }}
-                className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-1.5 shadow-xl"
+                className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-1.5 shadow-pop"
               >
                 <div className="border-b border-[var(--color-divider)] px-3 py-2.5">
-                  <p className="truncate text-sm font-semibold text-[var(--color-text-primary)]">{currentUser.name}</p>
-                  <p className="truncate text-xs text-[var(--color-text-secondary)]">{currentUser.email}</p>
+                  <p className="truncate text-body font-semibold text-[var(--color-text-primary)]">{currentUser.name}</p>
+                  <p className="truncate text-caption text-[var(--color-text-secondary)]">{currentUser.email}</p>
                 </div>
-                <button type="button" role="menuitem" onClick={() => { setIsAccountMenuOpen(false); navigate("/profile"); }} className="mt-1 flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-sm text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)]">
+                <button type="button" role="menuitem" onClick={() => { setIsAccountMenuOpen(false); navigate("/profile"); }} className="mt-1 flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-body text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)]">
                   <UserRound className="size-4" aria-hidden="true" /> Your profile
                 </button>
-                <button type="button" role="menuitem" onClick={() => { setIsAccountMenuOpen(false); setIsLogoutModalOpen(true); }} className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-sm text-red-700 hover:bg-red-50">
+                <button type="button" role="menuitem" onClick={() => { setIsAccountMenuOpen(false); setIsLogoutModalOpen(true); }} className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-body text-[var(--color-brand-danger)] hover:bg-[var(--color-error-bg)]">
                   <LogOut className="size-4" aria-hidden="true" /> Sign out
                 </button>
               </div>
@@ -764,13 +764,13 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
         overlayClassName={isNarrowNotificationView ? "!items-stretch !justify-end !p-0" : "!items-start !justify-end !bg-transparent !p-0"}
         className={isNarrowNotificationView
           ? "!h-full !max-h-full !w-full !max-w-none !rounded-none !p-0 flex flex-col overflow-hidden"
-          : "!fixed !right-4 !top-[72px] !m-0 !h-[min(560px,calc(100dvh-88px))] !max-h-[calc(100dvh-88px)] !w-[400px] !max-w-[calc(100vw-2rem)] !rounded-xl !border !border-[#e2e8f0] !p-0 !shadow-[0_0_0_1px_rgba(15,20,69,0.08),0_12px_32px_rgba(15,20,69,0.18)] flex flex-col overflow-hidden"}
+          : "!fixed !right-4 !top-[72px] !m-0 !h-[min(560px,calc(100dvh-88px))] !max-h-[calc(100dvh-88px)] !w-[400px] !max-w-[calc(100vw-2rem)] !rounded-xl !border !border-[var(--color-border)] !p-0 !shadow-dialog flex flex-col overflow-hidden"}
       >
         {notificationView === "settings" ? <NotificationPreferencesPanel userId={userId ?? ""} role={currentUser?.role} onBack={() => setNotificationView("inbox")} onClose={closeNotifications} /> : <div className="relative flex min-h-0 flex-1 flex-col text-left">
           <div className="shrink-0 space-y-3 border-b border-[var(--color-divider)] px-4 pt-4 pb-3">
             <div className="flex items-center gap-2 pr-12 sm:pr-0">
-              <h2 className="min-w-0 flex-1 text-lg font-semibold leading-[1.35] text-[var(--color-text-primary)]">Notifications</h2>
-              <button type="button" onClick={() => void markAllNotificationsAsRead()} disabled={visibleUnreadCount === 0 || isMarkingAllRead} className="inline-flex min-h-9 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-[var(--color-brand-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50">
+              <h2 className="min-w-0 flex-1 text-subheading font-semibold leading-[1.35] text-[var(--color-text-primary)]">Notifications</h2>
+              <button type="button" onClick={() => void markAllNotificationsAsRead()} disabled={visibleUnreadCount === 0 || isMarkingAllRead} className="inline-flex min-h-9 items-center gap-2 rounded-lg px-3 text-body font-semibold text-[var(--color-brand-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50">
                 <CheckCheck className="size-4" aria-hidden="true" />
                 {isMarkingAllRead ? "Marking read..." : "Mark all read"}
               </button>
@@ -779,9 +779,9 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
               </button>
               {isNarrowNotificationView && <button type="button" onClick={closeNotifications} aria-label="Close notifications" className="absolute right-2 top-2 inline-flex size-10 items-center justify-center rounded-lg text-[var(--color-text-secondary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)]"><X className="size-5" aria-hidden="true" /></button>}
             </div>
-            <div className="inline-flex h-10 max-w-full shrink-0 items-center gap-0.5 self-start rounded-lg bg-[#e6e9f2] p-[3px]" role="group" aria-label="Show">
+            <div className="inline-flex h-10 max-w-full shrink-0 items-center gap-0.5 self-start rounded-lg bg-[var(--color-page-bg)] p-[3px]" role="group" aria-label="Show">
                 {([['UNREAD', 'Unread'], ['ALL', 'All']] as const).map(([value, label]) => (
-                  <button key={value} type="button" aria-pressed={readFilter === value} onClick={() => { notificationRevisionRef.current += 1; touchedNotificationIdsRef.current.clear(); setExpandedNotificationGroups(new Set()); notificationQueryRef.current = JSON.stringify([userId, value]); setReadFilter(value); }} className={`inline-flex h-full items-center justify-center whitespace-nowrap rounded-md px-3 text-sm transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[#e6e9f2] ${readFilter === value ? "bg-white font-semibold text-[#1a1f6e] shadow-[0_0_0_1px_rgba(15,20,69,0.12),0_1px_2px_rgba(15,20,69,0.1)]" : "font-medium text-[#475569] hover:text-[#0f172a]"}`}>
+                  <button key={value} type="button" aria-pressed={readFilter === value} onClick={() => { notificationRevisionRef.current += 1; touchedNotificationIdsRef.current.clear(); setExpandedNotificationGroups(new Set()); notificationQueryRef.current = JSON.stringify([userId, value]); setReadFilter(value); }} className={`inline-flex h-full items-center justify-center whitespace-nowrap rounded-md px-3 text-body transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-page-bg)] ${readFilter === value ? "bg-[var(--color-card-bg)] font-semibold text-[var(--color-brand-primary)]" : "font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"}`}>
                     {label}
                   </button>
                 ))}
@@ -789,30 +789,30 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {isLoadingNotifications && visibleNotifications.length > 0 ? (
-            <p role="status" className="px-4 pt-3 text-xs text-[var(--color-text-secondary)]">
+            <p role="status" className="px-4 pt-3 text-caption text-[var(--color-text-secondary)]">
               Updating notifications...
             </p>
           ) : null}
           {visibleError ? (
-            <div role="alert" className="flex items-center gap-3 border-b border-[var(--color-divider)] px-4 py-3 text-sm text-[var(--color-text-primary)]">
-              <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-red-50 text-red-700"><AlertTriangle className="size-4" /></span>
+            <div role="alert" className="flex items-center gap-3 border-b border-[var(--color-divider)] px-4 py-3 text-body text-[var(--color-text-primary)]">
+              <span aria-hidden="true" className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[var(--color-error-bg)] text-[var(--color-brand-danger)]"><AlertTriangle className="size-4" /></span>
               <span className="min-w-0 flex-1">{visibleError}</span>
-              <button type="button" onClick={() => void loadNotifications()} className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg border border-[var(--color-border)] bg-white px-3 text-sm font-semibold text-[var(--color-text-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)]">
+              <button type="button" onClick={() => void loadNotifications()} className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg border border-[var(--color-border)] bg-white px-3 text-body font-semibold text-[var(--color-text-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)]">
                 Retry
               </button>
             </div>
           ) : null}
           {isLoadingNotifications && visibleNotifications.length === 0 ? (
             <ul aria-label="Loading notifications" className="flex flex-col">
-              {[0, 1, 2].map((row) => <li key={row} className="flex gap-3 border-b border-[var(--color-divider)] px-4 py-3 last:border-b-0"><span className="mt-2 size-2 animate-pulse rounded-full bg-slate-100" /><span className="flex min-w-0 flex-1 flex-col gap-2"><span className="h-5 w-40 animate-pulse rounded bg-slate-100" /><span className="h-4 w-full animate-pulse rounded bg-slate-100" /><span className="h-4 w-3/4 animate-pulse rounded bg-slate-100" /></span></li>)}
+              {[0, 1, 2].map((row) => <li key={row} className="flex gap-3 border-b border-[var(--color-divider)] px-4 py-3 last:border-b-0"><span className="mt-2 size-2 animate-pulse rounded-full bg-[var(--color-divider)]" /><span className="flex min-w-0 flex-1 flex-col gap-2"><span className="h-5 w-40 animate-pulse rounded bg-[var(--color-divider)]" /><span className="h-4 w-full animate-pulse rounded bg-[var(--color-divider)]" /><span className="h-4 w-3/4 animate-pulse rounded bg-[var(--color-divider)]" /></span></li>)}
             </ul>
           ) : visibleError && visibleNotifications.length === 0 ? null : visibleNotifications.length === 0 ? (
             <div role="status" className="flex flex-col items-center gap-3 px-6 py-10 text-center">
-              <span aria-hidden="true" className="flex size-10 items-center justify-center rounded-xl bg-[#eef0f8] text-[#1a1f6e]"><Bell className="size-5" /></span>
-              <p className="text-sm font-semibold text-[var(--color-text-primary)]">
+              <span aria-hidden="true" className="flex size-10 items-center justify-center rounded-xl bg-[var(--color-info-bg)] text-[var(--color-brand-primary)]"><Bell className="size-5" /></span>
+              <p className="text-body font-semibold text-[var(--color-text-primary)]">
                 {readFilter === "UNREAD" ? "You're all caught up" : "No notifications yet"}
               </p>
-              <p className="text-[13px] leading-[1.45] text-[#5b6779]">{readFilter === "UNREAD" ? "New assignments, maintenance, fuel, and review updates appear here." : "When VMMS has an update for you, it appears here."}</p>
+              <p className="text-small leading-[1.45] text-[var(--color-text-secondary)]">{readFilter === "UNREAD" ? "New assignments, maintenance, fuel, and review updates appear here." : "When VMMS has an update for you, it appears here."}</p>
             </div>
           ) : (
             <ul className="flex flex-col">
@@ -835,32 +835,32 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
                       aria-label={`${critical ? "Critical alert. " : ""}${notification.title}. ${notification.message}. ${unreadCount ? `${unreadCount} unread notification${unreadCount === 1 ? "" : "s"} in this group. ` : "Read."}${actionable ? " Open related item." : unreadCount ? " Mark as read." : ""}`}
                       className="group flex min-w-0 flex-1 items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--color-card-bg-hover)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-default disabled:opacity-100"
                     >
-                      <span aria-hidden="true" className={`mt-2 size-2 shrink-0 rounded-full ${unreadCount ? "bg-[#1a1f6e]" : "bg-transparent"}`} />
+                      <span aria-hidden="true" className={`mt-2 size-2 shrink-0 rounded-full ${unreadCount ? "bg-[var(--color-brand-primary)]" : "bg-transparent"}`} />
                       <span className="flex min-w-0 flex-1 flex-col gap-1">
-                          <span className={`break-words text-sm leading-normal ${unreadCount ? "font-semibold" : "font-medium"} ${critical ? "text-red-900" : "text-[var(--color-text-primary)]"}`}>
+                          <span className={`break-words text-body leading-normal ${unreadCount ? "font-semibold" : "font-medium"} ${critical ? "text-[var(--color-brand-danger)]" : "text-[var(--color-text-primary)]"}`}>
                             {notification.title}
                           </span>
-                        <span className="line-clamp-2 break-words text-[13px] leading-[1.45] text-[#5b6779]">
+                        <span className="line-clamp-2 break-words text-small leading-[1.45] text-[var(--color-text-secondary)]">
                           {notification.message}
                         </span>
-                        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs leading-[1.4] text-[#5b6779]">
+                        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption leading-[1.4] text-[var(--color-text-secondary)]">
                           <time dateTime={notification.createdAt} title={notification.createdAt}>
                             {formatNotificationTime(notification.createdAt)}
                           </time>
-                          {actionable ? <span className="font-medium text-[#475569]">Open related item</span> : null}
+                          {actionable ? <span className="font-medium text-[var(--color-text-secondary)]">Open related item</span> : null}
                           {group.items.length > 1 ? <span className="font-medium text-[var(--color-text-secondary)]">{group.items.length} updates</span> : null}
                         </span>
                       </span>
                     </button>
                     {group.items.length > 1 ? <button type="button" aria-expanded={expanded} aria-controls={`notification-group-${group.key}`} aria-label={expanded ? "Hide notification updates" : `Show ${group.items.length} notification updates`} onClick={() => toggleNotificationGroup(group)} className="mt-1 flex size-9 shrink-0 items-center justify-center rounded-lg text-[var(--color-text-secondary)] transition hover:bg-[var(--color-card-bg-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)]"><ChevronDown className={`size-4 transition-transform ${expanded ? "rotate-180" : ""}`} aria-hidden="true" /></button> : null}
                     </div>
-                    {expanded && group.items.length > 1 ? <ul id={`notification-group-${group.key}`} className="border-t border-[var(--color-divider)] bg-[#f8fafc] pl-5">
+                    {expanded && group.items.length > 1 ? <ul id={`notification-group-${group.key}`} className="border-t border-[var(--color-divider)] bg-[var(--color-page-bg)] pl-5">
                       {group.items.slice(1).map((item) => {
                         return <li key={`${item.source}-${item.id}`} className="border-b border-[var(--color-divider)] last:border-b-0">
                           <div className="flex items-start gap-2 px-4 py-3">
                             <button type="button" onClick={() => openNotification(item)} className="flex min-w-0 flex-1 items-start gap-3 rounded-lg px-1 py-1 text-left transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)]">
-                              <span aria-hidden="true" className={`mt-2 size-2 shrink-0 rounded-full ${item.isRead ? "bg-transparent" : "bg-[#1a1f6e]"}`} />
-                              <span className="min-w-0 flex-1"><span className={`block text-sm ${item.isRead ? "font-medium" : "font-semibold"} text-[var(--color-text-primary)]`}>{item.title}</span><span className="mt-1 block line-clamp-2 break-words text-[13px] leading-[1.45] text-[#5b6779]">{item.message}</span><time dateTime={item.createdAt} className="mt-1 block text-xs text-[#5b6779]">{formatNotificationTime(item.createdAt)}</time></span>
+                              <span aria-hidden="true" className={`mt-2 size-2 shrink-0 rounded-full ${item.isRead ? "bg-transparent" : "bg-[var(--color-brand-primary)]"}`} />
+                              <span className="min-w-0 flex-1"><span className={`block text-body ${item.isRead ? "font-medium" : "font-semibold"} text-[var(--color-text-primary)]`}>{item.title}</span><span className="mt-1 block line-clamp-2 break-words text-small leading-[1.45] text-[var(--color-text-secondary)]">{item.message}</span><time dateTime={item.createdAt} className="mt-1 block text-caption text-[var(--color-text-secondary)]">{formatNotificationTime(item.createdAt)}</time></span>
                             </button>
                           </div>
                         </li>;
@@ -876,7 +876,7 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
               type="button"
               onClick={() => void loadNotifications(visibleNextCursor, true)}
               disabled={isLoadingMore}
-              className="min-h-10 w-full rounded-lg border border-[var(--color-border)] px-4 py-2 text-sm font-semibold text-[var(--color-brand-primary)] transition-colors hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
+              className="min-h-10 w-full rounded-lg border border-[var(--color-border)] px-4 py-2 text-body font-semibold text-[var(--color-brand-primary)] transition-colors hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
             >
               {isLoadingMore ? "Loading..." : "Load older notifications"}
             </button>

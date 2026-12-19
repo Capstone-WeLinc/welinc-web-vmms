@@ -432,6 +432,6 @@ describe("Navbar notifications inbox", () => {
 
     await user.click(await screen.findByRole("button", { name: "Notifications, 2 unread" }));
     const alert = await screen.findByRole("button", { name: /Critical alert\. Critical fuel anomaly/ });
-    expect(alert.querySelector("span.text-red-900")).toBeTruthy();
+    expect(Array.from(alert.querySelectorAll("span")).some((span) => span.className.includes("text-[var(--color-brand-danger)]"))).toBe(true);
   });
 });

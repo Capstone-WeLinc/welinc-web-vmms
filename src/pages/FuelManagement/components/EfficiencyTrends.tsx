@@ -13,13 +13,13 @@ export default function EfficiencyTrends({ vehicles, fleetAvg }: EfficiencyTrend
       <div className="flex items-center gap-4 flex-wrap">
         <div className="flex items-center gap-2">
           <div className="h-2 w-4 rounded-full bg-[var(--color-brand-success)]" />
-          <span className="text-xs font-medium uppercase tracking-wider text-[var(--color-text-secondary)]">Above average</span>
+          <span className="text-caption font-medium text-[var(--color-text-secondary)]">Above average</span>
         </div>
         <div className="flex items-center gap-2">
           <div className="h-2 w-4 rounded-full bg-[var(--color-brand-danger)]" />
-          <span className="text-xs font-medium uppercase tracking-wider text-[var(--color-text-secondary)]">Below average</span>
+          <span className="text-caption font-medium text-[var(--color-text-secondary)]">Below average</span>
         </div>
-        <div className="ml-auto text-sm text-[var(--color-text-secondary)]">
+        <div className="ml-auto text-body text-[var(--color-text-secondary)]">
           Fleet avg: <span className="font-bold text-[var(--color-text-primary)] font-sans tabular-nums">{fleetAvg.toFixed(1)} km/L</span>
         </div>
       </div>
@@ -34,11 +34,11 @@ export default function EfficiencyTrends({ vehicles, fleetAvg }: EfficiencyTrend
               <div className="flex items-end justify-between">
                 <div>
                   <div className="font-bold text-[var(--color-text-primary)]">{vehicle.vehicleName}</div>
-                  <div className="text-xs text-[var(--color-text-secondary)]">{vehicle.model}</div>
+                  <div className="text-caption text-[var(--color-text-secondary)]">{vehicle.model}</div>
                 </div>
                 <div className="flex items-baseline gap-2 text-right">
-                  <div className="text-sm font-bold text-[var(--color-text-primary)] font-sans tabular-nums">{vehicle.avgEfficiency === null ? 'Insufficient Data' : `${vehicle.avgEfficiency.toFixed(1)} km/L`}</div>
-                  <div className="text-xs text-[var(--color-text-secondary)] font-sans tabular-nums">({vehicle.fillUps} fill-up{vehicle.fillUps !== 1 ? 's' : ''})</div>
+                  <div className="text-body font-bold text-[var(--color-text-primary)] font-sans tabular-nums">{vehicle.avgEfficiency === null ? 'Insufficient Data' : `${vehicle.avgEfficiency.toFixed(1)} km/L`}</div>
+                  <div className="text-caption text-[var(--color-text-secondary)] font-sans tabular-nums">({vehicle.fillUps} fill-up{vehicle.fillUps !== 1 ? 's' : ''})</div>
                 </div>
               </div>
 
@@ -60,7 +60,7 @@ export default function EfficiencyTrends({ vehicles, fleetAvg }: EfficiencyTrend
       </div>
 
       <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4">
-        <p className="text-xs text-[var(--color-text-secondary)]">
+        <p className="text-caption text-[var(--color-text-secondary)]">
           The chart shows vehicle fuel efficiency compared to fleet average. Bars extending beyond the vertical amber line indicate above-average performance.
         </p>
       </div>

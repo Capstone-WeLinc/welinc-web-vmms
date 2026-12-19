@@ -12,80 +12,91 @@ export default {
       colors: {
         // Brand Colors - Primary Color System
         'brand': {
-          'primary': '#1a1f6e',      // Deep Indigo/Blue - primary buttons, active states, focus rings
-          'dark': '#151b4f',         // Dark Blue - hover states for primary
-          'black': '#0d0d0d',        // Black - text primary, dark contexts
-          'danger': '#ef4444',       // Red - danger buttons, error states, critical alerts
-          'warning': '#f59e0b',      // Amber - warning states
-          'success': '#10b981',      // Emerald - success states, completed actions
-          'surface': '#ffffff',      // White - light mode backgrounds, cards
+          'primary': 'var(--color-brand-primary)',
+          'dark': 'var(--color-brand-dark)',
+          'black': 'var(--color-text-primary)',
+          'danger': 'var(--color-brand-danger)',
+          'warning': 'var(--color-brand-warning)',
+          'success': 'var(--color-brand-success)',
+          'surface': 'var(--color-card-bg)',
         },
         // Status Colors
         'status': {
-          'success': '#10b981',      // Emerald - Success/Active
-          'info': '#3b82f6',         // Blue - Info/Scheduled
-          'secondary': '#6366f1',    // Indigo - Secondary info
-          'warning': '#f59e0b',      // Amber - Warning
-          'caution': '#f97316',      // Orange - Caution
-          'error': '#ef4444',        // Red - Error/Critical
-          'pending': '#eab308',      // Yellow - Pending
-          'special': '#a855f7',      // Purple - Special states (On Leave)
-          'neutral': '#64748b',      // Slate - Neutral/Inactive
+          'success': 'var(--color-status-success)',
+          'info': 'var(--color-status-info)',
+          'secondary': 'var(--color-status-secondary)',
+          'warning': 'var(--color-status-warning)',
+          'caution': 'var(--color-status-caution)',
+          'error': 'var(--color-status-error)',
+          'pending': 'var(--color-status-pending)',
+          'special': 'var(--color-status-special)',
+          'neutral': 'var(--color-status-neutral)',
         },
         // Semantic Colors
         'semantic': {
-          'error': '#ef4444',
-          'alert': '#f59e0b',
-          'success': '#10b981',
-          'info': '#1a1f6e',
+          'error': 'var(--color-brand-danger)',
+          'alert': 'var(--color-brand-warning)',
+          'success': 'var(--color-brand-success)',
+          'info': 'var(--color-brand-primary)',
         },
         // Surface Palette
         'surface': {
           'light': {
-            'bg': 'var(--color-surface-light-bg, #f1f5f9)',
-            'card': 'var(--color-surface-light-card, #ffffff)',
-            'border': 'var(--color-surface-light-border, #e2e8f0)',
-            'input-bg': 'var(--color-surface-light-input-bg, #ffffff)',
-            'input-border': 'var(--color-surface-light-input-border, #cbd5e1)',
-            'divider': 'var(--color-surface-light-divider, #e2e8f0)',
+            'bg': 'var(--color-page-bg)',
+            'card': 'var(--color-card-bg)',
+            'border': 'var(--color-border)',
+            'input-bg': 'var(--color-input-bg)',
+            'input-border': 'var(--color-input-border)',
+            'divider': 'var(--color-divider)',
           },
         },
       },
       backgroundColor: {
-        'page': 'var(--color-page-bg, #f1f5f9)',
-        'card': 'var(--color-card-bg, #ffffff)',
+        'page': 'var(--color-page-bg)',
+        'card': 'var(--color-card-bg)',
       },
       textColor: {
-        'primary': 'var(--color-text-primary, #0d0d0d)',
-        'secondary': 'var(--color-text-secondary, #64748b)',
+        'primary': 'var(--color-text-primary)',
+        'secondary': 'var(--color-text-secondary)',
       },
       borderColor: {
-        'default': 'var(--color-border, #e2e8f0)',
+        'default': 'var(--color-border)',
       },
       borderRadius: {
-        'xl': '12px',     // Standard button, card, input radius
-        'full': '9999px', // Pills, badges, circular elements
+        'sm': '4px',
+        'pill': '6px',
+        'md': '8px',
+        'lg': '10px',
+        'xl': '12px',
+        '2xl': '14px',
+        '3xl': '16px',
+        'full': '9999px',
       },
       boxShadow: {
-        'card': 'none',
-        'elevation': '0 10px 15px rgba(0, 0, 0, 0.1), 0 4px 6px rgba(0, 0, 0, 0.05)',
-        'sidebar': '4px 0 24px rgba(0, 0, 0, 0.1)',
-        'focus': '0 0 0 2px #1a1f6e',
+        'card': '0 0 0 1px var(--color-surface-light-border)',
+        'pop': '0 8px 24px rgb(15 23 42 / 0.12)',
+        'bar': '0 8px 24px rgb(15 23 42 / 0.12)',
+        'dialog': '0 12px 32px rgb(15 23 42 / 0.16)',
       },
       outline: {
-        'navy': '2px solid #1a1f6e',
+        'navy': '2px solid var(--color-focus-ring)',
       },
       transitionDuration: {
         '300': '300ms',
       },
       fontSize: {
-        'xs': ['12px', { lineHeight: '16px' }],
-        'sm': ['14px', { lineHeight: '20px' }],
-        'base': ['16px', { lineHeight: '24px' }],
-        'lg': ['18px', { lineHeight: '28px' }],
-        'xl': ['20px', { lineHeight: '28px' }],
-        '2xl': ['24px', { lineHeight: '32px' }],
-        '3xl': ['30px', { lineHeight: '36px' }],
+        'display': ['32px', { lineHeight: '1.15' }],
+        'headline': ['36px', { lineHeight: '1' }],
+        'title': ['24px', { lineHeight: '1.2' }],
+        'stat': ['30px', { lineHeight: '1' }],
+        'heading': ['16px', { lineHeight: '1.3' }],
+        'subheading': ['16px', { lineHeight: '1.3' }],
+        'group': ['16px', { lineHeight: '1.4' }],
+        'body': ['14px', { lineHeight: '1.5' }],
+        'small': ['13px', { lineHeight: '1.4' }],
+        'caption': ['13px', { lineHeight: '1.4' }],
+        'label': ['13px', { lineHeight: '1.4' }],
+        'base-input': ['16px', { lineHeight: '1.5' }],
       },
     },
   },
@@ -96,10 +107,10 @@ export default {
       // Focus ring utilities
       addUtilities({
         '.focus-ring': {
-          '@apply outline-2 outline-offset-2 outline-[#1a1f6e]': {},
+          '@apply outline-2 outline-offset-2 outline-[var(--color-focus-ring)]': {},
         },
         '.focus-ring-inset': {
-          '@apply outline-2 outline-offset-0 outline-[#1a1f6e]': {},
+          '@apply outline-2 outline-offset-0 outline-[var(--color-focus-ring)]': {},
         },
         '.transition-theme': {
           '@apply transition-colors duration-300': {},

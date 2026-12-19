@@ -111,11 +111,11 @@ const roleLabels: Record<UserRecord["role"], string> = {
 };
 
 const linkClasses = (collapsed: boolean) =>
-  `relative flex h-10 w-full items-center rounded-md text-sm font-medium tracking-tight outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-white/70 ${collapsed ? "justify-center px-0" : "justify-start gap-3 px-2.5"}`;
+  `relative flex h-10 w-full items-center rounded-md text-body font-medium tracking-tight outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-white/70 ${collapsed ? "justify-center px-0" : "justify-start gap-3 px-2.5"}`;
 
 function VmmsTitleMark() {
   return (
-    <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#f4c400] font-bold text-[#0f1445]">
+    <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--color-highlight)] font-bold text-[var(--color-highlight-foreground)]">
       W
     </span>
   );
@@ -123,9 +123,9 @@ function VmmsTitleMark() {
 
 function WeLincFooterMark() {
   return (
-    <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#252a54]">
+    <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--color-sidebar-mark)]">
       <svg viewBox="0 0 24 20" width="20" height="17" fill="none">
-        <path d="M3 17 9 3M9 17l6-14M15 17l6-14" stroke="#f4c400" strokeWidth="3.5" strokeLinecap="square" />
+        <path d="M3 17 9 3M9 17l6-14M15 17l6-14" stroke="var(--color-highlight)" strokeWidth="3.5" strokeLinecap="square" />
       </svg>
     </span>
   );
@@ -144,8 +144,8 @@ function SidebarIdentity({ user, collapsed }: { user?: UserRecord | null; collap
       <VmmsTitleMark />
       {!collapsed && (
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-sm font-bold leading-5">VMMS</span>
-          <span className="truncate text-[11px] font-normal text-white/65">{role}</span>
+          <span className="truncate text-body font-bold leading-5">VMMS</span>
+          <span className="truncate text-caption font-normal text-white/65">{role}</span>
         </span>
       )}
     </div>
@@ -198,8 +198,8 @@ function SidebarNavigation({
                 <span
                   aria-hidden="true"
                   className={collapsed
-                    ? "absolute right-0 top-0 z-10 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--color-brand-danger)] px-1 text-[13px] font-semibold leading-none text-white ring-2 ring-[#0f1445]"
-                    : "ml-auto inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-brand-danger)] px-1.5 text-[13px] font-semibold leading-none text-white"}
+                    ? "absolute right-0 top-0 z-10 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--color-brand-danger)] px-1 text-small font-semibold leading-none text-white ring-2 ring-[var(--color-sidebar)]"
+                    : "ml-auto inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-brand-danger)] px-1.5 text-small font-semibold leading-none text-white"}
                 >
                   {attentionCountText}
                 </span>
@@ -267,7 +267,7 @@ function SidebarNavigation({
                     <span className="min-w-0 flex-1 truncate">{child.label}</span>
                     {childAttention.count > 0 && (
                       <>
-                        <span aria-hidden="true" className="ml-auto inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-brand-danger)] px-1.5 text-[13px] font-semibold leading-none text-white">{formatAttentionCount(childAttention)}</span>
+                        <span aria-hidden="true" className="ml-auto inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-[var(--color-brand-danger)] px-1.5 text-small font-semibold leading-none text-white">{formatAttentionCount(childAttention)}</span>
                         <span className="sr-only">{formatAttentionCount(childAttention)} items need action</span>
                       </>
                     )}
@@ -309,7 +309,7 @@ function SidebarFooter({
       {!collapsed && (
         <span className="flex min-w-0 flex-1 items-center gap-3 pr-12">
           <WeLincFooterMark />
-          <span className="truncate text-sm font-semibold text-white">WeLinc Logistics</span>
+          <span className="truncate text-body font-semibold text-white">WeLinc Logistics</span>
         </span>
       )}
       {showToggle && (
@@ -319,7 +319,7 @@ function SidebarFooter({
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           aria-expanded={!collapsed}
           title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          className={`absolute right-3 top-1/2 z-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-lg border border-white/35 bg-[#252a54] text-white outline-none transition-colors hover:border-white/65 hover:bg-[#343a70] focus-visible:ring-2 focus-visible:ring-white/80 ${collapsed ? "left-1/2 right-auto -translate-x-1/2" : ""}`}
+          className={`absolute right-3 top-1/2 z-10 flex size-9 -translate-y-1/2 items-center justify-center rounded-lg border border-white/35 bg-[var(--color-sidebar-mark)] text-white outline-none transition-colors hover:border-white/65 hover:bg-[var(--color-sidebar)] focus-visible:ring-2 focus-visible:ring-white/80 ${collapsed ? "left-1/2 right-auto -translate-x-1/2" : ""}`}
         >
           <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5 shrink-0" fill="none">
             <rect x="3.5" y="4" width="17" height="16" rx="2" stroke="currentColor" strokeWidth="1.8" />
@@ -440,7 +440,7 @@ export default function Sidebar({
 
   return (
     <>
-      <aside className={`fixed inset-y-0 left-0 z-20 hidden flex-col bg-[#0f1445] text-white transition-[width] duration-300 ease-out xl:flex ${collapsed ? "w-16" : "w-60"}`}>
+      <aside className={`fixed inset-y-0 left-0 z-20 hidden flex-col bg-[var(--color-sidebar)] text-white transition-[width] duration-300 ease-out xl:flex ${collapsed ? "w-16" : "w-60"}`}>
         <div className={`shrink-0 pt-3 ${collapsed ? "px-2" : "px-3"}`}>
           <SidebarIdentity user={currentUser} collapsed={collapsed} />
           <hr aria-hidden="true" className="mx-0.5 mt-3.5 border-white/[0.12]" />
@@ -464,11 +464,11 @@ export default function Sidebar({
         presentation="slide-over"
         slideOverFrom="left"
         overlayClassName="!justify-start !p-0 xl:hidden"
-        className="!h-full !max-w-none !w-72 !rounded-none !border-0 !bg-[#0f1445] !p-0 !text-white !shadow-2xl"
+        className="!h-full !max-w-none !w-72 !rounded-none !border-0 !bg-[var(--color-sidebar)] !p-0 !text-white !shadow-dialog"
         bodyClassName="!overflow-hidden !p-0"
         showCloseButton={false}
       >
-          <aside className="flex h-full w-72 max-w-[calc(100vw-2rem)] flex-col bg-[#0f1445] text-white">
+          <aside className="flex h-full w-72 max-w-[calc(100vw-2rem)] flex-col bg-[var(--color-sidebar)] text-white">
             <div className="flex shrink-0 items-center gap-2 pt-3 pr-2 pl-3">
               <div className="min-w-0 flex-1"><SidebarIdentity user={currentUser} collapsed={false} /></div>
               <button type="button" aria-label="Close menu" onClick={onMobileClose} className="flex size-10 shrink-0 items-center justify-center rounded-lg text-white outline-none hover:bg-white/[0.08] focus-visible:ring-2 focus-visible:ring-white/70">

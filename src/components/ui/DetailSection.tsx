@@ -16,8 +16,8 @@ export function DetailSection({
   const Heading = headingLevel === 3 ? "h3" : "h2";
   return (
     <section className={`rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-5 ${className}`}>
-      <Heading className="text-base font-bold text-[var(--color-text-primary)]">{title}</Heading>
-      {description && <p className="mt-1 text-sm text-[var(--color-text-secondary)]">{description}</p>}
+      <Heading className="text-group font-bold text-[var(--color-text-primary)]">{title}</Heading>
+      {description && <p className="mt-1 text-body text-[var(--color-text-secondary)]">{description}</p>}
       {children}
     </section>
   );
@@ -44,8 +44,8 @@ export function DetailField({
 }) {
   return (
     <div className="min-w-0">
-      <dt className="text-sm font-medium text-[var(--color-text-secondary)]">{label}</dt>
-      <dd className={`mt-1 break-words text-base font-semibold text-[var(--color-text-primary)] ${valueClassName}`}>
+      <dt className="text-body font-medium text-[var(--color-text-secondary)]">{label}</dt>
+      <dd className={`mt-1 break-words text-group font-semibold text-[var(--color-text-primary)] ${valueClassName}`}>
         {value == null || value === "" ? "Not recorded" : value}
       </dd>
     </div>

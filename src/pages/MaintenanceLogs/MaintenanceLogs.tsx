@@ -17,7 +17,7 @@ import type { MaintenanceTask } from "../../lib/api/maintenanceService";
 import { getVehicles, type VehicleOption } from "../../lib/api/vehicleService";
 import { getGarages } from "../../lib/api/locationService";
 import { isMechanicRole } from "../../lib/utils/permissions";
-import { standaloneTypographyStyles } from "../../lib/utils/standaloneTypography";
+import { standaloneColorTokenStyles, standaloneTypographyStyles } from "../../lib/utils/standaloneTypography";
 import {
   MaintenanceStatus as MaintenanceStatusEnum,
 } from "../../types/maintenance";
@@ -356,11 +356,11 @@ const ClassBadge = ({ value }: { value: MaintenanceClass }) => {
   const isRepair = value === "Repair";
   const Icon = isRepair ? Wrench : ShieldCheck;
   const classes = isRepair
-    ? "border-amber-200 bg-amber-50 text-amber-800"
-    : "border-emerald-200 bg-emerald-50 text-emerald-800";
+    ? "border-[var(--color-brand-warning)] bg-[var(--color-warning-bg)] text-[var(--color-brand-warning)]"
+    : "border-[var(--color-brand-success)] bg-[var(--color-success-bg)] text-[var(--color-brand-success)]";
 
   return (
-    <span className={`inline-flex min-w-[112px] items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-1.5 text-xs font-semibold shadow-sm ${classes}`}>
+    <span className={`inline-flex min-w-[112px] items-center gap-1.5 whitespace-nowrap rounded-md border px-2.5 py-1.5 text-caption font-semibold ${classes}`}>
       <Icon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={2} />
       {value}
     </span>
@@ -821,11 +821,12 @@ export default function MaintenanceLogs() {
           <title>Maintenance Logs</title>
           <style>
             ${standaloneTypographyStyles}
-            body { color: #111827; padding: 24px; }
-            h1 { margin: 0 0 18px; letter-spacing: .04em; }
+            ${standaloneColorTokenStyles()}
+            body { color: var(--color-text-primary); padding: 24px; }
+            h1 { margin: 0 0 18px; font-size: 24px; line-height: 1.2; font-weight: 600; }
             table { border-collapse: collapse; width: 100%; }
-            th { background: #070b45; color: white; text-align: left; padding: 10px; font-size: 12px; text-transform: uppercase; }
-            td { border-bottom: 1px solid #dde4ef; padding: 10px; }
+            th { background: var(--color-brand-primary); color: var(--color-card-bg); text-align: left; padding: 10px; font-size: 13px; font-weight: 500; }
+            td { border-bottom: 1px solid var(--color-divider); padding: 10px; font-size: 13px; }
           </style>
         </head>
         <body>
@@ -854,7 +855,7 @@ export default function MaintenanceLogs() {
 
       {logId ? (
         isLoading ? (
-          <div role="status" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-6 text-sm text-[var(--color-text-secondary)]">
+          <div role="status" className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-6 text-body text-[var(--color-text-secondary)]">
             Loading maintenance log details...
           </div>
         ) : viewingLog ? (
@@ -873,9 +874,9 @@ export default function MaintenanceLogs() {
           />
         ) : (
           <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-8 text-center">
-            <h1 className="text-xl font-bold text-[var(--color-text-primary)]">Maintenance log not found</h1>
-            <p className="mt-2 text-sm text-[var(--color-text-secondary)]">This record may have been removed or is not available to your account.</p>
-            <button type="button" onClick={() => navigate("/maintenance-logs")} className="mt-5 rounded-lg bg-[#070b45] px-4 py-2 text-sm font-semibold text-white">Back to Maintenance Logs</button>
+            <h1 className="text-heading font-bold text-[var(--color-text-primary)]">Maintenance log not found</h1>
+            <p className="mt-2 text-body text-[var(--color-text-secondary)]">This record may have been removed or is not available to your account.</p>
+            <button type="button" onClick={() => navigate("/maintenance-logs")} className="mt-5 rounded-lg bg-[var(--color-brand-primary)] px-4 py-2 text-body font-semibold text-white">Back to Maintenance Logs</button>
           </section>
         )
       ) : <>
@@ -915,7 +916,7 @@ export default function MaintenanceLogs() {
               }}
             >
               {periodType === "monthly" && (
-                <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">Month
+                <label className="grid gap-1 text-caption font-semibold text-[var(--color-text-secondary)]">Month
                   <input
                     aria-label="Maintenance month"
                     type="month"
@@ -928,12 +929,12 @@ export default function MaintenanceLogs() {
                         applyCalculatedPeriod("monthly", year, month);
                       }
                     }}
-                    className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]"
+                    className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)]"
                   />
                 </label>
               )}
               {periodType === "bimonthly" && <>
-                <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">Two-month period
+                <label className="grid gap-1 text-caption font-semibold text-[var(--color-text-secondary)]">Two-month period
                   <select
                     aria-label="Maintenance two-month period"
                     value={twoMonthBlock}
@@ -942,26 +943,26 @@ export default function MaintenanceLogs() {
                       setTwoMonthBlock(next);
                       applyCalculatedPeriod("bimonthly", periodYear, periodMonth, periodHalf, next);
                     }}
-                    className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]"
+                    className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)]"
                   >
                     <option value={1}>Jan-Feb</option><option value={2}>Mar-Apr</option><option value={3}>May-Jun</option><option value={4}>Jul-Aug</option><option value={5}>Sep-Oct</option><option value={6}>Nov-Dec</option>
                   </select>
                 </label>
-                <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">Year
-                  <input aria-label="Maintenance year" type="number" min="1900" max="9999" value={periodYear} onChange={(event) => { const next = Number(event.target.value); setPeriodYear(next); applyCalculatedPeriod("bimonthly", next); }} className="w-28 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]" />
+                <label className="grid gap-1 text-caption font-semibold text-[var(--color-text-secondary)]">Year
+                  <input aria-label="Maintenance year" type="number" min="1900" max="9999" value={periodYear} onChange={(event) => { const next = Number(event.target.value); setPeriodYear(next); applyCalculatedPeriod("bimonthly", next); }} className="w-28 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)]" />
                 </label>
               </>}
               {periodType === "semiannual" && <>
-                <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">Half-year
-                  <select aria-label="Maintenance half-year" value={periodHalf} onChange={(event) => { const next = event.target.value as MaintenanceCostHalf; setPeriodHalf(next); applyCalculatedPeriod("semiannual", periodYear, periodMonth, next); }} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]"><option value="first">First half (Jan-Jun)</option><option value="second">Second half (Jul-Dec)</option></select>
+                <label className="grid gap-1 text-caption font-semibold text-[var(--color-text-secondary)]">Half-year
+                  <select aria-label="Maintenance half-year" value={periodHalf} onChange={(event) => { const next = event.target.value as MaintenanceCostHalf; setPeriodHalf(next); applyCalculatedPeriod("semiannual", periodYear, periodMonth, next); }} className="rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)]"><option value="first">First half (Jan-Jun)</option><option value="second">Second half (Jul-Dec)</option></select>
                 </label>
-                <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">Year
-                  <input aria-label="Maintenance year" type="number" min="1900" max="9999" value={periodYear} onChange={(event) => { const next = Number(event.target.value); setPeriodYear(next); applyCalculatedPeriod("semiannual", next); }} className="w-28 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]" />
+                <label className="grid gap-1 text-caption font-semibold text-[var(--color-text-secondary)]">Year
+                  <input aria-label="Maintenance year" type="number" min="1900" max="9999" value={periodYear} onChange={(event) => { const next = Number(event.target.value); setPeriodYear(next); applyCalculatedPeriod("semiannual", next); }} className="w-28 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)]" />
                 </label>
               </>}
               {periodType === "annual" && (
-                <label className="grid gap-1 text-xs font-semibold text-[var(--color-text-secondary)]">Year
-                  <input aria-label="Maintenance year" type="number" min="1900" max="9999" value={periodYear} onChange={(event) => { const next = Number(event.target.value); setPeriodYear(next); applyCalculatedPeriod("annual", next); }} className="w-28 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)]" />
+                <label className="grid gap-1 text-caption font-semibold text-[var(--color-text-secondary)]">Year
+                  <input aria-label="Maintenance year" type="number" min="1900" max="9999" value={periodYear} onChange={(event) => { const next = Number(event.target.value); setPeriodYear(next); applyCalculatedPeriod("annual", next); }} className="w-28 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)]" />
                 </label>
               )}
             </DatePeriodFilter>
@@ -985,7 +986,7 @@ export default function MaintenanceLogs() {
         )}
       />
 
-      {isAdmin && pendingVoidReviewCount > 0 && <Link to="/requests-reviews?queue=maintenance" className="flex min-h-12 items-center justify-between gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-3 text-sm font-semibold text-[var(--color-brand-primary)] hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]">
+      {isAdmin && pendingVoidReviewCount > 0 && <Link to="/requests-reviews?queue=maintenance" className="flex min-h-12 items-center justify-between gap-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-3 text-body font-semibold text-[var(--color-brand-primary)] hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]">
         <span>{pendingVoidReviewCount} maintenance log void {pendingVoidReviewCount === 1 ? "request" : "requests"} awaiting review · Open Requests & reviews</span><ArrowRight aria-hidden="true" className="size-4" />
       </Link>}
       <section className="overflow-visible">
@@ -1035,14 +1036,14 @@ export default function MaintenanceLogs() {
         </div>
 
         {isOperations && selectionMode && (
-          <div className="mb-4 flex flex-col gap-3 rounded-xl border border-[#cbd2ff] bg-[#f5f6ff] px-4 py-3 sm:flex-row sm:items-center sm:justify-between" role="region" aria-label="Maintenance log selection actions">
+          <div className="mb-4 flex flex-col gap-3 rounded-xl border border-[var(--color-info-bg)] bg-[var(--color-info-bg)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between" role="region" aria-label="Maintenance log selection actions">
             <div>
-              <p className="text-sm font-semibold text-[#070b45]">
+              <p className="text-body font-semibold text-[var(--color-brand-primary)]">
                 {selectedLogIds.length > 0
                   ? `${selectedLogIds.length} maintenance ${selectedLogIds.length === 1 ? "log" : "logs"} selected`
                   : "Select maintenance logs"}
               </p>
-              <p className="mt-0.5 text-sm text-[var(--color-text-secondary)]">
+              <p className="mt-0.5 text-body text-[var(--color-text-secondary)]">
                 {selectedLogIds.length > 0
                   ? "Submit a void request for each. Records remain completed until Admin review."
                   : "Choose eligible completed logs using the checkboxes. You can select records across pages."}
@@ -1058,7 +1059,7 @@ export default function MaintenanceLogs() {
                   setPendingLogConfirmation({ action: "bulk-void", log: firstLog, logIds: selectedLogs.map((log) => log.id) });
                 }}
                 disabled={selectedLogIds.length === 0}
-                className="rounded-lg bg-[#070b45] px-3 py-2 text-sm font-semibold text-white transition hover:bg-[#151b4f] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#070b45] focus-visible:ring-offset-2"
+                className="rounded-lg bg-[var(--color-brand-primary)] px-3 py-2 text-body font-semibold text-white transition hover:bg-[var(--color-brand-dark)] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2"
               >
                 Request void for selected
               </button>
@@ -1066,14 +1067,14 @@ export default function MaintenanceLogs() {
                 type="button"
                 onClick={() => setSelectedLogIds([])}
                 disabled={selectedLogIds.length === 0}
-                className="rounded-lg border border-[var(--color-border)] bg-white px-3 py-2 text-sm font-semibold text-[var(--color-text-primary)] transition hover:bg-[var(--color-input-bg)] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2"
+                className="rounded-lg border border-[var(--color-border)] bg-white px-3 py-2 text-body font-semibold text-[var(--color-text-primary)] transition hover:bg-[var(--color-input-bg)] disabled:cursor-not-allowed disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2"
               >
                 Clear selection
               </button>
               <button
                 type="button"
                 onClick={leaveSelectionMode}
-                className="rounded-lg border border-[var(--color-border)] bg-white px-3 py-2 text-sm font-semibold text-[var(--color-text-primary)] transition hover:bg-[var(--color-input-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2"
+                className="rounded-lg border border-[var(--color-border)] bg-white px-3 py-2 text-body font-semibold text-[var(--color-text-primary)] transition hover:bg-[var(--color-input-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2"
               >
                 Done
               </button>
@@ -1081,13 +1082,13 @@ export default function MaintenanceLogs() {
           </div>
         )}
 
-        <div className="overflow-hidden rounded-2xl border border-[#dde4ef] bg-white">
+        <div className="overflow-hidden rounded-2xl border border-[var(--color-divider)] bg-white">
           <DataTable
             data={paginatedLogs}
             getRowKey={(log) => log.id}
             getRowClassName={(log) => [
-              selectedLogIds.includes(log.id) ? "bg-[#f0f2ff] shadow-[inset_4px_0_0_#070b45]" : "",
-              selectionMode && isVoidRequestEligible(log) ? "hover:bg-[#f7f8ff]" : "",
+              selectedLogIds.includes(log.id) ? "bg-[var(--color-info-bg)] border-l-4 border-l-[var(--color-brand-primary)]" : "",
+              selectionMode && isVoidRequestEligible(log) ? "hover:bg-[var(--color-info-bg)]" : "",
             ].filter(Boolean).join(" ")}
             loading={isLoading}
             onRowClick={(log) => {
@@ -1097,11 +1098,11 @@ export default function MaintenanceLogs() {
             minWidth="1000px"
             emptyMessage={
               <div>
-                <FileText className="mx-auto mb-3 h-10 w-10 text-[#9aa3b2]" />
-                <p className="font-bold text-[#171b3a]">
+                <FileText className="mx-auto mb-3 h-10 w-10 text-[var(--color-text-secondary)]" />
+                <p className="font-bold text-[var(--color-text-primary)]">
                   {isLoading ? "Loading maintenance logs..." : "No maintenance logs found"}
                 </p>
-                <p className="mt-1 text-sm text-[#8a92b3]">
+                <p className="mt-1 text-body text-[var(--color-text-secondary)]">
                   {isLoading
                     ? "Fetching records from the backend."
                     : "Try adjusting the current search or filters."}
@@ -1121,7 +1122,7 @@ export default function MaintenanceLogs() {
                     ref={(input) => {
                       if (input) input.indeterminate = someSelectablePageRowsSelected && !allSelectablePageRowsSelected;
                     }}
-                    className="h-5 w-5 cursor-pointer rounded border-slate-300 accent-[#070b45] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-45"
+                    className="h-5 w-5 cursor-pointer rounded border-[var(--color-border)] accent-[var(--color-brand-primary)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/40 disabled:cursor-not-allowed disabled:opacity-45"
                     disabled={selectablePageIds.length === 0}
                     checked={allSelectablePageRowsSelected}
                     onChange={(event) => {
@@ -1136,11 +1137,11 @@ export default function MaintenanceLogs() {
               ),
               width: "56px",
               render: (log: MaintenanceLog) => (
-                <label className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg transition hover:bg-[#eef0ff]" onClick={(event) => event.stopPropagation()} title={`Select ${log.logNumber}, ${log.plateNo}`}>
+                <label className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg transition hover:bg-[var(--color-info-bg)]" onClick={(event) => event.stopPropagation()} title={`Select ${log.logNumber}, ${log.plateNo}`}>
                   <input
                     type="checkbox"
                     aria-label={`Select ${log.logNumber}, ${log.plateNo}`}
-                    className="h-5 w-5 cursor-pointer rounded border-slate-300 accent-[#070b45] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#070b45]/20 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="h-5 w-5 cursor-pointer rounded border-[var(--color-border)] accent-[var(--color-brand-primary)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--color-brand-primary)]/20 disabled:cursor-not-allowed disabled:opacity-40"
                     checked={selectedLogIds.includes(log.id)}
                     disabled={!isVoidRequestEligible(log)}
                     onClick={(event) => event.stopPropagation()}
@@ -1159,7 +1160,7 @@ export default function MaintenanceLogs() {
               key: "logNumber",
               header: "Log No.",
               width: "9%",
-              render: (log) => <span className="font-medium text-[#2f3b52]">{log.logNumber}</span>,
+              render: (log) => <span className="font-medium text-[var(--color-text-secondary)]">{log.logNumber}</span>,
             },
             {
               key: "plateNo",
@@ -1168,7 +1169,7 @@ export default function MaintenanceLogs() {
               render: (log) => (
                 <div className="min-w-0">
                   <span className="font-medium">{log.plateNo}</span>
-                  {log.vehicleModel && <span className="block break-words text-xs text-[var(--color-text-secondary)]">{log.vehicleModel}</span>}
+                  {log.vehicleModel && <span className="block break-words text-caption text-[var(--color-text-secondary)]">{log.vehicleModel}</span>}
                 </div>
               ),
             },
@@ -1208,7 +1209,7 @@ export default function MaintenanceLogs() {
                     label={formatTitleCase(log.status)}
                   />
                   {getPendingVoidRequest(log) && (
-                    <span className="max-w-full break-words text-xs font-medium text-amber-700">Void awaiting Admin approval</span>
+                    <span className="max-w-full break-words text-caption font-medium text-[var(--color-brand-warning)]">Void awaiting Admin approval</span>
                   )}
                 </div>
               ),
@@ -1273,7 +1274,7 @@ export default function MaintenanceLogs() {
             ]}
           />
 
-          {filteredLogs.length > itemsPerPage && <div className="border-t border-[#dde4ef] px-5">
+          {filteredLogs.length > itemsPerPage && <div className="border-t border-[var(--color-divider)] px-5">
             <Pagination
               page={activePage}
               totalPages={totalPages}
@@ -1315,14 +1316,14 @@ export default function MaintenanceLogs() {
                   : "Reject this void request? The log will remain Completed."}</p>
             <p className="font-semibold">{pendingLogConfirmation.action === "bulk-void" ? `${pendingLogConfirmation.logIds?.length ?? 0} selected maintenance logs` : `${pendingLogConfirmation.log.logNumber} — ${pendingLogConfirmation.log.plateNo}`}</p>
             {(pendingLogConfirmation.action === "void" || pendingLogConfirmation.action === "bulk-void" || pendingLogConfirmation.action === "reject-void") && (
-              <label className="block text-sm font-medium">
+              <label className="block text-body font-medium">
                 {pendingLogConfirmation.action === "bulk-void" ? "Operations void reason for selected logs"
                   : pendingLogConfirmation.action === "void" ? "Operations void reason"
                     : "Admin rejection reason"} <span className="text-[var(--color-brand-danger)]">*</span>
-                <textarea required maxLength={2000} rows={3} value={logActionReason} disabled={isSavingLogAction} onChange={(event) => setLogActionReason(event.target.value)} className="mt-2 block w-full rounded-lg border border-[#c8ced8] bg-white p-3 text-sm outline-none focus:border-[#070b45]" />
+                <textarea required maxLength={2000} rows={3} value={logActionReason} disabled={isSavingLogAction} onChange={(event) => setLogActionReason(event.target.value)} className="mt-2 block w-full rounded-lg border border-[var(--color-input-border)] bg-white p-3 text-body outline-none focus:border-[var(--color-brand-primary)]" />
               </label>
             )}
-            {logActionError && <p role="alert" className="text-sm text-red-700">{logActionError}</p>}
+            {logActionError && <p role="alert" className="text-body text-[var(--color-brand-danger)]">{logActionError}</p>}
           </div>
         ) : ""}
         onConfirm={confirmLogAction}

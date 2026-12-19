@@ -237,7 +237,7 @@ export default function ConfigureFuelStations({
         >
           <label
             htmlFor="fuel-station-name"
-            className="block text-sm font-medium text-[var(--color-text-primary)]"
+            className="block text-body font-medium text-[var(--color-text-primary)]"
           >
             Station name <span className="text-[var(--color-brand-danger)]">*</span>
             <input
@@ -254,10 +254,10 @@ export default function ConfigureFuelStations({
                 setNotice('');
               }}
               placeholder="e.g. Petron Makati"
-              className="mt-1 min-h-11 w-full rounded-xl border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-3 py-2.5 text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/20"
+              className="mt-1 min-h-11 w-full rounded-xl border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-3 py-2.5 text-body text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/20"
             />
           </label>
-          <p className="text-xs text-[var(--color-text-secondary)]">
+          <p className="text-caption text-[var(--color-text-secondary)]">
             Use 1–100 characters. Renames apply to new entries; past fuel records keep their saved station name.
           </p>
         </form>
@@ -265,7 +265,7 @@ export default function ConfigureFuelStations({
         {listError && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-xl border border-[var(--color-brand-danger)]/25 bg-[var(--color-brand-danger)]/5 px-3 py-2.5 text-sm text-[var(--color-text-primary)]"
+            className="flex items-start gap-2 rounded-xl border border-[var(--color-brand-danger)]/25 bg-[var(--color-brand-danger)]/5 px-3 py-2.5 text-body text-[var(--color-text-primary)]"
           >
             <AlertCircle
               size={17}
@@ -278,7 +278,7 @@ export default function ConfigureFuelStations({
         {error && (
           <div
             role="alert"
-            className="flex items-start gap-2 rounded-xl border border-[var(--color-brand-danger)]/25 bg-[var(--color-brand-danger)]/5 px-3 py-2.5 text-sm text-[var(--color-text-primary)]"
+            className="flex items-start gap-2 rounded-xl border border-[var(--color-brand-danger)]/25 bg-[var(--color-brand-danger)]/5 px-3 py-2.5 text-body text-[var(--color-text-primary)]"
           >
             <AlertCircle
               size={17}
@@ -291,7 +291,7 @@ export default function ConfigureFuelStations({
         {notice && (
           <div
             role="status"
-            className="flex items-start gap-2 rounded-xl border border-[var(--color-brand-success)]/25 bg-[var(--color-brand-success)]/5 px-3 py-2.5 text-sm text-[var(--color-text-primary)]"
+            className="flex items-start gap-2 rounded-xl border border-[var(--color-brand-success)]/25 bg-[var(--color-brand-success)]/5 px-3 py-2.5 text-body text-[var(--color-text-primary)]"
           >
             <CheckCircle2
               size={17}
@@ -306,18 +306,18 @@ export default function ConfigureFuelStations({
           <div className="flex items-center justify-between gap-3">
             <h3
               id="fuel-station-list-title"
-              className="text-sm font-semibold text-[var(--color-text-primary)]"
+              className="text-body font-semibold text-[var(--color-text-primary)]"
             >
               Registered stations
             </h3>
-            <span className="rounded-full bg-[var(--color-page-bg)] px-2.5 py-1 text-xs font-medium tabular-nums text-[var(--color-text-secondary)]">
+            <span className="rounded-full bg-[var(--color-page-bg)] px-2.5 py-1 text-caption font-medium tabular-nums text-[var(--color-text-secondary)]">
               {managedStations.length}
             </span>
           </div>
           {loadingStations ? (
             <p
               role="status"
-              className="flex items-center gap-2 rounded-xl border border-[var(--color-border)] px-3 py-5 text-sm text-[var(--color-text-secondary)]"
+              className="flex items-center gap-2 rounded-xl border border-[var(--color-border)] px-3 py-5 text-body text-[var(--color-text-secondary)]"
             >
               <LoaderCircle
                 size={16}
@@ -340,7 +340,7 @@ export default function ConfigureFuelStations({
                     >
                       <label
                         htmlFor={`fuel-station-edit-${station.id}`}
-                        className="block text-sm font-medium text-[var(--color-text-primary)]"
+                        className="block text-body font-medium text-[var(--color-text-primary)]"
                       >
                         Edit station name for {station.name} <span className="text-[var(--color-brand-danger)]">*</span>
                       </label>
@@ -357,7 +357,7 @@ export default function ConfigureFuelStations({
                           setError('');
                         }}
                         disabled={saving}
-                        className="min-h-11 w-full rounded-lg border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/20 disabled:cursor-not-allowed"
+                        className="min-h-11 w-full rounded-lg border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/20 disabled:cursor-not-allowed"
                       />
                       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                         <Button
@@ -399,14 +399,14 @@ export default function ConfigureFuelStations({
                             aria-hidden="true"
                           />
                           <div className="min-w-0">
-                            <p className="break-words text-sm font-medium text-[var(--color-text-primary)]">
+                            <p className="break-words text-body font-medium text-[var(--color-text-primary)]">
                               {station.name}
                             </p>
                             <span
-                              className={`mt-1 inline-flex min-h-6 items-center rounded-full px-2 text-xs font-medium ${
+                              className={`mt-1 inline-flex min-h-6 items-center rounded-md px-2 text-caption font-medium ${
                                 station.isActive
-                                  ? 'bg-emerald-50 text-emerald-800'
-                                  : 'bg-slate-100 text-slate-700'
+                                  ? 'bg-[var(--color-success-bg)] text-[var(--color-brand-success)]'
+                                  : 'bg-[var(--color-page-bg)] text-[var(--color-text-secondary)]'
                               }`}
                             >
                               {station.isActive ? 'Active' : 'Inactive'}
@@ -464,7 +464,7 @@ export default function ConfigureFuelStations({
             </ul>
           ) : (
             listError ? null : (
-              <p className="rounded-xl border border-dashed border-[var(--color-border)] px-3 py-5 text-center text-sm text-[var(--color-text-secondary)]">
+              <p className="rounded-xl border border-dashed border-[var(--color-border)] px-3 py-5 text-center text-body text-[var(--color-text-secondary)]">
                 No stations registered yet. Add one above to make it available for fuel entries and imports.
               </p>
             )

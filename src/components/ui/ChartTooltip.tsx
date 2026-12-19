@@ -91,7 +91,7 @@ export default function ChartTooltip({ title, detail, indicatorColor, value, bad
       id={id}
       ref={tooltipRef}
       role="tooltip"
-      className="pointer-events-none fixed z-[1000] w-[min(21rem,calc(100vw-1.5rem))] animate-in fade-in duration-150 overflow-x-hidden overflow-y-auto overscroll-contain rounded-2xl border border-[#dce3ef] bg-white text-left text-slate-800 shadow-xl motion-reduce:animate-none"
+      className="pointer-events-none fixed z-[1000] w-[min(21rem,calc(100vw-1.5rem))] animate-in fade-in duration-150 overflow-x-hidden overflow-y-auto overscroll-contain rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] text-left text-[var(--color-text-primary)] shadow-pop motion-reduce:animate-none"
       style={{
         left: position.left,
         top: position.top,
@@ -99,34 +99,34 @@ export default function ChartTooltip({ title, detail, indicatorColor, value, bad
         transform: position.below ? "translate(-50%, 0)" : "translate(-50%, -100%)",
       }}
     >
-      <div className="flex items-center justify-between gap-3 border-b border-[#e6ebf3] bg-[#f7f9fc] px-4 py-3">
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--color-divider)] bg-[var(--color-page-bg)] px-4 py-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: indicatorColor }} aria-hidden="true" />
-          <span className="truncate text-sm font-bold text-[#101828]">{title}</span>
+          <span className="truncate text-body font-bold text-[var(--color-text-primary)]">{title}</span>
         </div>
-        {badge && <span className="shrink-0 rounded-full bg-[#fff4cc] px-2 py-1 text-[11px] font-bold text-[#72520b]">{badge}</span>}
+        {badge && <span className="inline-flex h-6 shrink-0 items-center rounded-pill bg-[var(--color-warning-bg)] px-2 text-caption font-semibold text-[var(--color-brand-warning)]">{badge}</span>}
       </div>
       <div className="space-y-3 px-4 py-3.5">
-        {value && <div className="font-sans text-2xl font-bold leading-none tracking-tight tabular-nums text-[#070b45]">{value}</div>}
+        {value && <div className="font-sans text-title font-bold leading-none tracking-tight tabular-nums text-[var(--color-brand-primary)]">{value}</div>}
         {metrics && metrics.length > 0 && (
           <div className="grid grid-cols-2 gap-2">
             {metrics.map((metric) => (
-              <div key={metric.label} className="rounded-xl bg-[#f4f6fa] px-3 py-2">
-                <div className="text-[11px] font-medium text-slate-500">{metric.label}</div>
-                <div className="mt-0.5 text-sm font-semibold tabular-nums text-slate-800">{metric.value}</div>
+              <div key={metric.label} className="rounded-lg bg-[var(--color-page-bg)] px-3 py-2">
+                <div className="text-small font-medium text-[var(--color-text-secondary)]">{metric.label}</div>
+                <div className="mt-0.5 text-body font-semibold tabular-nums text-[var(--color-text-primary)]">{metric.value}</div>
               </div>
             ))}
           </div>
         )}
-        {detail && <p className="text-xs leading-relaxed text-slate-600">{detail}</p>}
+        {detail && <p className="text-small leading-relaxed text-[var(--color-text-secondary)]">{detail}</p>}
         {comparison && (
-          <div className="border-t border-[#e6ebf3] pt-2.5">
-            <div className="mb-1.5 flex items-center justify-between gap-3 text-[11px]">
-              <span className="font-medium text-slate-500">{comparison.label}</span>
-              <span className="font-bold tabular-nums text-[#070b45]">{Math.round(comparison.percent)}%</span>
+          <div className="border-t border-[var(--color-divider)] pt-2.5">
+            <div className="mb-1.5 flex items-center justify-between gap-3 text-small">
+              <span className="font-medium text-[var(--color-text-secondary)]">{comparison.label}</span>
+              <span className="font-bold tabular-nums text-[var(--color-brand-primary)]">{Math.round(comparison.percent)}%</span>
             </div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
-              <div className="h-full rounded-full bg-[#1a1f6e] transition-[width] duration-200 motion-reduce:transition-none" style={{ width: `${Math.max(0, Math.min(100, comparison.percent))}%` }} />
+            <div className="h-1.5 overflow-hidden rounded-full bg-[var(--color-page-bg)]">
+              <div className="h-full rounded-full bg-[var(--color-brand-primary)] transition-[width] duration-200 motion-reduce:transition-none" style={{ width: `${Math.max(0, Math.min(100, comparison.percent))}%` }} />
             </div>
           </div>
         )}

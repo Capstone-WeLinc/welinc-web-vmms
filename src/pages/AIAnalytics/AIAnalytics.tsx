@@ -21,7 +21,7 @@ import PageHeader, { PageHeaderRefreshButton } from "../../components/PageHeader
 import { Card, Button, Badge, ChartTooltip, ExportButton, KpiCard } from "../../components/ui";
 import { FilterDropdown, SearchInput } from "../../components/ui/StandardTable";
 import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
-import { standaloneTypographyStyles } from "../../lib/utils/standaloneTypography";
+import { standaloneColorTokenStyles, standaloneTypographyStyles } from "../../lib/utils/standaloneTypography";
 import {
   getAnalyticsDataHealth,
   getAnalyticsOverview,
@@ -216,7 +216,7 @@ function parseAiSummary(raw: string): AiBlock[] {
 function renderAiSummary(summary?: string) {
   if (!summary?.trim()) {
     return (
-      <p className="text-sm text-[var(--color-text-secondary)]">
+      <p className="text-body text-[var(--color-text-secondary)]">
         No saved AI insight is available for this data revision. Provider
         generation is separate from analytics and does not run on page refresh.
       </p>
@@ -230,7 +230,7 @@ function renderAiSummary(summary?: string) {
       {blocks.map((block, i) => {
         if (block.kind === "heading") {
           return (
-            <p key={i} className={`${i > 0 ? "pt-2" : ""} text-xs font-bold uppercase tracking-wider text-[var(--color-brand-primary)]`}>
+            <p key={i} className={`${i > 0 ? "pt-2" : ""} text-caption font-bold text-[var(--color-brand-primary)]`}>
               {block.text}
             </p>
           );
@@ -238,7 +238,7 @@ function renderAiSummary(summary?: string) {
 
         if (block.kind === "numbered") {
           return (
-            <ol key={i} className="space-y-1.5 pl-4 text-sm leading-relaxed text-[var(--color-text-secondary)]" style={{ listStyleType: "decimal" }}>
+            <ol key={i} className="space-y-1.5 pl-4 text-body leading-relaxed text-[var(--color-text-secondary)]" style={{ listStyleType: "decimal" }}>
               {block.items.map((item, j) => (
                 <li key={j}>{renderInline(item)}</li>
               ))}
@@ -248,7 +248,7 @@ function renderAiSummary(summary?: string) {
 
         if (block.kind === "bullet") {
           return (
-            <ul key={i} className="space-y-1.5 pl-4 text-sm leading-relaxed text-[var(--color-text-secondary)]" style={{ listStyleType: "disc" }}>
+            <ul key={i} className="space-y-1.5 pl-4 text-body leading-relaxed text-[var(--color-text-secondary)]" style={{ listStyleType: "disc" }}>
               {block.items.map((item, j) => (
                 <li key={j}>{renderInline(item)}</li>
               ))}
@@ -258,7 +258,7 @@ function renderAiSummary(summary?: string) {
 
         // paragraph
         return (
-          <p key={i} className="text-sm leading-relaxed text-[var(--color-text-secondary)]">
+          <p key={i} className="text-body leading-relaxed text-[var(--color-text-secondary)]">
             {renderInline(block.text)}
           </p>
         );
@@ -274,8 +274,8 @@ function MetricTile({ label, value, hint, icon: Icon }: { label: string; value: 
       value={value}
       hint={hint}
       icon={<Icon className="h-5 w-5" />}
-      color="#1a1f6e"
-      iconBackgroundColor="rgba(26, 31, 110, 0.1)"
+      color="var(--color-brand-primary)"
+      iconBackgroundColor="var(--color-info-bg)"
     />
   );
 }
@@ -304,48 +304,48 @@ function StatusBars({ items }: { items: Array<{ status: string; label?: string; 
     const color = maintenanceStatusColors[key as MaintenanceStatus] ?? maintenanceStatusColors[MaintenanceStatus.CANCELLED];
     if (key === "PENDING") {
       return {
-        color: "#64748b",
-        text: "text-slate-600",
-        lightBg: "bg-slate-500/10 border-slate-500/20",
+        color: "var(--color-text-secondary)",
+        text: "text-[var(--color-text-secondary)]",
+        lightBg: "bg-[var(--color-page-bg)] border-[var(--color-border)]",
         icon: Layers,
       };
     }
     if (key === "DUE") {
       return {
         color,
-        text: "text-amber-600",
-        lightBg: "bg-amber-500/10 border-amber-500/20",
+        text: "text-[var(--color-brand-warning)]",
+        lightBg: "bg-[var(--color-warning-bg)] border-[var(--color-brand-warning)]",
         icon: Clock,
       };
     }
     if (key === "COMPLETED") {
       return {
         color,
-        text: "text-emerald-500",
-        lightBg: "bg-emerald-500/10 border-emerald-500/20",
+        text: "text-[var(--color-brand-success)]",
+        lightBg: "bg-[var(--color-success-bg)] border-[var(--color-brand-success)]",
         icon: CheckCircle2,
       };
     }
     if (key === "OVERDUE") {
       return {
         color,
-        text: "text-rose-500",
-        lightBg: "bg-rose-500/10 border-rose-500/20",
+        text: "text-[var(--color-brand-danger)]",
+        lightBg: "bg-[var(--color-error-bg)] border-[var(--color-brand-danger)]",
         icon: AlertTriangle,
       };
     }
     if (key === "IN_PROGRESS" || key === "IN PROGRESS" || key === "DONE") {
       return {
         color,
-        text: "text-blue-600",
-        lightBg: "bg-blue-600/10 border-blue-600/20",
+        text: "text-[var(--color-brand-primary)]",
+        lightBg: "bg-[var(--color-info-bg)] border-[var(--color-brand-primary)]",
         icon: Clock,
       };
     }
     return {
       color,
-      text: "text-slate-600",
-      lightBg: "bg-slate-500/10 border-slate-500/20",
+      text: "text-[var(--color-text-secondary)]",
+      lightBg: "bg-[var(--color-page-bg)] border-[var(--color-border)]",
       icon: Layers,
     };
   };
@@ -353,7 +353,7 @@ function StatusBars({ items }: { items: Array<{ status: string; label?: string; 
   return (
     <div className="space-y-4">
       {/* Total schedules summary header */}
-      <div className="flex items-center justify-between text-xs font-semibold text-[var(--color-text-secondary)]">
+      <div className="flex items-center justify-between text-caption font-semibold text-[var(--color-text-secondary)]">
         <span>Non-cancelled schedules</span>
         <span className="font-bold text-[var(--color-text-primary)]">{totalCount} total schedules</span>
       </div>
@@ -399,15 +399,15 @@ function StatusBars({ items }: { items: Array<{ status: string; label?: string; 
                   <Icon className="h-4 w-4" />
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-[var(--color-text-primary)]">{item.label}</p>
-                  <p className="text-[11px] text-[var(--color-text-secondary)]">{item.scheduleCount} schedules</p>
+                  <p className="text-caption font-bold text-[var(--color-text-primary)]">{item.label}</p>
+                  <p className="text-caption text-[var(--color-text-secondary)]">{item.scheduleCount} schedules</p>
                 </div>
               </div>
               <div className="text-right">
-                <span className={`inline-block rounded-md px-2 py-0.5 text-xs font-bold ${config.text} bg-white/80 dark:bg-black/30 shadow-xs`}>
+                <span className={`inline-flex h-6 items-center rounded-pill bg-[var(--color-info-bg)] px-2 text-caption font-semibold ${config.text}`}>
                   {item.displayPercentage}%
                 </span>
-                <p className="mt-0.5 text-[10px] font-medium text-[var(--color-text-secondary)]">fleet share</p>
+                <p className="mt-0.5 text-caption font-medium text-[var(--color-text-secondary)]">fleet share</p>
               </div>
             </ChartTooltip>
           );
@@ -448,7 +448,7 @@ function TrendBars({ items }: { items: Array<{ monthKey: string; scheduledCount?
                 indicatorColor="var(--color-brand-primary)"
                 className="group relative flex h-full w-full flex-col items-center justify-end"
               >
-                <span className="mb-1 text-[10px] font-bold text-[var(--color-brand-primary)] transition-opacity group-hover:opacity-100 sm:opacity-80">
+                <span className="mb-1 text-caption font-bold text-[var(--color-brand-primary)] transition-opacity group-hover:opacity-100 sm:opacity-80">
                   {scheduled}
                 </span>
                 <div
@@ -461,20 +461,20 @@ function TrendBars({ items }: { items: Array<{ monthKey: string; scheduledCount?
               <ChartTooltip
                 title={`Completed in ${item.monthKey}`}
                 detail={`${completed} completed · ${scheduled} scheduled · ${item.activeCount} in progress · ${item.overdueCount} overdue`}
-                indicatorColor="#10b981"
+                indicatorColor="var(--color-brand-success)"
                 className="group relative flex h-full w-full flex-col items-center justify-end"
               >
-                <span className="mb-1 text-[10px] font-bold text-emerald-500 transition-opacity group-hover:opacity-100 sm:opacity-80">
+                <span className="mb-1 text-caption font-bold text-[var(--color-brand-success)] transition-opacity group-hover:opacity-100 sm:opacity-80">
                   {completed}
                 </span>
                 <div
                   aria-hidden="true"
-                  className="w-full rounded-t-md bg-emerald-500 transition-all duration-300 hover:brightness-110"
+                  className="w-full rounded-t-md bg-[var(--color-brand-success)] transition-all duration-300 hover:brightness-110"
                   style={{ height: `${completedHeight}%` }}
                 />
               </ChartTooltip>
             </div>
-            <p className="mt-2 text-xs font-semibold uppercase tracking-wide text-[var(--color-text-secondary)]">
+            <p className="mt-2 text-caption font-semibold text-[var(--color-text-secondary)]">
               {item.monthKey.slice(5)}
             </p>
           </div>
@@ -930,12 +930,12 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
       .map(
         (s) => `
       <tr>
-        <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; font-weight: bold; font-variant-numeric: lining-nums tabular-nums;">${persistedWorkOrderNumber(s.scheduleId)}</td>
-        <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; font-weight: 600;">${s.vehiclePlate || "—"}</td>
-        <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0;">${s.maintenanceTitle || "—"}</td>
-        <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0;">${s.assignedMechanic || "Unassigned"}</td>
-        <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; font-weight: 600;">${s.scheduleStatus || "PENDING"}</td>
-        <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0;">${formatDate(s.nextDueDate)}</td>
+        <td style="padding: 8px 12px; border-bottom: 1px solid var(--color-border); font-weight: bold; font-variant-numeric: lining-nums tabular-nums;">${persistedWorkOrderNumber(s.scheduleId)}</td>
+        <td style="padding: 8px 12px; border-bottom: 1px solid var(--color-border); font-weight: 600;">${s.vehiclePlate || "—"}</td>
+        <td style="padding: 8px 12px; border-bottom: 1px solid var(--color-border);">${s.maintenanceTitle || "—"}</td>
+        <td style="padding: 8px 12px; border-bottom: 1px solid var(--color-border);">${s.assignedMechanic || "Unassigned"}</td>
+        <td style="padding: 8px 12px; border-bottom: 1px solid var(--color-border); font-weight: 600;">${s.scheduleStatus || "PENDING"}</td>
+        <td style="padding: 8px 12px; border-bottom: 1px solid var(--color-border);">${formatDate(s.nextDueDate)}</td>
       </tr>
     `,
       )
@@ -945,11 +945,11 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
       .map(
         (v) => `
       <tr>
-        <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; font-weight: 600;">${v.plateNumber}</td>
-        <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0;">${v.vehicleModel || "Commercial Truck"}</td>
-        <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; font-weight: bold; color: ${v.riskLevel === "HIGH" ? "#dc2626" : v.riskLevel === "MEDIUM" ? "#d97706" : "#16a34a"}">${v.riskLevel} (${v.riskScore}/100)</td>
-        <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0;">${v.riskReason || "Normal"}</td>
-        <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0;">${(v.currentOdometer || 0).toLocaleString()} KM</td>
+        <td style="padding: 8px 12px; border-bottom: 1px solid var(--color-border); font-weight: 600;">${v.plateNumber}</td>
+        <td style="padding: 8px 12px; border-bottom: 1px solid var(--color-border);">${v.vehicleModel || "Commercial Truck"}</td>
+        <td style="padding: 8px 12px; border-bottom: 1px solid var(--color-border); font-weight: bold; color: ${v.riskLevel === "HIGH" ? "var(--color-brand-danger)" : v.riskLevel === "MEDIUM" ? "var(--color-brand-warning)" : "var(--color-brand-success)"}">${String(v.riskLevel).toLowerCase()} (${v.riskScore}/100)</td>
+        <td style="padding: 8px 12px; border-bottom: 1px solid var(--color-border);">${v.riskReason || "Normal"}</td>
+        <td style="padding: 8px 12px; border-bottom: 1px solid var(--color-border);">${(v.currentOdometer || 0).toLocaleString()} KM</td>
       </tr>
     `,
       )
@@ -959,11 +959,11 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
       .map(
         (a) => `
       <tr>
-        <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; font-weight: bold; color: ${a.severity === "HIGH" ? "#dc2626" : "#d97706"}">${a.severity}</td>
-        <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0; font-weight: 600;">${a.maintenanceTitle}</td>
-        <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0;">${a.vehiclePlate}</td>
-        <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0;">${a.message}</td>
-        <td style="padding: 8px 12px; border-bottom: 1px solid #e2e8f0;">${a.recommendedAction || "Inspect vehicle"}</td>
+        <td style="padding: 8px 12px; border-bottom: 1px solid var(--color-border); font-weight: bold; color: ${a.severity === "HIGH" ? "var(--color-brand-danger)" : "var(--color-brand-warning)"}">${String(a.severity).toLowerCase()}</td>
+        <td style="padding: 8px 12px; border-bottom: 1px solid var(--color-border); font-weight: 600;">${a.maintenanceTitle}</td>
+        <td style="padding: 8px 12px; border-bottom: 1px solid var(--color-border);">${a.vehiclePlate}</td>
+        <td style="padding: 8px 12px; border-bottom: 1px solid var(--color-border);">${a.message}</td>
+        <td style="padding: 8px 12px; border-bottom: 1px solid var(--color-border);">${a.recommendedAction || "Inspect vehicle"}</td>
       </tr>
     `,
       )
@@ -976,15 +976,16 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
   <title>Aggregated Fleet Analytics Report ${isPdfOnly ? "(PDF Export)" : "(Print Summary)"}</title>
   <style>
     ${standaloneTypographyStyles}
-    body { margin: 24px; color: #0f172a; background: #ffffff; line-height: 1.5; }
-    h1 { font-size: 20px; text-transform: uppercase; color: #1a1f6e; margin-bottom: 4px; border-bottom: 2px solid #1a1f6e; padding-bottom: 8px; }
-    .subtitle { font-size: 12px; color: #64748b; margin-bottom: 20px; }
+    ${standaloneColorTokenStyles()}
+    body { margin: 24px; color: var(--color-text-primary); background: var(--color-card-bg); line-height: 1.5; }
+    h1 { font-size: 24px; line-height: 1.2; font-weight: 600; color: var(--color-brand-primary); margin-bottom: 4px; border-bottom: 2px solid var(--color-brand-primary); padding-bottom: 8px; }
+    .subtitle { font-size: 13px; color: var(--color-text-secondary); margin-bottom: 20px; }
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
-    .card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px; font-size: 12px; }
-    .card-title { font-weight: bold; color: #1a1f6e; margin-bottom: 8px; font-size: 13px; text-transform: uppercase; }
-    table { width: 100%; border-collapse: collapse; margin-top: 8px; margin-bottom: 24px; font-size: 11px; }
-    th { background: #1a1f6e; color: #ffffff; padding: 8px 12px; text-align: left; font-size: 11px; text-transform: uppercase; font-weight: 600; }
-    h2 { font-size: 14px; text-transform: uppercase; color: #1a1f6e; margin-top: 24px; margin-bottom: 8px; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }
+    .card { background: var(--color-page-bg); border: 1px solid var(--color-border); border-radius: 8px; padding: 14px; font-size: 13px; }
+    .card-title { font-weight: 600; color: var(--color-brand-primary); margin-bottom: 8px; font-size: 13px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; margin-bottom: 24px; font-size: 13px; }
+    th { background: var(--color-brand-primary); color: var(--color-card-bg); padding: 8px 12px; text-align: left; font-size: 13px; font-weight: 500; }
+    h2 { font-size: 16px; line-height: 1.3; font-weight: 600; color: var(--color-brand-primary); margin-top: 24px; margin-bottom: 8px; border-bottom: 1px solid var(--color-border); padding-bottom: 4px; }
     @media print { body { margin: 0; } }
   </style>
 </head>
@@ -1090,7 +1091,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
           className="rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-3"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-body">
               <span className="font-semibold text-[var(--color-text-primary)]">Report data</span>
               <Badge
                 variant={dataHealth.state === "current" ? "success" : dataHealth.state === "stale" ? "warning" : "danger"}
@@ -1106,11 +1107,11 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
             </div>
             {isAdmin && (
               <details className="group min-w-0">
-                <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-1.5 text-sm font-semibold text-[var(--color-text-secondary)] hover:bg-[var(--color-input-bg)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]">
+                <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-2 py-1.5 text-body font-semibold text-[var(--color-text-secondary)] hover:bg-[var(--color-input-bg)] hover:text-[var(--color-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]">
                   System diagnostics
                   <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" aria-hidden="true" />
                 </summary>
-                <div className="mt-3 grid gap-3 border-t border-[var(--color-divider)] pt-3 text-xs text-[var(--color-text-secondary)] sm:grid-cols-2 lg:grid-cols-3">
+                <div className="mt-3 grid gap-3 border-t border-[var(--color-divider)] pt-3 text-caption text-[var(--color-text-secondary)] sm:grid-cols-2 lg:grid-cols-3">
                   <p>Snapshot becomes stale after: {formatAge(dataHealth.maxAgeMinutes * 60)}</p>
                   <p>Source updated: {formatDateTime(dataHealth.sourceMaxUpdatedAt)}</p>
                   <p>
@@ -1152,23 +1153,23 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
       {error && hasLoaded && !loading && (
         <p
           role="alert"
-          className="rounded-lg border border-rose-500/30 bg-rose-500/5 p-3 text-xs text-rose-600"
+          className="rounded-lg border border-[var(--color-brand-danger)] bg-[var(--color-error-bg)] p-3 text-caption text-[var(--color-brand-danger)]"
         >
           Analytics couldn't be refreshed. Showing the previously loaded data.
         </p>
       )}
 
       {error && !loading && !hasLoaded ? (
-        <Card className="p-10 text-center flex flex-col items-center justify-center space-y-4 my-8 border border-rose-500/30 bg-rose-500/5">
-          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-rose-500/10 text-rose-500 border border-rose-500/20">
+        <Card className="p-10 text-center flex flex-col items-center justify-center space-y-4 my-8 border border-[var(--color-brand-danger)] bg-[var(--color-error-bg)]">
+          <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--color-error-bg)] text-[var(--color-brand-danger)] border border-[var(--color-brand-danger)]">
             <AlertTriangle size={36} />
           </div>
           <div className="max-w-xl space-y-2">
-            <h2 className="text-xl font-bold text-[var(--color-text-primary)]">Analytics data unavailable</h2>
-            <p className="text-xs text-rose-500 font-medium leading-relaxed">
+            <h2 className="text-heading font-bold text-[var(--color-text-primary)]">Analytics data unavailable</h2>
+            <p className="text-caption text-[var(--color-brand-danger)] font-medium leading-relaxed">
               {error}
             </p>
-            <p className="text-xs text-[var(--color-text-secondary)]">
+            <p className="text-caption text-[var(--color-text-secondary)]">
               Your previously loaded data will remain available after a refresh succeeds.
             </p>
           </div>
@@ -1177,7 +1178,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
             size="md"
             onClick={handleRefreshAnalytics}
             disabled={loading}
-            className="mt-4 flex items-center gap-2 px-6 py-2.5 text-sm font-semibold"
+            className="mt-4 flex items-center gap-2 px-6 py-2.5 text-body font-semibold"
           >
             <RefreshCw className="h-4 w-4" />
             <span>Retry analytics load</span>
@@ -1189,8 +1190,8 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
             <Sparkles className="h-8 w-8 animate-spin" />
           </div>
           <div className="max-w-xl space-y-2">
-            <h2 className="text-xl font-bold text-[var(--color-text-primary)]">Loading analytics...</h2>
-            <p className="text-xs text-[var(--color-text-secondary)]">
+            <h2 className="text-heading font-bold text-[var(--color-text-primary)]">Loading analytics...</h2>
+            <p className="text-caption text-[var(--color-text-secondary)]">
               Fetching fleet reports, risk indicators, and maintenance metrics.
             </p>
           </div>
@@ -1201,7 +1202,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
           <div className="flex flex-wrap gap-2 border-b border-[var(--color-border)] pb-2">
             <button
               onClick={() => setActiveTab("overview")}
-              className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
+              className={`flex items-center gap-2 rounded-lg px-4 py-2 text-body font-medium transition-colors ${
                 activeTab === "overview"
                   ? "bg-[var(--color-brand-primary)] text-white"
                   : "bg-[var(--color-card-bg)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
@@ -1212,7 +1213,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
             </button>
             <button
               onClick={() => setActiveTab("vehicles")}
-              className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
+              className={`flex items-center gap-2 rounded-lg px-4 py-2 text-body font-medium transition-colors ${
                 activeTab === "vehicles"
                   ? "bg-[var(--color-brand-primary)] text-white"
                   : "bg-[var(--color-card-bg)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
@@ -1223,7 +1224,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
             </button>
             <button
               onClick={() => setActiveTab("alerts")}
-              className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
+              className={`flex items-center gap-2 rounded-lg px-4 py-2 text-body font-medium transition-colors ${
                 activeTab === "alerts"
                   ? "bg-[var(--color-brand-primary)] text-white"
                   : "bg-[var(--color-card-bg)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
@@ -1234,7 +1235,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
             </button>
             <button
               onClick={() => setActiveTab("report")}
-              className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
+              className={`flex items-center gap-2 rounded-lg px-4 py-2 text-body font-medium transition-colors ${
                 activeTab === "report"
                   ? "bg-[var(--color-brand-primary)] text-white"
                   : "bg-[var(--color-card-bg)] text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"
@@ -1252,11 +1253,11 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
           <Card className="border border-[var(--color-border)] p-6">
             <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
               <div>
-                <h3 className="flex items-center gap-2 text-sm font-semibold text-[var(--color-text-primary)]">
+                <h3 className="flex items-center gap-2 text-body font-semibold text-[var(--color-text-primary)]">
                   <Search className="h-4 w-4 text-[var(--color-brand-primary)]" />
                   Schedule Search
                 </h3>
-                <p className="mt-0.5 text-xs text-[var(--color-text-secondary)]">Search maintenance schedules by title, vehicle plate, mechanic, or status.</p>
+                <p className="mt-0.5 text-caption text-[var(--color-text-secondary)]">Search maintenance schedules by title, vehicle plate, mechanic, or status.</p>
               </div>
               <SearchInput
                 aria-label="Search maintenance schedules"
@@ -1271,11 +1272,11 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                 {searchResults.map((res) => (
                   <div
                     key={res.id}
-                    className="rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)]/50 p-3 text-xs transition-colors hover:border-[var(--color-brand-primary)]/40 hover:bg-[var(--color-input-bg)]"
+                    className="rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)]/50 p-3 text-caption transition-colors hover:border-[var(--color-brand-primary)]/40 hover:bg-[var(--color-input-bg)]"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <span className="font-semibold leading-snug text-[var(--color-text-primary)]">{res.title}</span>
-                      <span className="shrink-0 rounded-md bg-[var(--color-brand-primary)]/12 px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-brand-primary)]">
+                      <span className="shrink-0 rounded-md bg-[var(--color-brand-primary)]/12 px-1.5 py-0.5 text-caption font-semibold text-[var(--color-brand-primary)]">
                         {res.status}
                       </span>
                     </div>
@@ -1300,7 +1301,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
               </div>
             )}
             {searchQuery.trim() && searchResults.length === 0 && (
-              <p className="mt-4 text-xs text-[var(--color-text-secondary)]">No schedules found matching that query.</p>
+              <p className="mt-4 text-caption text-[var(--color-text-secondary)]">No schedules found matching that query.</p>
             )}
           </Card>
 
@@ -1320,8 +1321,8 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                   <Sparkles className="h-4 w-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">AI Operational Report</h3>
-                  <p className="text-xs text-[var(--color-text-secondary)]">Generated once for each changed, validated analytics data revision.</p>
+                  <h3 className="text-body font-semibold text-[var(--color-text-primary)]">AI Operational Report</h3>
+                  <p className="text-caption text-[var(--color-text-secondary)]">Generated once for each changed, validated analytics data revision.</p>
                 </div>
               </div>
               <button
@@ -1332,7 +1333,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                     ? "Load the saved insight for the current data revision"
                     : "Load the saved insight; it may be marked stale"
                 }
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 py-1.5 text-xs font-medium text-[var(--color-text-secondary)] transition-colors hover:border-[var(--color-brand-primary)] hover:text-[var(--color-brand-primary)] disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 py-1.5 text-caption font-medium text-[var(--color-text-secondary)] transition-colors hover:border-[var(--color-brand-primary)] hover:text-[var(--color-brand-primary)] disabled:opacity-50"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${refreshingInsights ? "animate-spin" : ""}`} />
                 {refreshingInsights ? "Loading…" : "Reload report"}
@@ -1343,7 +1344,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
               aria-live="polite"
               className="flex flex-col gap-1 border-b border-[var(--color-border)] bg-[var(--color-input-bg)]/60 px-6 py-3 sm:flex-row sm:items-center sm:justify-between"
             >
-              <p className="text-xs text-[var(--color-text-secondary)]">
+              <p className="text-caption text-[var(--color-text-secondary)]">
                 {aiInsightStatusError
                   ? `Report status unavailable: ${aiInsightStatusError}`
                   : aiInsightStatus?.state === "current"
@@ -1360,14 +1361,14 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
               </p>
               {aiInsightStatus && (
                 <span
-                  className={`w-fit rounded-full px-2 py-0.5 text-xs font-semibold ${
+                  className={`w-fit rounded-md px-2 py-0.5 text-caption font-semibold ${
                     aiInsightStatus.state === "current"
-                      ? "bg-emerald-500/10 text-emerald-600"
+                      ? "bg-[var(--color-success-bg)] text-[var(--color-brand-success)]"
                       : aiInsightStatus.state === "failed" ||
                           aiInsightStatus.state === "blocked"
-                        ? "bg-amber-500/10 text-amber-700"
+                        ? "bg-[var(--color-warning-bg)] text-[var(--color-brand-warning)]"
                         : aiInsightStatus.state === "generating"
-                          ? "bg-blue-500/10 text-blue-700"
+                          ? "bg-[var(--color-info-bg)] text-[var(--color-brand-primary)]"
                           : "bg-[var(--color-card-bg)] text-[var(--color-text-secondary)]"
                   }`}
                 >
@@ -1379,7 +1380,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
             {/* Report body */}
             <div className="px-6 py-5">
               {refreshingInsights ? (
-                <div className="flex items-center gap-3 py-6 text-sm text-[var(--color-text-secondary)]">
+                <div className="flex items-center gap-3 py-6 text-body text-[var(--color-text-secondary)]">
                   <RefreshCw className="h-4 w-4 animate-spin text-[var(--color-brand-primary)]" />
                   Loading the saved AI report…
                 </div>
@@ -1388,7 +1389,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                   {aiInsightsError && (
                     <p
                       role="alert"
-                      className="rounded-lg border border-rose-500/30 bg-rose-500/5 p-3 text-xs text-rose-600"
+                      className="rounded-lg border border-[var(--color-brand-danger)] bg-[var(--color-error-bg)] p-3 text-caption text-[var(--color-brand-danger)]"
                     >
                       AI insights unavailable: {aiInsightsError}
                     </p>
@@ -1399,16 +1400,16 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                   {insightEvidence && (
                     <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h4 className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-primary)]">
+                        <h4 className="text-caption font-bold text-[var(--color-text-primary)]">
                           Insight evidence
                         </h4>
                         {insightEvidence.isStale && (
-                          <span className="rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-semibold text-amber-600">
+                          <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-warning-bg)] px-2 text-caption font-semibold text-[var(--color-brand-warning)]">
                             Stale insight
                           </span>
                         )}
                       </div>
-                      <p className="mt-2 text-xs text-[var(--color-text-secondary)]">
+                      <p className="mt-2 text-caption text-[var(--color-text-secondary)]">
                         Reporting period: {insightEvidence.reportingPeriod.start ?? "—"}
                         {insightEvidence.reportingPeriod.end
                           ? ` to ${insightEvidence.reportingPeriod.end}`
@@ -1419,7 +1420,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                       </p>
                       <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
                         {insightEvidence.metrics.map((metric) => (
-                          <div key={metric.key} className="text-xs">
+                          <div key={metric.key} className="text-caption">
                             <span className="text-[var(--color-text-secondary)]">
                               {metric.label}:{" "}
                             </span>
@@ -1432,7 +1433,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                       {insightEvidence.observations.length > 0 && (
                         <div className="mt-3 space-y-1">
                           {insightEvidence.observations.map((observation) => (
-                            <p key={observation.label} className="text-xs">
+                            <p key={observation.label} className="text-caption">
                               <span className="text-[var(--color-text-secondary)]">
                                 {observation.label}:{" "}
                               </span>
@@ -1444,10 +1445,10 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                         </div>
                       )}
                       <div className="mt-3">
-                        <p className="text-xs font-semibold text-[var(--color-text-primary)]">
+                        <p className="text-caption font-semibold text-[var(--color-text-primary)]">
                           Limitations
                         </p>
-                        <ul className="mt-1 list-disc space-y-1 pl-4 text-xs text-[var(--color-text-secondary)]">
+                        <ul className="mt-1 list-disc space-y-1 pl-4 text-caption text-[var(--color-text-secondary)]">
                           {insightEvidence.limitations.map((limitation) => (
                             <li key={limitation}>{limitation}</li>
                           ))}
@@ -1464,19 +1465,19 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
             <div className="space-y-4">
               <Card className="p-6">
                 <div className="flex items-center justify-between">
-                  <h3 className="flex items-center gap-2 text-base font-semibold text-[var(--color-text-primary)]">
-                    <Clock className="h-5 w-5 text-amber-500" />
+                  <h3 className="flex items-center gap-2 text-group font-semibold text-[var(--color-text-primary)]">
+                    <Clock className="h-5 w-5 text-[var(--color-brand-warning)]" />
                     {canViewSchedulePredictions
                       ? "Projected odometer due dates"
                       : "Predictive Maintenance Forecast"}
                   </h3>
-                  <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-600">
+                  <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-warning-bg)] px-2 text-caption font-semibold text-[var(--color-brand-warning)]">
                     {canViewSchedulePredictions
                       ? "Scheduling projections"
                       : "Upcoming Workload"}
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
+                <p className="mt-1 text-caption text-[var(--color-text-secondary)]">
                   {canViewSchedulePredictions
                     ? "Read-only odometer estimates from recent vehicle readings, limited to 30 days."
                     : "Analytics estimates from schedule intervals; these are distinct from Operations' odometer projections."}
@@ -1484,22 +1485,22 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                 {canViewSchedulePredictions ? (
                   <div className="mt-5 grid grid-cols-2 gap-3 text-center">
                     <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] p-4">
-                      <p className="text-2xl font-bold text-rose-500">
+                      <p className="text-title font-bold text-[var(--color-brand-danger)]">
                         {schedulePredictions === null
                           ? "—"
                           : projectedDueIn7Days}
                       </p>
-                      <p className="mt-1 text-xs font-medium text-[var(--color-text-secondary)]">
+                      <p className="mt-1 text-caption font-medium text-[var(--color-text-secondary)]">
                         Next 7 Days
                       </p>
                     </div>
                     <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] p-4">
-                      <p className="text-2xl font-bold text-amber-500">
+                      <p className="text-title font-bold text-[var(--color-brand-warning)]">
                         {schedulePredictions === null
                           ? "—"
                           : sortedSchedulePredictions.length}
                       </p>
-                      <p className="mt-1 text-xs font-medium text-[var(--color-text-secondary)]">
+                      <p className="mt-1 text-caption font-medium text-[var(--color-text-secondary)]">
                         Next 30 Days
                       </p>
                     </div>
@@ -1507,40 +1508,40 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                 ) : (
                   <div className="mt-5 grid grid-cols-3 gap-3 text-center">
                     <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] p-4">
-                      <p className="text-2xl font-bold text-rose-500">{forecast?.dueIn7Days ?? 0}</p>
-                      <p className="mt-1 text-xs font-medium text-[var(--color-text-secondary)]">Next 7 Days</p>
+                      <p className="text-title font-bold text-[var(--color-brand-danger)]">{forecast?.dueIn7Days ?? 0}</p>
+                      <p className="mt-1 text-caption font-medium text-[var(--color-text-secondary)]">Next 7 Days</p>
                     </div>
                     <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] p-4">
-                      <p className="text-2xl font-bold text-amber-500">{forecast?.dueIn30Days ?? 0}</p>
-                      <p className="mt-1 text-xs font-medium text-[var(--color-text-secondary)]">Next 30 Days</p>
+                      <p className="text-title font-bold text-[var(--color-brand-warning)]">{forecast?.dueIn30Days ?? 0}</p>
+                      <p className="mt-1 text-caption font-medium text-[var(--color-text-secondary)]">Next 30 Days</p>
                     </div>
                     <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] p-4">
-                      <p className="text-2xl font-bold text-[var(--color-brand-primary)]">{forecast?.dueIn90Days ?? 0}</p>
-                      <p className="mt-1 text-xs font-medium text-[var(--color-text-secondary)]">Next 90 Days</p>
+                      <p className="text-title font-bold text-[var(--color-brand-primary)]">{forecast?.dueIn90Days ?? 0}</p>
+                      <p className="mt-1 text-caption font-medium text-[var(--color-text-secondary)]">Next 90 Days</p>
                     </div>
                   </div>
                 )}
                 <div className="mt-5 border-t border-[var(--color-border)] pt-4">
                   <div className="flex items-center justify-between gap-3">
-                    <h4 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                    <h4 className="text-body font-semibold text-[var(--color-text-primary)]">
                       {canViewSchedulePredictions
                         ? "Upcoming projected schedules"
                         : "Due in the next 7 days"}
                     </h4>
                     <a
                       href="/maintenance-scheduling"
-                      className="shrink-0 text-xs font-semibold text-[var(--color-brand-primary)] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
+                      className="shrink-0 text-caption font-semibold text-[var(--color-brand-primary)] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
                     >
                       View schedules
                     </a>
                   </div>
                   {canViewSchedulePredictions ? (
                     schedulePredictionsError ? (
-                      <p role="alert" className="mt-2 text-xs text-red-700">
+                      <p role="alert" className="mt-2 text-caption text-[var(--color-brand-danger)]">
                         {schedulePredictionsError}
                       </p>
                     ) : schedulePredictions === null ? (
-                      <p role="status" className="mt-2 text-xs text-[var(--color-text-secondary)]">
+                      <p role="status" className="mt-2 text-caption text-[var(--color-text-secondary)]">
                         Loading projected schedules…
                       </p>
                     ) : sortedSchedulePredictions.length > 0 ? (
@@ -1551,18 +1552,18 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                             className="flex items-center justify-between gap-3 py-2"
                           >
                             <div className="min-w-0">
-                              <p className="truncate text-sm font-medium text-[var(--color-text-primary)]">
+                              <p className="truncate text-body font-medium text-[var(--color-text-primary)]">
                                 {prediction.title}
                               </p>
-                              <p className="text-xs text-[var(--color-text-secondary)]">
+                              <p className="text-caption text-[var(--color-text-secondary)]">
                                 {prediction.vehicleId} · {prediction.remainingKm.toLocaleString("en-PH")} km remaining
                               </p>
                             </div>
                             <div className="shrink-0 text-right">
-                              <p className="text-xs font-semibold text-[var(--color-text-primary)]">
+                              <p className="text-caption font-semibold text-[var(--color-text-primary)]">
                                 {formatManilaDate(prediction.estimatedDueDate)}
                               </p>
-                              <p className="text-xs text-[var(--color-text-secondary)]">
+                              <p className="text-caption text-[var(--color-text-secondary)]">
                                 {prediction.daysUntilDue === 0
                                   ? "Expected today"
                                   : `In ${prediction.daysUntilDue} days`}
@@ -1572,7 +1573,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                         ))}
                       </ul>
                     ) : (
-                      <p className="mt-2 text-xs text-[var(--color-text-secondary)]">
+                      <p className="mt-2 text-caption text-[var(--color-text-secondary)]">
                         No eligible odometer schedules are projected to reach their due reading within 30 days.
                       </p>
                     )
@@ -1588,14 +1589,14 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                             className="flex items-center justify-between gap-3 py-2"
                           >
                             <div className="min-w-0">
-                              <p className="truncate text-sm font-medium text-[var(--color-text-primary)]">
+                              <p className="truncate text-body font-medium text-[var(--color-text-primary)]">
                                 {schedule.maintenanceTitle}
                               </p>
-                              <p className="text-xs text-[var(--color-text-secondary)]">
+                              <p className="text-caption text-[var(--color-text-secondary)]">
                                 {schedule.vehiclePlate} · Due {formatDate(schedule.dueDate)}
                               </p>
                             </div>
-                            <span className="shrink-0 rounded-full bg-amber-500/10 px-2 py-1 text-xs font-semibold text-amber-700">
+                            <span className="inline-flex h-6 shrink-0 items-center rounded-pill bg-[var(--color-warning-bg)] px-2 text-caption font-semibold text-[var(--color-brand-warning)]">
                               {daysUntil === 0 ? "Today" : `${daysUntil}d`}
                             </span>
                           </li>
@@ -1603,7 +1604,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                       })}
                     </ul>
                   ) : (
-                    <p className="mt-2 text-xs text-[var(--color-text-secondary)]">
+                    <p className="mt-2 text-caption text-[var(--color-text-secondary)]">
                       {forecast?.dueIn7Days
                         ? "No date-specific schedules are available for this forecast."
                         : "No maintenance is due in the next 7 days."}
@@ -1614,33 +1615,33 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
 
               <Card className="p-6">
                 <div className="flex items-center justify-between">
-                  <h3 className="flex items-center gap-2 text-base font-semibold text-[var(--color-text-primary)]">
-                    <AlertTriangle className="h-5 w-5 text-rose-500" />
+                  <h3 className="flex items-center gap-2 text-group font-semibold text-[var(--color-text-primary)]">
+                    <AlertTriangle className="h-5 w-5 text-[var(--color-brand-danger)]" />
                     Detected Fleet Anomalies
                   </h3>
-                  <span className="rounded-full bg-rose-500/15 px-2.5 py-0.5 text-xs font-semibold text-rose-600">Data Integrity</span>
+                  <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-error-bg)] px-2 text-caption font-semibold text-[var(--color-brand-danger)]">Data integrity</span>
                 </div>
-                <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Automated detection of repeated vehicle component failures and missing due dates.</p>
+                <p className="mt-1 text-caption text-[var(--color-text-secondary)]">Automated detection of repeated vehicle component failures and missing due dates.</p>
 
                 <div className="mt-4 space-y-2.5">
                   {(anomalies?.repeatedFailures?.length ?? 0) === 0 && (anomalies?.missingDates?.length ?? 0) === 0 && vrmsRepeatRepairAlerts.length === 0 && !repeatRepairError ? (
-                    <p className="text-xs text-[var(--color-text-secondary)]">No anomalies detected in current cycle.</p>
+                    <p className="text-caption text-[var(--color-text-secondary)]">No anomalies detected in current cycle.</p>
                   ) : (
                     <>
                       {(anomalies?.repeatedFailures ?? []).slice(0, 2).map((r, i) => (
-                        <div key={i} className="flex items-center justify-between rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs">
+                        <div key={i} className="flex items-center justify-between rounded-lg border border-[var(--color-brand-warning)] bg-[var(--color-warning-bg)] p-3 text-caption">
                           <div>
-                            <p className="font-semibold text-amber-600">Repeated Failure: {r.vehiclePlate}</p>
+                            <p className="font-semibold text-[var(--color-brand-warning)]">Repeated Failure: {r.vehiclePlate}</p>
                             <p className="text-[var(--color-text-secondary)]">{r.incidentCount} instances of "{r.maintenanceTitle}"</p>
                           </div>
                           <Badge variant="warning">{r.incidentCount}x</Badge>
                         </div>
                       ))}
                       {vrmsRepeatRepairAlerts.map((alert) => (
-                        <div key={alert.eventId} className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs">
+                        <div key={alert.eventId} className="rounded-lg border border-[var(--color-brand-warning)] bg-[var(--color-warning-bg)] p-3 text-caption">
                           <div className="flex items-center justify-between gap-3">
                             <div>
-                              <p className="font-semibold text-amber-600">VRMS Repeated Repair: {alert.vehiclePlate}</p>
+                              <p className="font-semibold text-[var(--color-brand-warning)]">VRMS Repeated Repair: {alert.vehiclePlate}</p>
                               <p className="text-[var(--color-text-secondary)]">
                                 {alert.count} {alert.category} repair{alert.count === 1 ? "" : "s"} within {alert.windowDays} days
                               </p>
@@ -1658,16 +1659,16 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                         </div>
                       ))}
                       {(anomalies?.missingDates ?? []).slice(0, 2).map((m, i) => (
-                        <div key={i} className="flex items-center justify-between rounded-lg border border-rose-500/30 bg-rose-500/10 p-3 text-xs">
+                        <div key={i} className="flex items-center justify-between rounded-lg border border-[var(--color-brand-danger)] bg-[var(--color-error-bg)] p-3 text-caption">
                           <div>
-                            <p className="font-semibold text-rose-600">Missing Next Due Date: {m.vehiclePlate}</p>
+                            <p className="font-semibold text-[var(--color-brand-danger)]">Missing Next Due Date: {m.vehiclePlate}</p>
                             <p className="text-[var(--color-text-secondary)]">{persistedWorkOrderNumber(m.scheduleId)} ({m.maintenanceTitle})</p>
                           </div>
                           <Badge variant="danger">Date Missing</Badge>
                         </div>
                       ))}
                       {repeatRepairError && (
-                        <p role="alert" className="text-xs text-red-700">
+                        <p role="alert" className="text-caption text-[var(--color-brand-danger)]">
                           Could not load VRMS repeated-repair alerts: {repeatRepairError}
                         </p>
                       )}
@@ -1676,7 +1677,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                           type="button"
                           onClick={() => void loadMoreRepeatRepairAlerts()}
                           disabled={loadingMoreRepeatRepairs}
-                          className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs font-semibold disabled:opacity-60"
+                          className="rounded-lg border border-[var(--color-border)] px-3 py-2 text-caption font-semibold disabled:opacity-60"
                         >
                           {loadingMoreRepeatRepairs ? "Loading…" : "Load older repair alerts"}
                         </button>
@@ -1691,12 +1692,12 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
               <Card className="p-6">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="text-base font-semibold text-[var(--color-text-primary)]">Monthly Maintenance Cycles</h3>
-                    <p className="text-xs text-[var(--color-text-secondary)]">Comparison between scheduled work and completed maintenance cycles.</p>
+                    <h3 className="text-group font-semibold text-[var(--color-text-primary)]">Monthly Maintenance Cycles</h3>
+                    <p className="text-caption text-[var(--color-text-secondary)]">Comparison between scheduled work and completed maintenance cycles.</p>
                   </div>
-                  <div className="flex items-center gap-3 text-xs">
+                  <div className="flex items-center gap-3 text-caption">
                     <span className="flex items-center gap-1 text-[var(--color-brand-primary)]"><span className="h-2 w-2 rounded-full bg-[var(--color-brand-primary)]" /> Scheduled</span>
-                    <span className="flex items-center gap-1 text-emerald-500"><span className="h-2 w-2 rounded-full bg-emerald-500" /> Completed</span>
+                    <span className="flex items-center gap-1 text-[var(--color-brand-success)]"><span className="h-2 w-2 rounded-full bg-[var(--color-brand-success)]" /> Completed</span>
                   </div>
                 </div>
                 <TrendBars
@@ -1711,8 +1712,8 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
               </Card>
 
               <Card className="p-6">
-                <h3 className="text-base font-semibold text-[var(--color-text-primary)]">Current Maintenance Status</h3>
-                <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Live VMMS counts across non-cancelled schedules; trend and forecast charts remain period-based analytics.</p>
+                <h3 className="text-group font-semibold text-[var(--color-text-primary)]">Current Maintenance Status</h3>
+                <p className="mt-1 text-caption text-[var(--color-text-secondary)]">Live VMMS counts across non-cancelled schedules; trend and forecast charts remain period-based analytics.</p>
                 <div className="mt-5">
                   <StatusBars
                     items={liveScheduleStatusCounts
@@ -1736,8 +1737,8 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
           <Card className="p-6">
             <div>
               <div>
-                <h3 className="text-base font-semibold text-[var(--color-text-primary)]">Vehicle Maintenance KPI & Risk Assessment Matrix</h3>
-                <p className="mt-1 max-w-3xl text-xs leading-relaxed text-[var(--color-text-secondary)]">An operational maintenance follow-up signal, not a physical inspection or legal roadworthiness certification. Scores include schedule health, unresolved checklist findings, open repair follow-up, and verified repeat referrals.</p>
+                <h3 className="text-group font-semibold text-[var(--color-text-primary)]">Vehicle Maintenance KPI & Risk Assessment Matrix</h3>
+                <p className="mt-1 max-w-3xl text-caption leading-relaxed text-[var(--color-text-secondary)]">An operational maintenance follow-up signal, not a physical inspection or legal roadworthiness certification. Scores include schedule health, unresolved checklist findings, open repair follow-up, and verified repeat referrals.</p>
               </div>
 
               <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -1751,8 +1752,8 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                 />
                 <div className="flex justify-end">
                   <FilterDropdown open={showVehicleRiskFilters} onToggle={() => setShowVehicleRiskFilters((current) => !current)} statuses={[]} selectedStatuses={[]} onStatusChange={() => {}} dateFrom="" dateTo="" onDateFromChange={() => {}} onDateToChange={() => {}} onClear={() => { setVehicleRiskFilter("ALL"); setShowVehicleRiskFilters(false); }} showStatuses={false} showDateRange={false} activeCount={vehicleRiskFilter === "ALL" ? 0 : 1}>
-                    <label className="block text-sm font-semibold text-[#141827]" htmlFor="analytics-vehicle-risk-filter">Risk level</label>
-                    <select id="analytics-vehicle-risk-filter" value={vehicleRiskFilter} onChange={(event) => setVehicleRiskFilter(event.target.value as typeof vehicleRiskFilter)} className="mt-2 h-11 w-full rounded-lg border border-[var(--color-border)] bg-white px-3 text-sm text-[var(--color-text-primary)]">
+                    <label className="block text-body font-semibold text-[var(--color-text-primary)]" htmlFor="analytics-vehicle-risk-filter">Risk level</label>
+                    <select id="analytics-vehicle-risk-filter" value={vehicleRiskFilter} onChange={(event) => setVehicleRiskFilter(event.target.value as typeof vehicleRiskFilter)} className="mt-2 h-11 w-full rounded-lg border border-[var(--color-border)] bg-white px-3 text-body text-[var(--color-text-primary)]">
                       <option value="ALL">All risk levels</option><option value="HIGH">High risk</option><option value="MEDIUM">Medium risk</option><option value="LOW">Low risk</option>
                     </select>
                   </FilterDropdown>
@@ -1762,13 +1763,13 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
 
             <div className="mt-5 flex flex-col gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <p className="text-sm font-semibold text-[var(--color-text-primary)]">How the risk score is calculated</p>
-                <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-secondary)]">Schedule health contributes up to 50 points, unresolved failed checklist items up to 25, open repair follow-up up to 10, and verified repeat repair referrals up to 15. Repeated referral attempts do not count as new episodes. A low score does not certify that a vehicle is roadworthy.</p>
+                <p className="text-body font-semibold text-[var(--color-text-primary)]">How the risk score is calculated</p>
+                <p className="mt-1 text-caption leading-relaxed text-[var(--color-text-secondary)]">Schedule health contributes up to 50 points, unresolved failed checklist items up to 25, open repair follow-up up to 10, and verified repeat repair referrals up to 15. Repeated referral attempts do not count as new episodes. A low score does not certify that a vehicle is roadworthy.</p>
               </div>
-              <div className="flex shrink-0 flex-wrap gap-2 text-xs font-semibold" aria-label="Risk score ranges">
-                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-emerald-800">Low: 0–39</span>
-                <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-amber-800">Medium: 40–70</span>
-                <span className="rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-rose-800">High: 71–100</span>
+              <div className="flex shrink-0 flex-wrap gap-2 text-caption font-semibold" aria-label="Risk score ranges">
+                <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-success-bg)] px-2 text-caption font-semibold text-[var(--color-brand-success)]">Low: 0–39</span>
+                <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-warning-bg)] px-2 text-caption font-semibold text-[var(--color-brand-warning)]">Medium: 40–70</span>
+                <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-error-bg)] px-2 text-caption font-semibold text-[var(--color-brand-danger)]">High: 71–100</span>
               </div>
             </div>
 
@@ -1791,42 +1792,42 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                 let borderClass = "border-[var(--color-border)]";
                 let badgeVariant: "danger" | "warning" | "success" = "success";
                 if (riskLevel === "HIGH") {
-                  borderClass = "border-rose-500/40 bg-rose-500/5";
+                  borderClass = "border-[var(--color-brand-danger)] bg-[var(--color-error-bg)]";
                   badgeVariant = "danger";
                 } else if (riskLevel === "MEDIUM") {
-                  borderClass = "border-amber-500/40 bg-amber-500/5";
+                  borderClass = "border-[var(--color-brand-warning)] bg-[var(--color-warning-bg)]";
                   badgeVariant = "warning";
                 } else if (riskLevel === "NOT_ASSESSED") {
                   badgeVariant = "warning";
                 }
                 const outlookStyle = outlook === "HOLD"
-                  ? "border-rose-200 bg-rose-50 text-rose-800"
+                  ? "border-[var(--color-brand-danger)] bg-[var(--color-error-bg)] text-[var(--color-brand-danger)]"
                   : outlook === "REVIEW"
-                    ? "border-amber-200 bg-amber-50 text-amber-800"
+                    ? "border-[var(--color-brand-warning)] bg-[var(--color-warning-bg)] text-[var(--color-brand-warning)]"
                     : outlook === "LOW_RISK"
-                      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                      : "border-slate-200 bg-slate-50 text-slate-700";
+                      ? "border-[var(--color-brand-success)] bg-[var(--color-success-bg)] text-[var(--color-brand-success)]"
+                      : "border-[var(--color-border)] bg-[var(--color-page-bg)] text-[var(--color-text-secondary)]";
                 const factors = v.riskFactors;
 
                 return (
                   <div key={String(v.vehicleId ?? v.plateNumber)} className={`rounded-xl border p-4 transition-all ${borderClass}`}>
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="text-base font-bold text-[var(--color-text-primary)]">{v.plateNumber}</p>
-                        <p className="text-xs text-[var(--color-text-secondary)]">{v.vehicleModel ?? "Standard Vehicle"}</p>
+                        <p className="text-group font-bold text-[var(--color-text-primary)]">{v.plateNumber}</p>
+                        <p className="text-caption text-[var(--color-text-secondary)]">{v.vehicleModel ?? "Standard Vehicle"}</p>
                       </div>
                       <div className="text-right">
-                        <Badge variant={badgeVariant}>{riskLevel === "NOT_ASSESSED" ? "NOT ASSESSED" : `${riskLevel} RISK`}</Badge>
-                        <p className="mt-1 text-xs font-semibold tabular-nums text-[var(--color-text-secondary)]">Score: {v.riskScore == null ? "—" : `${v.riskScore}/100`}</p>
+                        <Badge variant={badgeVariant}>{riskLevel === "NOT_ASSESSED" ? "Not assessed" : `${riskLevel.charAt(0)}${riskLevel.slice(1).toLowerCase()} risk`}</Badge>
+                        <p className="mt-1 text-caption font-semibold tabular-nums text-[var(--color-text-secondary)]">Score: {v.riskScore == null ? "—" : `${v.riskScore}/100`}</p>
                       </div>
                     </div>
 
                     <div className={`mt-3 flex items-center justify-between gap-2 rounded-lg border px-3 py-2 ${outlookStyle}`}>
-                      <span className="text-xs font-semibold">Maintenance follow-up outlook</span>
-                      <span className="text-right text-xs font-bold">{outlook === "LOW_RISK" ? "Low maintenance risk" : outlook === "NOT_ASSESSED" ? "Not assessed" : outlook}<span className="block text-[10px] font-normal">Internal review only</span></span>
+                      <span className="text-caption font-semibold">Maintenance follow-up outlook</span>
+                      <span className="text-right text-caption font-bold">{outlook === "LOW_RISK" ? "Low maintenance risk" : outlook === "NOT_ASSESSED" ? "Not assessed" : outlook}<span className="block text-caption font-normal">Internal review only</span></span>
                     </div>
 
-                    <div className="mt-3 rounded-lg border border-[var(--color-border)]/60 bg-[var(--color-card-bg)] p-3 text-xs leading-relaxed text-[var(--color-text-secondary)]">
+                    <div className="mt-3 rounded-lg border border-[var(--color-border)]/60 bg-[var(--color-card-bg)] p-3 text-caption leading-relaxed text-[var(--color-text-secondary)]">
                       <span className="font-semibold text-[var(--color-text-primary)]">Reason: </span>
                       {v.riskReason ?? (riskLevel === "NOT_ASSESSED" ? "No maintenance history is available to calculate a score." : "No immediate maintenance risk recorded.")}
                     </div>
@@ -1839,7 +1840,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                           { label: "Open repair follow-up", factor: factors.openRepairFollowUp, detail: factors.openRepairFollowUp.value ? "Awaiting closure and verification" : "None open" },
                           { label: "Repeat repair referrals · 12 months", factor: factors.referralRecurrence, detail: `${factors.referralRecurrence.value} verified episode(s)${factors.referralRecurrence.recurringItemIds.length ? ` · recurring items ${factors.referralRecurrence.recurringItemIds.join(", ")}` : ""}` },
                         ].map(({ label, factor, detail }) => (
-                          <div key={label} className="flex items-center justify-between gap-3 text-xs">
+                          <div key={label} className="flex items-center justify-between gap-3 text-caption">
                             <dt className="text-[var(--color-text-secondary)]">{label}: <span className="font-medium text-[var(--color-text-primary)]">{detail}</span></dt>
                             <dd className="shrink-0 font-semibold tabular-nums text-[var(--color-text-primary)]">+{factor.points} <span className="font-normal text-[var(--color-text-secondary)]">/ {factor.maximumPoints} pts</span></dd>
                           </div>
@@ -1847,14 +1848,14 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                       </dl>
                     )}
 
-                    <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
+                    <div className="mt-4 grid grid-cols-2 gap-2 text-caption">
                       <div className="rounded-lg bg-[var(--color-input-bg)] p-2">
                         <span className="text-[var(--color-text-secondary)]">Open Schedules:</span>
                         <p className="font-semibold text-[var(--color-text-primary)]">{formatValue(liveOpenScheduleCount)}</p>
                       </div>
                       <div className="rounded-lg bg-[var(--color-input-bg)] p-2">
                         <span className="text-[var(--color-text-secondary)]">Overdue:</span>
-                        <p className="font-semibold text-rose-500">{formatValue(liveOverdueCount)}</p>
+                        <p className="font-semibold text-[var(--color-brand-danger)]">{formatValue(liveOverdueCount)}</p>
                       </div>
                       <div className="rounded-lg bg-[var(--color-input-bg)] p-2">
                         <span className="text-[var(--color-text-secondary)]">Completion Rate:</span>
@@ -1870,7 +1871,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
               })}
             </div>
             {filteredVehicles.length === 0 && (
-              <p className="mt-6 text-center text-xs text-[var(--color-text-secondary)]">No vehicles found matching the filter criteria.</p>
+              <p className="mt-6 text-center text-caption text-[var(--color-text-secondary)]">No vehicles found matching the filter criteria.</p>
             )}
           </Card>
         </div>
@@ -1882,18 +1883,18 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
           <Card className="p-6">
             <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
               <div>
-                <h3 className="text-base font-semibold text-[var(--color-text-primary)]">Priority Maintenance Alerts</h3>
-                <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Actionable alerts generated automatically by the analytics datamart engine.</p>
+                <h3 className="text-group font-semibold text-[var(--color-text-primary)]">Priority Maintenance Alerts</h3>
+                <p className="mt-1 text-caption text-[var(--color-text-secondary)]">Actionable alerts generated automatically by the analytics datamart engine.</p>
               </div>
 
               {/* Severity Filter Pills */}
               <FilterDropdown open={showAlertFilters} onToggle={() => setShowAlertFilters((current) => !current)} statuses={[]} selectedStatuses={[]} onStatusChange={() => {}} dateFrom="" dateTo="" onDateFromChange={() => {}} onDateToChange={() => {}} onClear={() => { setAlertSeverityFilter("ALL"); setAlertTypeFilter("ALL"); setShowAlertFilters(false); }} showStatuses={false} showDateRange={false} activeCount={(alertSeverityFilter === "ALL" ? 0 : 1) + (alertTypeFilter === "ALL" ? 0 : 1)}>
-                <label className="block text-sm font-semibold text-[#141827]" htmlFor="analytics-alert-severity-filter">Severity</label>
-                <select id="analytics-alert-severity-filter" value={alertSeverityFilter} onChange={(event) => setAlertSeverityFilter(event.target.value as typeof alertSeverityFilter)} className="mt-2 h-11 w-full rounded-lg border border-[var(--color-border)] bg-white px-3 text-sm text-[var(--color-text-primary)]">
+                <label className="block text-body font-semibold text-[var(--color-text-primary)]" htmlFor="analytics-alert-severity-filter">Severity</label>
+                <select id="analytics-alert-severity-filter" value={alertSeverityFilter} onChange={(event) => setAlertSeverityFilter(event.target.value as typeof alertSeverityFilter)} className="mt-2 h-11 w-full rounded-lg border border-[var(--color-border)] bg-white px-3 text-body text-[var(--color-text-primary)]">
                   <option value="ALL">All severities</option><option value="HIGH">High</option><option value="MEDIUM">Medium</option><option value="LOW">Low</option>
                 </select>
-                <label className="mt-4 block text-sm font-semibold text-[#141827]" htmlFor="analytics-alert-type-filter">Alert type</label>
-                <select id="analytics-alert-type-filter" value={alertTypeFilter} onChange={(event) => setAlertTypeFilter(event.target.value)} className="mt-2 h-11 w-full rounded-lg border border-[var(--color-border)] bg-white px-3 text-sm text-[var(--color-text-primary)]">
+                <label className="mt-4 block text-body font-semibold text-[var(--color-text-primary)]" htmlFor="analytics-alert-type-filter">Alert type</label>
+                <select id="analytics-alert-type-filter" value={alertTypeFilter} onChange={(event) => setAlertTypeFilter(event.target.value)} className="mt-2 h-11 w-full rounded-lg border border-[var(--color-border)] bg-white px-3 text-body text-[var(--color-text-primary)]">
                   <option value="ALL">All alert types</option>
                   <option value="OVERDUE_MAINTENANCE">Overdue maintenance</option>
                   <option value="DUE_SOON">Due soon</option>
@@ -1917,24 +1918,24 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-[var(--color-text-primary)]">{alert.maintenanceTitle}</span>
-                          <Badge variant={badgeVariant}>{severity}</Badge>
+                          <Badge variant={badgeVariant}>{severity.charAt(0)}{severity.slice(1).toLowerCase()}</Badge>
                           {alert.alertType && (
-                            <span className="rounded bg-[var(--color-input-bg)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-text-secondary)]">
+                            <span className="rounded bg-[var(--color-input-bg)] px-2 py-0.5 text-caption font-semibold text-[var(--color-text-secondary)]">
                               {String(alert.alertType).replaceAll("_", " ")}
                             </span>
                           )}
                         </div>
-                        <p className="mt-1.5 text-xs text-[var(--color-text-secondary)]">{alert.message}</p>
+                        <p className="mt-1.5 text-caption text-[var(--color-text-secondary)]">{alert.message}</p>
                       </div>
 
-                      <div className="text-right text-xs text-[var(--color-text-secondary)]">
+                      <div className="text-right text-caption text-[var(--color-text-secondary)]">
                         <p className="font-semibold text-[var(--color-text-primary)]">Plate: {alert.vehiclePlate}</p>
                         {alert.dueDate && <p className="mt-1">Due Date: {formatDate(alert.dueDate)}</p>}
                       </div>
                     </div>
 
                     {(alert.checklistItemId || alert.findingNote || alert.referralId || alert.referralStatus || (Number(alert.recurrenceCount) > 0)) && (
-                      <div className="mt-3 grid gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] p-3 text-xs sm:grid-cols-2">
+                      <div className="mt-3 grid gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] p-3 text-caption sm:grid-cols-2">
                         {alert.checklistItemId && <p><span className="font-semibold text-[var(--color-text-primary)]">Checklist item:</span> {alert.checklistItemId}</p>}
                         {alert.findingNote && <p><span className="font-semibold text-[var(--color-text-primary)]">Finding:</span> {alert.findingNote}</p>}
                         {alert.referralId && <p><span className="font-semibold text-[var(--color-text-primary)]">Repair referral:</span> {alert.referralId}</p>}
@@ -1944,7 +1945,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                       </div>
                     )}
 
-                    <div className="mt-3 flex items-center justify-between rounded-lg bg-[var(--color-input-bg)] p-3 text-xs">
+                    <div className="mt-3 flex items-center justify-between rounded-lg bg-[var(--color-input-bg)] p-3 text-caption">
                       <span className="text-[var(--color-text-secondary)]">
                         <strong className="text-[var(--color-brand-primary)]">Recommended Action: </strong>
                         {alert.recommendedAction ?? "Inspect vehicle and update maintenance work order."}
@@ -1954,7 +1955,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                 );
               })}
               {filteredAlerts.length === 0 && (
-                <p className="py-6 text-center text-xs text-[var(--color-text-secondary)]">No alerts matching selected severity filter.</p>
+                <p className="py-6 text-center text-caption text-[var(--color-text-secondary)]">No alerts matching selected severity filter.</p>
               )}
             </div>
           </Card>
@@ -1967,8 +1968,8 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
           <Card className="p-6">
             <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
               <div>
-                <h3 className="text-base font-semibold text-[var(--color-text-primary)]">Full Aggregated Analytics Report</h3>
-                <p className="mt-1 text-xs text-[var(--color-text-secondary)]">Complete datamart dump including snapshots, vehicles, alerts, monthly trends, and schedule summaries.</p>
+                <h3 className="text-group font-semibold text-[var(--color-text-primary)]">Full Aggregated Analytics Report</h3>
+                <p className="mt-1 text-caption text-[var(--color-text-secondary)]">Complete datamart dump including snapshots, vehicles, alerts, monthly trends, and schedule summaries.</p>
               </div>
 
               <div className="flex items-center gap-3">
@@ -1989,7 +1990,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
             </div>
 
             <div className="mt-6 grid gap-4 md:grid-cols-2">
-              <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] p-4 text-xs space-y-2">
+              <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] p-4 text-caption space-y-2">
                 <p className="font-bold text-[var(--color-text-primary)]">Report Metadata</p>
                 <p>Data Source Type: {fullReport?.dataSource?.type ?? "DUCKDB_DATAMART"}</p>
                 <p>Generated At: {formatDate(fullReport?.dataSource?.generatedAt)}</p>
@@ -1998,7 +1999,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                 <p>Total Maintenance Schedules: {fullReport?.schedules?.length ?? 0}</p>
               </div>
 
-              <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] p-4 text-xs space-y-2">
+              <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] p-4 text-caption space-y-2">
                 <p className="font-bold text-[var(--color-text-primary)]">Fleet Snapshot Summary</p>
                 <p>Total Fleet Vehicles: {formatValue(fullReport?.snapshot?.totalVehicles)}</p>
                 <p>Total Fleet Schedules: {formatValue(fullReport?.snapshot?.totalSchedules)}</p>
@@ -2009,9 +2010,9 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
 
             {/* Schedule Summary Table */}
             <div className="mt-6">
-              <h4 className="text-sm font-semibold text-[var(--color-text-primary)]">Scheduled Maintenance Jobs Overview</h4>
+              <h4 className="text-body font-semibold text-[var(--color-text-primary)]">Scheduled Maintenance Jobs Overview</h4>
               <div className="mt-3 overflow-x-auto rounded-xl border border-[var(--color-border)]">
-                <table className="w-full text-left text-xs">
+                <table className="w-full text-left text-caption">
                   <thead className="border-b border-[var(--color-border)] bg-[var(--color-input-bg)] font-semibold text-[var(--color-text-primary)]">
                     <tr>
                       <th className="p-3">Work Order No.</th>

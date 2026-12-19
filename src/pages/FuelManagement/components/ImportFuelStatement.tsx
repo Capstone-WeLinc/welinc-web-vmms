@@ -57,7 +57,7 @@ const PAGE_SIZE = 20;
 const MANUAL_SHEET_NAME = 'Manually added';
 const MANUAL_DRAFT_NAME = 'Manual fuel entries';
 const fieldClass =
-  'mt-1 w-full min-w-0 rounded-lg border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-2.5 py-2 text-sm text-[var(--color-text-primary)] outline-none transition focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/20 disabled:cursor-not-allowed disabled:bg-[var(--color-page-bg)]';
+  'mt-1 w-full min-w-0 rounded-lg border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-2.5 py-2 text-body text-[var(--color-text-primary)] outline-none transition focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/20 disabled:cursor-not-allowed disabled:bg-[var(--color-page-bg)]';
 
 function normalizedPlate(value: string): string {
   return value.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -107,21 +107,21 @@ function rowState(row: FuelImportRow): { label: string; className: string } {
   if (row.status === 'SAVED')
     return {
       label: 'Saved',
-      className: 'bg-emerald-50 text-emerald-800',
+      className: 'bg-[var(--color-success-bg)] text-[var(--color-brand-success)]',
     };
   if (row.errors.length)
     return {
       label: 'Needs attention',
-      className: 'bg-red-50 text-red-800',
+      className: 'bg-[var(--color-error-bg)] text-[var(--color-brand-danger)]',
     };
   if (hasMissingRequiredValues(row))
     return {
       label: 'Complete required fields',
-      className: 'bg-amber-50 text-amber-950',
+      className: 'bg-[var(--color-warning-bg)] text-[var(--color-brand-warning)]',
     };
   return {
     label: 'Ready to save',
-    className: 'bg-indigo-50 text-indigo-900',
+    className: 'bg-[var(--color-info-bg)] text-[var(--color-brand-primary)]',
   };
 }
 
@@ -778,10 +778,10 @@ export default function ImportFuelStatement({
               <FileSpreadsheet size={20} aria-hidden="true" />
             </span>
             <div className="min-w-0">
-              <h2 id="fuel-import-title" className="text-lg font-bold text-[var(--color-text-primary)]">
+              <h2 id="fuel-import-title" className="text-subheading font-bold text-[var(--color-text-primary)]">
                 Import fuel statement
               </h2>
-              <p className="mt-1 max-w-2xl text-sm text-[var(--color-text-secondary)]">
+              <p className="mt-1 max-w-2xl text-body text-[var(--color-text-secondary)]">
                 Upload, map each worksheet to a station, then review the rows before saving. The workbook is not retained.
               </p>
             </div>
@@ -802,10 +802,10 @@ export default function ImportFuelStatement({
             <div className="flex items-start gap-3">
               <FileSpreadsheet size={18} className="mt-0.5 shrink-0 text-[var(--color-brand-primary)]" aria-hidden="true" />
               <div className="min-w-0 flex-1">
-                <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                <h3 className="text-body font-semibold text-[var(--color-text-primary)]">
                   Choose an Excel workbook
                 </h3>
-                <p id="fuel-import-file-help" className="mt-1 text-sm text-[var(--color-text-secondary)]">
+                <p id="fuel-import-file-help" className="mt-1 text-body text-[var(--color-text-secondary)]">
                   Use an .xlsx file up to 5 MB. Review suggested values and complete required fields; filled-by is optional.
                 </p>
                 <input
@@ -817,10 +817,10 @@ export default function ImportFuelStatement({
                     void chooseFile(event.currentTarget.files?.[0]);
                     event.currentTarget.value = '';
                   }}
-                  className="mt-3 block min-h-11 w-full text-sm text-[var(--color-text-secondary)] file:mr-3 file:min-h-10 file:rounded-lg file:border-0 file:bg-[var(--color-brand-primary)] file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:bg-[var(--color-brand-dark)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed"
+                  className="mt-3 block min-h-11 w-full text-body text-[var(--color-text-secondary)] file:mr-3 file:min-h-10 file:rounded-lg file:border-0 file:bg-[var(--color-brand-primary)] file:px-4 file:py-2 file:text-body file:font-semibold file:text-white hover:file:bg-[var(--color-brand-dark)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed"
                 />
                 {fileName && (
-                  <p className="mt-2 truncate text-xs text-[var(--color-text-secondary)]" title={fileName}>
+                  <p className="mt-2 truncate text-caption text-[var(--color-text-secondary)]" title={fileName}>
                     {fileName} · {rows.length} candidate rows
                   </p>
                 )}
@@ -831,15 +831,15 @@ export default function ImportFuelStatement({
           {rows.length === 0 && (
             <section className="space-y-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4 sm:p-5">
               <div>
-                <h3 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                <h3 className="text-body font-semibold text-[var(--color-text-primary)]">
                   Continue a saved draft
                 </h3>
-                <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+                <p className="mt-1 text-body text-[var(--color-text-secondary)]">
                   Drafts are private to your Operations account and grouped by file and worksheet.
                 </p>
               </div>
               {draftsLoading ? (
-                <p role="status" className="text-sm text-[var(--color-text-secondary)]">
+                <p role="status" className="text-body text-[var(--color-text-secondary)]">
                   Loading saved drafts…
                 </p>
               ) : drafts.length ? (
@@ -850,10 +850,10 @@ export default function ImportFuelStatement({
                       className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-medium text-[var(--color-text-primary)]" title={draft.sourceName}>
+                        <p className="truncate text-body font-medium text-[var(--color-text-primary)]" title={draft.sourceName}>
                           {draft.sourceName}
                         </p>
-                        <p className="mt-1 text-xs text-[var(--color-text-secondary)]">
+                        <p className="mt-1 text-caption text-[var(--color-text-secondary)]">
                           {draft.rowCount} row{draft.rowCount === 1 ? '' : 's'}
                           {draft.sheetNames.length
                             ? ` · ${draft.sheetNames.join(', ')}`
@@ -887,7 +887,7 @@ export default function ImportFuelStatement({
                   ))}
                 </ul>
               ) : (
-                <p role="status" className="text-sm text-[var(--color-text-secondary)]">
+                <p role="status" className="text-body text-[var(--color-text-secondary)]">
                   No saved drafts. Upload a workbook or add a manual row to begin.
                 </p>
               )}
@@ -895,7 +895,7 @@ export default function ImportFuelStatement({
           )}
 
           {rows.length > 0 && (
-            <p role="status" aria-live="polite" className="text-xs text-[var(--color-text-secondary)]">
+            <p role="status" aria-live="polite" className="text-caption text-[var(--color-text-secondary)]">
               {draftSyncState === 'saving'
                 ? 'Saving draft changes…'
                 : draftSyncState === 'saved'
@@ -907,7 +907,7 @@ export default function ImportFuelStatement({
           )}
 
           {busy && (
-            <p role="status" className="flex items-center gap-2 text-sm text-[var(--color-brand-primary)]">
+            <p role="status" className="flex items-center gap-2 text-body text-[var(--color-brand-primary)]">
               <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />
               {draftsLoading && !rows.length
                 ? 'Loading saved drafts…'
@@ -917,7 +917,7 @@ export default function ImportFuelStatement({
             </p>
           )}
           {error && (
-            <div role="alert" className="flex items-start gap-2 rounded-xl border border-[var(--color-brand-danger)]/25 bg-[var(--color-brand-danger)]/5 px-3 py-2.5 text-sm text-[var(--color-text-primary)]">
+            <div role="alert" className="flex items-start gap-2 rounded-xl border border-[var(--color-brand-danger)]/25 bg-[var(--color-brand-danger)]/5 px-3 py-2.5 text-body text-[var(--color-text-primary)]">
               <AlertCircle size={17} className="mt-0.5 shrink-0 text-[var(--color-brand-danger)]" aria-hidden="true" />
               <span>{error}</span>
             </div>
@@ -925,14 +925,14 @@ export default function ImportFuelStatement({
           {resultMessage && (
             <div
               role={saveHadFailures ? 'alert' : 'status'}
-              className={`flex items-start gap-2 rounded-xl border px-3 py-2.5 text-sm text-[var(--color-text-primary)] ${
+              className={`flex items-start gap-2 rounded-xl border px-3 py-2.5 text-body text-[var(--color-text-primary)] ${
                 saveHadFailures
-                  ? 'border-amber-300 bg-amber-50'
+                  ? 'border-[var(--color-brand-warning)] bg-[var(--color-warning-bg)]'
                   : 'border-[var(--color-brand-success)]/25 bg-[var(--color-brand-success)]/5'
               }`}
             >
               {saveHadFailures ? (
-                <AlertCircle size={17} className="mt-0.5 shrink-0 text-amber-800" aria-hidden="true" />
+                <AlertCircle size={17} className="mt-0.5 shrink-0 text-[var(--color-brand-warning)]" aria-hidden="true" />
               ) : (
                 <CheckCircle2 size={17} className="mt-0.5 shrink-0 text-[var(--color-brand-success)]" aria-hidden="true" />
               )}
@@ -947,7 +947,7 @@ export default function ImportFuelStatement({
               <h3 className="font-semibold text-[var(--color-text-primary)]">
                 Import reconciliation
               </h3>
-              <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+              <dl className="grid grid-cols-2 gap-3 text-body sm:grid-cols-3">
                 <div>
                   <dt className="text-[var(--color-text-secondary)]">Submitted rows</dt>
                   <dd className="font-semibold tabular-nums">{reconciliation.submitted}</dd>
@@ -980,10 +980,10 @@ export default function ImportFuelStatement({
               </dl>
               {reconciliation.groups.length > 0 && (
                 <div>
-                  <h4 className="text-sm font-semibold text-[var(--color-text-primary)]">
+                  <h4 className="text-body font-semibold text-[var(--color-text-primary)]">
                     Saved totals by worksheet and station
                   </h4>
-                  <ul aria-label="Totals by worksheet and station" className="mt-1 space-y-1 text-sm">
+                  <ul aria-label="Totals by worksheet and station" className="mt-1 space-y-1 text-body">
                     {reconciliation.groups.map((group) => (
                       <li key={`${group.sheetName}:${group.stationName}`}>
                         <span className="font-medium">{group.sheetName} · {group.stationName}</span>
@@ -1000,10 +1000,10 @@ export default function ImportFuelStatement({
               )}
               {reconciliation.failedRows.length > 0 && (
                 <div>
-                  <h4 className="text-sm font-semibold text-amber-950">
+                  <h4 className="text-body font-semibold text-[var(--color-brand-warning)]">
                     Failed rows excluded from totals
                   </h4>
-                  <ul className="mt-1 space-y-1 text-sm text-amber-950">
+                  <ul className="mt-1 space-y-1 text-body text-[var(--color-brand-warning)]">
                     {reconciliation.failedRows.map((row) => (
                       <li key={`${row.sheetName}:${row.worksheetRow}`}>
                         {row.sheetName} · row {row.worksheetRow}: {row.errors.join(' ') || 'Unable to save this row.'}
@@ -1015,7 +1015,7 @@ export default function ImportFuelStatement({
             </section>
           )}
           {skippedSheets.length > 0 && (
-            <div role="status" className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-950">
+            <div role="status" className="flex items-start gap-2 rounded-xl border border-[var(--color-brand-warning)] bg-[var(--color-warning-bg)] px-3 py-2.5 text-body text-[var(--color-brand-warning)]">
               <AlertCircle size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
               <span>
                 These populated worksheets had no supported transaction headers and were skipped: {skippedSheets.join(', ')}.
@@ -1026,10 +1026,10 @@ export default function ImportFuelStatement({
           {rows.length === 0 && !busy && (
             <div className="rounded-2xl border border-dashed border-[var(--color-border)] px-4 py-10 text-center">
               <FileSpreadsheet size={28} className="mx-auto text-[var(--color-text-secondary)]" aria-hidden="true" />
-              <h3 className="mt-3 text-sm font-semibold text-[var(--color-text-primary)]">
+              <h3 className="mt-3 text-body font-semibold text-[var(--color-text-primary)]">
                 {fileName ? 'No rows in this import' : 'Start an import'}
               </h3>
-              <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+              <p className="mt-1 text-body text-[var(--color-text-secondary)]">
                 Add a manual row to continue without a workbook, or choose a workbook above.
               </p>
               <Button
@@ -1049,10 +1049,10 @@ export default function ImportFuelStatement({
               <section className="space-y-3">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
                   <div>
-                    <h3 className="text-base font-semibold text-[var(--color-text-primary)]">
+                    <h3 className="text-group font-semibold text-[var(--color-text-primary)]">
                       Assign a station to each worksheet
                     </h3>
-                    <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+                    <p className="mt-1 text-body text-[var(--color-text-secondary)]">
                       Every worksheet needs an active registered fuel station. You can remove unsaved rows from this import; saved fill-ups cannot be removed here.
                     </p>
                   </div>
@@ -1068,7 +1068,7 @@ export default function ImportFuelStatement({
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                   {sheets.map((sheet) => (
-                    <label key={sheet} className="min-w-0 rounded-xl border border-[var(--color-border)] p-3 text-sm font-medium text-[var(--color-text-primary)]">
+                    <label key={sheet} className="min-w-0 rounded-xl border border-[var(--color-border)] p-3 text-body font-medium text-[var(--color-text-primary)]">
                       <span className="block truncate" title={sheet}>{sheet}</span>
                       <SearchableSelect
                         className={fieldClass}
@@ -1087,7 +1087,7 @@ export default function ImportFuelStatement({
                         aria-label={`Fuel station for worksheet ${sheet}`}
                       />
                       {stations.length === 0 && (
-                        <span className="mt-1 block text-xs font-normal text-red-700">
+                        <span className="mt-1 block text-caption font-normal text-[var(--color-brand-danger)]">
                           No active fuel stations are available.
                         </span>
                       )}
@@ -1099,32 +1099,32 @@ export default function ImportFuelStatement({
               <section ref={reviewSectionRef} className="space-y-3">
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
                   <div>
-                    <h3 className="text-base font-semibold text-[var(--color-text-primary)]">
+                    <h3 className="text-group font-semibold text-[var(--color-text-primary)]">
                       Review fill-up rows
                     </h3>
-                    <p className="mt-1 text-sm text-[var(--color-text-secondary)]">
+                    <p className="mt-1 text-body text-[var(--color-text-secondary)]">
                       Correct flagged values. Only complete, issue-free rows can be submitted.
                     </p>
                     <p
                       role="status"
                       aria-live="polite"
-                      className="mt-2 text-xs font-semibold tabular-nums text-[var(--color-brand-primary)]"
+                      className="mt-2 text-caption font-semibold tabular-nums text-[var(--color-brand-primary)]"
                     >
                       Page {visiblePage} of {pageCount} · Showing rows {firstVisibleRow}–{lastVisibleRow} of {filteredRows.length}
                     </p>
                   </div>
                   <dl className="grid grid-cols-3 divide-x divide-[var(--color-border)] rounded-xl border border-[var(--color-border)] bg-[var(--color-page-bg)] text-center">
                     <div className="px-3 py-2">
-                      <dt className="text-xs text-[var(--color-text-secondary)]">Ready</dt>
-                      <dd className="text-sm font-semibold tabular-nums text-[var(--color-brand-primary)]">{readyCount}</dd>
+                      <dt className="text-caption text-[var(--color-text-secondary)]">Ready</dt>
+                      <dd className="text-body font-semibold tabular-nums text-[var(--color-brand-primary)]">{readyCount}</dd>
                     </div>
                     <div className="px-3 py-2">
-                      <dt className="text-xs text-[var(--color-text-secondary)]">Needs review</dt>
-                      <dd className="text-sm font-semibold tabular-nums text-amber-950">{needsReviewCount}</dd>
+                      <dt className="text-caption text-[var(--color-text-secondary)]">Needs review</dt>
+                      <dd className="text-body font-semibold tabular-nums text-[var(--color-brand-warning)]">{needsReviewCount}</dd>
                     </div>
                     <div className="px-3 py-2">
-                      <dt className="text-xs text-[var(--color-text-secondary)]">Saved</dt>
-                      <dd className="text-sm font-semibold tabular-nums text-emerald-800">{savedCount}</dd>
+                      <dt className="text-caption text-[var(--color-text-secondary)]">Saved</dt>
+                      <dd className="text-body font-semibold tabular-nums text-[var(--color-brand-success)]">{savedCount}</dd>
                     </div>
                   </dl>
                 </div>
@@ -1138,7 +1138,7 @@ export default function ImportFuelStatement({
                       value={search}
                       onChange={(event) => updateSearch(event.target.value)}
                       placeholder="Search plate, product, invoice, or worksheet"
-                      className={`min-h-11 w-full rounded-xl border border-[var(--color-input-border)] bg-[var(--color-input-bg)] py-2 pl-9 ${search ? 'pr-10' : 'pr-3'} text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/20`}
+                      className={`min-h-11 w-full rounded-xl border border-[var(--color-input-border)] bg-[var(--color-input-bg)] py-2 pl-9 ${search ? 'pr-10' : 'pr-3'} text-body text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/20`}
                     />
                     {search ? (
                       <button
@@ -1152,12 +1152,12 @@ export default function ImportFuelStatement({
                       </button>
                     ) : null}
                   </label>
-                  <label className="text-sm">
+                  <label className="text-body">
                     <span className="sr-only">Filter imported rows</span>
                     <select
                       value={rowFilter}
                       onChange={(event) => updateFilter(event.target.value as RowFilter)}
-                      className="min-h-11 w-full rounded-xl border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-3 py-2 text-sm text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/20"
+                      className="min-h-11 w-full rounded-xl border border-[var(--color-input-border)] bg-[var(--color-input-bg)] px-3 py-2 text-body text-[var(--color-text-primary)] outline-none focus:border-[var(--color-brand-primary)] focus:ring-2 focus:ring-[var(--color-brand-primary)]/20"
                     >
                       <option value="all">All rows ({rows.length})</option>
                       <option value="needs-review">Needs review ({needsReviewCount})</option>
@@ -1168,7 +1168,7 @@ export default function ImportFuelStatement({
                 </div>
 
                 {filteredRows.length === 0 ? (
-                  <p role="status" className="rounded-xl border border-dashed border-[var(--color-border)] p-6 text-center text-sm text-[var(--color-text-secondary)]">
+                  <p role="status" className="rounded-xl border border-dashed border-[var(--color-border)] p-6 text-center text-body text-[var(--color-text-secondary)]">
                     No rows match this search and filter.
                   </p>
                 ) : (
@@ -1197,16 +1197,16 @@ export default function ImportFuelStatement({
                           }`}
                         >
                           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-divider)] pb-3">
-                            <p className="text-xs font-medium text-[var(--color-text-secondary)]">
+                            <p className="text-caption font-medium text-[var(--color-text-secondary)]">
                               Source <span className="font-semibold text-[var(--color-text-primary)]">{row.sheetName} · row {row.worksheetRow}</span>
                             </p>
                             <div className="flex flex-wrap items-center gap-2">
                               {row.key === newlyAddedRowKey && (
-                                <span className="inline-flex min-h-7 items-center rounded-full bg-[var(--color-brand-primary)]/10 px-2.5 text-xs font-semibold text-[var(--color-brand-primary)]">
+                                <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-info-bg)] px-2 text-caption font-semibold text-[var(--color-brand-primary)]">
                                   Just added
                                 </span>
                               )}
-                              <span className={`inline-flex min-h-7 items-center rounded-full px-2.5 text-xs font-semibold ${state.className}`}>
+                              <span className={`inline-flex h-6 items-center rounded-pill px-2 text-caption font-semibold ${state.className}`}>
                                 {state.label}
                               </span>
                               {row.status !== 'SAVED' && (
@@ -1226,7 +1226,7 @@ export default function ImportFuelStatement({
                           </div>
 
                           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-                            <label className="min-w-0 text-xs font-medium text-[var(--color-text-secondary)]">
+                            <label className="min-w-0 text-caption font-medium text-[var(--color-text-secondary)]">
                               Active vehicle plate <span className="text-[var(--color-brand-danger)]">*</span>
                               <SearchableSelect
                                 allowCustomValue
@@ -1241,7 +1241,7 @@ export default function ImportFuelStatement({
                               />
                               <span
                                 id={`fuel-import-vehicle-help-${row.key}`}
-                                className={`mt-1 block text-xs ${row.vehicleId ? 'text-[var(--color-text-secondary)]' : 'text-amber-950'}`}
+                                className={`mt-1 block text-caption ${row.vehicleId ? 'text-[var(--color-text-secondary)]' : 'text-[var(--color-brand-warning)]'}`}
                               >
                                 {vehicles.length === 0
                                   ? 'No active registered vehicles are available.'
@@ -1250,7 +1250,7 @@ export default function ImportFuelStatement({
                                     : vehicleError ?? 'Select an active registered vehicle by plate number.'}
                               </span>
                             </label>
-                            <label className="min-w-0 text-xs font-medium text-[var(--color-text-secondary)]">
+                            <label className="min-w-0 text-caption font-medium text-[var(--color-text-secondary)]">
                               Date <span className="text-[var(--color-brand-danger)]">*</span>
                               <input
                                 aria-label={`Date for ${row.sheetName} row ${row.worksheetRow}`}
@@ -1261,7 +1261,7 @@ export default function ImportFuelStatement({
                                 onChange={(event) => updateRow(row.key, 'date', event.target.value)}
                               />
                             </label>
-                            <label className="min-w-0 text-xs font-medium text-[var(--color-text-secondary)]">
+                            <label className="min-w-0 text-caption font-medium text-[var(--color-text-secondary)]">
                               Odometer (km) <span className="text-[var(--color-brand-danger)]">*</span>
                               <input
                                 aria-label={`Odometer for ${row.sheetName} row ${row.worksheetRow}`}
@@ -1274,7 +1274,7 @@ export default function ImportFuelStatement({
                                 onChange={(event) => updateRow(row.key, 'odometer', numberValue(event.target.value))}
                               />
                             </label>
-                            <label className="min-w-0 text-xs font-medium text-[var(--color-text-secondary)]">
+                            <label className="min-w-0 text-caption font-medium text-[var(--color-text-secondary)]">
                               Liters <span className="text-[var(--color-brand-danger)]">*</span>
                               <input
                                 aria-label={`Liters for ${row.sheetName} row ${row.worksheetRow}`}
@@ -1287,7 +1287,7 @@ export default function ImportFuelStatement({
                                 onChange={(event) => updateRow(row.key, 'liters', numberValue(event.target.value))}
                               />
                             </label>
-                            <label className="min-w-0 text-xs font-medium text-[var(--color-text-secondary)]">
+                            <label className="min-w-0 text-caption font-medium text-[var(--color-text-secondary)]">
                               Unit price (₱) <span className="text-[var(--color-brand-danger)]">*</span>
                               <input
                                 aria-label={`Unit price for ${row.sheetName} row ${row.worksheetRow}`}
@@ -1300,7 +1300,7 @@ export default function ImportFuelStatement({
                                 onChange={(event) => updateRow(row.key, 'pricePerLiter', numberValue(event.target.value))}
                               />
                             </label>
-                            <label className="min-w-0 text-xs font-medium text-[var(--color-text-secondary)]">
+                            <label className="min-w-0 text-caption font-medium text-[var(--color-text-secondary)]">
                               Filled by (Optional)
                               <input
                                 aria-label={`Filled by for ${row.sheetName} row ${row.worksheetRow}`}
@@ -1312,7 +1312,7 @@ export default function ImportFuelStatement({
                               />
                             </label>
                             {(['poNumber', 'siNumber', 'product'] as const).map((field) => (
-                              <label key={field} className="min-w-0 text-xs font-medium text-[var(--color-text-secondary)]">
+                              <label key={field} className="min-w-0 text-caption font-medium text-[var(--color-text-secondary)]">
                                 {field === 'poNumber' ? 'PO number' : field === 'siNumber' ? 'SI number' : 'Product'}
                                 <input
                                   aria-label={`${field === 'poNumber' ? 'PO number' : field === 'siNumber' ? 'SI number' : 'Product'} for ${row.sheetName} row ${row.worksheetRow}`}
@@ -1324,7 +1324,7 @@ export default function ImportFuelStatement({
                                 />
                               </label>
                             ))}
-                            <label className="min-w-0 text-xs font-medium text-[var(--color-text-secondary)]">
+                            <label className="min-w-0 text-caption font-medium text-[var(--color-text-secondary)]">
                               Tank status <span className="text-[var(--color-brand-danger)]">*</span>
                               <select
                                 aria-label={`Tank status for ${row.sheetName} row ${row.worksheetRow}`}
@@ -1349,13 +1349,13 @@ export default function ImportFuelStatement({
                           </div>
 
                           {otherErrors.length > 0 && (
-                            <p className="mt-3 flex items-start gap-2 text-sm text-red-800">
+                            <p className="mt-3 flex items-start gap-2 text-body text-[var(--color-brand-danger)]">
                               <AlertCircle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
                               <span>{otherErrors.join(' ')}</span>
                             </p>
                           )}
                           {row.status !== 'SAVED' && otherErrors.length === 0 && !vehicleError && hasMissingRequiredValues(row) && (
-                            <p className="mt-3 text-sm text-amber-950">
+                            <p className="mt-3 text-body text-[var(--color-brand-warning)]">
                               Complete the required fields above before this row can be saved.
                             </p>
                           )}
@@ -1367,7 +1367,7 @@ export default function ImportFuelStatement({
 
                 {filteredRows.length > 0 && (
                   <div className="flex flex-col gap-3 border-t border-[var(--color-border)] pt-3 sm:flex-row sm:items-center sm:justify-between">
-                    <p className="text-xs text-[var(--color-text-secondary)]" aria-live="polite">
+                    <p className="text-caption text-[var(--color-text-secondary)]" aria-live="polite">
                       Showing {firstVisibleRow}–{lastVisibleRow} of {filteredRows.length} rows
                     </p>
                     <div className="flex items-center gap-2">
@@ -1383,7 +1383,7 @@ export default function ImportFuelStatement({
                       >
                         Previous
                       </Button>
-                      <span className="min-w-24 text-center text-xs font-semibold tabular-nums text-[var(--color-text-primary)]">
+                      <span className="min-w-24 text-center text-caption font-semibold tabular-nums text-[var(--color-text-primary)]">
                         Page {visiblePage} of {pageCount}
                       </span>
                       <Button
@@ -1409,13 +1409,13 @@ export default function ImportFuelStatement({
 
         <footer className="flex shrink-0 flex-col gap-3 border-t border-[var(--color-border)] bg-[var(--color-card-bg)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div className="space-y-1">
-            <p className="text-sm text-[var(--color-text-secondary)]" aria-live="polite">
+            <p className="text-body text-[var(--color-text-secondary)]" aria-live="polite">
               {rows.length > 0
                 ? `${readyCount} ready to save · ${needsReviewCount} need review · ${savedCount} saved`
                 : 'No rows ready to save'}
             </p>
             {rows.length > 0 && (
-              <p className="text-xs text-[var(--color-text-secondary)]">
+              <p className="text-caption text-[var(--color-text-secondary)]">
                 {draftSyncState === 'saving'
                   ? 'Saving draft changes…'
                   : draftSyncState === 'saved'
