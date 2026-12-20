@@ -36,6 +36,7 @@ import { canManageSchedules, canManageVehicles } from "../../lib/utils/permissio
 import { getMaintenanceCostingDashboard } from "../../lib/api/costingService";
 import type { MaintenanceCostTruck } from "../../lib/api/costingService";
 import AdminReviewInbox from "./AdminReviewInbox";
+import WorkflowHistoryPanel from "./WorkflowHistoryPanel";
 
 type Queue = "all" | "vehicle-requests" | "odometer-evidence" | "bms-handoffs" | "schedule-extensions";
 type CostThreshold = Pick<MaintenanceCostTruck, "vehicleId" | "effectiveThreshold" | "effectiveThresholdPeriod" | "thresholdSource">;
@@ -636,5 +637,14 @@ function OperationsRequestsReviews() {
 
 export default function RequestsReviews() {
   const currentUser = useAuthStore((state) => state.currentUser);
-  return currentUser?.role === "ADMIN" ? <AdminReviewInbox /> : <OperationsRequestsReviews />;
+  const [showHistory, setShowHistory] = useState(false);
+  return <div className="space-y-4">
+    <div className="flex justify-end">
+      <Button type="button" variant="secondary" onClick={() => setShowHistory((current) => !current)}>
+        {showHistory ? "Hide review history" : "View review history"}
+      </Button>
+    </div>
+    {showHistory && <WorkflowHistoryPanel />}
+    {currentUser?.role === "ADMIN" ? <AdminReviewInbox /> : <OperationsRequestsReviews />}
+  </div>;
 }

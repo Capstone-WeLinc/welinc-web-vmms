@@ -631,6 +631,35 @@ export interface BmsOperationalHandoff {
   receivedAt: string;
 }
 
+export type WorkflowHistoryEvent = {
+  id: string;
+  subjectType: string;
+  subjectId: string;
+  eventType: string;
+  actorId: string | null;
+  actorEmail: string | null;
+  actorRole: string | null;
+  source: string;
+  reason: string | null;
+  fromStatus: string | null;
+  toStatus: string | null;
+  details: Record<string, unknown> | null;
+  createdAt: string;
+};
+
+export async function getWorkflowReviewHistory(page = 0): Promise<WorkflowHistoryEvent[]> {
+  return fetchJSON<WorkflowHistoryEvent[]>(`/workflow-history/reviews?page=${page}`);
+}
+
+export async function getWorkflowHistory(
+  subjectType: string,
+  subjectId: string,
+): Promise<WorkflowHistoryEvent[]> {
+  return fetchJSON<WorkflowHistoryEvent[]>(
+    `/workflow-history/${encodeURIComponent(subjectType)}/${encodeURIComponent(subjectId)}`,
+  );
+}
+
 export async function getBmsOperationalHandoffs(): Promise<BmsOperationalHandoff[]> {
   return fetchJSON<BmsOperationalHandoff[]>("/bms-operational-handoffs/pending");
 }
