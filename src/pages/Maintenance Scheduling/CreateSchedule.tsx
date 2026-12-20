@@ -261,7 +261,9 @@ export default function CreateScheduleModal({
     const selectedVehicle = vehicles.find(
       (vehicle) => vehicle.id === initialVehicleValue || vehicle.value === initialVehicleValue,
     );
-    if (selectedVehicle) setVehicleId(selectedVehicle.value);
+    if (!selectedVehicle || selectedVehicle.value === vehicleId) return;
+    const frame = requestAnimationFrame(() => setVehicleId(selectedVehicle.value));
+    return () => cancelAnimationFrame(frame);
   }, [isOpen, editingTask, initialVehicleValue, vehicleId, vehicles]);
 
   useEffect(() => {
