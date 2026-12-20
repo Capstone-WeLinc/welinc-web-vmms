@@ -16,6 +16,7 @@ import {
   getPendingVrmsRetirementRequests,
   getPendingVrmsVehicleRegisterRequests,
   getVehicleRecords,
+  getWorkflowReviewHistory,
 } from "../../lib/api/vmmsApi";
 import { getMaintenanceCostingDashboard } from "../../lib/api/costingService";
 import {
@@ -54,6 +55,7 @@ vi.mock("../../lib/api/vmmsApi", () => ({
   getPendingVrmsRetirementRequests: vi.fn(),
   getPendingVrmsVehicleRegisterRequests: vi.fn(),
   getVehicleRecords: vi.fn(),
+  getWorkflowReviewHistory: vi.fn(),
   reviewMaintenanceScheduleExtension: vi.fn(),
 }));
 
@@ -70,6 +72,7 @@ describe("Requests & reviews integration mocks", () => {
     vi.mocked(getBmsOperationalHandoffs).mockResolvedValue(bmsOperationalHandoffMocks);
     vi.mocked(getMaintenanceSchedules).mockResolvedValue([]);
     vi.mocked(getVehicleRecords).mockResolvedValue(vmmsVehicleRecordMocks);
+    vi.mocked(getWorkflowReviewHistory).mockResolvedValue([]);
     vi.mocked(getPendingMaintenanceScheduleExtensions).mockResolvedValue({ items: [], nextCursor: null });
     vi.mocked(getMaintenanceCostingDashboard).mockResolvedValue({ trucks: [{ vehicleId: "vehicle-retire-001", effectiveThreshold: 50000, effectiveThresholdPeriod: "MONTHLY", thresholdSource: "FLEET_DEFAULT" }] } as never);
     vi.mocked(confirmVrmsOdometerReview).mockResolvedValue({} as never);
@@ -79,6 +82,25 @@ describe("Requests & reviews integration mocks", () => {
   });
 
   afterEach(() => cleanup());
+
+  it("shows review history in its own tab and returns to the request queue", async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter><RequestsReviews /></MemoryRouter>);
+
+    expect(await screen.findByRole("heading", { name: "Vehicle requests" })).toBeTruthy();
+    const tabs = screen.getByRole("navigation", { name: "Requests and review views" });
+    expect(within(tabs).getByRole("button", { name: "Requests & reviews" }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(tabs).getByRole("button", { name: "Review history" }).getAttribute("aria-pressed")).toBe("false");
+
+    await user.click(within(tabs).getByRole("button", { name: "Review history" }));
+
+    expect(await screen.findByRole("heading", { name: "Review history" })).toBeTruthy();
+    expect(screen.getByText("No review history is available yet.")).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Vehicle requests" })).toBeNull();
+
+    await user.click(within(tabs).getByRole("button", { name: "Requests & reviews" }));
+    expect(await screen.findByRole("heading", { name: "Vehicle requests" })).toBeTruthy();
+  });
 
   it("renders every pending VRMS request and BMS handoff fixture in the unified inbox", async () => {
     vi.mocked(getMaintenanceSchedules).mockResolvedValue([{

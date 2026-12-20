@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import FuelManagement from './FuelManagement';
 import type { FuelChangeRequest, FuelFillUp } from './types';
 import {
+  deleteFuelAnomalyAttachment,
   getFuelAnomalyAttachment,
   getFuelAnomalies,
   getFuelAnomalyThreshold,
@@ -62,6 +63,7 @@ vi.mock('../../lib/api/fuelService', () => ({
   createFuelEntry: vi.fn(),
   createFuelStation: vi.fn(),
   getFuelAnomalyAttachment: vi.fn(),
+  deleteFuelAnomalyAttachment: vi.fn(),
   updateFuelAnomaly: vi.fn(),
   updateFuelAnomalyThreshold: vi.fn(),
   uploadFuelAnomalyAttachment: vi.fn(),
@@ -539,6 +541,7 @@ describe('Fuel Management period and log filters', () => {
     expect(screen.queryByRole('button', { name: 'Log Fill-up' })).toBeNull();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Anomaly Detection' }));
     expect(screen.getByRole('button', { name: 'Acknowledge' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /history/i })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Save note' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Resolve' })).toBeNull();
 
@@ -551,7 +554,8 @@ describe('Fuel Management period and log filters', () => {
     expect(screen.getByRole('button', { name: 'Log Fill-up' })).toBeTruthy();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Anomaly Detection' }));
     expect(screen.getByRole('button', { name: 'Save note' })).toBeTruthy();
-    expect(screen.getByLabelText(/Attach fuel anomaly report.*max 10 MB/i)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /history/i })).toBeNull();
+    expect(screen.getByLabelText(/Attach fuel anomaly report.*max 5 files/i)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Acknowledge' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Resolve' })).toBeNull();
 
@@ -562,6 +566,26 @@ describe('Fuel Management period and log filters', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Anomaly Detection' }));
     expect(screen.getByRole('button', { name: 'Resolve' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Acknowledge' })).toBeNull();
+  });
+
+  it('hides Save note for resolved fuel anomalies', async () => {
+    vi.mocked(getFuelAnomalies).mockResolvedValue([{
+      id: 'anomaly-resolved',
+      vehicle: { plateNumber: 'NDG 5821', model: 'Truck A' },
+      efficiency: 5,
+      rollingAverage: 10,
+      status: 'RESOLVED',
+      severity: 'ESCALATED',
+      note: 'Fuel system was inspected and corrected.',
+      acknowledgedAt: null,
+      createdAt: '2026-11-01T00:00:00.000Z',
+      fillUp: { date: '2026-11-01', station: { name: 'Petron' } },
+    }]);
+    authMock.role = 'OPERATIONS';
+    renderWithTestingLibrary(<MemoryRouter initialEntries={['/fuel?view=anomaly-detection&status=RESOLVED']}><FuelManagement /></MemoryRouter>);
+
+    expect(await screen.findByText('Fuel system was inspected and corrected.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save note' })).toBeNull();
   });
 
   it('limits Chief Mechanic to anomaly referrals and sends the selected anomaly to VRMS', async () => {
@@ -624,7 +648,7 @@ describe('Fuel Management period and log filters', () => {
     await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('3'));
     await user.click(screen.getByRole('button', { name: 'Anomaly Detection' }));
 
-    const fileInput = screen.getByLabelText('Attach fuel anomaly report (PDF, JPG, or PNG, max 10 MB)');
+    const fileInput = screen.getByLabelText('Attach fuel anomaly report (PDF, JPG, or PNG, max 10 MB each, max 5 files)');
     const exactLimitFile = new File(['pdf'], 'maximum-size.pdf', { type: 'application/pdf' });
     Object.defineProperty(exactLimitFile, 'size', { value: 10 * 1024 * 1024 });
     vi.mocked(uploadFuelAnomalyAttachment).mockResolvedValueOnce({} as never);
@@ -677,12 +701,12 @@ describe('Fuel Management period and log filters', () => {
     await user.click(screen.getByRole('button', { name: 'Anomaly Detection' }));
 
     const file = new File(['report contents'], 'inspection-report.pdf', { type: 'application/pdf' });
-    await user.upload(screen.getByLabelText('Attach fuel anomaly report (PDF, JPG, or PNG, max 10 MB)'), file);
+    await user.upload(screen.getByLabelText('Attach fuel anomaly report (PDF, JPG, or PNG, max 10 MB each, max 5 files)'), file);
 
     await waitFor(() => {
       expect(uploadFuelAnomalyAttachment).toHaveBeenCalledWith('anomaly-report', file);
       expect(vi.mocked(getFuelAnomalies).mock.calls.length).toBeGreaterThan(anomalyLoadCount);
-      expect(screen.getByRole('button', { name: 'inspection-report.pdf' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Download attachment inspection-report.pdf' })).toBeTruthy();
     });
 
     const originalCreateObjectURL = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
@@ -693,7 +717,7 @@ describe('Fuel Management period and log filters', () => {
     Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revokeObjectURL });
     const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
 
-    await user.click(screen.getByRole('button', { name: 'inspection-report.pdf' }));
+    await user.click(screen.getByRole('button', { name: 'Download attachment inspection-report.pdf' }));
 
     expect(getFuelAnomalyAttachment).toHaveBeenCalledWith('anomaly-report', 'attachment-report');
     expect(createObjectURL).toHaveBeenCalledWith(expect.any(Blob));
@@ -727,17 +751,94 @@ describe('Fuel Management period and log filters', () => {
     render(<FuelManagement />);
     await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('3'));
     await user.click(screen.getByRole('button', { name: 'Anomaly Detection' }));
-    expect(screen.getByRole('button', { name: 'existing-report.pdf' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Download attachment existing-report.pdf' })).toBeTruthy();
     const anomalyLoadCount = vi.mocked(getFuelAnomalies).mock.calls.length;
 
     const file = new File(['new report'], 'new-report.pdf', { type: 'application/pdf' });
-    await user.upload(screen.getByLabelText('Attach fuel anomaly report (PDF, JPG, or PNG, max 10 MB)'), file);
+    await user.upload(screen.getByLabelText('Attach fuel anomaly report (PDF, JPG, or PNG, max 10 MB each, max 5 files)'), file);
 
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Storage temporarily unavailable.'));
     expect(uploadFuelAnomalyAttachment).toHaveBeenCalledWith('anomaly-failed-report', file);
     expect(vi.mocked(getFuelAnomalies).mock.calls).toHaveLength(anomalyLoadCount);
-    expect(screen.getByRole('button', { name: 'existing-report.pdf' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Download attachment existing-report.pdf' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'new-report.pdf' })).toBeNull();
+  });
+
+  it('confirms attachment deletion and refreshes the anomaly list', async () => {
+    const user = userEvent.setup();
+    const longName = 'fuel-anomaly-inspection-report-with-a-very-long-descriptive-file-name.pdf';
+    const attachment = {
+      id: 'attachment-to-delete',
+      name: longName,
+      contentType: 'application/pdf',
+      createdAt: '2026-11-02T00:00:00.000Z',
+    };
+    let attachments = [attachment];
+    const anomaly = {
+      id: 'anomaly-delete-report',
+      vehicle: { plateNumber: 'NDG 5821', model: 'Truck A' },
+      efficiency: 5,
+      rollingAverage: 10,
+      status: 'OPEN',
+      severity: 'ESCALATED',
+      note: null,
+      acknowledgedAt: null,
+      createdAt: '2026-11-01T00:00:00.000Z',
+      fillUp: { date: '2026-11-01', station: { name: 'Petron' } },
+    };
+    vi.mocked(getFuelAnomalies).mockImplementation(async () => [{ ...anomaly, attachments }]);
+    vi.mocked(deleteFuelAnomalyAttachment).mockImplementation(async () => {
+      attachments = [];
+      return { deleted: true };
+    });
+    authMock.role = 'OPERATIONS';
+    render(<FuelManagement />);
+    await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('3'));
+    await user.click(screen.getByRole('button', { name: 'Anomaly Detection' }));
+
+    const downloadButton = screen.getByRole('button', { name: `Download attachment ${longName}` });
+    expect(screen.getByText(longName).className).toContain('truncate');
+    expect(downloadButton.getAttribute('title')).toBe(longName);
+    expect(screen.getByText('1 of 5 files · up to 10 MB each')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: `Delete attachment ${longName}` }));
+    const confirmation = screen.getByRole('alertdialog', { name: 'Delete fuel anomaly attachment?' });
+    await user.click(within(confirmation).getByRole('button', { name: 'Delete attachment' }));
+
+    await waitFor(() => expect(deleteFuelAnomalyAttachment).toHaveBeenCalledWith('anomaly-delete-report', 'attachment-to-delete'));
+    await waitFor(() => expect(screen.queryByRole('button', { name: `Download attachment ${longName}` })).toBeNull());
+    expect(screen.getByText('Fuel anomaly attachment deleted.')).toBeTruthy();
+  });
+
+  it('blocks uploads when an anomaly already has five attachments', async () => {
+    const attachments = Array.from({ length: 5 }, (_, index) => ({
+      id: `attachment-${index + 1}`,
+      name: `report-${index + 1}.pdf`,
+      contentType: 'application/pdf',
+      createdAt: '2026-11-02T00:00:00.000Z',
+    }));
+    vi.mocked(getFuelAnomalies).mockResolvedValue([{
+      id: 'anomaly-full',
+      vehicle: { plateNumber: 'NDG 5821', model: 'Truck A' },
+      efficiency: 5,
+      rollingAverage: 10,
+      status: 'OPEN',
+      severity: 'ESCALATED',
+      note: null,
+      acknowledgedAt: null,
+      createdAt: '2026-11-01T00:00:00.000Z',
+      attachments,
+      fillUp: { date: '2026-11-01', station: { name: 'Petron' } },
+    }]);
+    authMock.role = 'OPERATIONS';
+    render(<FuelManagement />);
+    await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('3'));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Anomaly Detection' }));
+
+    expect(screen.getByText('5 of 5 files · up to 10 MB each')).toBeTruthy();
+    expect(screen.getByText('File limit reached')).toBeTruthy();
+    expect(screen.getByLabelText('Attach fuel anomaly report (PDF, JPG, or PNG, max 10 MB each, max 5 files)')).toHaveProperty('disabled', true);
+    expect(uploadFuelAnomalyAttachment).not.toHaveBeenCalled();
   });
 
   it('rejects unsupported report extensions and MIME types before calling the API', async () => {
@@ -760,7 +861,7 @@ describe('Fuel Management period and log filters', () => {
     await waitFor(() => expect(kpiValue('Total Fill-ups')).toBe('3'));
     await userEvent.setup().click(screen.getByRole('button', { name: 'Anomaly Detection' }));
     const anomalyLoadCount = vi.mocked(getFuelAnomalies).mock.calls.length;
-    const fileInput = screen.getByLabelText('Attach fuel anomaly report (PDF, JPG, or PNG, max 10 MB)');
+    const fileInput = screen.getByLabelText('Attach fuel anomaly report (PDF, JPG, or PNG, max 10 MB each, max 5 files)');
     const unsupportedExtension = new File(['unsupported report'], 'report.docx', { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
     fireEvent.change(fileInput, { target: { files: [unsupportedExtension] } });
 
@@ -773,7 +874,7 @@ describe('Fuel Management period and log filters', () => {
     await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Choose a PDF, JPG, or PNG report.'));
     expect(uploadFuelAnomalyAttachment).not.toHaveBeenCalled();
     expect(vi.mocked(getFuelAnomalies).mock.calls).toHaveLength(anomalyLoadCount);
-    expect(screen.getByRole('button', { name: 'existing-report.pdf' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Download attachment existing-report.pdf' })).toBeTruthy();
   });
 
   it.each([
@@ -803,7 +904,7 @@ describe('Fuel Management period and log filters', () => {
     await user.click(screen.getByRole('button', { name: 'Anomaly Detection' }));
     const file = new File(['valid report'], filename, { type: mimeType });
 
-    await user.upload(screen.getByLabelText('Attach fuel anomaly report (PDF, JPG, or PNG, max 10 MB)'), file);
+    await user.upload(screen.getByLabelText('Attach fuel anomaly report (PDF, JPG, or PNG, max 10 MB each, max 5 files)'), file);
 
     await waitFor(() => expect(uploadFuelAnomalyAttachment).toHaveBeenCalledWith(anomaly.id, file));
   });

@@ -643,14 +643,29 @@ function OperationsRequestsReviews() {
 
 export default function RequestsReviews() {
   const currentUser = useAuthStore((state) => state.currentUser);
-  const [showHistory, setShowHistory] = useState(false);
+  const [activeTab, setActiveTab] = useState<"requests" | "history">("requests");
+  const tabs = [
+    { id: "requests" as const, label: "Requests & reviews" },
+    { id: "history" as const, label: "Review history" },
+  ];
   return <div className="space-y-4">
-    <div className="flex justify-end">
-      <Button type="button" variant="secondary" onClick={() => setShowHistory((current) => !current)}>
-        {showHistory ? "Hide review history" : "View review history"}
-      </Button>
-    </div>
-    {showHistory && <WorkflowHistoryPanel />}
-    {currentUser?.role === "ADMIN" ? <AdminReviewInbox /> : <OperationsRequestsReviews />}
+    <nav aria-label="Requests and review views" className="flex flex-wrap gap-1 border-b border-[var(--color-border)]">
+      {tabs.map((tab) => (
+        <button
+          key={tab.id}
+          type="button"
+          aria-pressed={activeTab === tab.id}
+          onClick={() => setActiveTab(tab.id)}
+          className={`min-h-11 border-b-2 px-3 text-body font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] ${activeTab === tab.id ? "border-[var(--color-brand-primary)] text-[var(--color-brand-primary)]" : "border-transparent text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"}`}
+        >
+          {tab.label}
+        </button>
+      ))}
+    </nav>
+    {activeTab === "history"
+      ? <WorkflowHistoryPanel />
+      : currentUser?.role === "ADMIN"
+        ? <AdminReviewInbox />
+        : <OperationsRequestsReviews />}
   </div>;
 }
