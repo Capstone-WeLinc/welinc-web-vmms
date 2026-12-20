@@ -160,7 +160,7 @@ export default function BmsOperationalHandoffsPanel() {
                       ) : (
                         <p className="mt-1 text-[var(--color-text-secondary)]">Average utilization was {Math.round(projection.averageDailyKm).toLocaleString("en-PH")} km/day. There is no open odometer schedule with a future threshold to project.</p>
                       )}
-                      <p className="mt-1 text-caption text-[var(--color-text-secondary)]">Uses this BMS period average and the current VMMS odometer. This is review evidence only; it never changes odometer readings or schedules.</p>
+                      <p className="mt-1 text-caption text-[var(--color-text-secondary)]">Uses this BMS period average and the current VMMMS odometer. This is review evidence only; it never changes odometer readings or schedules.</p>
                     </div>
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">

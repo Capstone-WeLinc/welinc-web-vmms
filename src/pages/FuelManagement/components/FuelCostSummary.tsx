@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { printRowsAsPdf, exportRowsToCsv } from '../../../lib/utils/frontendExport';
 import { exportRowsAsXlsx } from '../../../lib/utils/excelExport';
 import { excludeVoidedFuelFillUps, formatFuelExportDate, summarizeFuelFillUps } from '../fuelReportData';
+import { formatRecordReference } from '../../../lib/utils/displayReference';
 import type { FuelReportExportFilters } from '../../../lib/api/fuelService';
 import { DataTable, FilterDropdown, Pagination, SearchInput } from '../../../components/ui/StandardTable';
 import FormSelect from '../../../components/ui/FormSelect';
@@ -28,7 +29,7 @@ export default function FuelCostSummary({ fillUps = [], loading = false, onExpor
 
   const activeFillUps = useMemo(() => excludeVoidedFuelFillUps(fillUps), [fillUps]);
   const uniqueVehicles = useMemo(() => {
-    const vehicles = new Map(activeFillUps.filter((fillUp) => fillUp.vehicleId).map((fillUp) => [fillUp.vehicleId, fillUp.vehicleName || fillUp.vehicleId]));
+    const vehicles = new Map(activeFillUps.filter((fillUp) => fillUp.vehicleId).map((fillUp) => [fillUp.vehicleId, fillUp.vehicleName || formatRecordReference('Vehicle', fillUp.vehicleId)]));
     return [{ id: 'All', label: 'All Vehicles' }, ...Array.from(vehicles, ([id, label]) => ({ id, label }))];
   }, [activeFillUps]);
 
@@ -69,7 +70,7 @@ export default function FuelCostSummary({ fillUps = [], loading = false, onExpor
   const handleExportExcel = useCallback(async () => {
     if (summaryData.length === 0 || !(await (onExport?.('excel', exportFilters) ?? Promise.resolve(true)))) return;
     exportRowsAsXlsx(`fuel_cost_summary_${formatFuelExportDate(new Date())}.xlsx`, 'Fuel Cost Summary', [exportHeaders, ...summaryData.map((item) => [
-      item.vehicleName || item.vehicleId,
+      item.vehicleName || formatRecordReference('Vehicle', item.vehicleId),
       item.model,
       item.fillUpsCount,
       item.totalLiters,

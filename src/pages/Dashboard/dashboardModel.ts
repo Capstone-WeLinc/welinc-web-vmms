@@ -15,6 +15,7 @@ import {
   maintenanceStatusCountOrder,
 } from "../../lib/utils/maintenanceStatusCounts";
 import { getManilaReportDateRange, isValidTimeFilter } from "../../lib/utils/reportDateRange";
+import { formatWorkOrderNumberForDisplay } from "../../lib/utils/workOrderNumber";
 
 export type DashboardRange = "all" | "today" | "month" | "custom";
 
@@ -389,7 +390,7 @@ export function buildModel(args: {
     .slice(0, 5)
     .map((task) => ({
       id: task.id,
-      primary: task.workOrderNumber ?? vehiclePlate(task, data),
+      primary: formatWorkOrderNumberForDisplay(task.workOrderNumber) ?? vehiclePlate(task, data),
       secondary: vehicleLabel(task, data),
       status: task.status,
       href: `/work-orders?search=${encodeURIComponent(task.workOrderNumber ?? task.title ?? "")}`,
@@ -435,7 +436,7 @@ export function buildModel(args: {
     .slice(0, 8)
     .map((task) => ({
       id: task.id,
-      primary: task.workOrderNumber ?? vehiclePlate(task, data),
+      primary: formatWorkOrderNumberForDisplay(task.workOrderNumber) ?? vehiclePlate(task, data),
       secondary: `${vehicleLabel(task, data)} • ${task.assignedDriver || "Unassigned mechanic"}`,
       status: task.status,
       href: `/work-orders?search=${encodeURIComponent(task.workOrderNumber ?? task.title ?? "")}`,

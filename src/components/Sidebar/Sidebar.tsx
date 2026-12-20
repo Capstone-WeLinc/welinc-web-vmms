@@ -137,14 +137,14 @@ function SidebarIdentity({ user, collapsed }: { user?: UserRecord | null; collap
   return (
     <div
       role="group"
-      aria-label={collapsed ? `VMMS, ${role}` : undefined}
-      title={collapsed ? `VMMS · ${role}` : undefined}
+      aria-label={collapsed ? `VMMMS, ${role}` : undefined}
+      title={collapsed ? `VMMMS · ${role}` : undefined}
       className={`flex w-full items-center gap-2.5 px-1 py-1.5 text-white ${collapsed ? "justify-center px-0" : ""}`}
     >
       <VmmsTitleMark />
       {!collapsed && (
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-body font-bold leading-5">VMMS</span>
+          <span className="truncate text-body font-bold leading-5">VMMMS</span>
           <span className="truncate text-caption font-normal text-white/65">{role}</span>
         </span>
       )}
@@ -459,7 +459,7 @@ export default function Sidebar({
 
       <Modal
         isOpen={Boolean(mobileOpen)}
-        ariaLabel="VMMS navigation"
+        ariaLabel="VMMMS navigation"
         onClose={() => onMobileClose?.()}
         presentation="slide-over"
         slideOverFrom="left"

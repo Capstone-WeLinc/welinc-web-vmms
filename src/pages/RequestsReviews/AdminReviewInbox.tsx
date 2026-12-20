@@ -12,6 +12,7 @@ import {
 import { getVehicles } from "../../lib/api/vmmsApi";
 import type { FuelFillUp, FuelChangeRequest } from "../FuelManagement/types";
 import { useAuthStore } from "../../store/authStore";
+import { formatWorkOrderNumberForDisplay } from "../../lib/utils/workOrderNumber";
 
 type ReviewKind = "schedule-cancellation" | "maintenance-void" | "fuel-void";
 type ReviewItem = {
@@ -57,7 +58,7 @@ function toReviewItems(
         id: request.id,
         kind: isLogVoid ? "maintenance-void" : "schedule-cancellation",
         subject: isLogVoid ? "Maintenance log void" : "Schedule cancellation",
-        vehicle: [vehicleLabels.get(schedule.vehicleId), schedule.workOrderNumber || schedule.title].filter(Boolean).join(" · "),
+        vehicle: [vehicleLabels.get(schedule.vehicleId), formatWorkOrderNumberForDisplay(schedule.workOrderNumber) || schedule.title].filter(Boolean).join(" · "),
         requestedBy: request.actorName,
         actorId: request.actorId,
         requestedAt: request.createdAt,

@@ -36,6 +36,8 @@ import {
 } from "../../components/ui";
 import KpiCard from "../../components/ui/KpiCard";
 import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
+import { formatRecordReference } from "../../lib/utils/displayReference";
+import { formatWorkOrderNumberForDisplay } from "../../lib/utils/workOrderNumber";
 import CreateSchedule from "./CreateSchedule";
 import { useAuthStore } from "../../store/authStore";
 import { canEditWorkOrderPriority, canManageSchedules } from "../../lib/utils/permissions";
@@ -565,7 +567,7 @@ const MaintenanceSchedulingCombined = () => {
   const getVehiclePlateNumber = (vehicleId?: string) => {
     if (!vehicleId) return "";
     const vehicle = getVehicleOption(vehicleId);
-    return vehicle?.plateNumber ?? vehicle?.value ?? vehicleId;
+    return vehicle?.plateNumber ?? vehicle?.value ?? formatRecordReference("Vehicle", vehicleId);
   };
   const trimmedSearchQuery = searchQuery.trim();
   const uuidSearchMatch =
@@ -1419,7 +1421,7 @@ const MaintenanceSchedulingCombined = () => {
                     key: "workOrderNo",
                     header: "Work Order No.",
                     width: "11%",
-                    render: (task) => task.workOrderNumber ?? "N/A",
+                    render: (task) => formatWorkOrderNumberForDisplay(task.workOrderNumber) ?? "N/A",
                   },
                   {
                     key: "plateNo",
@@ -1718,7 +1720,7 @@ const MaintenanceSchedulingCombined = () => {
                                   </span>
                                   <span className="block truncate text-caption opacity-80">
                                     <PlateText plate={getVehiclePlateNumber(task.vehicleId)} /> ·{" "}
-                                    {task.workOrderNumber ?? "No work order"}
+                                    {formatWorkOrderNumberForDisplay(task.workOrderNumber) ?? "No work order"}
                                   </span>
                                   {calendarDate.isEstimate ? (
                                     <span className="mt-1 inline-flex rounded bg-white/70 px-1.5 py-0.5 text-caption font-semibold text-[var(--color-text-primary)]">
@@ -1784,7 +1786,7 @@ const MaintenanceSchedulingCombined = () => {
                                         >
                                           <span className="block truncate text-body font-semibold text-[var(--color-text-primary)]">{task.title}</span>
                                           <span className="mt-0.5 block truncate text-caption text-[var(--color-text-secondary)]">
-                                            <PlateText plate={getVehiclePlateNumber(task.vehicleId)} /> · {task.workOrderNumber ?? "No work order"}
+                                            <PlateText plate={getVehiclePlateNumber(task.vehicleId)} /> · {formatWorkOrderNumberForDisplay(task.workOrderNumber) ?? "No work order"}
                                           </span>
                                           {calendarDate.isEstimate ? (
                                             <span className="mt-1 inline-flex rounded bg-[var(--color-warning-bg)] px-1.5 py-0.5 text-caption font-semibold text-[var(--color-brand-warning)]">
@@ -1902,7 +1904,7 @@ const MaintenanceSchedulingCombined = () => {
                     {selectedSchedule.title}
                   </h3>
                   <p className="mt-1 whitespace-nowrap font-mono text-small text-[var(--color-text-secondary)]">
-                    {selectedSchedule.workOrderNumber ?? "Work order number not recorded"}
+                    {formatWorkOrderNumberForDisplay(selectedSchedule.workOrderNumber) ?? "Work order number not recorded"}
                   </p>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <MaintenanceStatusBadge
@@ -2197,7 +2199,7 @@ const MaintenanceSchedulingCombined = () => {
                   : "It will return to active scheduling and its status will be recalculated from the schedule trigger."}
               </span>
               <span className="mt-2 block font-bold">
-                {pendingAction.task.title} - {pendingAction.task.vehicleId}
+                {pendingAction.task.title} - {getVehiclePlateNumber(pendingAction.task.vehicleId)}
               </span>
               {pendingAction.action === "request-cancel" && (
                 <label className="mt-4 block text-left text-body">

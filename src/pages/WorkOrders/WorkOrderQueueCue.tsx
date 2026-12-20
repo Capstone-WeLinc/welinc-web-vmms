@@ -1,5 +1,6 @@
 import type { WorkOrderQueueTask } from "../../lib/utils/workOrderQueue";
 import { activeWorkOrderStatusLabel } from "../../lib/utils/workOrderQueue";
+import { formatWorkOrderNumberForDisplay } from "../../lib/utils/workOrderNumber";
 
 export function WorkOrderQueueCue<T extends WorkOrderQueueTask>({
   blockers,
@@ -11,7 +12,7 @@ export function WorkOrderQueueCue<T extends WorkOrderQueueTask>({
   const blocker = blockers[0];
   if (!blocker) return null;
 
-  const blockerNumber = blocker.workOrderNumber ?? blocker.id;
+  const blockerNumber = formatWorkOrderNumberForDisplay(blocker.workOrderNumber) ?? "Work order";
   const blockerLabel = `${blockerNumber} (${activeWorkOrderStatusLabel(blocker)})`;
   const accessibleLabel = blockers.length > 1
     ? `Waiting for ${blockers.length} active work orders to close, including ${blockerLabel}`

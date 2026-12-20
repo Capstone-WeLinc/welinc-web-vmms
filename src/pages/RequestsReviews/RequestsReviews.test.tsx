@@ -98,7 +98,7 @@ describe("Requests & reviews integration mocks", () => {
     expect(screen.getByRole("heading", { name: "Trip handoffs" })).toBeTruthy();
     expect(await screen.findByText("New truck registration")).toBeTruthy();
     expect(screen.getByText("Submitted make/model")).toBeTruthy();
-    expect(screen.getByText(/Separate the description into the VMMS Make and Model fields/)).toBeTruthy();
+    expect(screen.getByText(/Separate the description into the VMMMS Make and Model fields/)).toBeTruthy();
     expect(screen.getByText("VRMS retirement request")).toBeTruthy();
     expect(screen.getByText("High-cost estimate")).toBeTruthy();
     expect(screen.getByText(/exceeds the monthly threshold by.*37,500/)).toBeTruthy();
@@ -109,8 +109,8 @@ describe("Requests & reviews integration mocks", () => {
     expect(screen.getByText("Pre-trip inspection defect")).toBeTruthy();
     expect(screen.getByText(/Safety priority: BRAKES marked critical/)).toBeTruthy();
     expect(screen.getByText(/Engine oil service.*about 5 days away/)).toBeTruthy();
-    expect(screen.getByText(/Create VMMS maintenance work for these findings/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Create VMMS maintenance schedule" })).toBeTruthy();
+    expect(screen.getByText(/Create VMMMS maintenance work for these findings/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Create VMMMS maintenance schedule" })).toBeTruthy();
     expect(screen.getByRole("link", { name: /Register new truck/ }).getAttribute("href"))
       .toBe(`/vehicles?registerRequestId=${vrmsRegistrationRequestMock.requestId}`);
 
@@ -124,7 +124,7 @@ describe("Requests & reviews integration mocks", () => {
     expect(within(utilizationItem as HTMLElement).getByRole("button", { name: "Dismiss summary" })).toBeTruthy();
     const defectItem = screen.getByText("Pre-trip inspection defect").closest("li");
     expect(defectItem).toBeTruthy();
-    expect(within(defectItem as HTMLElement).getByRole("button", { name: "Create VMMS maintenance schedule" })).toBeTruthy();
+    expect(within(defectItem as HTMLElement).getByRole("button", { name: "Create VMMMS maintenance schedule" })).toBeTruthy();
     expect(within(defectItem as HTMLElement).getByRole("button", { name: "Mark report reviewed" })).toBeTruthy();
     expect(within(defectItem as HTMLElement).getByRole("button", { name: "Dismiss report" })).toBeTruthy();
     expect(within(defectItem as HTMLElement).getByText("Failed inspection items")).toBeTruthy();
@@ -136,13 +136,13 @@ describe("Requests & reviews integration mocks", () => {
     expect(within(tripItem as HTMLElement).getByText("Current vehicle odometer")).toBeTruthy();
   });
 
-  it("starts a VMMS maintenance schedule from a pre-trip defect with the vehicle selected", async () => {
+  it("starts a VMMMS maintenance schedule from a pre-trip defect with the vehicle selected", async () => {
     const user = userEvent.setup();
     render(<MemoryRouter><RequestsReviews /></MemoryRouter>);
 
     const defectItem = await screen.findByText("Pre-trip inspection defect").then((node) => node.closest("li"));
     expect(defectItem).toBeTruthy();
-    await user.click(within(defectItem as HTMLElement).getByRole("button", { name: "Create VMMS maintenance schedule" }));
+    await user.click(within(defectItem as HTMLElement).getByRole("button", { name: "Create VMMMS maintenance schedule" }));
 
     const scheduleDialog = await screen.findByRole("dialog", { name: "Maintenance schedule form" });
     expect(scheduleDialog.getAttribute("data-vehicle-id")).toBe("vehicle-defect-001");

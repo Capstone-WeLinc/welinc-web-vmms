@@ -174,7 +174,7 @@ export default function Profile() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2 text-caption sm:justify-end">
-          <span className="rounded-md bg-[var(--color-info-bg)] px-3 py-1.5 font-medium text-[var(--color-brand-primary)]">VMMS · {user?.role?.replaceAll('_', ' ') ?? 'User'}</span>
+          <span className="rounded-md bg-[var(--color-info-bg)] px-3 py-1.5 font-medium text-[var(--color-brand-primary)]">VMMMS · {user?.role?.replaceAll('_', ' ') ?? 'User'}</span>
           {profile.emailVerified && <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-success-bg)] px-2 text-caption font-semibold text-[var(--color-brand-success)]">Verified email</span>}
         </div>
       </Card>

@@ -1,5 +1,5 @@
 ---
-name: WeLinc VMMS Web
+name: WeLinc VMMMS Web
 description: A clear, role-aware workspace for fleet maintenance operations.
 colors:
   primary-indigo: "#1a1f6e"
@@ -94,7 +94,7 @@ components:
     width: "240px"
 ---
 
-# Design System: WeLinc VMMS Web
+# Design System: WeLinc VMMMS Web
 
 ## Overview
 

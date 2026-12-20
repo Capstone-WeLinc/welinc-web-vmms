@@ -121,7 +121,7 @@ interface BreadcrumbItem {
   to?: string;
 }
 
-const vmmsCrumb: BreadcrumbItem = { label: "VMMS", to: "/dashboard" };
+const vmmsCrumb: BreadcrumbItem = { label: "VMMMS", to: "/dashboard" };
 
 const routeBreadcrumbs: Record<string, BreadcrumbItem[]> = {
   "/": [vmmsCrumb, { label: "Dashboard" }],
@@ -531,7 +531,7 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
   return (
     <>
       {actionToast && <ToastNotification type="info" message={actionToast} />}
-      <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-2 border-b border-[var(--color-border)] bg-white px-4 sm:px-6 lg:px-8">
+      <header className="sticky top-0 z-[80] flex h-16 shrink-0 items-center gap-2 border-b border-[var(--color-border)] bg-white px-4 sm:px-6 lg:px-8">
         <button
           type="button"
           onClick={onMenuClick}
@@ -621,7 +621,7 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
                       <Truck aria-hidden="true" className="size-5" />
                     </span>
                     <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate text-body font-semibold">VMMS</span>
+                      <span className="truncate text-body font-semibold">VMMMS</span>
                       <span className="truncate text-caption text-[var(--color-text-secondary)]">Maintenance schedules and fleet operations</span>
                     </span>
                     <span className="rounded-md bg-[var(--color-brand-primary)] px-2 py-0.5 text-caption font-semibold text-white">
@@ -746,7 +746,7 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
       <Modal
         isOpen={isSignOutErrorOpen}
         title="Couldn't sign out"
-        message="VMMS could not reach the sign-in service, so your session may still be active. Check your connection and try again."
+        message="VMMMS could not reach the sign-in service, so your session may still be active. Check your connection and try again."
         onClose={() => setIsSignOutErrorOpen(false)}
         size="sm"
         footer={<div className="flex justify-end gap-3"><Button variant="secondary" onClick={() => setIsSignOutErrorOpen(false)}>Stay here</Button><Button onClick={retrySignOut}>Try again</Button></div>}
@@ -812,7 +812,7 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
               <p className="text-body font-semibold text-[var(--color-text-primary)]">
                 {readFilter === "UNREAD" ? "You're all caught up" : "No notifications yet"}
               </p>
-              <p className="text-small leading-[1.45] text-[var(--color-text-secondary)]">{readFilter === "UNREAD" ? "New assignments, maintenance, fuel, and review updates appear here." : "When VMMS has an update for you, it appears here."}</p>
+              <p className="text-small leading-[1.45] text-[var(--color-text-secondary)]">{readFilter === "UNREAD" ? "New assignments, maintenance, fuel, and review updates appear here." : "When VMMMS has an update for you, it appears here."}</p>
             </div>
           ) : (
             <ul className="flex flex-col">

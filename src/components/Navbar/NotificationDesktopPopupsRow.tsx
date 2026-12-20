@@ -4,8 +4,8 @@ import { desktopNotificationState, setDesktopNotifications, type DesktopNotifica
 const notes: Record<DesktopNotificationState, string> = {
   unsupported: 'This browser cannot show desktop notifications.',
   denied: "Your browser blocks desktop notifications. Allow them in this site's browser settings, then turn this on again.",
-  off: 'New VMMS notifications appear on your desktop while this tab is in the background. This setting applies to this browser.',
-  on: 'New VMMS notifications appear on your desktop while this tab is in the background. This setting applies to this browser.',
+  off: 'New VMMMS notifications appear on your desktop while this tab is in the background. This setting applies to this browser.',
+  on: 'New VMMMS notifications appear on your desktop while this tab is in the background. This setting applies to this browser.',
 };
 
 export default function NotificationDesktopPopupsRow() {

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useAuthStore } from "../../store/authStore";
 import { canManageSchedules } from "../../lib/utils/permissions";
 import { philippineToday } from "../../lib/utils/scheduleStartDate";
+import { formatRecordReference } from "../../lib/utils/displayReference";
 import { scheduleMileageError } from "../../lib/utils/scheduleMileage";
 import {
   timeIntervalFields,
@@ -1631,7 +1632,7 @@ export default function CreateScheduleModal({
         {duplicateSchedule && <div className="space-y-2 text-body text-[var(--color-text-secondary)]">
           <p>A pending schedule of this type already exists for this truck.</p>
           <p>
-            <span className="font-semibold text-[var(--color-text-primary)]">{duplicateSchedule.vehicleId}</span>{" "}
+            <span className="font-semibold text-[var(--color-text-primary)]">{formatRecordReference("Vehicle", duplicateSchedule.vehicleId)}</span>{" "}
             using <span className="font-semibold text-[var(--color-text-primary)]">{duplicateSchedule.title}</span>{" "}
             on <span className="font-semibold text-[var(--color-text-primary)]">{duplicateSchedule.date}</span>.
           </p>

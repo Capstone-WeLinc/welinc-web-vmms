@@ -228,7 +228,7 @@ describe("Requests and reviews VRMS queues", () => {
     await user.click(
       await screen.findByRole("button", { name: "Decline retirement" }),
     );
-    expect(screen.getByText(/The vehicle stays active in VMMS/)).toBeTruthy();
+    expect(screen.getByText(/The vehicle stays active in VMMMS/)).toBeTruthy();
     const reason = screen.getByRole("textbox", {
       name: "Decision reason *",
     });
@@ -261,7 +261,7 @@ describe("Requests and reviews VRMS queues", () => {
       await screen.findByRole("button", { name: "Approve retirement" }),
     );
     expect(
-      screen.getByText(/VMMS will deactivate this vehicle and close its VMMS repair state/),
+      screen.getByText(/VMMMS will deactivate this vehicle and close its VMMMS repair state/),
     ).toBeTruthy();
     expect(apiMocks.decideVrmsRetirementRequest).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Approve and send" }));

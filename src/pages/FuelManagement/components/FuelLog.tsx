@@ -4,6 +4,7 @@ import { Droplet, Eye, Download, FileSpreadsheet, ListChecks } from 'lucide-reac
 import { useCallback, useEffect, useState, useMemo } from 'react';
 import { exportRowsToCsv, printRowsAsPdf } from '../../../lib/utils/frontendExport';
 import { exportRowsAsXlsx } from '../../../lib/utils/excelExport';
+import { formatRecordReference } from '../../../lib/utils/displayReference';
 import ViewFuelLogModal from './ViewFuelLogModal';
 import ImportFuelStatement from './ImportFuelStatement';
 import type { FuelStation, FuelVehicle } from '../../../lib/api/fuelService';
@@ -136,7 +137,7 @@ export default function FuelLog({ fillUps = [], loading = false, onVoid, onRevie
   };
 
   const vehiclesOptions = useMemo(() => {
-    const labels = new Map(fillUps.filter((fillUp) => fillUp.vehicleId).map((fillUp) => [fillUp.vehicleId, fillUp.vehicleName || fillUp.vehicleId]));
+    const labels = new Map(fillUps.filter((fillUp) => fillUp.vehicleId).map((fillUp) => [fillUp.vehicleId, fillUp.vehicleName || formatRecordReference('Vehicle', fillUp.vehicleId)]));
     return [{ value: 'All', label: 'All Vehicles' }, ...Array.from(labels, ([value, label]) => ({ value, label }))];
   }, [fillUps]);
 
@@ -459,10 +460,10 @@ export default function FuelLog({ fillUps = [], loading = false, onVoid, onRevie
               ),
               width: '56px',
               render: (fillUp: FuelFillUp) => (
-                <label className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg transition hover:bg-[var(--color-info-bg)]" onClick={(event) => event.stopPropagation()} title={`Select ${fillUp.vehicleName || fillUp.vehicleId}`}>
+                <label className="inline-flex size-10 cursor-pointer items-center justify-center rounded-lg transition hover:bg-[var(--color-info-bg)]" onClick={(event) => event.stopPropagation()} title={`Select ${fillUp.vehicleName || formatRecordReference('Vehicle', fillUp.vehicleId)}`}>
                   <input
                     type="checkbox"
-                    aria-label={`Select fuel fill-up for ${fillUp.vehicleName || fillUp.vehicleId}`}
+                    aria-label={`Select fuel fill-up for ${fillUp.vehicleName || formatRecordReference('Vehicle', fillUp.vehicleId)}`}
                     className="h-5 w-5 cursor-pointer rounded border-[var(--color-border)] accent-[var(--color-brand-primary)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--color-brand-primary)]/20 disabled:cursor-not-allowed disabled:opacity-40"
                     checked={selectedIds.includes(fillUp.id)}
                     disabled={Boolean(fillUp.isVoided || fillUp.changeRequests?.some((request) => request.kind === 'VOID' && request.reviewStatus === 'PENDING'))}

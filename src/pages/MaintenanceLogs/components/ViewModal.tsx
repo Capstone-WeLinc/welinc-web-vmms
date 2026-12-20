@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { DetailField as LabelValue, DetailGrid, DetailSection, MaintenanceStatusBadge } from "../../../components/ui";
 import WorkOrderAttachmentPreview from "../../../components/WorkOrderAttachmentPreview";
 import { MaintenanceStatus } from "../../../types/maintenance";
+import { formatWorkOrderNumberForDisplay } from "../../../lib/utils/workOrderNumber";
 
 export interface MaintenanceLogDetail {
   id: string;
@@ -248,7 +249,7 @@ export default function MaintenanceLogDetailsPage({
               Log {log.logNumber}
             </h1>
           <p className="mt-1 text-body text-[var(--color-text-secondary)]">
-            {log.workOrderNumber} · {log.workOrder}
+            {formatWorkOrderNumberForDisplay(log.workOrderNumber) ?? "Work order number not recorded"} · {log.workOrder}
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -325,7 +326,7 @@ export default function MaintenanceLogDetailsPage({
         <DetailGrid className="mt-4">
           <LabelValue label="Vehicle plate" value={log.plateNo} />
           {log.vehicleModel && <LabelValue label="Vehicle model" value={log.vehicleModel} />}
-          <LabelValue label="Work order" value={`${log.workOrderNumber} · ${log.workOrder}`} />
+          <LabelValue label="Work order" value={`${formatWorkOrderNumberForDisplay(log.workOrderNumber) ?? "Work order number not recorded"} · ${log.workOrder}`} />
           <LabelValue label="Maintenance class" value={log.class} />
           <LabelValue label="Status" value={log.status} />
           <LabelValue label="Date created" value={formatDate(log.date)} />

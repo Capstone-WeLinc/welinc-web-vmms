@@ -32,6 +32,8 @@ import { exportRowsAsXlsx } from "../../lib/utils/excelExport";
 import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
 import { exportRowsToCsv, printRowsAsPdf } from "../../lib/utils/frontendExport";
 import { getEffectiveMaintenanceStatus } from "../../lib/utils/maintenanceStatusCounts";
+import { formatRecordReference } from "../../lib/utils/displayReference";
+import { formatWorkOrderNumberForDisplay } from "../../lib/utils/workOrderNumber";
 import {
   getManilaDateKey,
   getManilaReportDateRange,
@@ -284,8 +286,8 @@ export default function MaintenanceReports() {
     const filtered = completedServices.filter((task) => {
       const vehicle = vehicleById.get(task.vehicleId);
       return !query || [
-        task.workOrderNumber ?? task.logNumber ?? task.id,
-        vehicle?.plateNumber ?? task.vehicleId,
+        formatWorkOrderNumberForDisplay(task.workOrderNumber ?? task.logNumber) ?? "Work order number not recorded",
+        vehicle?.plateNumber ?? formatRecordReference("Vehicle", task.vehicleId),
         task.title,
         task.chiefMechanic ?? task.assignedDriver,
       ].some((value) => value.toLowerCase().includes(query));
@@ -380,7 +382,7 @@ export default function MaintenanceReports() {
     const query = upcomingSearch.trim().toLowerCase();
     const rows = upcomingMaintenance.filter((task) => {
       const vehicle = vehicleById.get(task.vehicleId);
-      const displayVehicle = vehicle?.plateNumber ?? vehicle?.value ?? task.vehicleId;
+      const displayVehicle = vehicle?.plateNumber ?? vehicle?.value ?? formatRecordReference("Vehicle", task.vehicleId);
       const date = task.startReferenceDate || task.date || "";
       const matchesSearch =
         !query ||
@@ -408,7 +410,7 @@ export default function MaintenanceReports() {
         new Set(
           upcomingMaintenance.map((task) => {
             const vehicle = vehicleById.get(task.vehicleId);
-            return vehicle?.plateNumber ?? vehicle?.value ?? task.vehicleId;
+            return vehicle?.plateNumber ?? vehicle?.value ?? formatRecordReference("Vehicle", task.vehicleId);
           }),
         ),
       ).sort(),
@@ -433,8 +435,8 @@ export default function MaintenanceReports() {
   const reportExportHeaders = ["Selected Period", "Work Order", "Vehicle", "Service", "Completed Date", "Mechanic", "Status", "Notes"];
   const reportExportRows = completedServices.map((task) => [
     maintenanceReportPeriodLabel,
-    task.workOrderNumber ?? task.logNumber ?? task.id,
-    vehicleById.get(task.vehicleId)?.plateNumber ?? task.vehicleId,
+    formatWorkOrderNumberForDisplay(task.workOrderNumber ?? task.logNumber) ?? "Work order number not recorded",
+    vehicleById.get(task.vehicleId)?.plateNumber ?? formatRecordReference("Vehicle", task.vehicleId),
     task.title,
     getManilaDateKey(task.startReferenceDate || task.date) ?? "",
     task.chiefMechanic || task.assignedDriver || "Unassigned",
@@ -495,7 +497,7 @@ export default function MaintenanceReports() {
       <PageHeader
         icon={BarChart3}
         title={reportTab === "maintenance" ? "MAINTENANCE REPORTS" : "FUEL REPORTS"}
-        subtitle={reportTab === "maintenance" ? "Upcoming schedules, completed services, and VMMS maintenance availability" : "Fuel costs, efficiency, and anomaly reporting"}
+        subtitle={reportTab === "maintenance" ? "Upcoming schedules, completed services, and VMMMS maintenance availability" : "Fuel costs, efficiency, and anomaly reporting"}
         action={reportTab === "maintenance" ? (
           <div className="flex flex-wrap items-center justify-end gap-2">
             <DatePeriodFilter
@@ -680,8 +682,8 @@ export default function MaintenanceReports() {
                 minWidth="900px"
                 emptyMessage="No completed work orders match this search."
                 columns={[
-                  { key: "work-order", header: "Work order", width: "18%", render: (task) => <span className="font-semibold">{task.workOrderNumber ?? task.logNumber ?? task.id}</span> },
-                  { key: "vehicle", header: "Vehicle", width: "17%", render: (task) => <PlateText plate={vehicleById.get(task.vehicleId)?.plateNumber ?? task.vehicleId} /> },
+                  { key: "work-order", header: "Work order", width: "18%", render: (task) => <span className="font-semibold">{formatWorkOrderNumberForDisplay(task.workOrderNumber ?? task.logNumber) ?? "Work order number not recorded"}</span> },
+                  { key: "vehicle", header: "Vehicle", width: "17%", render: (task) => <PlateText plate={vehicleById.get(task.vehicleId)?.plateNumber ?? formatRecordReference("Vehicle", task.vehicleId)} /> },
                   { key: "completed", header: "Completed", width: "15%", render: (task) => getManilaDateKey(task.startReferenceDate || task.date) ?? "Unavailable" },
                   { key: "service", header: "Service", width: "20%", render: (task) => task.title },
                   { key: "mechanic", header: "Mechanic", width: "18%", render: (task) => task.chiefMechanic || task.assignedDriver || "Unassigned" },
@@ -886,7 +888,7 @@ export default function MaintenanceReports() {
                 width: "18%",
                 render: (task) => {
                   const vehicle = vehicleById.get(task.vehicleId);
-                  return <PlateText plate={vehicle?.plateNumber ?? vehicle?.value ?? task.vehicleId} />;
+                  return <PlateText plate={vehicle?.plateNumber ?? vehicle?.value ?? formatRecordReference("Vehicle", task.vehicleId)} />;
                 },
               },
               { key: "service", header: "Service", width: "28%", render: (task) => task.title },

@@ -18,6 +18,8 @@ import { type VmmsDashboardData } from "../../lib/api/dashboardService";
 import { useDashboardData } from "./useDashboardData";
 import { maintenanceStatusColors } from "../../lib/utils/maintenanceStatusPresentation";
 import { useAuthStore } from "../../store/authStore";
+import { formatRecordReference } from "../../lib/utils/displayReference";
+import { formatWorkOrderNumberForDisplay } from "../../lib/utils/workOrderNumber";
 import {
   MaintenanceStatus,
   maintenanceStatusLabels,
@@ -185,7 +187,7 @@ export default function Dashboard() {
       includedScheduleIds.add(prediction.scheduleId);
       return [{
         id: prediction.scheduleId,
-        primary: prediction.vehicleId,
+        primary: formatRecordReference("Vehicle", prediction.vehicleId),
         secondary: prediction.title,
         status: schedule.status,
         href: `/maintenance-scheduling?search=${encodeURIComponent(prediction.workOrderNumber)}`,
@@ -232,7 +234,7 @@ export default function Dashboard() {
         .slice(0, 5)
         .map((task) => ({
           id: task.id,
-          primary: task.workOrderNumber ?? task.vehicleId,
+          primary: formatWorkOrderNumberForDisplay(task.workOrderNumber) ?? formatRecordReference("Vehicle", task.vehicleId),
           secondary: task.assignedDriver || "Unassigned mechanic",
           status: task.status,
           href: `/maintenance-scheduling?search=${encodeURIComponent(task.workOrderNumber ?? task.title ?? "")}`,

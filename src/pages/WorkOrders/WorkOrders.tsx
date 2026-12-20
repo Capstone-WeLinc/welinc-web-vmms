@@ -29,6 +29,8 @@ import {
   FormModal,
 } from "../../components/ui";
 import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
+import { formatRecordReference } from "../../lib/utils/displayReference";
+import { formatWorkOrderNumberForDisplay } from "../../lib/utils/workOrderNumber";
 import { standaloneColorTokenStyles, standaloneTypographyStyles } from "../../lib/utils/standaloneTypography";
 import {
   MaintenancePriority,
@@ -161,12 +163,6 @@ type ToastState = {
 type PendingWorkOrderAction = "executionComplete" | "inspectionComplete" | null;
 
 const progressStorageKey = "workOrderProgress";
-
-const formatWorkOrderNumberForDisplay = (workOrderNumber?: string | null) => {
-  if (!workOrderNumber) return workOrderNumber;
-  const dateStampedNumber = workOrderNumber.match(/^WO-\d{8}-(\d+)$/i);
-  return dateStampedNumber ? `WO-${dateStampedNumber[1]}` : workOrderNumber;
-};
 
 const loadWorkOrderProgress = (): WorkOrderProgress => {
   try {
@@ -537,7 +533,7 @@ export default function WorkOrders() {
         item.id === vehicleId ||
         item.plateNumber === vehicleId,
     );
-    return vehicle?.plateNumber ?? vehicle?.value ?? vehicleId;
+    return vehicle?.plateNumber ?? vehicle?.value ?? formatRecordReference("Vehicle", vehicleId);
   };
 
   const getVehicleOdometer = (vehicleId?: string) => {
@@ -2091,12 +2087,10 @@ export default function WorkOrders() {
                 header: "Work Order NO.",
                 width: "11%",
                 render: (task) => {
-                  const number = task.workOrderNumber
-                    ? formatWorkOrderNumberForDisplay(task.workOrderNumber)
-                    : "N/A";
+                  const number = formatWorkOrderNumberForDisplay(task.workOrderNumber) ?? "N/A";
                   return (
                     <div className="min-w-0">
-                      <span title={task.workOrderNumber ?? undefined} aria-label={task.workOrderNumber ? `Work order number ${task.workOrderNumber}` : "Work order number unavailable"}>
+                      <span title={number} aria-label={`Work order number ${number}`}>
                         {number}
                       </span>
                     </div>
@@ -2253,8 +2247,8 @@ export default function WorkOrders() {
                     <span aria-hidden="true" className="px-2 text-[var(--color-text-secondary)]">·</span>
                     {selectedTask.title}
                   </h1>
-                  <p className="mt-1 whitespace-nowrap font-mono text-small text-[var(--color-text-secondary)]" title={selectedTask.workOrderNumber ?? undefined}>
-                    {selectedTask.workOrderNumber ? formatWorkOrderNumberForDisplay(selectedTask.workOrderNumber) : "Work order number not recorded"}
+                  <p className="mt-1 whitespace-nowrap font-mono text-small text-[var(--color-text-secondary)]" title={formatWorkOrderNumberForDisplay(selectedTask.workOrderNumber) ?? undefined}>
+                    {formatWorkOrderNumberForDisplay(selectedTask.workOrderNumber) ?? "Work order number not recorded"}
                   </p>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <MaintenanceStatusBadge

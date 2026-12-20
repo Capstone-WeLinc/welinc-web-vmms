@@ -24,6 +24,7 @@ import { getMaintenanceCostBreakdown } from '../../lib/utils/maintenanceCostingA
 import { useAuthStore } from '../../store/authStore';
 import { useDatePeriodDefault } from '../../lib/utils/datePeriodDefaults';
 import { usePageRefresh } from '../../lib/hooks/usePageRefresh';
+import { formatWorkOrderNumberForDisplay } from '../../lib/utils/workOrderNumber';
 import {
   auditMaintenanceCostingPdfExport,
   exportMaintenanceCostingXlsx,
@@ -700,7 +701,7 @@ export default function MaintenanceCosting() {
                     {pageRecords.map((record) => (
                       <tr key={record.id} className="border-t border-[var(--color-divider)]">
                         <td className="px-5 py-3">{new Date(record.completedAt).toLocaleDateString('en-PH')}</td>
-                        <td className="px-5 py-3">{record.workOrderNumber}</td>
+                        <td className="px-5 py-3">{formatWorkOrderNumberForDisplay(record.workOrderNumber) ?? "Work order number not recorded"}</td>
                         <td className="px-5 py-3">{record.type}</td>
                         <td className="px-5 py-3">{record.mechanicName}</td>
                         <td className="px-5 py-3 font-semibold">{formatCurrency(record.totalCost)}</td>

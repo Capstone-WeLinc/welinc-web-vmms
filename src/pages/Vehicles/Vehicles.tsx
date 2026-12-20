@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef, type ChangeEvent, type MouseEvent } from "react";
+import { formatWorkOrderNumberForDisplay } from "../../lib/utils/workOrderNumber";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowRight, ChevronDown, Eye, FileSpreadsheet, Gauge, Plus, Settings2, Truck } from "lucide-react";
 import {
@@ -2560,7 +2561,7 @@ export default function Vehicles() {
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <p className="font-semibold text-[var(--color-text-primary)]">{nextMaintenanceSchedule.title}</p>
-                        {nextMaintenanceSchedule.workOrderNumber && <p className="mt-1 text-caption text-[var(--color-text-secondary)]">{nextMaintenanceSchedule.workOrderNumber}</p>}
+                        {nextMaintenanceSchedule.workOrderNumber && <p className="mt-1 text-caption text-[var(--color-text-secondary)]">{formatWorkOrderNumberForDisplay(nextMaintenanceSchedule.workOrderNumber)}</p>}
                       </div>
                       <StatusBadge status={nextMaintenanceSchedule.status.replace(/_/g, " ")} />
                     </div>
@@ -2682,7 +2683,7 @@ export default function Vehicles() {
                     >
                       <div className="min-w-0">
                         <p className="break-words text-body font-semibold text-[var(--color-text-primary)]">
-                          {workOrder.workOrderNumber ?? workOrder.id}
+                          {formatWorkOrderNumberForDisplay(workOrder.workOrderNumber) ?? "Work order number not recorded"}
                         </p>
                         <p className="mt-1 break-words text-body text-[var(--color-text-secondary)]">
                           {workOrder.title}
@@ -2720,7 +2721,7 @@ export default function Vehicles() {
                           <li key={workOrder.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
                             <div className="min-w-0">
                               <p className="break-words text-body font-semibold text-[var(--color-text-primary)]">
-                                {workOrder.workOrderNumber ?? workOrder.id}
+                                {formatWorkOrderNumberForDisplay(workOrder.workOrderNumber) ?? "Work order number not recorded"}
                               </p>
                               <p className="mt-1 break-words text-body text-[var(--color-text-secondary)]">{workOrder.title}</p>
                               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-caption text-[var(--color-text-secondary)]">
@@ -2728,8 +2729,8 @@ export default function Vehicles() {
                                 {workOrder.triggerType && <span>{workOrder.triggerType === "ODOMETER" ? "Odometer-based" : workOrder.triggerType === "TIME" ? "Time-based" : "Manual"}</span>}
                                 {blocker && <span>
                                   {blockers.length > 1
-                                    ? `Waiting for ${blockers.length} active work orders to close, including ${blocker.workOrderNumber ?? "the first order"} (${activeWorkOrderStatusLabel(blocker)})`
-                                    : `Waiting for ${blocker.workOrderNumber ?? "an active work order"} to close (${activeWorkOrderStatusLabel(blocker)})`}
+                                    ? `Waiting for ${blockers.length} active work orders to close, including ${formatWorkOrderNumberForDisplay(blocker.workOrderNumber) ?? "the first order"} (${activeWorkOrderStatusLabel(blocker)})`
+                                    : `Waiting for ${formatWorkOrderNumberForDisplay(blocker.workOrderNumber) ?? "an active work order"} to close (${activeWorkOrderStatusLabel(blocker)})`}
                                 </span>}
                               </div>
                             </div>
@@ -2761,7 +2762,7 @@ export default function Vehicles() {
                 VRMS Repair History
               </h3>
               <p className="mt-1 text-caption text-[var(--color-text-secondary)]">
-                Records are read from VRMS; VMMS does not store a repair-history copy.
+                Records are read from VRMS; VMMMS does not store a repair-history copy.
               </p>
               {repairHistoryLoading ? (
                 <p className="py-4 text-body text-[var(--color-text-secondary)]" role="status">

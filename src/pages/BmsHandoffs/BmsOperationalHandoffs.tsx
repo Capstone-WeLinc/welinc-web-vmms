@@ -7,6 +7,7 @@ import Card from '../../components/ui/Card';
 import FormInput from '../../components/ui/FormInput';
 import { useAuthStore } from '../../store/authStore';
 import { decideBmsOperationalHandoff, getBmsOperationalHandoffs, type BmsOperationalHandoff } from '../../lib/api/vmmsApi';
+import { formatRecordReference } from '../../lib/utils/displayReference';
 
 const handoffTitle = {
   TRIP_ODOMETER: 'Completed-trip odometer evidence',
@@ -81,12 +82,12 @@ export default function BmsOperationalHandoffs() {
                     return <li key={`${code}-${index}`}>{code} · {severity}</li>;
                   })}</ul></div>}
                   {(item.handoffType === 'PRE_TRIP_DEFECT' || item.handoffType === 'POST_TRIP_DEFECT') && <dl className="grid gap-2 text-body sm:grid-cols-2">
-                    <div><dt className="font-semibold">Inspection ID</dt><dd className="break-all text-[var(--color-text-secondary)]">{String(payload.inspectionId ?? 'Not provided')}</dd></div>
-                    <div><dt className="font-semibold">Completed trip</dt><dd className="break-all text-[var(--color-text-secondary)]">{String(payload.tripId ?? 'Not provided')}</dd></div>
+                    <div><dt className="font-semibold">Inspection reference</dt><dd className="text-[var(--color-text-secondary)]">{formatRecordReference('Inspection', payload.inspectionId)}</dd></div>
+                    <div><dt className="font-semibold">Completed trip reference</dt><dd className="text-[var(--color-text-secondary)]">{formatRecordReference('Trip', payload.tripId)}</dd></div>
                     <div><dt className="font-semibold">Checklist version</dt><dd className="text-[var(--color-text-secondary)]">{String(payload.checklistVersion ?? 'Not provided')}</dd></div>
                     <div><dt className="font-semibold">Inspection completed</dt><dd className="text-[var(--color-text-secondary)]">{String(payload.completedAt ?? 'Not provided')}</dd></div>
                   </dl>}
-                  {(item.handoffType === 'PRE_TRIP_DEFECT' || item.handoffType === 'POST_TRIP_DEFECT') && <p className="text-body text-[var(--color-text-secondary)]">Reviewing this report does not clear BMS dispatch holds or automatically change VMMS vehicle, schedule, odometer, or work-order state.</p>}
+                  {(item.handoffType === 'PRE_TRIP_DEFECT' || item.handoffType === 'POST_TRIP_DEFECT') && <p className="text-body text-[var(--color-text-secondary)]">Reviewing this report does not clear BMS dispatch holds or automatically change VMMMS vehicle, schedule, odometer, or work-order state.</p>}
                   {item.handoffType === 'UTILIZATION_SUMMARY' && <p className="text-body text-[var(--color-text-secondary)]">This summary is evidence only. It does not update the odometer or change a maintenance schedule.</p>}
                   {canReview ? (
                     <div className="space-y-3 border-t border-[var(--color-divider)] pt-3">
