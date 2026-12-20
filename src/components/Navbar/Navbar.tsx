@@ -761,7 +761,7 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
         presentation={isNarrowNotificationView ? "slide-over" : "dialog"}
         slideOverFrom="right"
         bodyClassName="!p-0 !overflow-hidden flex min-h-0 flex-1"
-        overlayClassName={isNarrowNotificationView ? "!items-stretch !justify-end !p-0" : "!items-start !justify-end !bg-transparent !p-0"}
+        overlayClassName={isNarrowNotificationView ? "!items-stretch !justify-end !p-0" : "!top-16 !items-start !justify-end !bg-transparent !p-0"}
         className={isNarrowNotificationView
           ? "!h-full !max-h-full !w-full !max-w-none !rounded-none !p-0 flex flex-col overflow-hidden"
           : "!fixed !right-4 !top-[72px] !m-0 !h-[min(560px,calc(100dvh-88px))] !max-h-[calc(100dvh-88px)] !w-[400px] !max-w-[calc(100vw-2rem)] !rounded-xl !border !border-[var(--color-border)] !p-0 !shadow-dialog flex flex-col overflow-hidden"}
