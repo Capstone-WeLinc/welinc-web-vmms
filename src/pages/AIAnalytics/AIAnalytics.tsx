@@ -511,6 +511,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
   const [fullReportError, setFullReportError] = useState<string | null>(null);
   const [liveScheduleStatusCounts, setLiveScheduleStatusCounts] = useState<MaintenanceStatusCounts | null>(null);
   const [liveVehicleStatusCounts, setLiveVehicleStatusCounts] = useState<Map<string, MaintenanceStatusCounts> | null>(null);
+  const [liveScheduleIdsWithDueDates, setLiveScheduleIdsWithDueDates] = useState<Set<string>>(() => new Set());
   const [workOrderNumbers, setWorkOrderNumbers] = useState<Record<string, string>>({});
   const [vrmsRepeatRepairAlerts, setVrmsRepeatRepairAlerts] = useState<
     VrmsRepeatRepairAlert[]
@@ -622,6 +623,14 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
       setLiveScheduleStatusCounts(getMaintenanceStatusCounts(
         schedules,
         (schedule) => scheduleOdometers.get(schedule.vehicleId),
+      ));
+      setLiveScheduleIdsWithDueDates(new Set(
+        schedules
+          .filter((schedule) => {
+            const dueDate = schedule.targetDueDate ?? schedule.dueDate;
+            return Boolean(dueDate && Number.isFinite(Date.parse(dueDate)));
+          })
+          .map((schedule) => String(schedule.id)),
       ));
       const statusCountsByVehicle = new Map<string, MaintenanceStatusCounts>();
       for (const schedule of schedules) {
@@ -831,6 +840,74 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
   const summaryMetrics = overview?.summaryMetrics;
   const forecast = overview?.forecast;
   const anomalies = overview?.anomalies;
+  const missingNextDueDates = useMemo(() => {
+    const schedulesWithDueDates = new Set(liveScheduleIdsWithDueDates);
+    for (const prediction of schedulePredictions ?? []) {
+      if (Number.isFinite(Date.parse(prediction.estimatedDueDate))) {
+        schedulesWithDueDates.add(String(prediction.scheduleId));
+      }
+    }
+    return (anomalies?.missingDates ?? []).filter(
+      (anomaly) => !schedulesWithDueDates.has(String(anomaly.scheduleId)),
+    );
+  }, [anomalies?.missingDates, liveScheduleIdsWithDueDates, schedulePredictions]);
+  const maintenanceActionPlan = useMemo(() => {
+    type ActionItem = {
+      key: string;
+      scheduleId: string | null;
+      title: string;
+      vehicle: string;
+      reason: string;
+      nextStep: string;
+      dueDate: string | null;
+      priority: "HIGH" | "REVIEW" | "PLAN";
+      rank: number;
+    };
+
+    const seenScheduleIds = new Set<string>();
+    const items: ActionItem[] = (alerts?.alerts ?? []).map((alert) => {
+      const scheduleId = alert.scheduleId ? String(alert.scheduleId) : null;
+      if (scheduleId) seenScheduleIds.add(scheduleId);
+      const severity = String(alert.severity).toUpperCase();
+      const priority: ActionItem["priority"] = severity === "HIGH"
+        ? "HIGH"
+        : severity === "MEDIUM"
+          ? "REVIEW"
+          : "PLAN";
+      return {
+        key: `alert-${alert.alertId}`,
+        scheduleId,
+        title: alert.maintenanceTitle || "Maintenance follow-up",
+        vehicle: alert.vehiclePlate,
+        reason: alert.message,
+        nextStep: alert.recommendedAction || "Review the maintenance work order and update its status.",
+        dueDate: alert.dueDate ? formatDate(alert.dueDate) : null,
+        priority,
+        rank: severity === "HIGH" ? 0 : severity === "MEDIUM" ? 1 : 2,
+      };
+    });
+
+    for (const prediction of schedulePredictions ?? []) {
+      const scheduleId = String(prediction.scheduleId);
+      if (seenScheduleIds.has(scheduleId)) continue;
+      seenScheduleIds.add(scheduleId);
+      items.push({
+        key: `projection-${scheduleId}`,
+        scheduleId,
+        title: prediction.title,
+        vehicle: formatRecordReference("Vehicle", prediction.vehicleId),
+        reason: `${prediction.remainingKm.toLocaleString("en-PH")} km remain before the due odometer reading.`,
+        nextStep: "Plan a maintenance visit before the projected due date.",
+        dueDate: Number.isFinite(Date.parse(prediction.estimatedDueDate))
+          ? formatManilaDate(prediction.estimatedDueDate)
+          : null,
+        priority: "PLAN",
+        rank: 3,
+      });
+    }
+
+    return items.sort((left, right) => left.rank - right.rank).slice(0, 5);
+  }, [alerts?.alerts, schedulePredictions]);
   const upcomingDueSchedules = useMemo(
     () =>
       (alerts?.alerts ?? [])
@@ -1411,6 +1488,63 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                   <div className="prose prose-sm max-w-none text-[var(--color-text-secondary)]">
                     {renderAiSummary(typeof aiInsights === "string" ? aiInsights : aiInsights?.aiSummary)}
                   </div>
+                  <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <h4 className="text-body font-semibold text-[var(--color-text-primary)]">
+                          Prioritized Maintenance Action Plan
+                        </h4>
+                        <p className="mt-1 text-caption text-[var(--color-text-secondary)]">
+                          Suggested next steps from current alerts and eligible odometer projections. Review each record before acting.
+                        </p>
+                      </div>
+                      {dataHealth?.state === "stale" && (
+                        <Badge variant="warning">Analytics data may be stale</Badge>
+                      )}
+                    </div>
+                    {maintenanceActionPlan.length > 0 ? (
+                      <ol className="mt-3 space-y-2">
+                        {maintenanceActionPlan.map((item, index) => (
+                          <li
+                            key={item.key}
+                            className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] p-3"
+                          >
+                            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-caption font-bold text-[var(--color-text-secondary)]">{index + 1}.</span>
+                                  <p className="font-semibold text-[var(--color-text-primary)]">{item.title}</p>
+                                  <Badge variant={item.priority === "HIGH" ? "danger" : item.priority === "REVIEW" ? "warning" : "primary"}>
+                                    {item.priority === "HIGH" ? "High priority" : item.priority === "REVIEW" ? "Review" : "Plan ahead"}
+                                  </Badge>
+                                </div>
+                                <p className="mt-1 text-caption text-[var(--color-text-secondary)]">
+                                  {item.vehicle}{item.dueDate ? ` · Due ${item.dueDate}` : ""}
+                                </p>
+                                <p className="mt-2 text-caption text-[var(--color-text-secondary)]">{item.reason}</p>
+                                <p className="mt-2 text-caption">
+                                  <span className="font-semibold text-[var(--color-text-primary)]">Next step: </span>
+                                  <span className="text-[var(--color-text-secondary)]">{item.nextStep}</span>
+                                </p>
+                              </div>
+                              <a
+                                href={item.scheduleId
+                                  ? `/work-orders?schedule=${encodeURIComponent(item.scheduleId)}`
+                                  : "/work-orders"}
+                                className="shrink-0 text-caption font-semibold text-[var(--color-brand-primary)] underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)]"
+                              >
+                                {item.scheduleId ? "Open work order" : "Open work orders"}
+                              </a>
+                            </div>
+                          </li>
+                        ))}
+                      </ol>
+                    ) : (
+                      <p className="mt-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] p-3 text-caption text-[var(--color-text-secondary)]">
+                        No maintenance actions are currently suggested by the available alerts or odometer projections.
+                      </p>
+                    )}
+                  </section>
                   {insightEvidence && (
                     <section className="rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] p-4">
                       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1672,7 +1806,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                           </div>
                         </div>
                       ))}
-                      {(anomalies?.missingDates ?? []).slice(0, 2).map((m, i) => (
+                      {missingNextDueDates.slice(0, 2).map((m, i) => (
                         <div key={i} className="flex items-center justify-between rounded-lg border border-[var(--color-brand-danger)] bg-[var(--color-error-bg)] p-3 text-caption">
                           <div>
                             <p className="font-semibold text-[var(--color-brand-danger)]">Missing Next Due Date: {m.vehiclePlate}</p>
