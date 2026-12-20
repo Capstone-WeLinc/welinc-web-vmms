@@ -120,9 +120,9 @@ export default function App() {
     return (
       <div className="grid min-h-screen place-items-center p-6 text-center">
         <div className="max-w-md">
-          <h1 className="text-heading font-semibold">Use the VMMS mobile app</h1>
+          <h1 className="text-heading font-semibold">Use the VMMMS mobile app</h1>
           <p className="mt-2 text-body text-[var(--color-text-secondary)]">
-            This account does not have access to the VMMS web app. Mechanics and Chief Mechanics use the mobile app.
+            This account does not have access to the VMMMS web app. Mechanics and Chief Mechanics use the mobile app.
           </p>
           <a className="mt-4 inline-block font-semibold underline" href={`${PORTAL_URL}/?from=VMMS`}>
             Return to the app launcher

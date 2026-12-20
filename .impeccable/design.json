@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "generatedAt": "2026-12-08T12:55:29Z",
-  "title": "Design System: WeLinc VMMS Web",
+  "title": "Design System: WeLinc VMMMS Web",
   "extensions": {
     "colorMeta": {
       "primary-indigo": { "role": "primary", "displayName": "Primary Indigo", "canonical": "#1a1f6e", "tonalRamp": ["oklch(18% 0.134 272)", "oklch(29% 0.134 272)", "oklch(40% 0.134 272)", "oklch(51% 0.134 272)", "oklch(62% 0.134 272)", "oklch(73% 0.134 272)", "oklch(84% 0.119 272)", "oklch(95% 0.037 272)"] },
@@ -79,7 +79,7 @@
       "kind": "nav",
       "refersTo": "navigation-sidebar",
       "description": "Compact fleet navigation with a gold identity mark and clear active item.",
-      "html": "<nav class=\"ds-nav\" aria-label=\"Main navigation\"><strong class=\"ds-nav-brand\">W</strong><span class=\"ds-nav-title\">VMMS</span><a class=\"ds-nav-link ds-nav-link-active\" href=\"#records\">Vehicles</a></nav>",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Main navigation\"><strong class=\"ds-nav-brand\">W</strong><span class=\"ds-nav-title\">VMMMS</span><a class=\"ds-nav-link ds-nav-link-active\" href=\"#records\">Vehicles</a></nav>",
       "css": ".ds-nav { display: flex; width: 240px; min-height: 240px; flex-direction: column; gap: 8px; padding: 12px; background: #0f1445; color: #fff; font: 500 14px/20px 'Inter Variable', Inter, sans-serif; } .ds-nav-brand { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 8px; background: #f4c400; color: #0f1445; font-weight: 700; } .ds-nav-title { margin: 4px 0 12px; font-weight: 700; } .ds-nav-link { padding: 10px; border-radius: 6px; color: rgb(255 255 255 / 0.72); text-decoration: none; } .ds-nav-link:hover, .ds-nav-link-active { background: rgb(255 255 255 / 0.13); color: #fff; } .ds-nav-link:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }"
     },
     {

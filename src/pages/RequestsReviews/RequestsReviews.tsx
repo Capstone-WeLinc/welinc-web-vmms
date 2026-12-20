@@ -5,6 +5,8 @@ import PageHeader, { PageHeaderRefreshButton } from "../../components/PageHeader
 import Button from "../../components/ui/Button";
 import DatePicker from "../../components/ui/DatePicker";
 import { ConfirmationModal } from "../../components/ui/StandardTable";
+import { formatDatabaseRecordId, formatRecordReference } from "../../lib/utils/displayReference";
+import { formatWorkOrderNumberForDisplay } from "../../lib/utils/workOrderNumber";
 import CreateScheduleModal from "../Maintenance Scheduling/CreateSchedule";
 import {
   confirmVrmsOdometerReview,
@@ -65,7 +67,7 @@ const groups: Array<{ id: Queue; label: string }> = [
 ];
 const reviewGroups = groups.slice(1) as Array<{ id: Exclude<Queue, "all">; label: string }>;
 const groupDescriptions: Record<Exclude<Queue, "all">, string> = {
-  "vehicle-requests": "Requests to add vehicles to VMMS and retire existing fleet vehicles.",
+  "vehicle-requests": "Requests to add vehicles to VMMMS and retire existing fleet vehicles.",
   "odometer-evidence": "Service readings from VRMS and completed-trip readings from BMS.",
   "bms-handoffs": "BMS utilization summaries and pre-trip defect reports.",
   "schedule-extensions": "Due-date changes requested for maintenance schedules.",
@@ -88,7 +90,6 @@ const titleForHandoff = (type: BmsOperationalHandoff["handoffType"]) => ({
 }[type]);
 const isInspectionDefect = (type: BmsOperationalHandoff["handoffType"]) =>
   type === "PRE_TRIP_DEFECT" || type === "POST_TRIP_DEFECT";
-
 function reviewDetails(item: ReviewItem): Array<{ label: string; value: ReactNode }> {
   const rows: Array<{ label: string; value: ReactNode }> = [];
   const add = (label: string, value: unknown) => rows.push({
@@ -99,7 +100,7 @@ function reviewDetails(item: ReviewItem): Array<{ label: string; value: ReactNod
   if (item.kind === "registration") {
     add("Submitted make/model", item.request.model);
     add("Requested by", item.request.requestedByName);
-    add("Requested garage", item.request.garageId);
+    add("Requested garage", formatRecordReference("Garage", item.request.garageId));
     add("Request note", item.request.note);
   } else if (item.kind === "retirement") {
     add("Repair ticket", item.request.repairTicketNumber);
@@ -108,17 +109,17 @@ function reviewDetails(item: ReviewItem): Array<{ label: string; value: ReactNod
   } else if (item.kind === "service-odometer") {
     add("Service odometer reading", `${item.review.serviceOdometerReading.toLocaleString("en-PH")} km`);
     add("Current vehicle odometer", `${item.review.currentOdometer.toLocaleString("en-PH")} km`);
-    add("Repair ticket", item.review.repairTicketNumber ?? `Ticket ${item.review.repairTicketId.slice(0, 8)}`);
+    add("Repair ticket", item.review.repairTicketNumber ?? formatDatabaseRecordId("Ticket", item.review.repairTicketId));
     add("Repair shop", item.review.outsideShopName);
   } else if (item.kind === "extension") {
-    add("Schedule / work order", item.request.schedule.workOrderNumber ?? item.request.schedule.title);
+    add("Schedule / work order", formatWorkOrderNumberForDisplay(item.request.schedule.workOrderNumber) ?? item.request.schedule.title);
     add("Current due date", item.request.schedule.targetDueDate ? formatDate(item.request.schedule.targetDueDate) : null);
     add("Requested due date", item.request.requestedDueDate ? formatDate(item.request.requestedDueDate) : null);
     add("Request reason", item.request.reason);
   } else if (item.handoff.handoffType === "TRIP_ODOMETER") {
     const reading = Number(item.handoff.payload.odometerKm);
     add("Reported trip odometer", Number.isFinite(reading) ? `${reading.toLocaleString("en-PH")} km` : null);
-    add("Completed trip ID", item.handoff.payload.tripId);
+    add("Completed trip reference", formatRecordReference("Trip", item.handoff.payload.tripId));
     add("Current vehicle odometer", item.currentOdometer === undefined ? null : `${item.currentOdometer.toLocaleString("en-PH")} km`);
   } else if (item.handoff.handoffType === "UTILIZATION_SUMMARY") {
     add("Distance reported", item.handoff.payload.totalDistanceKm === undefined ? null : `${String(item.handoff.payload.totalDistanceKm)} km`);
@@ -126,8 +127,8 @@ function reviewDetails(item: ReviewItem): Array<{ label: string; value: ReactNod
     add("Period end", item.handoff.payload.periodEnd);
     add("Completed trips", item.handoff.payload.completedTripCount ?? item.handoff.payload.tripCount);
   } else {
-    add("Inspection ID", item.handoff.payload.inspectionId);
-    add("Completed trip ID", item.handoff.payload.tripId);
+    add("Inspection reference", formatRecordReference("Inspection", item.handoff.payload.inspectionId));
+    add("Completed trip reference", formatRecordReference("Trip", item.handoff.payload.tripId));
     add("Checklist version", item.handoff.payload.checklistVersion);
     add("Inspection completed", item.handoff.payload.completedAt);
     const failedItems = Array.isArray(item.handoff.payload.failedItems) ? item.handoff.payload.failedItems : [];
@@ -187,8 +188,8 @@ function bmsMaintenanceRecommendation(
     });
     return {
       text: criticalItems.length
-        ? `Safety priority: ${criticalItems.join(", ")} marked critical. Create VMMS maintenance work for these findings and keep the vehicle off dispatch until a passing reinspection. If outside repair is needed, the Chief Mechanic can refer the resulting work order to VRMS.`
-        : "Create or update VMMS maintenance work for the failed items and arrange a passing reinspection before dispatch. If outside repair is needed, the Chief Mechanic can refer the work order to VRMS.",
+        ? `Safety priority: ${criticalItems.join(", ")} marked critical. Create VMMMS maintenance work for these findings and keep the vehicle off dispatch until a passing reinspection. If outside repair is needed, the Chief Mechanic can refer the resulting work order to VRMS.`
+        : "Create or update VMMMS maintenance work for the failed items and arrange a passing reinspection before dispatch. If outside repair is needed, the Chief Mechanic can refer the work order to VRMS.",
       urgent: criticalItems.length > 0,
     };
   }
@@ -341,14 +342,14 @@ function OperationsRequestsReviews() {
       const next: ReviewItem[] = [
         ...result.registrations.map((request): ReviewItem => ({ kind: "registration", id: request.requestId, group: "vehicle-requests", plate: request.plateNumber, title: "New truck registration", detail: `${request.model} · Requested by ${request.requestedByName}${request.note ? ` · ${request.note}` : ""}`, date: request.occurredAt || request.createdAt, request })),
         ...result.retirements.map((request): ReviewItem => ({ kind: "retirement", id: request.requestId, group: "vehicle-requests", plate: request.vehiclePlate, title: "VRMS retirement request", detail: `${request.repairTicketNumber} · ${request.reason}${request.estimatedRepairCost === null ? "" : ` · Estimate ₱${request.estimatedRepairCost.toLocaleString("en-PH")}`}`, date: request.occurredAt, request, costThreshold: result.costThresholds.find((threshold) => threshold.vehicleId === request.vmmsVehicleId), costThresholdUnavailable: result.costThresholdsUnavailable })),
-        ...result.odometerReviews.map((review): ReviewItem => ({ kind: "service-odometer", id: review.id, group: "odometer-evidence", plate: review.plateNumber, title: "VRMS service odometer", detail: `${review.serviceOdometerReading.toLocaleString()} km · current ${review.currentOdometer.toLocaleString()} km · ${review.repairTicketNumber ?? `Ticket ${review.repairTicketId.slice(0, 8)}`}${review.outsideShopName ? ` · ${review.outsideShopName}` : ""}`, date: review.occurredAt, review })),
-        ...result.extensions.map((request): ReviewItem => ({ kind: "extension", id: request.id, group: "schedule-extensions", plate: result.vehicles.find((vehicle) => vehicle.id === request.schedule.vehicleId)?.plateNumber ?? request.schedule.workOrderNumber ?? request.schedule.title, title: "Schedule due-date extension", detail: `${request.schedule.workOrderNumber ?? request.schedule.title} · Current due ${formatDate(request.schedule.targetDueDate ?? "")} · Requested due ${formatDate(request.requestedDueDate ?? "")} · ${request.reason}`, date: request.requestedAt, request })),
+        ...result.odometerReviews.map((review): ReviewItem => ({ kind: "service-odometer", id: review.id, group: "odometer-evidence", plate: review.plateNumber, title: "VRMS service odometer", detail: `${review.serviceOdometerReading.toLocaleString()} km · current ${review.currentOdometer.toLocaleString()} km · ${review.repairTicketNumber ?? formatDatabaseRecordId("Ticket", review.repairTicketId)}${review.outsideShopName ? ` · ${review.outsideShopName}` : ""}`, date: review.occurredAt, review })),
+        ...result.extensions.map((request): ReviewItem => ({ kind: "extension", id: request.id, group: "schedule-extensions", plate: result.vehicles.find((vehicle) => vehicle.id === request.schedule.vehicleId)?.plateNumber ?? formatWorkOrderNumberForDisplay(request.schedule.workOrderNumber) ?? request.schedule.title, title: "Schedule due-date extension", detail: `${formatWorkOrderNumberForDisplay(request.schedule.workOrderNumber) ?? request.schedule.title} · Current due ${formatDate(request.schedule.targetDueDate ?? "")} · Requested due ${formatDate(request.requestedDueDate ?? "")} · ${request.reason}`, date: request.requestedAt, request })),
         ...result.handoffs.map((handoff): ReviewItem => {
           const vehicle = result.vehicles.find((row) => row.id === handoff.vehicleId || row.plateNumber.toUpperCase() === handoff.vehiclePlate.toUpperCase());
           const reading = Number(handoff.payload.odometerKm);
           const tripCanConfirm = handoff.handoffType !== "TRIP_ODOMETER" || Boolean(vehicle?.isActive && Number.isFinite(reading) && reading >= vehicle.odometer);
           const blockedReason = handoff.handoffType !== "TRIP_ODOMETER" ? "" : !vehicle ? "Vehicle master reading could not be found; confirmation is disabled." : !vehicle.isActive ? "This vehicle is inactive; dismiss the reading instead of confirming it." : !Number.isFinite(reading) ? "The reported trip reading is invalid and cannot be confirmed." : reading < vehicle.odometer ? "The reported reading is below the current master reading and cannot be confirmed." : "";
-          const detail = handoff.handoffType === "TRIP_ODOMETER" ? `${Number.isFinite(reading) ? `${reading.toLocaleString()} km` : "Reading unavailable"} · completed trip ${String(handoff.payload.tripId ?? "")}${vehicle ? ` · current ${vehicle.odometer.toLocaleString()} km` : ""}` : handoff.handoffType === "UTILIZATION_SUMMARY" ? `${String(handoff.payload.totalDistanceKm ?? "Distance unavailable")} km reported` : `Failed ${handoff.handoffType === "POST_TRIP_DEFECT" ? "post-trip" : "pre-trip"} inspection items require review`;
+          const detail = handoff.handoffType === "TRIP_ODOMETER" ? `${Number.isFinite(reading) ? `${reading.toLocaleString()} km` : "Reading unavailable"} · ${formatRecordReference("Trip", handoff.payload.tripId)}${vehicle ? ` · current ${vehicle.odometer.toLocaleString()} km` : ""}` : handoff.handoffType === "UTILIZATION_SUMMARY" ? `${String(handoff.payload.totalDistanceKm ?? "Distance unavailable")} km reported` : `Failed ${handoff.handoffType === "POST_TRIP_DEFECT" ? "post-trip" : "pre-trip"} inspection items require review`;
           const recommendation = bmsMaintenanceRecommendation(handoff, result.vehicles, result.schedules, result.schedulesUnavailable);
           return { kind: "bms", id: handoff.id, group: handoff.handoffType === "TRIP_ODOMETER" ? "odometer-evidence" : "bms-handoffs", plate: handoff.vehiclePlate, title: titleForHandoff(handoff.handoffType), detail, date: handoff.receivedAt, handoff, canConfirm: tripCanConfirm, blockedReason, recommendation: recommendation.text, recommendationUrgent: recommendation.urgent, recommendedSchedule: recommendation.schedule, currentOdometer: vehicle?.odometer };
         }),
@@ -432,13 +433,13 @@ function OperationsRequestsReviews() {
     <div className="space-y-3 text-left">
       <p>{decision.item.title}: <strong>{decision.item.plate}</strong></p>
       <p>{decision.item.kind === "retirement" && decision.value === "APPROVED"
-        ? "VMMS will deactivate this vehicle and close its VMMS repair state. The approval is sent to VRMS so it can close the originating repair ticket."
+        ? "VMMMS will deactivate this vehicle and close its VMMMS repair state. The approval is sent to VRMS so it can close the originating repair ticket."
         : decision.item.kind === "retirement" && decision.value === "DECLINED"
-          ? "The vehicle stays active in VMMS. The decline and reason are sent to VRMS so it can reopen the repair ticket."
+          ? "The vehicle stays active in VMMMS. The decline and reason are sent to VRMS so it can reopen the repair ticket."
         : decision.value === "CONFIRMED" && (decision.item.kind === "service-odometer" || decision.item.kind === "bms" && decision.item.handoff.handoffType === "TRIP_ODOMETER")
           ? "Applying this reading updates the vehicle master odometer."
             : decision.item.kind === "bms" && isInspectionDefect(decision.item.handoff.handoffType) && decision.value === "CONFIRMED"
-              ? "This marks the report as reviewed; it does not resolve the defect or clear BMS's dispatch hold. Create VMMS maintenance work and arrange a passing reinspection. A Chief Mechanic can refer the resulting work order to VRMS if outside repair is needed."
+              ? "This marks the report as reviewed; it does not resolve the defect or clear BMS's dispatch hold. Create VMMMS maintenance work and arrange a passing reinspection. A Chief Mechanic can refer the resulting work order to VRMS if outside repair is needed."
             : decision.item.kind === "bms" && decision.item.handoff.handoffType === "UTILIZATION_SUMMARY" && decision.value === "CONFIRMED"
               ? "This records the utilization summary as reviewed. Any schedule change must be made separately in Maintenance Scheduling."
             : "This decision is recorded in the review audit history."}</p>
@@ -500,7 +501,7 @@ function OperationsRequestsReviews() {
           const tone: GuidanceTone = assessment.unavailable ? "neutral" : assessment.high ? "warning" : "success";
           return <GuidancePanel title={assessment.high ? "High-cost estimate" : assessment.unavailable ? "Cost comparison" : "Within high-cost threshold"} tone={tone}>
             <p>{assessment.label}</p>
-            {!assessment.unavailable && <p className="mt-1 text-caption opacity-80">Compared with the configured {item.costThreshold?.effectiveThresholdPeriod === "ANNUAL" ? "annual" : "monthly"} threshold. VMMS cost flags use completed, approved costs across full calendar periods.</p>}
+            {!assessment.unavailable && <p className="mt-1 text-caption opacity-80">Compared with the configured {item.costThreshold?.effectiveThresholdPeriod === "ANNUAL" ? "annual" : "monthly"} threshold. VMMMS cost flags use completed, approved costs across full calendar periods.</p>}
           </GuidancePanel>;
         })()}
         {item.kind === "bms" && <GuidancePanel title="Recommended next step" tone={item.recommendationUrgent ? "warning" : "info"}>
@@ -510,7 +511,7 @@ function OperationsRequestsReviews() {
             disabled={!canSchedule}
             title={!canSchedule ? "You do not have permission to create maintenance schedules." : undefined}
             onClick={() => setScheduleAction({ vehicleId: item.handoff.vehicleId })}
-          >Create VMMS maintenance schedule</Button> : item.handoff.handoffType === "UTILIZATION_SUMMARY" && item.recommendedSchedule ? <Button
+          >Create VMMMS maintenance schedule</Button> : item.handoff.handoffType === "UTILIZATION_SUMMARY" && item.recommendedSchedule ? <Button
             className="mt-2 min-h-11"
             variant="secondary"
             disabled={!canSchedule}
@@ -526,10 +527,10 @@ function OperationsRequestsReviews() {
           <p>{confirmAllowed ? "Apply the reading to update the vehicle's master odometer. Then review maintenance due dates against the new mileage." : "This reading cannot be applied because the vehicle is inactive or the value is below the master reading."}</p>
           {confirmAllowed && <Button className="mt-2 min-h-11" variant="secondary" onClick={() => navigate(`/vehicles?vehicle=${encodeURIComponent(item.review.vehicleId)}`)}>View {item.plate} vehicle</Button>}
         </GuidancePanel>}
-        {item.kind === "registration" && <GuidancePanel title="Adds a new vehicle to VMMS" tone="info">
-          <p>VRMS submitted Make and Model together. Separate the description into the VMMS Make and Model fields before creating the new truck record. This does not edit or replace an existing vehicle.</p>
+        {item.kind === "registration" && <GuidancePanel title="Adds a new vehicle to VMMMS" tone="info">
+          <p>VRMS submitted Make and Model together. Separate the description into the VMMMS Make and Model fields before creating the new truck record. This does not edit or replace an existing vehicle.</p>
         </GuidancePanel>}
-        {item.kind === "registration" && item.request.garageId && <p className="text-caption text-[var(--color-text-secondary)]">Requested garage ID: {item.request.garageId}</p>}
+        {item.kind === "registration" && item.request.garageId && <p className="text-caption text-[var(--color-text-secondary)]">Requested garage: {formatRecordReference("Garage", item.request.garageId)}</p>}
         {item.kind === "bms" && item.blockedReason && <p className="text-caption text-[var(--color-status-warning)]">{item.blockedReason}</p>}
         {item.kind === "bms" && item.handoff.handoffType === "UTILIZATION_SUMMARY" && <p className="text-caption text-[var(--color-text-secondary)]">Advisory projection only; confirming records the review and does not change an odometer, schedule, or work order.</p>}
         <p className="text-caption text-[var(--color-text-secondary)]">Received {formatDate(item.date)}</p>
@@ -604,7 +605,7 @@ function OperationsRequestsReviews() {
       onSaved={async () => {
         const updated = Boolean(scheduleAction?.task);
         setScheduleAction(null);
-        setActionNotice(updated ? "Maintenance schedule updated. The BMS summary remains open for review." : "VMMS maintenance schedule created. The BMS defect report remains open for review.");
+        setActionNotice(updated ? "Maintenance schedule updated. The BMS summary remains open for review." : "VMMMS maintenance schedule created. The BMS defect report remains open for review.");
         await load(true);
       }}
     />

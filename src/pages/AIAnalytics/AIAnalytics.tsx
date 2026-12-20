@@ -56,6 +56,8 @@ import {
 } from "../../lib/utils/maintenanceStatusCounts";
 import { useAuthStore } from "../../store/authStore";
 import { showUiNotice } from "../../lib/utils/uiNotice";
+import { formatRecordReference } from "../../lib/utils/displayReference";
+import { formatWorkOrderNumberForDisplay } from "../../lib/utils/workOrderNumber";
 import { canManageSchedules } from "../../lib/utils/permissions";
 import { maintenanceStatusColors } from "../../lib/utils/maintenanceStatusPresentation";
 import {
@@ -758,7 +760,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
   };
 
   const persistedWorkOrderNumber = (scheduleId: string | number) =>
-    workOrderNumbers[String(scheduleId)] ?? "N/A";
+    formatWorkOrderNumberForDisplay(workOrderNumbers[String(scheduleId)]) ?? "N/A";
 
   const handleRefreshAnalytics = () => {
     void loadData();
@@ -861,7 +863,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
         value: liveScheduleStatusCounts
           ? formatValue(liveScheduleStatusCounts[MaintenanceStatus.OVERDUE])
           : "—",
-        hint: liveScheduleStatusCounts ? "Current VMMS schedule status" : "Current status unavailable",
+        hint: liveScheduleStatusCounts ? "Current VMMMS schedule status" : "Current status unavailable",
         icon: AlertTriangle,
       },
       {
@@ -990,7 +992,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
   </style>
 </head>
 <body>
-  <h1>Vehicle Maintenance Management System</h1>
+  <h1>Vehicle Maintenance &amp; Monitoring Management System</h1>
   <div class="subtitle">Aggregated Fleet Analytics & Diagnostic Report • Generated: ${generatedDate}</div>
 
   <div class="grid">
@@ -1283,7 +1285,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                     <div className="mt-2 space-y-1 text-[var(--color-text-secondary)]">
                       <div className="flex items-center gap-1">
                         <Car className="h-3 w-3 shrink-0" />
-                        {res.vehicleId}
+                        {formatRecordReference("Vehicle", res.vehicleId)}
                       </div>
                       <div className="flex items-center gap-1">
                         <Wrench className="h-3 w-3 shrink-0" />
@@ -1556,7 +1558,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                                 {prediction.title}
                               </p>
                               <p className="text-caption text-[var(--color-text-secondary)]">
-                                {prediction.vehicleId} · {prediction.remainingKm.toLocaleString("en-PH")} km remaining
+                                {formatRecordReference("Vehicle", prediction.vehicleId)} · {prediction.remainingKm.toLocaleString("en-PH")} km remaining
                               </p>
                             </div>
                             <div className="shrink-0 text-right">
@@ -1713,7 +1715,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
 
               <Card className="p-6">
                 <h3 className="text-group font-semibold text-[var(--color-text-primary)]">Current Maintenance Status</h3>
-                <p className="mt-1 text-caption text-[var(--color-text-secondary)]">Live VMMS counts across non-cancelled schedules; trend and forecast charts remain period-based analytics.</p>
+                <p className="mt-1 text-caption text-[var(--color-text-secondary)]">Live VMMMS counts across non-cancelled schedules; trend and forecast charts remain period-based analytics.</p>
                 <div className="mt-5">
                   <StatusBars
                     items={liveScheduleStatusCounts
@@ -1936,12 +1938,12 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
 
                     {(alert.checklistItemId || alert.findingNote || alert.referralId || alert.referralStatus || (Number(alert.recurrenceCount) > 0)) && (
                       <div className="mt-3 grid gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] p-3 text-caption sm:grid-cols-2">
-                        {alert.checklistItemId && <p><span className="font-semibold text-[var(--color-text-primary)]">Checklist item:</span> {alert.checklistItemId}</p>}
+                        {alert.checklistItemId && <p><span className="font-semibold text-[var(--color-text-primary)]">Checklist item:</span> {formatRecordReference("Item", alert.checklistItemId)}</p>}
                         {alert.findingNote && <p><span className="font-semibold text-[var(--color-text-primary)]">Finding:</span> {alert.findingNote}</p>}
-                        {alert.referralId && <p><span className="font-semibold text-[var(--color-text-primary)]">Repair referral:</span> {alert.referralId}</p>}
+                        {alert.referralId && <p><span className="font-semibold text-[var(--color-text-primary)]">Repair referral:</span> {formatRecordReference("Referral", alert.referralId)}</p>}
                         {alert.referralStatus && <p><span className="font-semibold text-[var(--color-text-primary)]">Repair status:</span> {String(alert.referralStatus).replaceAll("_", " ")}</p>}
                         {Number(alert.recurrenceCount) > 0 && <p><span className="font-semibold text-[var(--color-text-primary)]">Verified repair episodes · 12 months:</span> {alert.recurrenceCount}</p>}
-                        {alert.scheduleId && <p><a className="font-semibold text-[var(--color-brand-primary)] underline underline-offset-2" href={`/work-orders?schedule=${encodeURIComponent(String(alert.scheduleId))}`}>Open work order · {alert.scheduleId}</a></p>}
+                        {alert.scheduleId && <p><a className="font-semibold text-[var(--color-brand-primary)] underline underline-offset-2" href={`/work-orders?schedule=${encodeURIComponent(String(alert.scheduleId))}`}>Open work order · {formatRecordReference("Schedule", alert.scheduleId)}</a></p>}
                       </div>
                     )}
 

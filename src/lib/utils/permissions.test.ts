@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { canSeeVmmsNavigationPath } from "./permissions";
 
-describe("VMMS navigation permissions", () => {
+describe("VMMMS navigation permissions", () => {
   it.each([
     ["ADMIN", true],
     ["OPERATIONS", false],

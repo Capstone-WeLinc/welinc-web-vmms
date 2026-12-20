@@ -1,6 +1,6 @@
-# WeLinc VMMS Web Admin
+# WeLinc VMMMS Web Admin
 
-A React + Vite frontend for the VMMS web admin.
+A React + Vite frontend for the VMMMS web admin.
 
 ## Setup
 

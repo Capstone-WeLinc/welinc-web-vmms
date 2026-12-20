@@ -740,7 +740,7 @@ export async function getMaintenancePredictions(signal?: AbortSignal): Promise<
   MaintenancePrediction[]
 > {
   if (!useMaintenanceScheduleBackend) {
-    throw new Error("Predictive maintenance requires the VMMS API.");
+    throw new Error("Predictive maintenance requires the VMMMS API.");
   }
   return fetchJSON<MaintenancePrediction[]>("/maintenance-schedules/predictions", { signal });
 }
@@ -1182,14 +1182,14 @@ export type VehicleImportRow = {
 };
 
 export async function previewVehicleImport(file: File): Promise<VehicleImportResult> {
-  if (!useBackend) throw new Error("Vehicle import requires the VMMS backend.");
+  if (!useBackend) throw new Error("Vehicle import requires the VMMMS backend.");
   const body = new FormData();
   body.append("file", file);
   return apiRequest<VehicleImportResult>("/vehicles/import/preview", { method: "POST", body });
 }
 
 export async function saveVehicleImport(rows: VehicleImportRow[]): Promise<VehicleImportResult> {
-  if (!useBackend) throw new Error("Vehicle import requires the VMMS backend.");
+  if (!useBackend) throw new Error("Vehicle import requires the VMMMS backend.");
   return fetchJSON<VehicleImportResult>("/vehicles/import", {
     method: "POST",
     body: JSON.stringify({ rows }),
@@ -1232,7 +1232,7 @@ export type BulkVehicleOdometerUpdateResult = {
 };
 
 export async function previewOdometerImport(file: File): Promise<OdometerImportResult> {
-  if (!useBackend) throw new Error("Odometer import requires the VMMS backend.");
+  if (!useBackend) throw new Error("Odometer import requires the VMMMS backend.");
   const body = new FormData();
   body.append("file", file);
   return apiRequest<OdometerImportResult>("/vehicles/odometer/import/preview", {
@@ -1244,7 +1244,7 @@ export async function previewOdometerImport(file: File): Promise<OdometerImportR
 export async function saveOdometerImport(
   rows: OdometerImportInput[],
 ): Promise<OdometerImportResult> {
-  if (!useBackend) throw new Error("Odometer import requires the VMMS backend.");
+  if (!useBackend) throw new Error("Odometer import requires the VMMMS backend.");
   return fetchJSON<OdometerImportResult>("/vehicles/odometer/import", {
     method: "POST",
     body: JSON.stringify({ rows }),

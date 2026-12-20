@@ -7,6 +7,7 @@ import {
   type BmsOperationalHandoff,
 } from "../../lib/api/maintenanceService";
 import type { VehicleRecord } from "../../lib/api/vmmsApi";
+import { formatRecordReference } from "../../lib/utils/displayReference";
 
 type Decision = {
   item: BmsOperationalHandoff;
@@ -153,7 +154,7 @@ export default function BmsTripOdometerReview({
                     <div className="flex flex-wrap items-center gap-2">
                       <h4 className="font-bold text-[var(--color-text-primary)]">{item.vehiclePlate}</h4>
                       <span className="rounded-md bg-[var(--color-page-bg)] px-2 py-1 text-caption font-semibold text-[var(--color-text-secondary)]">
-                        BMS trip {readText(item.payload, "tripId")}
+                        {formatRecordReference("BMS trip", readText(item.payload, "tripId"))}
                       </span>
                     </div>
                     <p className="mt-1 text-body text-[var(--color-text-secondary)]">Completed {formatTripDate(readText(item.payload, "completedAt"))}</p>
@@ -206,7 +207,7 @@ export default function BmsTripOdometerReview({
             <p>{decision.value === "CONFIRMED"
               ? "Confirming updates the vehicle master odometer and affects maintenance schedule thresholds."
               : "Dismiss the trip reading? The vehicle master odometer will remain unchanged."}</p>
-            <p className="font-semibold">{decision.item.vehiclePlate} · Trip {readText(decision.item.payload, "tripId")} · {readText(decision.item.payload, "odometerKm")} km</p>
+            <p className="font-semibold">{decision.item.vehiclePlate} · {formatRecordReference("Trip", readText(decision.item.payload, "tripId"))} · {readText(decision.item.payload, "odometerKm")} km</p>
             <label className="block text-body font-semibold" htmlFor="bms-trip-review-reason">Review reason <span className="text-[var(--color-brand-danger)]">*</span></label>
             <textarea
               id="bms-trip-review-reason"

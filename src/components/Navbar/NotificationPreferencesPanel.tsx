@@ -28,7 +28,7 @@ const optionalRows: Array<{
     kind: 'optional',
     group: 'Requests and reviews',
     label: 'Web workflow requests and review decisions',
-    description: 'Email for work-order reviews, schedule cancellations, maintenance log changes, and fuel log edit or void requests. These updates remain in the VMMS inbox and are not sent as mobile push notifications.',
+    description: 'Email for work-order reviews, schedule cancellations, maintenance log changes, and fuel log edit or void requests. These updates remain in the VMMMS inbox and are not sent as mobile push notifications.',
     emailKey: 'webReviewEmail',
     preference: 'webReview',
   },
@@ -36,7 +36,7 @@ const optionalRows: Array<{
     kind: 'optional',
     group: 'System',
     label: 'System announcements',
-    description: 'VMMS-wide notices when an announcement is published.',
+    description: 'VMMMS-wide notices when an announcement is published.',
     emailKey: 'systemAnnouncementEmail',
     preference: 'systemAnnouncement',
   },
@@ -46,7 +46,7 @@ const requiredRows = [
   { kind: 'required' as const, delivery: 'required' as const, group: 'Maintenance', label: 'Overdue work-order escalations', description: 'Staged overdue work-order alerts for eligible Admin and Operations recipients.' },
   { kind: 'required' as const, delivery: 'required' as const, group: 'Maintenance', label: 'Schedule extension requests and decisions', description: 'Extension requests and Operations decisions for assigned work orders.' },
   { kind: 'required' as const, delivery: 'inApp' as const, group: 'Maintenance', label: 'Cancellation and log requests', description: 'Schedule cancellation, completed-log void, and log-unlock requests and review outcomes.' },
-  { kind: 'required' as const, delivery: 'inApp' as const, group: 'Maintenance', label: 'Work-order review updates', description: 'Mechanic submissions and Chief Mechanic review decisions stay in the VMMS inbox.' },
+  { kind: 'required' as const, delivery: 'inApp' as const, group: 'Maintenance', label: 'Work-order review updates', description: 'Mechanic submissions and Chief Mechanic review decisions stay in the VMMMS inbox.' },
   { kind: 'required' as const, delivery: 'required' as const, group: 'Fuel', label: 'Fuel anomaly alerts and escalations', description: 'Anomaly notices and staged fuel escalations for Admin and Operations.' },
   { kind: 'required' as const, delivery: 'required' as const, group: 'Fleet operations', label: 'Trip handoffs', description: 'Trip and related fleet review events sent to eligible Admin and Operations recipients.' },
   { kind: 'required' as const, delivery: 'required' as const, group: 'Fleet operations', label: 'VRMS repair and fuel-referral updates', description: 'Referral acceptance or rejection, repair completion, and cancellation follow-up sent to eligible recipients.' },
@@ -171,7 +171,7 @@ export default function NotificationPreferencesPanel({ userId, role, onBack, onC
     <>
       {visibleError && <p className="mb-3 text-body text-[var(--color-brand-danger)]" role="alert">{visibleError} <button type="button" className="font-semibold underline" onClick={() => retrySave ? retrySave() : setReloadVersion((value) => value + 1)}>{retrySave ? 'Retry save' : 'Try again'}</button></p>}
       <div className="space-y-4">
-        {!emailAvailable && currentPreferences && <p className="mx-4 mt-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg-hover)] px-3 py-3 text-body text-[var(--color-text-secondary)]">Email controls are hidden until VMMS email delivery is configured. Inbox notifications remain available.</p>}
+        {!emailAvailable && currentPreferences && <p className="mx-4 mt-4 rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg-hover)] px-3 py-3 text-body text-[var(--color-text-secondary)]">Email controls are hidden until VMMMS email delivery is configured. Inbox notifications remain available.</p>}
         {notificationGroups.map(({ group, rows }) => <section key={group} role="group" aria-label={group} className="min-w-0 max-w-full">
           <div className={`grid ${channelColumns} items-end gap-x-2 px-4 pt-4 pb-1`}>
             <h3 className="min-w-0 text-caption font-semibold text-[var(--color-text-secondary)]">{group}</h3>

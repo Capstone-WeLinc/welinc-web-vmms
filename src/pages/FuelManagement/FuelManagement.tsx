@@ -168,7 +168,7 @@ export default function FuelManagement() {
   const load = useCallback(async (period: { from: string; to: string }, showLoading = true, silentRefresh = false) => {
     const requestSequence = ++loadRequestSequence.current;
     if (!canView) { setPageError('Fuel Management is available to Admin, Operations, and Chief Mechanic on the web.'); setLoading(false); return; }
-    if (!useBackend) { setPageError('Fuel management requires the VMMS backend. Configure VITE_API_BASE_URL to use persisted fuel records.'); setLoading(false); return; }
+    if (!useBackend) { setPageError('Fuel management requires the VMMMS backend. Configure VITE_API_BASE_URL to use persisted fuel records.'); setLoading(false); return; }
     if (showLoading) setLoading(true);
     if (!silentRefresh) setPageError('');
     try {
@@ -509,7 +509,7 @@ export default function FuelManagement() {
                     </button>
                   )}
                   {record.repairReferral?.status === 'FAILED' && (
-                    <p role="status" className="text-body text-[var(--color-brand-warning)]">VMMS Admin must retry this failed referral.</p>
+                    <p role="status" className="text-body text-[var(--color-brand-warning)]">VMMMS Admin must retry this failed referral.</p>
                   )}
                 </article>
               );
