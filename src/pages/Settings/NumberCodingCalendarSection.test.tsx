@@ -38,7 +38,7 @@ describe('NumberCodingCalendarSection', () => {
     const today = new Date();
     const serviceDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-07`;
     fireEvent.click(screen.getByLabelText('Service date'));
-    fireEvent.click(screen.getByRole('button', { name: '7', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: '7' }));
     fireEvent.change(screen.getByLabelText('Calendar title'), { target: { value: 'Official holiday' } });
     fireEvent.change(screen.getByLabelText(/Suspension starts \(optional\)/), { target: { value: '08:00' } });
     fireEvent.change(screen.getByLabelText('Issuing authority'), { target: { value: 'Office of the President' } });
