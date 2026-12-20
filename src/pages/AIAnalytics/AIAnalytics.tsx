@@ -508,6 +508,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
     useState<string | null>(null);
   const [dataHealth, setDataHealth] = useState<AnalyticsDataHealthResponse | null>(null);
   const [fullReport, setFullReport] = useState<AnalyticsReportResponse | null>(null);
+  const [fullReportError, setFullReportError] = useState<string | null>(null);
   const [liveScheduleStatusCounts, setLiveScheduleStatusCounts] = useState<MaintenanceStatusCounts | null>(null);
   const [liveVehicleStatusCounts, setLiveVehicleStatusCounts] = useState<Map<string, MaintenanceStatusCounts> | null>(null);
   const [workOrderNumbers, setWorkOrderNumbers] = useState<Record<string, string>>({});
@@ -556,6 +557,12 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
             ? err.message
             : "AI report status is unavailable.",
       }));
+    const reportRequest = getAnalyticsReport()
+      .then((value) => ({ value, error: null }))
+      .catch((err: unknown) => ({
+        value: null,
+        error: err instanceof Error ? err.message : "Could not load the operational report.",
+      }));
     const repeatRepairRequest = (async () => {
       const page = await getVrmsRepeatRepairAlerts();
       while (page.nextCursor && page.items.length < visibleRepairCount) {
@@ -583,13 +590,13 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                   : "Could not load projected maintenance dates.",
             }))
       : Promise.resolve({ predictions: null, error: null });
-    const [overviewData, vehicleData, alertsData, aiInsightsResult, aiInsightStatusResult, reportData, schedules, scheduleStatusVehicles, schedulePredictionsResult, repeatRepairResult, health] = await Promise.all([
+    const [overviewData, vehicleData, alertsData, aiInsightsResult, aiInsightStatusResult, reportResult, schedules, scheduleStatusVehicles, schedulePredictionsResult, repeatRepairResult, health] = await Promise.all([
         getAnalyticsOverview(),
         getAnalyticsVehicles(),
         getAnalyticsAlerts(),
         aiInsightsRequest,
         aiInsightStatusRequest,
-        getAnalyticsReport(),
+        reportRequest,
         getMaintenanceSchedules(),
         getVehicles(false),
         schedulePredictionsRequest,
@@ -652,7 +659,12 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
       if (!background || !aiInsightsResult.error) setAiInsightsError(aiInsightsResult.error);
       if (!aiInsightStatusResult.error) setAiInsightStatus(aiInsightStatusResult.value);
       if (!background || !aiInsightStatusResult.error) setAiInsightStatusError(aiInsightStatusResult.error);
-      setFullReport(reportData);
+      if (reportResult.value) {
+        setFullReport(reportResult.value);
+        setFullReportError(null);
+      } else if (!background || reportResult.error) {
+        setFullReportError(reportResult.error);
+      }
       if (repeatRepairResult.page) {
         setVrmsRepeatRepairAlerts(repeatRepairResult.page.items);
         setRepeatRepairCursor(repeatRepairResult.page.nextCursor);
@@ -1983,13 +1995,20 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                     setIsReportExportMenuOpen((current) => !current);
                   }}
                   onPdf={() => printCleanAnalyticsReport(true)}
+                  disabled={!fullReport}
                 />
-                <Button variant="primary" size="sm" onClick={() => printCleanAnalyticsReport(false)}>
+                <Button variant="primary" size="sm" disabled={!fullReport} onClick={() => printCleanAnalyticsReport(false)}>
                   <FileText className="mr-2 h-4 w-4" />
                   Print Summary
                 </Button>
               </div>
             </div>
+
+            {fullReportError && (
+              <p role="alert" className="mt-4 rounded-lg border border-[var(--color-brand-danger)] bg-[var(--color-error-bg)] p-3 text-caption text-[var(--color-brand-danger)]">
+                Operational report unavailable: {fullReportError}. Use Refresh Analytics to try again.
+              </p>
+            )}
 
             <div className="mt-6 grid gap-4 md:grid-cols-2">
               <div className="rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] p-4 text-caption space-y-2">
