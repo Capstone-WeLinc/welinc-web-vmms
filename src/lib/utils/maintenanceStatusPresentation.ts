@@ -49,6 +49,21 @@ const workOrderLabelPresentation: Record<
 const labelPresentation = (label?: string) =>
   label ? workOrderLabelPresentation[label.trim().toLowerCase()] : undefined;
 
+function manilaDateKey(value: string | Date): string | null {
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((entry) => entry.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
 export const getMaintenanceStatusClasses = (
   status: MaintenanceStatus,
   label?: string,
@@ -62,11 +77,22 @@ export const getMaintenanceStatusColor = (
 export function getWorkOrderStatusLabel(
   status: MaintenanceStatusValue,
   progress: unknown,
+  dueDate?: string | null,
 ): string {
-  const details =
+  let details =
     progress && typeof progress === "object" && !Array.isArray(progress)
       ? (progress as Record<string, unknown>)
       : {};
+  if (typeof progress === "string") {
+    try {
+      const parsed: unknown = JSON.parse(progress);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        details = parsed as Record<string, unknown>;
+      }
+    } catch {
+      details = {};
+    }
+  }
   const progressStatuses = [details.workflowStatus, details.approvalStatus]
     .filter((value): value is string => typeof value === "string")
     .map((value) => value.trim().toUpperCase().replace(/[\s-]+/g, "_"));
@@ -83,6 +109,25 @@ export function getWorkOrderStatusLabel(
     progressStatuses.some((value) => ["REJECTED", "RETURNED"].includes(value))
   ) {
     return "Sent back";
+  }
+  if (status === MaintenanceStatus.OVERDUE) {
+    const today = manilaDateKey(new Date());
+    const dueDay = dueDate ? manilaDateKey(dueDate) : null;
+    const overdueAt =
+      typeof details.overdueAt === "string" ? details.overdueAt : null;
+    const markedDay = overdueAt ? manilaDateKey(overdueAt) : null;
+    const overdueDay = dueDay && today && dueDay < today ? dueDay : markedDay;
+    if (overdueDay && today) {
+      const days = Math.max(
+        1,
+        Math.floor(
+          (Date.parse(`${today}T00:00:00Z`) -
+            Date.parse(`${overdueDay}T00:00:00Z`)) /
+            86_400_000,
+        ),
+      );
+      return `${days} ${days === 1 ? "day" : "days"} overdue`;
+    }
   }
   return maintenanceStatusLabels[status] ?? status;
 }

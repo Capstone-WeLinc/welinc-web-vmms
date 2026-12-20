@@ -75,6 +75,7 @@ import {
   getMaintenanceStatusCounts,
 } from "../../lib/utils/maintenanceStatusCounts";
 import {
+  getWorkOrderStatusLabel,
   getMaintenanceStatusClasses,
   maintenanceStatusColors,
 } from "../../lib/utils/maintenanceStatusPresentation";
@@ -1475,7 +1476,10 @@ const MaintenanceSchedulingCombined = () => {
                     width: "15%",
                     render: (task) => (
                       <div className="flex flex-col items-start gap-1">
-                        <MaintenanceStatusBadge status={getScheduleStatus(task)} />
+                        <MaintenanceStatusBadge
+                          status={getScheduleStatus(task)}
+                          label={getWorkOrderStatusLabel(getScheduleStatus(task), task.workOrderProgress, task.dueDate ?? task.targetDueDate)}
+                        />
                         {isInProgressWorkOrder(task) && isOverdueStatus(task.status) && (
                           <span className="text-caption font-medium text-[var(--color-text-secondary)]">
                             Work order in progress
@@ -1901,7 +1905,10 @@ const MaintenanceSchedulingCombined = () => {
                     {selectedSchedule.workOrderNumber ?? "Work order number not recorded"}
                   </p>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <MaintenanceStatusBadge status={selectedSchedule.status} />
+                    <MaintenanceStatusBadge
+                      status={selectedSchedule.status}
+                      label={getWorkOrderStatusLabel(selectedSchedule.status, selectedSchedule.workOrderProgress, selectedSchedule.dueDate ?? selectedSchedule.targetDueDate)}
+                    />
                     <MaintenancePriorityText priority={selectedSchedule.priority ?? MaintenancePriority.MEDIUM} fullLabel />
                   </div>
                   {odometerOverdueBy != null && (
