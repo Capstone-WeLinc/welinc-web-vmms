@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, Gauge, X } from "lucide-react";
-import { ConfirmationModal } from "../../components/ui";
+import { ConfirmationModal, ToastNotification } from "../../components/ui";
 import {
   decideBmsOperationalHandoff,
   getBmsOperationalHandoffs,
@@ -71,6 +71,12 @@ export default function BmsTripOdometerReview({
     return () => window.clearTimeout(initialLoad);
   }, [load]);
 
+  useEffect(() => {
+    if (!feedback) return;
+    const timeout = window.setTimeout(() => setFeedback(""), 3500);
+    return () => window.clearTimeout(timeout);
+  }, [feedback]);
+
   const pendingCount = useMemo(() => items.length, [items]);
 
   const submitDecision = async () => {
@@ -130,7 +136,7 @@ export default function BmsTripOdometerReview({
 
       <div id="bms-trip-odometer-content" hidden={!open} className="border-t border-[var(--color-page-bg)]">
       {error && <p role="alert" className="px-5 py-4 text-body text-[var(--color-brand-danger)]">{error} Close and reopen odometer review to try again.</p>}
-      {feedback && <p role="status" className="px-5 py-4 text-body text-[var(--color-brand-success)]">{feedback}</p>}
+      {feedback && <ToastNotification type="success" message={feedback} />}
       {loading ? (
         <div aria-label="Loading BMS trip odometer readings" className="space-y-3 px-5 py-5">
           {[0, 1].map((row) => <div key={row} className="h-12 animate-pulse rounded-lg bg-[var(--color-page-bg)]" />)}

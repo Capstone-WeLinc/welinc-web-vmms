@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { AlertCircle, CheckCircle2, LoaderCircle, Settings2 } from 'lucide-react';
+import { AlertCircle, LoaderCircle, Settings2 } from 'lucide-react';
 import PageHeader from '../../components/PageHeader/PageHeader';
 import Button from '../../components/ui/Button';
-import { DataTable, SearchInput, type DataTableColumn } from '../../components/ui';
+import { DataTable, SearchInput, ToastNotification, type DataTableColumn } from '../../components/ui';
 import { useAuthStore } from '../../store/authStore';
 import {
   clearVehicleMaintenanceCostThreshold,
@@ -74,6 +74,12 @@ export default function Settings() {
   const [savingVehicleId, setSavingVehicleId] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    if (!notice) return;
+    const timeout = window.setTimeout(() => setNotice(''), 3500);
+    return () => window.clearTimeout(timeout);
+  }, [notice]);
 
   useEffect(() => {
     let active = true;
@@ -410,12 +416,7 @@ export default function Settings() {
           <span>{error}</span>
         </div>
       )}
-      {notice && (
-        <div role="status" className="flex items-start gap-2 rounded-xl border border-[var(--color-brand-success)]/25 bg-[var(--color-brand-success)]/5 px-4 py-3 text-body">
-          <CheckCircle2 size={17} className="mt-0.5 shrink-0 text-[var(--color-brand-success)]" aria-hidden="true" />
-          <span>{notice}</span>
-        </div>
-      )}
+      {notice && <ToastNotification type="success" message={notice} />}
 
       <nav className="-mb-2 overflow-x-auto border-b border-[var(--color-border)]" role="tablist" aria-label="Settings categories" aria-orientation="horizontal">
         <div className="flex min-w-max gap-6 sm:gap-8">

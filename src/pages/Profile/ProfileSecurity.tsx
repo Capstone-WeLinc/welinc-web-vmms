@@ -4,6 +4,7 @@ import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import FormInput from '../../components/ui/FormInput';
 import Modal from '../../components/ui/Modal';
+import { ToastNotification } from '../../components/ui';
 import {
   cancelOwnDeletionRequest,
   changeOwnPassword,
@@ -84,6 +85,13 @@ function PasswordCard() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [successToast, setSuccessToast] = useState('');
+
+  useEffect(() => {
+    if (!successToast) return;
+    const timeout = window.setTimeout(() => setSuccessToast(''), 3500);
+    return () => window.clearTimeout(timeout);
+  }, [successToast]);
 
   const save = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -105,6 +113,7 @@ function PasswordCard() {
       setNewPassword('');
       setConfirmPassword('');
       setMessage('Your password has been changed. Other signed-in devices will need to sign in again.');
+      setSuccessToast('Your password has been changed.');
     } catch (error) {
       const code = apiErrorCode(error);
       if (code === 'WRONG_PASSWORD') {
@@ -124,6 +133,7 @@ function PasswordCard() {
 
   return (
     <Card title="Change password" subtitle="Use a strong password you do not use elsewhere." icon={<KeyRound className="size-5 text-[var(--color-brand-primary)]" aria-hidden="true" />}>
+      {successToast && <ToastNotification type="success" message={successToast} />}
       <form className="space-y-4" onSubmit={(event) => void save(event)}>
         <label htmlFor="profile-current-password" className="block text-body font-medium text-[var(--color-text-primary)]">Current password <span className="text-[var(--color-brand-danger)]">*</span></label>
         <FormInput id="profile-current-password" type="password" autoComplete="current-password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} required disabled={busy} />
@@ -153,6 +163,12 @@ function SessionsCard() {
   const [endTarget, setEndTarget] = useState<SessionView | null>(null);
   const [notice, setNotice] = useState('');
   const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timeout = window.setTimeout(() => setNotice(''), 3500);
+    return () => window.clearTimeout(timeout);
+  }, [notice]);
 
   useEffect(() => {
     let cancelled = false;
@@ -189,7 +205,7 @@ function SessionsCard() {
         {loading ? <p className="text-body text-[var(--color-text-secondary)]" role="status">Loading signed-in devices…</p> : (
           <>
             {error && <p className="mb-3 text-body text-[var(--color-brand-danger)]" role="alert">{error}</p>}
-            {notice && <p className="mb-3 text-body text-[var(--color-text-secondary)]" role="status">{notice}</p>}
+            {notice && <ToastNotification type="success" message={notice} />}
             {!error && sessions.length === 0 && <p className="text-body text-[var(--color-text-secondary)]">No active devices were returned.</p>}
             <ul className="divide-y divide-[var(--color-divider)]">
               {sessions.map((session) => {
@@ -326,7 +342,14 @@ function DeleteAccountCard() {
   const [password, setPassword] = useState('');
   const [reason, setReason] = useState('');
   const [message, setMessage] = useState('');
+  const [successToast, setSuccessToast] = useState('');
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!successToast) return;
+    const timeout = window.setTimeout(() => setSuccessToast(''), 3500);
+    return () => window.clearTimeout(timeout);
+  }, [successToast]);
 
   useEffect(() => {
     let cancelled = false;
@@ -354,6 +377,7 @@ function DeleteAccountCard() {
       setReason('');
       setDialogOpen(false);
       setMessage('Your request was sent. An administrator will review it.');
+      setSuccessToast('Your account deletion request was sent.');
     } catch (error) {
       const code = apiErrorCode(error);
       if (code === 'WRONG_PASSWORD') {
@@ -381,6 +405,7 @@ function DeleteAccountCard() {
       setRequest(latest);
       setCancelOpen(false);
       setMessage('Your deletion request was cancelled.');
+      setSuccessToast('Your deletion request was cancelled.');
     } catch (error) {
       setMessage(errorMessage(error, 'The request could not be cancelled. Try again.'));
     } finally {
@@ -393,6 +418,7 @@ function DeleteAccountCard() {
 
   return (
     <>
+      {successToast && <ToastNotification type="success" message={successToast} />}
       <Card title="Delete account" subtitle="An administrator reviews account deletion requests." icon={<Trash2 className="size-5 text-[var(--color-brand-danger)]" aria-hidden="true" />} className="border-[var(--color-brand-danger)]/30">
         {loading ? <p className="text-body text-[var(--color-text-secondary)]" role="status">Checking request status…</p> : (
           <div className="space-y-3">

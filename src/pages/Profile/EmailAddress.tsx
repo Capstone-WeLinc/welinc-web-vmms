@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { BadgeCheck, Mail, MailWarning } from 'lucide-react';
 import Button from '../../components/ui/Button';
+import { ToastNotification } from '../../components/ui';
 import FormInput from '../../components/ui/FormInput';
 import Modal from '../../components/ui/Modal';
 import {
@@ -68,7 +69,14 @@ export default function EmailAddress({ email, emailVerified, pendingEmail, onPen
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [successToast, setSuccessToast] = useState('');
   const [cancelBusy, setCancelBusy] = useState(false);
+
+  useEffect(() => {
+    if (!successToast) return;
+    const timeout = window.setTimeout(() => setSuccessToast(''), 3500);
+    return () => window.clearTimeout(timeout);
+  }, [successToast]);
 
   useEffect(() => {
     if (resendWait <= 0) return undefined;
@@ -112,6 +120,7 @@ export default function EmailAddress({ email, emailVerified, pendingEmail, onPen
       setResendWait(Math.max(0, result.resendAfter));
       setStep('code');
       setNotice(`A six-digit code was sent to ${result.pendingEmail}. Your current email stays active until you confirm it.`);
+      setSuccessToast('Email verification code sent.');
     } catch (requestError) {
       setError(emailErrorMessage(requestError, 'details'));
     } finally {
@@ -133,6 +142,7 @@ export default function EmailAddress({ email, emailVerified, pendingEmail, onPen
       onPendingChange(null);
       await onChanged();
       setStep(null);
+      setSuccessToast('Email address updated.');
     } catch (requestError) {
       const details = errorDetails(requestError);
       if (details.code === 'CODE_EXPIRED') {
@@ -162,6 +172,7 @@ export default function EmailAddress({ email, emailVerified, pendingEmail, onPen
       setResendWait(Math.max(0, result.resendAfter));
       setCode('');
       setNotice('A new code was sent. The previous code no longer works.');
+      setSuccessToast('New email verification code sent.');
     } catch (requestError) {
       setError(emailErrorMessage(requestError, 'code'));
     } finally {
@@ -177,6 +188,7 @@ export default function EmailAddress({ email, emailVerified, pendingEmail, onPen
       await cancelOwnEmailChange();
       onPendingChange(null);
       setStep(null);
+      setSuccessToast('Email change request cancelled.');
     } catch (requestError) {
       setError(emailErrorMessage(requestError, 'code'));
     } finally {
@@ -186,6 +198,7 @@ export default function EmailAddress({ email, emailVerified, pendingEmail, onPen
 
   return (
     <div className="flex flex-col gap-2">
+      {successToast && <ToastNotification type="success" message={successToast} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-body font-semibold text-[var(--color-text-primary)]">Email address</p>
