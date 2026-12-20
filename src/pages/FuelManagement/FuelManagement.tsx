@@ -880,7 +880,7 @@ export default function FuelManagement() {
                     </label>
                   )}
                   {record.status !== 'RESOLVED' && (record.severity !== 'CRITICAL' || record.acknowledgedAt) && (
-                    <button onClick={async () => {
+                    <button type="button" onClick={async () => {
                       try { await updateFuelAnomaly(record.id); await refresh(); setActionToast('Fuel anomaly resolved.'); }
                       catch (error) { setPageError(error instanceof Error ? error.message : 'Unable to resolve anomaly.'); }
                     }} className="rounded-lg border border-[var(--color-brand-success)]/30 bg-[var(--color-brand-success)]/10 px-3.5 py-2 text-body font-semibold text-[var(--color-brand-success)] transition hover:bg-[var(--color-brand-success)]/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-success)]">Resolve</button>
