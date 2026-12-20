@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Droplet, TrendingUp, AlertTriangle, BarChart3, Settings2 } from 'lucide-react';
-import { DatePicker, FormModal, ToastNotification } from '../../components/ui';
+import { ConfirmationModal, DatePicker, FormModal, ToastNotification } from '../../components/ui';
 import DatePeriodFilter from '../../components/ui/DatePeriodFilter';
 import KpiCard from '../../components/ui/KpiCard';
 import { Pagination } from '../../components/ui/Pagination';
@@ -100,12 +100,32 @@ export default function FuelManagement() {
   const [isFuelLogExportMenuOpen, setIsFuelLogExportMenuOpen] = useState(false);
   const [referringAnomalyId, setReferringAnomalyId] = useState<string | null>(null);
   const [retryingReferralId, setRetryingReferralId] = useState<string | null>(null);
+  const [anomalyToResolve, setAnomalyToResolve] = useState<FuelAnomalyRecord | null>(null);
+  const [resolvingAnomalyId, setResolvingAnomalyId] = useState<string | null>(null);
   const [anomalyFormTarget, setAnomalyFormTarget] = useState<{
     mode: 'note' | 'acknowledge';
     anomaly: FuelAnomalyRecord;
   } | null>(null);
   const [anomalyFormError, setAnomalyFormError] = useState('');
   const [savingAnomalyForm, setSavingAnomalyForm] = useState(false);
+
+  const confirmResolveAnomaly = async () => {
+    if (!anomalyToResolve || resolvingAnomalyId) return;
+    const anomaly = anomalyToResolve;
+    setResolvingAnomalyId(anomaly.id);
+    setPageError('');
+    try {
+      await updateFuelAnomaly(anomaly.id);
+      await refresh();
+      setAnomalyToResolve(null);
+      setActionToast('Fuel anomaly resolved.');
+    } catch (error) {
+      setAnomalyToResolve(null);
+      setPageError(error instanceof Error ? error.message : 'Unable to resolve anomaly.');
+    } finally {
+      setResolvingAnomalyId(null);
+    }
+  };
 
   useEffect(() => {
     if (!actionToast) return;
@@ -272,7 +292,7 @@ export default function FuelManagement() {
     };
   }, {
     ready: canView && !loading && !pageError && Boolean(initialPeriod),
-    paused: Boolean(showLogForm || showStationConfig || anomalyFormTarget || fuelExporting || referringAnomalyId || retryingReferralId || savingAnomalyForm),
+    paused: Boolean(showLogForm || showStationConfig || anomalyFormTarget || anomalyToResolve || fuelExporting || referringAnomalyId || retryingReferralId || savingAnomalyForm || resolvingAnomalyId),
     pageKey: JSON.stringify([initialPeriod, appliedPeriod, targetFilterKey]),
   });
 
@@ -880,10 +900,7 @@ export default function FuelManagement() {
                     </label>
                   )}
                   {record.status !== 'RESOLVED' && (record.severity !== 'CRITICAL' || record.acknowledgedAt) && (
-                    <button type="button" onClick={async () => {
-                      try { await updateFuelAnomaly(record.id); await refresh(); setActionToast('Fuel anomaly resolved.'); }
-                      catch (error) { setPageError(error instanceof Error ? error.message : 'Unable to resolve anomaly.'); }
-                    }} className="rounded-lg border border-[var(--color-brand-success)]/30 bg-[var(--color-brand-success)]/10 px-3.5 py-2 text-body font-semibold text-[var(--color-brand-success)] transition hover:bg-[var(--color-brand-success)]/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-success)]">Resolve</button>
+                    <button type="button" onClick={() => setAnomalyToResolve(record)} className="rounded-lg border border-[var(--color-brand-success)]/30 bg-[var(--color-brand-success)]/10 px-3.5 py-2 text-body font-semibold text-[var(--color-brand-success)] transition hover:bg-[var(--color-brand-success)]/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-success)]">Resolve</button>
                   )}
                 </>}
                 {canAcknowledge && record.severity === 'CRITICAL' && !record.acknowledgedAt && (
@@ -956,6 +973,18 @@ export default function FuelManagement() {
           {anomalyFormError && <p id="anomalyNote-error" role="alert" className="text-body text-[var(--color-brand-danger)]">{anomalyFormError}</p>}
         </div>
       </FormModal>
+      <ConfirmationModal
+        isOpen={anomalyToResolve !== null}
+        title="Resolve fuel anomaly?"
+        message="This will mark the fuel anomaly as resolved. You can still review its recorded details afterward."
+        confirmLabel={resolvingAnomalyId ? 'Resolving…' : 'Resolve anomaly'}
+        variant="primary"
+        busy={resolvingAnomalyId !== null}
+        onConfirm={() => void confirmResolveAnomaly()}
+        onCancel={() => {
+          if (resolvingAnomalyId === null) setAnomalyToResolve(null);
+        }}
+      />
 
     </div>
   );
