@@ -7,6 +7,7 @@ import DatePicker from "../../components/ui/DatePicker";
 import { ToastNotification } from "../../components/ui";
 import { ConfirmationModal } from "../../components/ui/StandardTable";
 import { formatDatabaseRecordId, formatRecordReference } from "../../lib/utils/displayReference";
+import { formatInspectionItemLabel } from "../../lib/utils/inspectionItemLabel";
 import { formatWorkOrderNumberForDisplay } from "../../lib/utils/workOrderNumber";
 import CreateScheduleModal from "../Maintenance Scheduling/CreateSchedule";
 import {
@@ -35,6 +36,7 @@ import { canManageSchedules, canManageVehicles } from "../../lib/utils/permissio
 import { getMaintenanceCostingDashboard } from "../../lib/api/costingService";
 import type { MaintenanceCostTruck } from "../../lib/api/costingService";
 import AdminReviewInbox from "./AdminReviewInbox";
+import WorkflowHistoryPanel from "./WorkflowHistoryPanel";
 
 type Queue = "all" | "vehicle-requests" | "odometer-evidence" | "bms-handoffs" | "schedule-extensions";
 type CostThreshold = Pick<MaintenanceCostTruck, "vehicleId" | "effectiveThreshold" | "effectiveThresholdPeriod" | "thresholdSource">;
@@ -138,7 +140,7 @@ function reviewDetails(item: ReviewItem): Array<{ label: string; value: ReactNod
       value: failedItems.length ? <ul className="space-y-1">{failedItems.map((entry, index) => {
         const failed = typeof entry === "object" && entry !== null ? entry as Record<string, unknown> : {};
         return <li key={`${String(failed.itemCode ?? "item")}-${index}`} className="flex flex-wrap items-center justify-between gap-2">
-          <span>{String(failed.itemCode ?? `Item ${index + 1}`)}</span>
+          <span>{failed.itemCode ? formatInspectionItemLabel(failed.itemCode) : `Item ${index + 1}`}</span>
           <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-page-bg)] px-2 text-caption font-semibold text-[var(--color-text-secondary)]">{String(failed.severity ?? "Severity not provided")}</span>
         </li>;
       })}</ul> : "No item details provided" });
@@ -635,5 +637,14 @@ function OperationsRequestsReviews() {
 
 export default function RequestsReviews() {
   const currentUser = useAuthStore((state) => state.currentUser);
-  return currentUser?.role === "ADMIN" ? <AdminReviewInbox /> : <OperationsRequestsReviews />;
+  const [showHistory, setShowHistory] = useState(false);
+  return <div className="space-y-4">
+    <div className="flex justify-end">
+      <Button type="button" variant="secondary" onClick={() => setShowHistory((current) => !current)}>
+        {showHistory ? "Hide review history" : "View review history"}
+      </Button>
+    </div>
+    {showHistory && <WorkflowHistoryPanel />}
+    {currentUser?.role === "ADMIN" ? <AdminReviewInbox /> : <OperationsRequestsReviews />}
+  </div>;
 }

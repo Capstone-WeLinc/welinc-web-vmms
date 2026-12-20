@@ -257,6 +257,16 @@ export default function CreateScheduleModal({
   }, [isOpen, editingTask, initialDueDate, initialVehicleValue]);
 
   useEffect(() => {
+    if (!isOpen || editingTask || !initialVehicleValue || vehicleId !== initialVehicleValue) return;
+    const selectedVehicle = vehicles.find(
+      (vehicle) => vehicle.id === initialVehicleValue || vehicle.value === initialVehicleValue,
+    );
+    if (!selectedVehicle || selectedVehicle.value === vehicleId) return;
+    const frame = requestAnimationFrame(() => setVehicleId(selectedVehicle.value));
+    return () => cancelAnimationFrame(frame);
+  }, [isOpen, editingTask, initialVehicleValue, vehicleId, vehicles]);
+
+  useEffect(() => {
     if (!isOpen) return;
     if (triggerType !== MaintenanceTriggerType.ODOMETER) {
       const frame = requestAnimationFrame(() =>

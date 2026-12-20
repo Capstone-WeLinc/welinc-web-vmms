@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Droplet, TrendingUp, AlertTriangle, BarChart3, Settings2 } from 'lucide-react';
-import { DatePicker, FormModal, ToastNotification } from '../../components/ui';
+import { ConfirmationModal, DatePicker, FormModal, ToastNotification } from '../../components/ui';
 import DatePeriodFilter from '../../components/ui/DatePeriodFilter';
 import KpiCard from '../../components/ui/KpiCard';
 import { Pagination } from '../../components/ui/Pagination';
@@ -15,7 +15,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useBackend } from '../../lib/api/httpClient';
 import { getMaintenanceCostPeriod, type MaintenanceCostHalf, type MaintenanceCostPeriodType } from '../../lib/utils/maintenanceCostingPeriod';
 import { getVehicles, retryWorkOrderRepairReferral } from '../../lib/api/vmmsApi';
-import { acknowledgeFuelAnomaly, createFuelEntry, createFuelStation, getFuelAnomalies, getFuelAnomalyAttachment, getFuelEntries, getFuelReceiptAttachment, getFuelStations, recordFuelReportExport, referFuelAnomalyForRepair, updateFuelAnomaly, updateFuelStation, uploadFuelAnomalyAttachment, voidFuelEntry, type FuelAnomalyRecord, type FuelFillUpInput, type FuelReportExportFilters, type FuelStation, type FuelStationManagement, type FuelStationUpdate, type FuelVehicle } from '../../lib/api/fuelService';
+import { acknowledgeFuelAnomaly, createFuelEntry, createFuelStation, getFuelAnomalies, getFuelAnomalyAttachment, getFuelAnomalyHistory, getFuelEntries, getFuelReceiptAttachment, getFuelStations, recordFuelReportExport, referFuelAnomalyForRepair, updateFuelAnomaly, updateFuelStation, uploadFuelAnomalyAttachment, voidFuelEntry, type FuelAnomalyHistoryEvent, type FuelAnomalyRecord, type FuelFillUpInput, type FuelReportExportFilters, type FuelStation, type FuelStationManagement, type FuelStationUpdate, type FuelVehicle } from '../../lib/api/fuelService';
 import type { FuelFillUp } from './types';
 import { excludeVoidedFuelFillUps, filterFuelFillUps, formatFuelEntryDate, summarizeFuelEfficiency, type FuelLogFilters } from './fuelReportData';
 import {
@@ -91,6 +91,9 @@ export default function FuelManagement() {
   const [stations, setStations] = useState<FuelStation[]>([]);
   const [vehicles, setVehicles] = useState<FuelVehicle[]>([]);
   const [anomalies, setAnomalies] = useState<FuelAnomalyRecord[]>([]);
+  const [expandedAnomalyHistoryId, setExpandedAnomalyHistoryId] = useState<string | null>(null);
+  const [anomalyHistory, setAnomalyHistory] = useState<Record<string, FuelAnomalyHistoryEvent[]>>({});
+  const [loadingAnomalyHistoryId, setLoadingAnomalyHistoryId] = useState<string | null>(null);
   const [fuelLogFilters, setFuelLogFilters] = useState<FuelLogFilters>({ vehicleId: 'All' });
   const [pageError, setPageError] = useState('');
   const [actionToast, setActionToast] = useState('');
@@ -100,12 +103,50 @@ export default function FuelManagement() {
   const [isFuelLogExportMenuOpen, setIsFuelLogExportMenuOpen] = useState(false);
   const [referringAnomalyId, setReferringAnomalyId] = useState<string | null>(null);
   const [retryingReferralId, setRetryingReferralId] = useState<string | null>(null);
+  const [anomalyToResolve, setAnomalyToResolve] = useState<FuelAnomalyRecord | null>(null);
+  const [resolvingAnomalyId, setResolvingAnomalyId] = useState<string | null>(null);
   const [anomalyFormTarget, setAnomalyFormTarget] = useState<{
     mode: 'note' | 'acknowledge';
     anomaly: FuelAnomalyRecord;
   } | null>(null);
   const [anomalyFormError, setAnomalyFormError] = useState('');
   const [savingAnomalyForm, setSavingAnomalyForm] = useState(false);
+
+  const toggleAnomalyHistory = async (id: string) => {
+    if (expandedAnomalyHistoryId === id) {
+      setExpandedAnomalyHistoryId(null);
+      return;
+    }
+    setExpandedAnomalyHistoryId(id);
+    if (anomalyHistory[id]) return;
+    setLoadingAnomalyHistoryId(id);
+    try {
+      const events = await getFuelAnomalyHistory(id);
+      setAnomalyHistory((current) => ({ ...current, [id]: events }));
+    } catch (error) {
+      setPageError(error instanceof Error ? error.message : 'Fuel anomaly history could not be loaded.');
+    } finally {
+      setLoadingAnomalyHistoryId(null);
+    }
+  };
+
+  const confirmResolveAnomaly = async () => {
+    if (!anomalyToResolve || resolvingAnomalyId) return;
+    const anomaly = anomalyToResolve;
+    setResolvingAnomalyId(anomaly.id);
+    setPageError('');
+    try {
+      await updateFuelAnomaly(anomaly.id);
+      await refresh();
+      setAnomalyToResolve(null);
+      setActionToast('Fuel anomaly resolved.');
+    } catch (error) {
+      setAnomalyToResolve(null);
+      setPageError(error instanceof Error ? error.message : 'Unable to resolve anomaly.');
+    } finally {
+      setResolvingAnomalyId(null);
+    }
+  };
 
   useEffect(() => {
     if (!actionToast) return;
@@ -272,7 +313,7 @@ export default function FuelManagement() {
     };
   }, {
     ready: canView && !loading && !pageError && Boolean(initialPeriod),
-    paused: Boolean(showLogForm || showStationConfig || anomalyFormTarget || fuelExporting || referringAnomalyId || retryingReferralId || savingAnomalyForm),
+    paused: Boolean(showLogForm || showStationConfig || anomalyFormTarget || anomalyToResolve || fuelExporting || referringAnomalyId || retryingReferralId || savingAnomalyForm || resolvingAnomalyId),
     pageKey: JSON.stringify([initialPeriod, appliedPeriod, targetFilterKey]),
   });
 
@@ -853,6 +894,14 @@ export default function FuelManagement() {
                       : ''}
                   </span>
                 )}
+                <button
+                  type="button"
+                  aria-expanded={expandedAnomalyHistoryId === record.id}
+                  onClick={() => void toggleAnomalyHistory(record.id)}
+                  className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 py-2 text-body font-semibold text-[var(--color-text-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]"
+                >
+                  {expandedAnomalyHistoryId === record.id ? 'Hide history' : 'History'}
+                </button>
                 {role === 'ADMIN' && record.repairReferral?.status === 'FAILED' && (
                   <button
                     type="button"
@@ -880,10 +929,7 @@ export default function FuelManagement() {
                     </label>
                   )}
                   {record.status !== 'RESOLVED' && (record.severity !== 'CRITICAL' || record.acknowledgedAt) && (
-                    <button onClick={async () => {
-                      try { await updateFuelAnomaly(record.id); await refresh(); setActionToast('Fuel anomaly resolved.'); }
-                      catch (error) { setPageError(error instanceof Error ? error.message : 'Unable to resolve anomaly.'); }
-                    }} className="rounded-lg border border-[var(--color-brand-success)]/30 bg-[var(--color-brand-success)]/10 px-3.5 py-2 text-body font-semibold text-[var(--color-brand-success)] transition hover:bg-[var(--color-brand-success)]/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-success)]">Resolve</button>
+                    <button type="button" onClick={() => setAnomalyToResolve(record)} className="rounded-lg border border-[var(--color-brand-success)]/30 bg-[var(--color-brand-success)]/10 px-3.5 py-2 text-body font-semibold text-[var(--color-brand-success)] transition hover:bg-[var(--color-brand-success)]/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-success)]">Resolve</button>
                   )}
                 </>}
                 {canAcknowledge && record.severity === 'CRITICAL' && !record.acknowledgedAt && (
@@ -893,6 +939,29 @@ export default function FuelManagement() {
                   }} className="rounded-lg bg-[var(--color-brand-danger)] px-3.5 py-2 text-body font-semibold text-white transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-danger)] focus-visible:ring-offset-2">Acknowledge</button>
                 )}
               </div>
+              {expandedAnomalyHistoryId === record.id && <section aria-label={`${record.vehicle.plateNumber} fuel anomaly history`} className="border-t border-[var(--color-divider)] px-5 py-4">
+                <h4 className="font-semibold text-[var(--color-text-primary)]">History</h4>
+                {loadingAnomalyHistoryId === record.id ? <p className="mt-2 text-body text-[var(--color-text-secondary)]">Loading history…</p> : (anomalyHistory[record.id] ?? []).length === 0 ? <p className="mt-2 text-body text-[var(--color-text-secondary)]">No history events are available.</p> : <ol className="mt-3 space-y-3 border-l border-[var(--color-divider)] pl-4">
+                  {(anomalyHistory[record.id] ?? []).map((event) => <li key={event.id} className="text-body">
+                    <p className="font-medium text-[var(--color-text-primary)]">{event.eventType.toLowerCase().replace(/\b\w/g, (character) => character.toUpperCase())}{event.fromStatus || event.toStatus ? ` · ${event.fromStatus ?? 'New'} → ${event.toStatus ?? 'Updated'}` : ''}</p>
+                    <p className="text-caption text-[var(--color-text-secondary)]">{new Date(event.createdAt).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })} · {event.actorEmail ?? event.source}{event.actorRole ? ` · ${event.actorRole}` : ''}</p>
+                    {event.reason && <p className="mt-1 text-[var(--color-text-secondary)]">Reason: {event.reason}</p>}
+                    {event.eventType === 'DETECTED' && <p className="mt-1 text-[var(--color-text-secondary)]">{String(event.details?.efficiency ?? '—')} km/L vs {String(event.details?.rollingAverage ?? '—')} km/L baseline; threshold {String(event.details?.thresholdPercent ?? '—')}%.</p>}
+                    {typeof event.details?.attachmentId === 'string' && (() => {
+                      const attachment = record.attachments?.find((item) => item.id === event.details?.attachmentId);
+                      return attachment ? <button type="button" className="mt-1 text-[var(--color-brand-primary)] underline underline-offset-2" onClick={async () => {
+                        const file = await getFuelAnomalyAttachment(record.id, attachment.id);
+                        const url = URL.createObjectURL(file);
+                        const link = document.createElement('a');
+                        link.href = url;
+                        link.download = attachment.name;
+                        link.click();
+                        URL.revokeObjectURL(url);
+                      }}>Download attachment: {attachment.name}</button> : <p className="mt-1 text-[var(--color-text-secondary)]">Attachment: {String(event.details?.name ?? 'record unavailable')}</p>;
+                    })()}
+                  </li>)}
+                </ol>}
+              </section>}
             </article>
           );
         })}<Pagination
@@ -956,6 +1025,18 @@ export default function FuelManagement() {
           {anomalyFormError && <p id="anomalyNote-error" role="alert" className="text-body text-[var(--color-brand-danger)]">{anomalyFormError}</p>}
         </div>
       </FormModal>
+      <ConfirmationModal
+        isOpen={anomalyToResolve !== null}
+        title="Resolve fuel anomaly?"
+        message="This will mark the fuel anomaly as resolved. You can still review its recorded details afterward."
+        confirmLabel={resolvingAnomalyId ? 'Resolving…' : 'Resolve anomaly'}
+        variant="primary"
+        busy={resolvingAnomalyId !== null}
+        onConfirm={() => void confirmResolveAnomaly()}
+        onCancel={() => {
+          if (resolvingAnomalyId === null) setAnomalyToResolve(null);
+        }}
+      />
 
     </div>
   );

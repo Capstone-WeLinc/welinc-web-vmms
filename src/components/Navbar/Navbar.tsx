@@ -941,14 +941,21 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
               <ul className="flex flex-col">
                 {visibleNotificationGroups.map((group) => {
                   const notification = group.items[0];
+                  const critical = notification.severity.toUpperCase() === "CRITICAL";
                   const actionable = hasKnownAction(notification.actionTarget);
                   const unreadCount = group.items.filter((item) => !item.isRead).length;
                   const expanded = expandedNotificationGroups.has(group.key);
                   return <li key={group.key} className="border-b border-[var(--color-divider)] last:border-b-0">
                     <div className="flex items-start gap-1 pr-2">
-                      <button type="button" onClick={() => { group.items.filter((item) => !item.isRead).forEach((item) => void markNotificationAsRead(item)); openNotification(notification, false); }} className="flex min-w-0 flex-1 items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--color-card-bg-hover)]">
+                      <button
+                        type="button"
+                        onClick={() => { group.items.filter((item) => !item.isRead).forEach((item) => void markNotificationAsRead(item)); openNotification(notification, false); }}
+                        disabled={notification.isRead && !actionable}
+                        aria-label={`${critical ? "Critical alert. " : ""}${notification.title}. ${notification.message}. ${unreadCount ? `${unreadCount} unread notification${unreadCount === 1 ? "" : "s"} in this group. ` : "Read."}${actionable ? " Open related item." : unreadCount ? " Mark as read." : ""}`}
+                        className="flex min-w-0 flex-1 items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--color-card-bg-hover)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-default disabled:opacity-100"
+                      >
                         <span aria-hidden="true" className={`mt-2 size-2 shrink-0 rounded-full ${unreadCount ? "bg-[var(--color-brand-primary)]" : "bg-transparent"}`} />
-                        <span className="flex min-w-0 flex-1 flex-col gap-1"><span className={`break-words text-body leading-normal ${unreadCount ? "font-semibold" : "font-medium"} text-[var(--color-text-primary)]`}>{notification.title}</span><span className="line-clamp-2 break-words text-small leading-[1.45] text-[var(--color-text-secondary)]">{notification.message}</span><span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-[var(--color-text-secondary)]"><time dateTime={notification.createdAt}>{formatNotificationTime(notification.createdAt)}</time>{actionable && <span>Open related item</span>}{group.items.length > 1 && <span>{group.items.length} updates</span>}</span></span>
+                        <span className="flex min-w-0 flex-1 flex-col gap-1"><span className={`break-words text-body leading-normal ${unreadCount ? "font-semibold" : "font-medium"} ${critical ? "text-[var(--color-brand-danger)]" : "text-[var(--color-text-primary)]"}`}>{notification.title}</span><span className="line-clamp-2 break-words text-small leading-[1.45] text-[var(--color-text-secondary)]">{notification.message}</span><span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-[var(--color-text-secondary)]"><time dateTime={notification.createdAt}>{formatNotificationTime(notification.createdAt)}</time>{actionable && <span>Open related item</span>}{group.items.length > 1 && <span>{group.items.length} updates</span>}</span></span>
                       </button>
                       {group.items.length > 1 && <button type="button" aria-expanded={expanded} aria-controls={`notification-group-${group.key}`} aria-label={expanded ? "Hide notification updates" : `Show ${group.items.length} notification updates`} onClick={() => toggleNotificationGroup(group)} className="mt-1 flex size-9 shrink-0 items-center justify-center rounded-lg text-[var(--color-text-secondary)] hover:bg-[var(--color-card-bg-hover)]"><ChevronDown className={`size-4 transition-transform ${expanded ? "rotate-180" : ""}`} aria-hidden="true" /></button>}
                     </div>

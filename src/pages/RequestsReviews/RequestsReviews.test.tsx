@@ -128,7 +128,7 @@ describe("Requests & reviews integration mocks", () => {
     expect(within(defectItem as HTMLElement).getByRole("button", { name: "Mark report reviewed" })).toBeTruthy();
     expect(within(defectItem as HTMLElement).getByRole("button", { name: "Dismiss report" })).toBeTruthy();
     expect(within(defectItem as HTMLElement).getByText("Failed inspection items")).toBeTruthy();
-    expect(within(defectItem as HTMLElement).getByText("BRAKES")).toBeTruthy();
+    expect(within(defectItem as HTMLElement).getByText("Brakes")).toBeTruthy();
     expect(within(defectItem as HTMLElement).getByText("CRITICAL")).toBeTruthy();
     const tripItem = screen.getByText("Completed trip odometer").closest("li");
     expect(tripItem).toBeTruthy();

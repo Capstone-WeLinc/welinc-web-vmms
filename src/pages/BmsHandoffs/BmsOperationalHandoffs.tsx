@@ -9,6 +9,7 @@ import { ToastNotification } from '../../components/ui';
 import { useAuthStore } from '../../store/authStore';
 import { decideBmsOperationalHandoff, getBmsOperationalHandoffs, type BmsOperationalHandoff } from '../../lib/api/vmmsApi';
 import { formatRecordReference } from '../../lib/utils/displayReference';
+import { formatInspectionItemLabel } from '../../lib/utils/inspectionItemLabel';
 
 const handoffTitle = {
   TRIP_ODOMETER: 'Completed-trip odometer evidence',
@@ -88,7 +89,7 @@ export default function BmsOperationalHandoffs() {
                   {odometer !== null && <p className="text-body"><span className="font-semibold">Reported reading:</span> {odometer.toLocaleString()} km. The vehicle master reading remains unchanged until Operations confirms.</p>}
                   {failedItems.length > 0 && <div><p className="text-body font-semibold">Failed inspection items</p><ul className="mt-2 list-disc space-y-1 pl-5 text-body text-[var(--color-text-secondary)]">{failedItems.map((entry, index) => {
                     const itemRecord = typeof entry === 'object' && entry !== null ? entry as Record<string, unknown> : {};
-                    const code = typeof itemRecord.itemCode === 'string' ? itemRecord.itemCode : `Item ${index + 1}`;
+                    const code = typeof itemRecord.itemCode === 'string' ? formatInspectionItemLabel(itemRecord.itemCode) : `Item ${index + 1}`;
                     const severity = typeof itemRecord.severity === 'string' ? itemRecord.severity : 'Unspecified';
                     return <li key={`${code}-${index}`}>{code} · {severity}</li>;
                   })}</ul></div>}

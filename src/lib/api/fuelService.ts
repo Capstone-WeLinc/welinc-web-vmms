@@ -106,6 +106,18 @@ export type FuelAnomalyRecord = {
     station: { name: string };
   };
 };
+export type FuelAnomalyHistoryEvent = {
+  id: string;
+  eventType: string;
+  actorEmail: string | null;
+  actorRole: string | null;
+  source: string;
+  reason: string | null;
+  fromStatus: string | null;
+  toStatus: string | null;
+  details: Record<string, unknown> | null;
+  createdAt: string;
+};
 export type FuelReportExportView = 'FUEL_LOG' | 'FLEET_WIDE' | 'PER_VEHICLE' | 'ANOMALY_LOG';
 export type FuelReportExportFilters = {
   periodPreset?: string;
@@ -234,6 +246,8 @@ export const getFuelAnomalies = (from?: string, to?: string, signal?: AbortSigna
   if (to) query.set('to', to);
   return fetchJSON<FuelAnomalyRecord[]>(`/fuel/anomalies${query.size ? `?${query}` : ''}`, { signal });
 };
+export const getFuelAnomalyHistory = (id: string) =>
+  fetchJSON<FuelAnomalyHistoryEvent[]>(`/fuel/anomalies/${encodeURIComponent(id)}/history`);
 export const referFuelAnomalyForRepair = (id: string) =>
   fetchJSON<{ id: string; created: boolean }>(
     `/fuel/anomalies/${encodeURIComponent(id)}/repair-referrals`,
