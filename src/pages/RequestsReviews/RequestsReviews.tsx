@@ -133,7 +133,13 @@ function reviewDetails(item: ReviewItem): Array<{ label: string; value: ReactNod
     add("Inspection reference", formatRecordReference("Inspection", item.handoff.payload.inspectionId));
     add("Completed trip reference", formatRecordReference("Trip", item.handoff.payload.tripId));
     add("Checklist version", item.handoff.payload.checklistVersion);
-    add("Inspection completed", item.handoff.payload.completedAt);
+    const inspectionCompletedAt = item.handoff.payload.completedAt;
+    add(
+      "Inspection completed",
+      typeof inspectionCompletedAt === "string"
+        ? formatDate(inspectionCompletedAt)
+        : null,
+    );
     const failedItems = Array.isArray(item.handoff.payload.failedItems) ? item.handoff.payload.failedItems : [];
     rows.push({
       label: "Failed inspection items",
@@ -186,7 +192,7 @@ function bmsMaintenanceRecommendation(
       if (typeof entry !== "object" || entry === null) return [];
       const item = entry as Record<string, unknown>;
       return String(item.severity ?? "").toUpperCase() === "CRITICAL"
-        ? [String(item.itemCode ?? "safety item")]
+        ? [formatInspectionItemLabel(item.itemCode ?? "safety item")]
         : [];
     });
     return {
@@ -513,10 +519,10 @@ function OperationsRequestsReviews() {
           <h3 className="font-semibold text-[var(--color-text-primary)]">{item.plate}</h3>
           <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-page-bg)] px-2 text-caption font-medium text-[var(--color-text-secondary)]">{item.title}</span>
         </div>
-        <dl aria-label={`${item.title} details`} className="grid gap-2 rounded-lg bg-[var(--color-page-bg)] p-3 text-body sm:grid-cols-2 lg:grid-cols-3">
-          {reviewDetails(item).map(({ label, value }) => <div key={label} className="min-w-0 rounded-md bg-[var(--color-card-bg)] px-3 py-2">
+        <dl aria-label={`${item.title} details`} className="divide-y divide-[var(--color-divider)] rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 text-body sm:px-4">
+          {reviewDetails(item).map(({ label, value }) => <div key={label} className="grid min-w-0 grid-cols-1 gap-0.5 py-2.5 sm:grid-cols-[minmax(9rem,0.8fr)_minmax(0,2fr)] sm:gap-x-4">
             <dt className="text-caption font-medium text-[var(--color-text-secondary)]">{label}</dt>
-            <dd className="mt-0.5 break-words font-medium text-[var(--color-text-primary)]">{value}</dd>
+            <dd className="min-w-0 break-words font-medium text-[var(--color-text-primary)]">{value}</dd>
           </div>)}
         </dl>
         {item.kind === "retirement" && (() => {
