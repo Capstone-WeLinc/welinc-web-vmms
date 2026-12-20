@@ -35,7 +35,10 @@ describe('NumberCodingCalendarSection', () => {
     vi.mocked(createNumberCodingException).mockResolvedValue({} as never);
     render(<NumberCodingCalendarSection currentAdminId="admin-a" />);
 
-    fireEvent.change(screen.getByLabelText('Service date'), { target: { value: '2027-05-07' } });
+    const today = new Date();
+    const serviceDate = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-07`;
+    fireEvent.click(screen.getByLabelText('Service date'));
+    fireEvent.click(screen.getByRole('button', { name: '7', exact: true }));
     fireEvent.change(screen.getByLabelText('Calendar title'), { target: { value: 'Official holiday' } });
     fireEvent.change(screen.getByLabelText(/Suspension starts \(optional\)/), { target: { value: '08:00' } });
     fireEvent.change(screen.getByLabelText('Issuing authority'), { target: { value: 'Office of the President' } });
@@ -44,7 +47,7 @@ describe('NumberCodingCalendarSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save as draft' }));
 
     await waitFor(() => expect(createNumberCodingException).toHaveBeenCalledWith(expect.objectContaining({
-      serviceDate: '2027-05-07',
+      serviceDate,
       label: 'Official holiday',
       scope: 'ALL_ROUTES',
       suspendFrom: '08:00',
