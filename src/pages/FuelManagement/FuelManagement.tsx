@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Droplet, TrendingUp, AlertTriangle, BarChart3, Settings2 } from 'lucide-react';
+import { Droplet, TrendingUp, AlertTriangle, BarChart3, Settings2, FileText, Trash2 } from 'lucide-react';
 import { ConfirmationModal, DatePicker, FormModal, ToastNotification } from '../../components/ui';
 import DatePeriodFilter from '../../components/ui/DatePeriodFilter';
 import KpiCard from '../../components/ui/KpiCard';
@@ -15,7 +15,7 @@ import { useAuthStore } from '../../store/authStore';
 import { useBackend } from '../../lib/api/httpClient';
 import { getMaintenanceCostPeriod, type MaintenanceCostHalf, type MaintenanceCostPeriodType } from '../../lib/utils/maintenanceCostingPeriod';
 import { getVehicles, retryWorkOrderRepairReferral } from '../../lib/api/vmmsApi';
-import { acknowledgeFuelAnomaly, createFuelEntry, createFuelStation, getFuelAnomalies, getFuelAnomalyAttachment, getFuelAnomalyHistory, getFuelEntries, getFuelReceiptAttachment, getFuelStations, recordFuelReportExport, referFuelAnomalyForRepair, updateFuelAnomaly, updateFuelStation, uploadFuelAnomalyAttachment, voidFuelEntry, type FuelAnomalyHistoryEvent, type FuelAnomalyRecord, type FuelFillUpInput, type FuelReportExportFilters, type FuelStation, type FuelStationManagement, type FuelStationUpdate, type FuelVehicle } from '../../lib/api/fuelService';
+import { acknowledgeFuelAnomaly, createFuelEntry, createFuelStation, deleteFuelAnomalyAttachment, getFuelAnomalies, getFuelAnomalyAttachment, getFuelEntries, getFuelReceiptAttachment, getFuelStations, recordFuelReportExport, referFuelAnomalyForRepair, updateFuelAnomaly, updateFuelStation, uploadFuelAnomalyAttachment, voidFuelEntry, type FuelAnomalyRecord, type FuelFillUpInput, type FuelReportExportFilters, type FuelStation, type FuelStationManagement, type FuelStationUpdate, type FuelVehicle } from '../../lib/api/fuelService';
 import type { FuelFillUp } from './types';
 import { excludeVoidedFuelFillUps, filterFuelFillUps, formatFuelEntryDate, summarizeFuelEfficiency, type FuelLogFilters } from './fuelReportData';
 import {
@@ -40,6 +40,7 @@ const FUEL_PERIOD_OPTIONS = [
   { value: 'all', label: 'All records' },
 ];
 const MAX_FUEL_ANOMALY_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+const MAX_FUEL_ANOMALY_ATTACHMENT_COUNT = 5;
 const FUEL_ANOMALY_ATTACHMENT_TYPES: Record<string, string> = {
   '.pdf': 'application/pdf',
   '.jpg': 'image/jpeg',
@@ -91,9 +92,6 @@ export default function FuelManagement() {
   const [stations, setStations] = useState<FuelStation[]>([]);
   const [vehicles, setVehicles] = useState<FuelVehicle[]>([]);
   const [anomalies, setAnomalies] = useState<FuelAnomalyRecord[]>([]);
-  const [expandedAnomalyHistoryId, setExpandedAnomalyHistoryId] = useState<string | null>(null);
-  const [anomalyHistory, setAnomalyHistory] = useState<Record<string, FuelAnomalyHistoryEvent[]>>({});
-  const [loadingAnomalyHistoryId, setLoadingAnomalyHistoryId] = useState<string | null>(null);
   const [fuelLogFilters, setFuelLogFilters] = useState<FuelLogFilters>({ vehicleId: 'All' });
   const [pageError, setPageError] = useState('');
   const [actionToast, setActionToast] = useState('');
@@ -105,30 +103,18 @@ export default function FuelManagement() {
   const [retryingReferralId, setRetryingReferralId] = useState<string | null>(null);
   const [anomalyToResolve, setAnomalyToResolve] = useState<FuelAnomalyRecord | null>(null);
   const [resolvingAnomalyId, setResolvingAnomalyId] = useState<string | null>(null);
+  const [attachmentToDelete, setAttachmentToDelete] = useState<{
+    anomalyId: string;
+    attachment: NonNullable<FuelAnomalyRecord['attachments']>[number];
+  } | null>(null);
+  const [deletingAttachmentId, setDeletingAttachmentId] = useState<string | null>(null);
+  const [uploadingAttachmentAnomalyId, setUploadingAttachmentAnomalyId] = useState<string | null>(null);
   const [anomalyFormTarget, setAnomalyFormTarget] = useState<{
     mode: 'note' | 'acknowledge';
     anomaly: FuelAnomalyRecord;
   } | null>(null);
   const [anomalyFormError, setAnomalyFormError] = useState('');
   const [savingAnomalyForm, setSavingAnomalyForm] = useState(false);
-
-  const toggleAnomalyHistory = async (id: string) => {
-    if (expandedAnomalyHistoryId === id) {
-      setExpandedAnomalyHistoryId(null);
-      return;
-    }
-    setExpandedAnomalyHistoryId(id);
-    if (anomalyHistory[id]) return;
-    setLoadingAnomalyHistoryId(id);
-    try {
-      const events = await getFuelAnomalyHistory(id);
-      setAnomalyHistory((current) => ({ ...current, [id]: events }));
-    } catch (error) {
-      setPageError(error instanceof Error ? error.message : 'Fuel anomaly history could not be loaded.');
-    } finally {
-      setLoadingAnomalyHistoryId(null);
-    }
-  };
 
   const confirmResolveAnomaly = async () => {
     if (!anomalyToResolve || resolvingAnomalyId) return;
@@ -411,6 +397,12 @@ export default function FuelManagement() {
   };
 
   const handleAnomalyReportUpload = async (anomalyId: string, file: File) => {
+    const anomaly = anomalies.find((item) => item.id === anomalyId);
+    if ((anomaly?.attachments?.length ?? 0) >= MAX_FUEL_ANOMALY_ATTACHMENT_COUNT) {
+      setPageError(`An anomaly can have up to ${MAX_FUEL_ANOMALY_ATTACHMENT_COUNT} attached files.`);
+      return;
+    }
+    if (uploadingAttachmentAnomalyId) return;
     setPageError('');
     const extension = file.name.toLowerCase().slice(file.name.lastIndexOf('.'));
     if (!FUEL_ANOMALY_ATTACHMENT_TYPES[extension] || file.type.toLowerCase() !== FUEL_ANOMALY_ATTACHMENT_TYPES[extension]) {
@@ -421,6 +413,7 @@ export default function FuelManagement() {
       setPageError('Fuel anomaly reports must be 10 MB or smaller.');
       return;
     }
+    setUploadingAttachmentAnomalyId(anomalyId);
     try {
       await uploadFuelAnomalyAttachment(anomalyId, file);
       await refresh();
@@ -430,6 +423,25 @@ export default function FuelManagement() {
       setPageError(isPayloadTooLarge
         ? 'Fuel anomaly reports must be 10 MB or smaller.'
         : error instanceof Error ? error.message : 'Unable to upload report.');
+    } finally {
+      setUploadingAttachmentAnomalyId(null);
+    }
+  };
+
+  const confirmDeleteAnomalyAttachment = async () => {
+    if (!attachmentToDelete || deletingAttachmentId) return;
+    const { anomalyId, attachment } = attachmentToDelete;
+    setDeletingAttachmentId(attachment.id);
+    setPageError('');
+    try {
+      await deleteFuelAnomalyAttachment(anomalyId, attachment.id);
+      await refresh();
+      setAttachmentToDelete(null);
+      setActionToast('Fuel anomaly attachment deleted.');
+    } catch (error) {
+      setPageError(error instanceof Error ? error.message : 'Unable to delete the attachment.');
+    } finally {
+      setDeletingAttachmentId(null);
     }
   };
 
@@ -857,23 +869,63 @@ export default function FuelManagement() {
                   <p className="text-caption font-semibold text-[var(--color-text-secondary)]">Resolution note</p>
                   <p className="mt-1 whitespace-pre-wrap text-body leading-6 text-[var(--color-text-primary)]">{record.note || 'No resolution note recorded.'}</p>
                 </div>
-                {Boolean(record.attachments?.length) && <div className="sm:col-span-2 xl:col-span-4">
-                  <p className="text-caption font-medium text-[var(--color-text-secondary)]">Attachments</p>
-                  <div className="mt-1 flex flex-wrap gap-2">
-                  {record.attachments?.map((attachment) => (
-                    <button key={attachment.id} type="button" className="rounded-md border border-[var(--color-border)] px-2.5 py-1.5 text-caption font-medium text-[var(--color-brand-primary)] underline underline-offset-2 hover:bg-[var(--color-card-bg-hover)]" onClick={async () => {
-                      const file = await getFuelAnomalyAttachment(record.id, attachment.id);
-                      const url = URL.createObjectURL(file);
-                      const link = document.createElement('a');
-                      link.href = url;
-                      link.download = attachment.name;
-                      link.click();
-                      URL.revokeObjectURL(url);
-                    }}>{attachment.name}</button>
-                  ))}
+                {(Boolean(record.attachments?.length) || (canWrite && record.status === 'OPEN' && (record.severity === 'ESCALATED' || record.severity === 'CRITICAL'))) && <section aria-label="Fuel anomaly attachments" className="sm:col-span-2 xl:col-span-4 rounded-lg border border-[var(--color-divider)] bg-[var(--color-page-bg)]/60 px-3.5 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-caption font-semibold text-[var(--color-text-secondary)]">Attachments</p>
+                    <p className="text-caption tabular-nums text-[var(--color-text-secondary)]">{record.attachments?.length ?? 0} of {MAX_FUEL_ANOMALY_ATTACHMENT_COUNT} files · up to 10 MB each</p>
                   </div>
-                </div>
-                }
+                  {(record.attachments?.length ?? 0) > 0 ? <ul className="mt-2 grid gap-2 sm:grid-cols-2">
+                    {record.attachments?.map((attachment) => (
+                      <li key={attachment.id} className="flex min-w-0 items-center gap-1 rounded-md border border-[var(--color-border)] bg-[var(--color-card-bg)] p-1">
+                        <button
+                          type="button"
+                          title={attachment.name}
+                          aria-label={`Download attachment ${attachment.name}`}
+                          className="flex min-w-0 flex-1 items-center gap-2 rounded px-2 py-1.5 text-left text-caption font-medium text-[var(--color-brand-primary)] hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]"
+                          onClick={async () => {
+                            const file = await getFuelAnomalyAttachment(record.id, attachment.id);
+                            const url = URL.createObjectURL(file);
+                            const link = document.createElement('a');
+                            link.href = url;
+                            link.download = attachment.name;
+                            link.click();
+                            URL.revokeObjectURL(url);
+                          }}
+                        >
+                          <FileText aria-hidden="true" size={16} className="shrink-0" />
+                          <span className="truncate">{attachment.name}</span>
+                        </button>
+                        {canWrite && <button
+                          type="button"
+                          title={`Delete ${attachment.name}`}
+                          aria-label={`Delete attachment ${attachment.name}`}
+                          disabled={deletingAttachmentId !== null}
+                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded text-[var(--color-text-secondary)] hover:bg-[var(--color-error-bg)] hover:text-[var(--color-brand-danger)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-danger)] disabled:cursor-not-allowed disabled:opacity-50"
+                          onClick={() => setAttachmentToDelete({ anomalyId: record.id, attachment })}
+                        >
+                          <Trash2 aria-hidden="true" size={16} />
+                        </button>}
+                      </li>
+                    ))}
+                  </ul> : <p className="mt-2 text-caption text-[var(--color-text-secondary)]">No reports attached yet.</p>}
+                  {canWrite && record.status === 'OPEN' && (record.severity === 'ESCALATED' || record.severity === 'CRITICAL') && <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <label className={`inline-flex items-center rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 py-2 text-body font-semibold text-[var(--color-text-primary)] transition focus-within:ring-2 focus-within:ring-[var(--color-brand-primary)] ${(record.attachments?.length ?? 0) >= MAX_FUEL_ANOMALY_ATTACHMENT_COUNT || uploadingAttachmentAnomalyId !== null ? 'cursor-not-allowed opacity-50' : 'cursor-pointer hover:bg-[var(--color-card-bg-hover)]'}`}>
+                      {uploadingAttachmentAnomalyId === record.id ? 'Uploading report…' : (record.attachments?.length ?? 0) >= MAX_FUEL_ANOMALY_ATTACHMENT_COUNT ? 'File limit reached' : 'Attach report'}
+                      <input
+                        aria-label={`Attach fuel anomaly report (PDF, JPG, or PNG, max 10 MB each, max ${MAX_FUEL_ANOMALY_ATTACHMENT_COUNT} files)`}
+                        type="file"
+                        accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"
+                        disabled={(record.attachments?.length ?? 0) >= MAX_FUEL_ANOMALY_ATTACHMENT_COUNT || uploadingAttachmentAnomalyId !== null}
+                        className="sr-only"
+                        onChange={(event) => {
+                          const file = event.target.files?.[0];
+                          event.currentTarget.value = '';
+                          if (file) void handleAnomalyReportUpload(record.id, file);
+                        }}
+                      />
+                    </label>
+                  </div>}
+                </section>}
               </div>
               <div className="flex flex-wrap items-center gap-2 border-t border-[var(--color-divider)] bg-[var(--color-page-bg)]/50 px-5 py-3">
                 {canRefer && !record.repairReferral && (
@@ -894,14 +946,6 @@ export default function FuelManagement() {
                       : ''}
                   </span>
                 )}
-                <button
-                  type="button"
-                  aria-expanded={expandedAnomalyHistoryId === record.id}
-                  onClick={() => void toggleAnomalyHistory(record.id)}
-                  className="rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 py-2 text-body font-semibold text-[var(--color-text-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)]"
-                >
-                  {expandedAnomalyHistoryId === record.id ? 'Hide history' : 'History'}
-                </button>
                 {role === 'ADMIN' && record.repairReferral?.status === 'FAILED' && (
                   <button
                     type="button"
@@ -913,21 +957,10 @@ export default function FuelManagement() {
                   </button>
                 )}
                 {canWrite && <>
-                  <button type="button" onClick={() => {
+                  {record.status !== 'RESOLVED' && <button type="button" onClick={() => {
                     setAnomalyFormTarget({ mode: 'note', anomaly: record });
                     setAnomalyFormError('');
-                  }} className="rounded-lg bg-[var(--color-brand-primary)] px-3.5 py-2 text-body font-semibold text-white transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2">Save note</button>
-                  {(record.severity === 'ESCALATED' || record.severity === 'CRITICAL') && (
-                    <label className="inline-flex cursor-pointer items-center rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 py-2 text-body font-semibold text-[var(--color-text-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-within:ring-2 focus-within:ring-[var(--color-brand-primary)]">
-                      Attach report
-                      <span className="sr-only"> (PDF, JPG, or PNG; max 10 MB)</span>
-                      <input aria-label="Attach fuel anomaly report (PDF, JPG, or PNG, max 10 MB)" type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" className="sr-only" onChange={(event) => {
-                        const file = event.target.files?.[0];
-                        event.currentTarget.value = '';
-                        if (file) void handleAnomalyReportUpload(record.id, file);
-                      }} />
-                    </label>
-                  )}
+                  }} className="rounded-lg bg-[var(--color-brand-primary)] px-3.5 py-2 text-body font-semibold text-white transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-primary)] focus-visible:ring-offset-2">Save note</button>}
                   {record.status !== 'RESOLVED' && (record.severity !== 'CRITICAL' || record.acknowledgedAt) && (
                     <button type="button" onClick={() => setAnomalyToResolve(record)} className="rounded-lg border border-[var(--color-brand-success)]/30 bg-[var(--color-brand-success)]/10 px-3.5 py-2 text-body font-semibold text-[var(--color-brand-success)] transition hover:bg-[var(--color-brand-success)]/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-success)]">Resolve</button>
                   )}
@@ -939,29 +972,6 @@ export default function FuelManagement() {
                   }} className="rounded-lg bg-[var(--color-brand-danger)] px-3.5 py-2 text-body font-semibold text-white transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-danger)] focus-visible:ring-offset-2">Acknowledge</button>
                 )}
               </div>
-              {expandedAnomalyHistoryId === record.id && <section aria-label={`${record.vehicle.plateNumber} fuel anomaly history`} className="border-t border-[var(--color-divider)] px-5 py-4">
-                <h4 className="font-semibold text-[var(--color-text-primary)]">History</h4>
-                {loadingAnomalyHistoryId === record.id ? <p className="mt-2 text-body text-[var(--color-text-secondary)]">Loading history…</p> : (anomalyHistory[record.id] ?? []).length === 0 ? <p className="mt-2 text-body text-[var(--color-text-secondary)]">No history events are available.</p> : <ol className="mt-3 space-y-3 border-l border-[var(--color-divider)] pl-4">
-                  {(anomalyHistory[record.id] ?? []).map((event) => <li key={event.id} className="text-body">
-                    <p className="font-medium text-[var(--color-text-primary)]">{event.eventType.toLowerCase().replace(/\b\w/g, (character) => character.toUpperCase())}{event.fromStatus || event.toStatus ? ` · ${event.fromStatus ?? 'New'} → ${event.toStatus ?? 'Updated'}` : ''}</p>
-                    <p className="text-caption text-[var(--color-text-secondary)]">{new Date(event.createdAt).toLocaleString('en-PH', { timeZone: 'Asia/Manila' })} · {event.actorEmail ?? event.source}{event.actorRole ? ` · ${event.actorRole}` : ''}</p>
-                    {event.reason && <p className="mt-1 text-[var(--color-text-secondary)]">Reason: {event.reason}</p>}
-                    {event.eventType === 'DETECTED' && <p className="mt-1 text-[var(--color-text-secondary)]">{String(event.details?.efficiency ?? '—')} km/L vs {String(event.details?.rollingAverage ?? '—')} km/L baseline; threshold {String(event.details?.thresholdPercent ?? '—')}%.</p>}
-                    {typeof event.details?.attachmentId === 'string' && (() => {
-                      const attachment = record.attachments?.find((item) => item.id === event.details?.attachmentId);
-                      return attachment ? <button type="button" className="mt-1 text-[var(--color-brand-primary)] underline underline-offset-2" onClick={async () => {
-                        const file = await getFuelAnomalyAttachment(record.id, attachment.id);
-                        const url = URL.createObjectURL(file);
-                        const link = document.createElement('a');
-                        link.href = url;
-                        link.download = attachment.name;
-                        link.click();
-                        URL.revokeObjectURL(url);
-                      }}>Download attachment: {attachment.name}</button> : <p className="mt-1 text-[var(--color-text-secondary)]">Attachment: {String(event.details?.name ?? 'record unavailable')}</p>;
-                    })()}
-                  </li>)}
-                </ol>}
-              </section>}
             </article>
           );
         })}<Pagination
@@ -1035,6 +1045,18 @@ export default function FuelManagement() {
         onConfirm={() => void confirmResolveAnomaly()}
         onCancel={() => {
           if (resolvingAnomalyId === null) setAnomalyToResolve(null);
+        }}
+      />
+      <ConfirmationModal
+        isOpen={attachmentToDelete !== null}
+        title="Delete fuel anomaly attachment?"
+        message={attachmentToDelete ? `Delete “${attachmentToDelete.attachment.name}” from this anomaly? The attachment will no longer be available to download.` : ''}
+        confirmLabel={deletingAttachmentId ? 'Deleting…' : 'Delete attachment'}
+        variant="danger"
+        busy={deletingAttachmentId !== null}
+        onConfirm={() => void confirmDeleteAnomalyAttachment()}
+        onCancel={() => {
+          if (deletingAttachmentId === null) setAttachmentToDelete(null);
         }}
       />
 
