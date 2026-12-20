@@ -2164,7 +2164,7 @@ export default function WorkOrders() {
                     <div className="flex flex-col items-start gap-1.5">
                       <MaintenanceStatusBadge
                         status={getDisplayStatus(task)}
-                        label={getWorkOrderStatusLabel(getDisplayStatus(task), task.workOrderProgress)}
+                        label={getWorkOrderStatusLabel(getDisplayStatus(task), task.workOrderProgress, task.dueDate ?? task.targetDueDate)}
                       />
                       {repairReferralCue && (
                         <span
@@ -2259,7 +2259,7 @@ export default function WorkOrders() {
                   <div className="mt-3 flex flex-wrap items-center gap-2">
                     <MaintenanceStatusBadge
                       status={getDisplayStatus(selectedTask)}
-                      label={getWorkOrderStatusLabel(getDisplayStatus(selectedTask), selectedTask.workOrderProgress)}
+                      label={getWorkOrderStatusLabel(getDisplayStatus(selectedTask), selectedTask.workOrderProgress, selectedTask.dueDate ?? selectedTask.targetDueDate)}
                     />
                     <MaintenancePriorityText priority={selectedTask.priority ?? MaintenancePriority.MEDIUM} fullLabel />
                   </div>

@@ -40,7 +40,7 @@ describe('Settings tabs', () => {
       description: 'Flag fuel differences over this percentage.',
       unit: 'percent',
       valueType: 'decimal',
-      defaultValue: 20,
+      defaultValue: 15,
       currentValue: 20,
       effectiveValue: 20,
       updatedAt: null,

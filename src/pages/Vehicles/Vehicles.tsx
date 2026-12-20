@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowRight, ChevronDown, Eye, FileSpreadsheet, Gauge, Plus, Settings2, Truck } from "lucide-react";
 import {
   getVehicleRecords,
+  getInTransitVehicleIds,
   createVehicleRecord,
   updateVehicleRecord,
   updateVehicleOdometerRecord,
@@ -60,6 +61,11 @@ import { useAuthStore } from "../../store/authStore";
 import { usePageRefresh } from "../../lib/hooks/usePageRefresh";
 import { canManageVehicles, canSeeVmmsWebNavigation } from "../../lib/utils/permissions";
 import { filterAndSortVehiclesByBranch, type VehicleSortMode } from "../../lib/utils/vehicleBranches";
+import {
+  displayedVehicleStatus,
+  matchesVehicleStatus,
+  type VehicleStatusFilterValue,
+} from "./vehicleTransitStatus";
 
 type VehicleForm = {
   plateNumber: string;
@@ -77,10 +83,7 @@ type VehicleForm = {
 };
 type VehicleFormErrors = Partial<Record<keyof VehicleForm, string>>;
 
-type VehicleStatusFilter =
-  | "ALL"
-  | VehicleRecord["status"]
-  | "INACTIVE";
+type VehicleStatusFilter = "ALL" | VehicleStatusFilterValue;
 type VehicleStatusOption = Exclude<VehicleStatusFilter, "ALL">;
 
 type VehicleDetailsSection = "overview" | "maintenance" | "workOrders" | "repairs" | "audit";
@@ -100,14 +103,14 @@ function loadReadVehicleAuditEntryIds(storageKey: string): Set<string> {
 const vehicleStatusFilters: Array<{
   value: VehicleStatusFilter;
   label: string;
-  matches: (vehicle: VehicleRecord) => boolean;
+  matches: (vehicle: VehicleRecord, inTransitVehicleIds: ReadonlySet<string>) => boolean;
 }> = [
   { value: "ALL", label: "All vehicles", matches: () => true },
-  { value: "AVAILABLE", label: "Available", matches: (vehicle) => vehicle.isActive && vehicle.status === "AVAILABLE" },
-  { value: "IN_TRANSIT", label: "In transit", matches: (vehicle) => vehicle.isActive && vehicle.status === "IN_TRANSIT" },
-  { value: "UNDER_MAINTENANCE", label: "Under maintenance", matches: (vehicle) => vehicle.isActive && vehicle.status === "UNDER_MAINTENANCE" },
-  { value: "UNDER_REPAIR", label: "Under repair", matches: (vehicle) => vehicle.isActive && vehicle.status === "UNDER_REPAIR" },
-  { value: "INACTIVE", label: "Inactive vehicles", matches: (vehicle) => !vehicle.isActive },
+  { value: "AVAILABLE", label: "Available", matches: (vehicle, inTransit) => matchesVehicleStatus(vehicle, "AVAILABLE", inTransit) },
+  { value: "IN_TRANSIT", label: "In transit", matches: (vehicle, inTransit) => matchesVehicleStatus(vehicle, "IN_TRANSIT", inTransit) },
+  { value: "UNDER_MAINTENANCE", label: "Under maintenance", matches: (vehicle, inTransit) => matchesVehicleStatus(vehicle, "UNDER_MAINTENANCE", inTransit) },
+  { value: "UNDER_REPAIR", label: "Under repair", matches: (vehicle, inTransit) => matchesVehicleStatus(vehicle, "UNDER_REPAIR", inTransit) },
+  { value: "INACTIVE", label: "Inactive vehicles", matches: (vehicle, inTransit) => matchesVehicleStatus(vehicle, "INACTIVE", inTransit) },
 ];
 
 const emptyForm = (): VehicleForm => ({
@@ -207,6 +210,7 @@ export default function Vehicles() {
   const canViewAudit = canSeeVmmsWebNavigation(currentUser);
   const auditReadStorageKey = `vmms:vehicle-audit-read:${currentUser?.id ?? currentUser?.email ?? "guest"}`;
   const [vehicles, setVehicles] = useState<VehicleRecord[]>([]);
+  const [inTransitVehicleIds, setInTransitVehicleIds] = useState<Set<string>>(() => new Set());
   const [garages, setGarages] = useState<GarageFullRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -215,6 +219,28 @@ export default function Vehicles() {
   const [retrying, setRetrying] = useState(false);
   const loadSequenceRef = useRef(0);
   const retryInFlightRef = useRef(false);
+  useEffect(() => {
+    let active = true;
+    let requestInFlight = false;
+    const poll = async () => {
+      if (requestInFlight) return;
+      requestInFlight = true;
+      try {
+        const vehicleIds = await getInTransitVehicleIds();
+        if (active) setInTransitVehicleIds(new Set(vehicleIds.map((id) => id.toLowerCase())));
+      } catch {
+        if (active) setInTransitVehicleIds(new Set());
+      } finally {
+        requestInFlight = false;
+      }
+    };
+    void poll();
+    const intervalId = window.setInterval(() => void poll(), 30_000);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, []);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -530,9 +556,14 @@ export default function Vehicles() {
     ? activeMaintenanceWorkOrders.filter((schedule) => schedule.expectedReturnDate === latestMaintenanceReturn)
     : activeMaintenanceWorkOrders;
   const vehicleDetailsStatus =
-    vehicleDetails?.status === "AVAILABLE" && activeMaintenanceWorkOrders.length > 0
-      ? "UNDER_MAINTENANCE"
-      : vehicleDetails?.status;
+    vehicleDetails?.status === "UNDER_REPAIR"
+      ? "UNDER_REPAIR"
+      : vehicleDetails?.status === "UNDER_MAINTENANCE" ||
+          (vehicleDetails?.status === "AVAILABLE" && activeMaintenanceWorkOrders.length > 0)
+        ? "UNDER_MAINTENANCE"
+        : vehicleDetails
+          ? displayedVehicleStatus(vehicleDetails, inTransitVehicleIds)
+          : undefined;
   const queuedMaintenanceWorkOrders = maintenanceWorkOrders
     .filter((schedule) =>
       ["PENDING", "DUE", "OVERDUE"].includes(schedule.status) &&
@@ -1467,7 +1498,7 @@ export default function Vehicles() {
     vehicles.filter(
       (v) =>
         (selectedVehicleStatuses.length === 0 || selectedVehicleStatuses.length === vehicleStatusOptions.length || selectedVehicleStatuses.some((status) =>
-          vehicleStatusOptions.find((filter) => filter.value === status)?.matches(v),
+          vehicleStatusOptions.find((filter) => filter.value === status)?.matches(v, inTransitVehicleIds),
         )) &&
         (v.plateNumber.toLowerCase().includes(query) ||
           (v.make ?? "").toLowerCase().includes(query) ||
@@ -1484,7 +1515,7 @@ export default function Vehicles() {
   ]);
   const vehicleStatusCounts = Object.fromEntries(vehicleStatusOptions.map((filter) => [
     filter.value,
-    vehicles.filter(filter.matches).length,
+    vehicles.filter((vehicle) => filter.matches(vehicle, inTransitVehicleIds)).length,
   ]));
   const vehicleStatusLabels = Object.fromEntries(vehicleStatusOptions.map((filter) => [filter.value, filter.label]));
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
@@ -1590,7 +1621,7 @@ export default function Vehicles() {
       header: "Status",
       width: "11%",
       align: "center",
-      render: (v) => <StatusBadge status={v.status.replace(/_/g, " ")} />,
+      render: (v) => <StatusBadge status={displayedVehicleStatus(v, inTransitVehicleIds).replace(/_/g, " ")} />,
     },
     {
       key: "isActive",
