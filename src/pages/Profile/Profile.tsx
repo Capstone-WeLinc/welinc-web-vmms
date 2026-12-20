@@ -3,7 +3,7 @@ import { BadgeCheck, CircleUserRound, ImagePlus, Phone, Trash2, UserRound } from
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import FormInput from '../../components/ui/FormInput';
-import { ConfirmationModal } from '../../components/ui';
+import { ConfirmationModal, ToastNotification } from '../../components/ui';
 import PageHeader from '../../components/PageHeader/PageHeader';
 import { PORTAL_URL } from '../../lib/session/session';
 import { useAuthStore } from '../../store/authStore';
@@ -35,6 +35,12 @@ export default function Profile() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!message) return;
+    const timeout = window.setTimeout(() => setMessage(''), 3500);
+    return () => window.clearTimeout(timeout);
+  }, [message]);
 
   useEffect(() => {
     let active = true;
@@ -138,11 +144,12 @@ export default function Profile() {
     <div className="mx-auto max-w-4xl space-y-5 pb-8">
       <PageHeader title="My Profile" subtitle="Manage your shared WeLinc account and security." icon={CircleUserRound} />
 
-      {(message || error) && (
-        <div className={`rounded-lg border px-4 py-3 text-body ${error ? 'border-[var(--color-brand-danger)]/30 bg-[var(--color-brand-danger)]/5 text-[var(--color-brand-danger)]' : 'border-[var(--color-brand-success)]/30 bg-[var(--color-brand-success)]/5 text-[var(--color-text-primary)]'}`} role={error ? 'alert' : 'status'}>
+      {message && <ToastNotification type="success" message={message} />}
+      {error && (
+        <div className="rounded-lg border border-[var(--color-brand-danger)]/30 bg-[var(--color-brand-danger)]/5 px-4 py-3 text-body text-[var(--color-brand-danger)]" role="alert">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <span>{error || message}</span>
-            {error && !profile && <Button type="button" size="sm" variant="secondary" onClick={() => setAttempt((value) => value + 1)}>Try again</Button>}
+            <span>{error}</span>
+            {!profile && <Button type="button" size="sm" variant="secondary" onClick={() => setAttempt((value) => value + 1)}>Try again</Button>}
           </div>
         </div>
       )}

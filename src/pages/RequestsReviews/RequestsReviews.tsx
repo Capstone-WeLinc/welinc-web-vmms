@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import PageHeader, { PageHeaderRefreshButton } from "../../components/PageHeader/PageHeader";
 import Button from "../../components/ui/Button";
 import DatePicker from "../../components/ui/DatePicker";
+import { ToastNotification } from "../../components/ui";
 import { ConfirmationModal } from "../../components/ui/StandardTable";
 import { formatDatabaseRecordId, formatRecordReference } from "../../lib/utils/displayReference";
 import { formatWorkOrderNumberForDisplay } from "../../lib/utils/workOrderNumber";
@@ -332,6 +333,12 @@ function OperationsRequestsReviews() {
   const [extensionDueDate, setExtensionDueDate] = useState("");
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    if (!actionNotice) return;
+    const timeout = window.setTimeout(() => setActionNotice(""), 3500);
+    return () => window.clearTimeout(timeout);
+  }, [actionNotice]);
+
   const load = useCallback(async (quiet = false) => {
     if (quiet) setRefreshing(true); else setLoading(true);
     setError("");
@@ -404,6 +411,20 @@ function OperationsRequestsReviews() {
       setReason("");
       setExtensionDueDate("");
       await load(true);
+      if (decision.item.kind === "retirement") {
+        setActionNotice(`VRMS retirement request ${decision.value === "APPROVED" ? "approved" : "declined"}.`);
+      } else if (decision.item.kind === "service-odometer") {
+        setActionNotice(decision.value === "CONFIRMED"
+          ? "VRMS service odometer reading applied to the vehicle."
+          : "VRMS service odometer reading dismissed.");
+      } else if (decision.item.kind === "bms") {
+        const subject = decision.item.handoff.handoffType === "TRIP_ODOMETER"
+          ? "Trip odometer evidence"
+          : titleForHandoff(decision.item.handoff.handoffType);
+        setActionNotice(`${subject} ${decision.value === "CONFIRMED" ? "confirmed" : "dismissed"}.`);
+      } else {
+        setActionNotice(`Schedule due-date extension ${decision.value === "EXTENSION_APPROVED" ? "approved" : "rejected"}.`);
+      }
     } catch {
       setError("The decision could not be saved. Refresh and try again.");
     } finally {
@@ -561,7 +582,7 @@ function OperationsRequestsReviews() {
 
   return <div className="space-y-5">
     <PageHeader icon={ClipboardCheck} title="Requests & reviews" subtitle="Review schedule extensions, vehicle requests, and evidence submitted by VRMS and BMS." action={<PageHeaderRefreshButton aria-label="Refresh requests and reviews" refreshing={refreshing} onClick={() => void load(true)} />} />
-    {actionNotice && <p role="status" className="rounded-lg border border-[var(--color-brand-success)] bg-[var(--color-success-bg)] px-4 py-3 text-body text-[var(--color-brand-success)]">{actionNotice}</p>}
+    {actionNotice && <ToastNotification type="success" message={actionNotice} />}
     {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--color-status-error)]/30 bg-[var(--color-status-error)]/5 p-3 text-body text-[var(--color-status-error)]"><span>{error}</span><button type="button" className="font-semibold underline" onClick={() => void load(true)}>Retry</button></div>}
     <nav aria-label="Request and review filters" className="flex flex-wrap gap-2 border-b border-[var(--color-border)] pb-3">
       {groups.map((group) => <button key={group.id} type="button" aria-pressed={selectedGroup === group.id} onClick={() => { const next = new URLSearchParams(searchParams); if (group.id === "all") next.delete("queue"); else next.set("queue", group.id); setSearchParams(next, { replace: true }); }} className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 py-2 text-body font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] ${selectedGroup === group.id ? "border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)] text-white" : "border-[var(--color-border)] bg-[var(--color-card-bg)] text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)]"}`}>

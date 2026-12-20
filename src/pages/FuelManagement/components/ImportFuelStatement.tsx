@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import Button from '../../../components/ui/Button';
-import { ConfirmationModal, DatePicker, SearchableSelect } from '../../../components/ui';
+import { ConfirmationModal, DatePicker, SearchableSelect, ToastNotification } from '../../../components/ui';
 import Modal from '../../../components/ui/Modal';
 import {
   createFuelImportDraft,
@@ -138,6 +138,7 @@ export default function ImportFuelStatement({
   const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
   const [fileName, setFileName] = useState('');
   const [resultMessage, setResultMessage] = useState('');
+  const [actionToast, setActionToast] = useState('');
   const [reconciliation, setReconciliation] =
     useState<FuelImportReconciliation | null>(null);
   const [saveHadFailures, setSaveHadFailures] = useState(false);
@@ -155,6 +156,12 @@ export default function ImportFuelStatement({
   const [draftVersion, setDraftVersion] = useState(0);
   const draftVersionRef = useRef(0);
   const savedDraftVersionRef = useRef(0);
+
+  useEffect(() => {
+    if (!actionToast) return;
+    const timeout = window.setTimeout(() => setActionToast(''), 3500);
+    return () => window.clearTimeout(timeout);
+  }, [actionToast]);
   const draftSaveQueue = useRef<Promise<void>>(Promise.resolve());
   const [draftSyncState, setDraftSyncState] = useState<
     'idle' | 'unsaved' | 'saving' | 'saved' | 'error'
@@ -658,6 +665,7 @@ export default function ImportFuelStatement({
         setReconciliation(null);
       }
       setDraftToDelete(null);
+      setActionToast('Fuel-import draft deleted.');
     } catch (draftError) {
       setError(
         draftError instanceof Error
@@ -772,6 +780,7 @@ export default function ImportFuelStatement({
       <section
         className="flex h-full max-h-[calc(100dvh-1rem)] w-full flex-col overflow-hidden sm:max-h-[calc(100dvh-2rem)]"
       >
+        {actionToast && <ToastNotification type="success" message={actionToast} />}
         <header className="flex shrink-0 items-start justify-between gap-4 border-b border-[var(--color-border)] px-4 py-4 sm:px-6">
           <div className="flex min-w-0 items-start gap-3">
             <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--color-brand-primary)]/10 text-[var(--color-brand-primary)]">

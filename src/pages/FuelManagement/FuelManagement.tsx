@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Droplet, TrendingUp, AlertTriangle, BarChart3, Settings2 } from 'lucide-react';
-import { DatePicker, FormModal } from '../../components/ui';
+import { DatePicker, FormModal, ToastNotification } from '../../components/ui';
 import DatePeriodFilter from '../../components/ui/DatePeriodFilter';
 import KpiCard from '../../components/ui/KpiCard';
 import { Pagination } from '../../components/ui/Pagination';
@@ -93,6 +93,7 @@ export default function FuelManagement() {
   const [anomalies, setAnomalies] = useState<FuelAnomalyRecord[]>([]);
   const [fuelLogFilters, setFuelLogFilters] = useState<FuelLogFilters>({ vehicleId: 'All' });
   const [pageError, setPageError] = useState('');
+  const [actionToast, setActionToast] = useState('');
   const [loading, setLoading] = useState(canView);
   const [fuelExporting, setFuelExporting] = useState(false);
   const [fuelLogExportActions, setFuelLogExportActions] = useState<FuelReportExportActions | null>(null);
@@ -105,6 +106,12 @@ export default function FuelManagement() {
   } | null>(null);
   const [anomalyFormError, setAnomalyFormError] = useState('');
   const [savingAnomalyForm, setSavingAnomalyForm] = useState(false);
+
+  useEffect(() => {
+    if (!actionToast) return;
+    const timeout = window.setTimeout(() => setActionToast(''), 3500);
+    return () => window.clearTimeout(timeout);
+  }, [actionToast]);
   const registerFuelLogExportActions = useCallback<RegisterFuelReportExportActions>((actions) => {
     setFuelLogExportActions(actions);
   }, []);
@@ -286,10 +293,12 @@ export default function FuelManagement() {
 
   const handleVoid = async (id: string, reason: string) => {
     await voidFuelEntry(id, reason); await refresh();
+    setActionToast('Fuel entry void request submitted.');
   };
 
   const handleAdd = async (input: FuelFillUpInput, receipt?: File) => {
     await createFuelEntry(input, receipt); await refresh();
+    setActionToast('Fuel fill-up saved.');
   };
 
   const submitAnomalyForm = async (event: FormEvent<HTMLFormElement>) => {
@@ -305,6 +314,7 @@ export default function FuelManagement() {
       }
       await refresh();
       setAnomalyFormTarget(null);
+      setActionToast(anomalyFormTarget.mode === 'acknowledge' ? 'Fuel anomaly acknowledged.' : 'Fuel anomaly note saved.');
     } catch (error) {
       setAnomalyFormError(error instanceof Error ? error.message : 'Unable to save this update.');
     } finally {
@@ -318,6 +328,7 @@ export default function FuelManagement() {
         first.name.localeCompare(second.name),
       ),
     );
+    setActionToast('Fuel station added.');
     return station;
   };
   const handleUpdateStation = async (
@@ -333,10 +344,12 @@ export default function FuelManagement() {
         first.name.localeCompare(second.name),
       );
     });
+    setActionToast('Fuel station details saved.');
     return station;
   };
   const handleImportComplete = async () => {
     await refresh();
+    setActionToast('Fuel statement import saved.');
   };
 
   const handleDownloadReceipt = async (fillUpId: string, name: string) => {
@@ -370,6 +383,7 @@ export default function FuelManagement() {
     try {
       await uploadFuelAnomalyAttachment(anomalyId, file);
       await refresh();
+      setActionToast('Fuel anomaly report attached.');
     } catch (error) {
       const isPayloadTooLarge = typeof error === 'object' && error !== null && 'status' in error && error.status === 413;
       setPageError(isPayloadTooLarge
@@ -385,6 +399,7 @@ export default function FuelManagement() {
     try {
       await referFuelAnomalyForRepair(anomalyId);
       await refresh();
+      setActionToast('Fuel anomaly referred to VRMS.');
     } catch (error) {
       setPageError(error instanceof Error ? error.message : 'Unable to refer the fuel anomaly.');
     } finally {
@@ -399,6 +414,7 @@ export default function FuelManagement() {
     try {
       await retryWorkOrderRepairReferral(referralId);
       await refresh();
+      setActionToast('Fuel repair referral retry submitted.');
     } catch (error) {
       setPageError(error instanceof Error ? error.message : 'Could not retry the repair referral.');
     } finally {
@@ -457,6 +473,7 @@ export default function FuelManagement() {
   if (isChiefMechanic) {
     return (
       <div className={containerClasses}>
+        {actionToast && <ToastNotification type="success" message={actionToast} />}
         <PageHeader
           icon={Droplet}
           title="Fuel Anomaly Referrals"
@@ -522,6 +539,7 @@ export default function FuelManagement() {
 
   return (
     <div className={containerClasses}>
+      {actionToast && <ToastNotification type="success" message={actionToast} />}
       <PageHeader
         icon={Droplet}
         title="Fuel Management"
@@ -863,7 +881,7 @@ export default function FuelManagement() {
                   )}
                   {record.status !== 'RESOLVED' && (record.severity !== 'CRITICAL' || record.acknowledgedAt) && (
                     <button onClick={async () => {
-                      try { await updateFuelAnomaly(record.id); await refresh(); }
+                      try { await updateFuelAnomaly(record.id); await refresh(); setActionToast('Fuel anomaly resolved.'); }
                       catch (error) { setPageError(error instanceof Error ? error.message : 'Unable to resolve anomaly.'); }
                     }} className="rounded-lg border border-[var(--color-brand-success)]/30 bg-[var(--color-brand-success)]/10 px-3.5 py-2 text-body font-semibold text-[var(--color-brand-success)] transition hover:bg-[var(--color-brand-success)]/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-brand-success)]">Resolve</button>
                   )}

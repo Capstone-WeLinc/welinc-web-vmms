@@ -5,6 +5,7 @@ import PageHeader from '../../components/PageHeader/PageHeader';
 import Button from '../../components/ui/Button';
 import Card from '../../components/ui/Card';
 import FormInput from '../../components/ui/FormInput';
+import { ToastNotification } from '../../components/ui';
 import { useAuthStore } from '../../store/authStore';
 import { decideBmsOperationalHandoff, getBmsOperationalHandoffs, type BmsOperationalHandoff } from '../../lib/api/vmmsApi';
 import { formatRecordReference } from '../../lib/utils/displayReference';
@@ -26,6 +27,13 @@ export default function BmsOperationalHandoffs() {
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
+
+  useEffect(() => {
+    if (!successMessage) return;
+    const timeout = window.setTimeout(() => setSuccessMessage(''), 3500);
+    return () => window.clearTimeout(timeout);
+  }, [successMessage]);
 
   useEffect(() => {
     let current = true;
@@ -53,6 +61,8 @@ export default function BmsOperationalHandoffs() {
       setReasons((current) => Object.fromEntries(
         Object.entries(current).filter(([id]) => id !== item.id),
       ));
+      const subject = item.handoffType === 'TRIP_ODOMETER' ? 'Trip odometer evidence' : handoffTitle[item.handoffType];
+      setSuccessMessage(`${subject} ${decision.toLowerCase()}.`);
     } catch (reasonError) {
       setError(reasonError instanceof Error ? reasonError.message : 'The handoff decision could not be saved.');
     } finally {
@@ -62,6 +72,7 @@ export default function BmsOperationalHandoffs() {
 
   return (
     <div className="space-y-5">
+      {successMessage && <ToastNotification type="success" message={successMessage} />}
       <PageHeader icon={ArrowLeftRight} title="Trip handoffs" subtitle="Review trip and fleet evidence received from BMS. Confirmation means the item is pending review, not already applied or resolved." />
       {error && <p className="rounded-lg border border-[var(--color-brand-danger)]/30 bg-[var(--color-brand-danger)]/5 p-3 text-body text-[var(--color-brand-danger)]" role="alert">{error}</p>}
       {loading ? <div className="flex items-center gap-2 text-body text-[var(--color-text-secondary)]" role="status"><LoaderCircle className="size-4 animate-spin" />Loading trip handoffs…</div> : items.length === 0 ? <Card title="No pending reviews"><p className="text-body text-[var(--color-text-secondary)]">There are no trip handoffs waiting for Operations.</p></Card> : (

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { AlertCircle, CalendarDays, CheckCircle2, ExternalLink, LoaderCircle } from 'lucide-react';
+import { AlertCircle, CalendarDays, ExternalLink, LoaderCircle } from 'lucide-react';
 import Button from '../../components/ui/Button';
 import DatePicker from '../../components/ui/DatePicker';
+import { ToastNotification } from '../../components/ui';
 import {
   createNumberCodingException,
   getNumberCodingCalendar,
@@ -56,6 +57,12 @@ export default function NumberCodingCalendarSection({ currentAdminId }: { curren
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    if (!notice) return;
+    const timeout = window.setTimeout(() => setNotice(''), 3500);
+    return () => window.clearTimeout(timeout);
+  }, [notice]);
 
   const refresh = useCallback(async () => {
     const result = await getNumberCodingCalendar();
@@ -173,7 +180,7 @@ export default function NumberCodingCalendarSection({ currentAdminId }: { curren
       </div>
 
       {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-[var(--color-brand-danger)]/25 bg-[var(--color-brand-danger)]/5 px-3 py-2.5 text-body"><AlertCircle size={16} className="mt-0.5 shrink-0 text-[var(--color-brand-danger)]" aria-hidden="true" />{error}</div>}
-      {notice && <div role="status" className="flex items-start gap-2 rounded-lg border border-[var(--color-brand-success)]/25 bg-[var(--color-brand-success)]/5 px-3 py-2.5 text-body"><CheckCircle2 size={16} className="mt-0.5 shrink-0 text-[var(--color-brand-success)]" aria-hidden="true" />{notice}</div>}
+      {notice && <ToastNotification type="success" message={notice} />}
 
       <form onSubmit={(event) => void saveDraft(event)} className="space-y-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-input-bg)] p-4 sm:p-5">
         <div>

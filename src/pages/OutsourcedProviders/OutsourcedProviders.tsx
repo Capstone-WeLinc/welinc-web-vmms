@@ -13,6 +13,7 @@ import {
   FilterDropdown,
   FilterSelect,
   TableToolbar,
+  ToastNotification,
   countActiveFilterGroups,
 } from "../../components/ui";
 import type { DataTableColumn } from "../../components/ui";
@@ -57,6 +58,13 @@ export default function OutsourcedProviders() {
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [actionToast, setActionToast] = useState("");
+
+  useEffect(() => {
+    if (!actionToast) return;
+    const timeout = window.setTimeout(() => setActionToast(""), 3500);
+    return () => window.clearTimeout(timeout);
+  }, [actionToast]);
 
   const refresh = useCallback(async (showLoading = true) => {
     if (showLoading) {
@@ -153,6 +161,7 @@ export default function OutsourcedProviders() {
       setAddress("");
       setEditingProvider(null);
       await refresh();
+      setActionToast(editingProvider ? "Provider details saved." : "Provider added.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to save the provider.");
     } finally {
@@ -170,6 +179,7 @@ export default function OutsourcedProviders() {
       });
       await refresh();
       if (provider.isActive) setStatusChangeTarget(null);
+      setActionToast(provider.isActive ? "Provider deactivated." : "Provider activated.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to update provider.");
     } finally {
@@ -185,6 +195,7 @@ export default function OutsourcedProviders() {
       await deleteOutsourcedProvider(deleteTarget.id);
       setDeleteTarget(null);
       await refresh();
+      setActionToast("Provider archived.");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to archive provider.");
     } finally {
@@ -353,6 +364,7 @@ export default function OutsourcedProviders() {
 
   return (
     <div>
+      {actionToast && <ToastNotification type="success" message={actionToast} />}
       <PageHeader
         icon={Building2}
         title="OUTSOURCED PROVIDERS"
