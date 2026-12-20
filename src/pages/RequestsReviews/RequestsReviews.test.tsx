@@ -107,7 +107,7 @@ describe("Requests & reviews integration mocks", () => {
     expect(screen.getByText("Completed trip odometer")).toBeTruthy();
     expect(screen.getByText("Utilization summary")).toBeTruthy();
     expect(screen.getByText("Pre-trip inspection defect")).toBeTruthy();
-    expect(screen.getByText(/Safety priority: BRAKES marked critical/)).toBeTruthy();
+    expect(screen.getByText(/Safety priority: Brakes marked critical/)).toBeTruthy();
     expect(screen.getByText(/Engine oil service.*about 5 days away/)).toBeTruthy();
     expect(screen.getByText(/Create VMMMS maintenance work for these findings/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Create VMMMS maintenance schedule" })).toBeTruthy();
@@ -259,6 +259,8 @@ describe("Requests & reviews integration mocks", () => {
     expect(within(item as HTMLElement).getByText("post-inspection-001")).toBeTruthy();
     expect(within(item as HTMLElement).getByText("trip-001")).toBeTruthy();
     expect(within(item as HTMLElement).getByText("bms-posttrip-v1")).toBeTruthy();
+    expect(within(item as HTMLElement).getByText("12/16/2026, 5:00:00 PM")).toBeTruthy();
+    expect(within(item as HTMLElement).getByText(/Safety priority: Brake Operation Warning marked critical/)).toBeTruthy();
     await user.click(within(item as HTMLElement).getByRole("button", { name: "Mark report reviewed" }));
     const decisionDialog = await screen.findByRole("alertdialog");
     expect(within(decisionDialog).getByText(/does not resolve the defect or clear BMS's dispatch hold/)).toBeTruthy();

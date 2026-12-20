@@ -133,7 +133,13 @@ function reviewDetails(item: ReviewItem): Array<{ label: string; value: ReactNod
     add("Inspection reference", formatRecordReference("Inspection", item.handoff.payload.inspectionId));
     add("Completed trip reference", formatRecordReference("Trip", item.handoff.payload.tripId));
     add("Checklist version", item.handoff.payload.checklistVersion);
-    add("Inspection completed", item.handoff.payload.completedAt);
+    const inspectionCompletedAt = item.handoff.payload.completedAt;
+    add(
+      "Inspection completed",
+      typeof inspectionCompletedAt === "string"
+        ? formatDate(inspectionCompletedAt)
+        : null,
+    );
     const failedItems = Array.isArray(item.handoff.payload.failedItems) ? item.handoff.payload.failedItems : [];
     rows.push({
       label: "Failed inspection items",
@@ -186,7 +192,7 @@ function bmsMaintenanceRecommendation(
       if (typeof entry !== "object" || entry === null) return [];
       const item = entry as Record<string, unknown>;
       return String(item.severity ?? "").toUpperCase() === "CRITICAL"
-        ? [String(item.itemCode ?? "safety item")]
+        ? [formatInspectionItemLabel(item.itemCode ?? "safety item")]
         : [];
     });
     return {
