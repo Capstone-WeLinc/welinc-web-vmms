@@ -1107,6 +1107,13 @@ export async function getVehicleRecords(): Promise<VehicleRecord[]> {
   return fetchJSON<VehicleRecord[]>("/vehicles");
 }
 
+export async function getInTransitVehicleIds(): Promise<string[]> {
+  const result = await fetchJSON<{ vehicleIds: string[] }>("/vehicles/in-transit");
+  return Array.isArray(result.vehicleIds)
+    ? result.vehicleIds.filter((id): id is string => typeof id === "string")
+    : [];
+}
+
 export async function getVehicleAuditHistory(vehicleId: string): Promise<VehicleAuditEntry[]> {
   return fetchJSON<VehicleAuditEntry[]>(`/vehicles/${encodeURIComponent(vehicleId)}/audit`);
 }
