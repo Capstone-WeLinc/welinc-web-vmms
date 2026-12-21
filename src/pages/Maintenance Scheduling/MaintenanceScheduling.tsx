@@ -289,7 +289,7 @@ const MaintenanceSchedulingCombined = () => {
   );
   const [calendarCreatePromptDate, setCalendarCreatePromptDate] = useState<string | null>(null);
   const calendarCreatePromptRef = useRef<HTMLDivElement | null>(null);
-  const [calendarPromptPosition, setCalendarPromptPosition] = useState<{ top: number; left: number } | null>(null);
+  const [calendarPromptPosition, setCalendarPromptPosition] = useState<{ date: string; top: number; left: number } | null>(null);
   const [viewMode, setViewMode] = useState<"calendar" | "list">("list");
   const [searchQuery, setSearchQuery] = useState(() => {
     const params = new URLSearchParams(location.search);
@@ -375,10 +375,7 @@ const MaintenanceSchedulingCombined = () => {
   }, [calendarCreatePromptDate]);
 
   useLayoutEffect(() => {
-    if (!calendarCreatePromptDate) {
-      setCalendarPromptPosition(null);
-      return;
-    }
+    if (!calendarCreatePromptDate) return;
     const updatePosition = () => {
       const anchor = Array.from(document.querySelectorAll<HTMLElement>("[data-calendar-date]"))
         .find((element) => element.dataset.calendarDate === calendarCreatePromptDate);
@@ -401,7 +398,7 @@ const MaintenanceSchedulingCombined = () => {
         Math.max(margin, preferredTop),
         window.innerHeight - panelHeight - margin,
       );
-      setCalendarPromptPosition({ top, left });
+      setCalendarPromptPosition({ date: calendarCreatePromptDate, top, left });
     };
     updatePosition();
     window.addEventListener("resize", updatePosition);
@@ -1801,9 +1798,9 @@ const MaintenanceSchedulingCombined = () => {
                               aria-label={`Schedules for ${dateLabel}`}
                               className="fixed z-[100] w-64 max-w-[calc(100vw-1.5rem)] rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4 text-left shadow-pop"
                               style={{
-                                top: calendarPromptPosition?.top ?? 0,
-                                left: calendarPromptPosition?.left ?? 0,
-                                visibility: calendarPromptPosition ? "visible" : "hidden",
+                                top: calendarPromptPosition?.date === calendarCreatePromptDate ? calendarPromptPosition.top : 0,
+                                left: calendarPromptPosition?.date === calendarCreatePromptDate ? calendarPromptPosition.left : 0,
+                                visibility: calendarPromptPosition?.date === calendarCreatePromptDate ? "visible" : "hidden",
                               }}
                               onClick={(event) => event.stopPropagation()}
                             >
