@@ -29,6 +29,7 @@ import {
   getAnalyticsAlerts,
   getAnalyticsInsights,
   getAnalyticsInsightJobStatus,
+  retryAnalyticsInsightGeneration,
   getAnalyticsReport,
   searchMaintenanceSchedules,
   type AnalyticsOverviewResponse,
@@ -535,6 +536,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshingInsights, setRefreshingInsights] = useState(false);
+  const [retryingInsights, setRetryingInsights] = useState(false);
   const [vehicleRiskFilter, setVehicleRiskFilter] = useState<"ALL" | "HIGH" | "MEDIUM" | "LOW">("ALL");
   const [showVehicleRiskFilters, setShowVehicleRiskFilters] = useState(false);
   const [vehicleSearch, setVehicleSearch] = useState("");
@@ -937,6 +939,22 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
       }
     } finally {
       setRefreshingInsights(false);
+    }
+  };
+
+  const handleRetryInsights = async () => {
+    setRetryingInsights(true);
+    setAiInsightStatusError(null);
+    try {
+      const status = await retryAnalyticsInsightGeneration();
+      setAiInsightStatus(status);
+      showUiNotice("success", "AI report retry queued for the current data revision.");
+    } catch (err: unknown) {
+      setAiInsightStatusError(
+        err instanceof Error ? err.message : "Could not queue an AI report retry.",
+      );
+    } finally {
+      setRetryingInsights(false);
     }
   };
 
@@ -1586,6 +1604,17 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                 >
                   {aiInsightStatus.state}
                 </span>
+              )}
+              {isAdmin && aiInsightStatus?.canRetry && (
+                <button
+                  type="button"
+                  onClick={() => void handleRetryInsights()}
+                  disabled={retryingInsights || refreshingInsights}
+                  className="inline-flex w-fit items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3 py-1.5 text-caption font-medium text-[var(--color-text-secondary)] transition-colors hover:border-[var(--color-brand-primary)] hover:text-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${retryingInsights ? "animate-spin" : ""}`} />
+                  {retryingInsights ? "Queueing retry…" : "Retry generation"}
+                </button>
               )}
             </div>
 

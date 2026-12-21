@@ -83,14 +83,14 @@ const loadBmsHandoffs = async (): Promise<BmsQueueCounts> => {
   };
 };
 
-export function useDashboardData(scope: string, fuelEnabled: boolean, predictionsEnabled: boolean, requestsEnabled: boolean) {
+export function useDashboardData(scope: string, fuelEnabled: boolean, predictionsEnabled: boolean, requestsEnabled: boolean, vehicleQueuesEnabled: boolean) {
   const [attempt, setAttempt] = useState(0);
   const fleet = useDashboardResource<VmmsDashboardData>(scope, loadFleet, true, attempt, "Fleet data");
   const fuel = useDashboardResource<FuelAnomalyRecord[]>(scope, loadFuel, fuelEnabled, attempt, "Fuel anomalies");
   const predictions = useDashboardResource<Awaited<ReturnType<typeof getMaintenancePredictions>>>(scope, loadPredictions, predictionsEnabled, attempt, "Maintenance predictions");
-  const registration = useDashboardResource<PendingQueueCountSummary>(scope, loadRegistration, requestsEnabled, attempt, "Truck registration");
-  const retirement = useDashboardResource<PendingQueueCountSummary>(scope, loadRetirement, requestsEnabled, attempt, "VRMS retirement");
-  const odometer = useDashboardResource<PendingQueueCountSummary>(scope, loadOdometer, requestsEnabled, attempt, "Odometer review");
+  const registration = useDashboardResource<PendingQueueCountSummary>(scope, loadRegistration, vehicleQueuesEnabled, attempt, "Truck registration");
+  const retirement = useDashboardResource<PendingQueueCountSummary>(scope, loadRetirement, vehicleQueuesEnabled, attempt, "VRMS retirement");
+  const odometer = useDashboardResource<PendingQueueCountSummary>(scope, loadOdometer, vehicleQueuesEnabled, attempt, "Odometer review");
   const bmsHandoffs = useDashboardResource<BmsQueueCounts>(scope, loadBmsHandoffs, requestsEnabled, attempt, "Trip handoffs");
   const requestErrors = [[registration.error, "Truck registration"], [retirement.error, "VRMS retirement"], [odometer.error, "Odometer review"], [bmsHandoffs.error, "Trip handoffs"]].flatMap(([message, label]) => message ? [label] : []);
   const requests: Resource<{ registration: PendingQueueCountSummary | null; retirement: PendingQueueCountSummary | null; odometer: PendingQueueCountSummary | null; bmsHandoffs: BmsQueueCounts | null }> = {

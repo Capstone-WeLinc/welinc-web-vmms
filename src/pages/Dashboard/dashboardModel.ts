@@ -15,6 +15,7 @@ import {
   maintenanceStatusCountOrder,
   normalizeVehicleIdentifier,
 } from "../../lib/utils/maintenanceStatusCounts";
+import { getWorkOrderStatusLabel } from "../../lib/utils/maintenanceStatusPresentation";
 import { getManilaReportDateRange, isValidTimeFilter } from "../../lib/utils/reportDateRange";
 import { formatWorkOrderNumberForDisplay } from "../../lib/utils/workOrderNumber";
 
@@ -86,6 +87,7 @@ const MS_PER_DAY = 86_400_000;
 
 const EXCLUDED_DUE_SOON_STATUSES = new Set<MaintenanceStatus>([
   MaintenanceStatus.OVERDUE,
+  MaintenanceStatus.IN_PROGRESS,
   MaintenanceStatus.COMPLETED,
   MaintenanceStatus.CANCELLED,
   MaintenanceStatus.DONE,
@@ -338,8 +340,6 @@ export function buildModel(args: {
     .sort((a, b) => (getDueCandidateDate(a)?.getTime() ?? Number.POSITIVE_INFINITY) - (getDueCandidateDate(b)?.getTime() ?? Number.POSITIVE_INFINITY))
     .slice(0, 5)
     .map((task) => {
-      const ref = getDueCandidateDate(task) || getRecordedDate(task);
-      const days = ref ? Math.max(0, Math.floor((startOfDay(now).getTime() - startOfDay(ref).getTime()) / MS_PER_DAY)) : null;
       return {
         id: task.id,
         primary: vehicleLabel(task, data),
@@ -347,7 +347,12 @@ export function buildModel(args: {
         status: task.status,
         href: `/work-orders?search=${encodeURIComponent(task.workOrderNumber ?? task.title ?? "")}`,
         ctaLabel: "Open work order",
-        meta: days == null ? "Overdue" : `${days} day${days === 1 ? "" : "s"} overdue`,
+        meta: getWorkOrderStatusLabel(
+          task.status,
+          task.workOrderProgress,
+          task.dueDate ?? task.targetDueDate,
+          now,
+        ),
       } satisfies AttentionItem;
     });
 

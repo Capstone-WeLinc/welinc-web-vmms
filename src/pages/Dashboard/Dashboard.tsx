@@ -139,9 +139,10 @@ export default function Dashboard() {
   const canSeeOpsPanels = canEditWorkOrderPriority(currentUser);
   const canViewSchedulePredictions = canManageSchedules(currentUser);
   const canManageVehicleRequests = canSeeVmmsNavigationPath("/requests-reviews", currentUser);
+  const canReviewOperationsVehicleQueues = currentUser?.role === "OPERATIONS";
 
-  const scope = JSON.stringify([currentUser?.id, canSeeOpsPanels, canViewSchedulePredictions, canManageVehicleRequests]);
-  const { snapshot, loading, refreshing, refresh } = useDashboardData(scope, canSeeOpsPanels, canViewSchedulePredictions, canManageVehicleRequests);
+  const scope = JSON.stringify([currentUser?.id, canSeeOpsPanels, canViewSchedulePredictions, canManageVehicleRequests, canReviewOperationsVehicleQueues]);
+  const { snapshot, loading, refreshing, refresh } = useDashboardData(scope, canSeeOpsPanels, canViewSchedulePredictions, canManageVehicleRequests, canReviewOperationsVehicleQueues);
   const data = snapshot?.fleet.data ?? EMPTY_DATA;
   const fuelAnomalies = snapshot?.fuel.data;
   const schedulePredictions = snapshot?.predictions.data;

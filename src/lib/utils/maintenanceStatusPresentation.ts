@@ -78,6 +78,7 @@ export function getWorkOrderStatusLabel(
   status: MaintenanceStatusValue,
   progress: unknown,
   dueDate?: string | null,
+  asOf = new Date(),
 ): string {
   let details =
     progress && typeof progress === "object" && !Array.isArray(progress)
@@ -111,7 +112,7 @@ export function getWorkOrderStatusLabel(
     return "Sent back";
   }
   if (status === MaintenanceStatus.OVERDUE) {
-    const today = manilaDateKey(new Date());
+    const today = manilaDateKey(asOf);
     const dueDay = dueDate ? manilaDateKey(dueDate) : null;
     const overdueAt =
       typeof details.overdueAt === "string" ? details.overdueAt : null;
