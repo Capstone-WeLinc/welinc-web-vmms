@@ -141,6 +141,7 @@ export interface AnalyticsInsightJobStatus {
     | "failed"
     | "waiting"
     | "blocked";
+  canRetry: boolean;
   hasSavedInsight: boolean;
   hasCurrentInsight: boolean;
   queuedAt: string | null;
@@ -406,6 +407,12 @@ export async function getAnalyticsInsights(): Promise<AnalyticsInsightsResponse 
 
 export async function getAnalyticsInsightJobStatus(): Promise<AnalyticsInsightJobStatus> {
   return fetchJSON<AnalyticsInsightJobStatus>("/analytics/insights/status");
+}
+
+export async function retryAnalyticsInsightGeneration(): Promise<AnalyticsInsightJobStatus> {
+  return fetchJSON<AnalyticsInsightJobStatus>("/analytics/insights/retry", {
+    method: "POST",
+  });
 }
 
 export async function getAnalyticsReport(signal?: AbortSignal): Promise<AnalyticsReportResponse> {

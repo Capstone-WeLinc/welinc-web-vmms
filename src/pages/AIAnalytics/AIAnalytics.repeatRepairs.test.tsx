@@ -113,6 +113,7 @@ describe("AI Analytics VRMS repeated-repair alerts", () => {
     vi.mocked(getAnalyticsInsights).mockResolvedValue(null);
     vi.mocked(getAnalyticsInsightJobStatus).mockResolvedValue({
       state: "waiting",
+      canRetry: false,
       hasSavedInsight: false,
       hasCurrentInsight: false,
       queuedAt: null,
@@ -196,6 +197,7 @@ describe("AI Analytics VRMS repeated-repair alerts", () => {
   it("shows queued status without asking for report generation", async () => {
     vi.mocked(getAnalyticsInsightJobStatus).mockResolvedValue({
       state: "queued",
+      canRetry: false,
       hasSavedInsight: true,
       hasCurrentInsight: false,
       queuedAt: "2026-11-27T00:00:00.000Z",
@@ -219,6 +221,7 @@ describe("AI Analytics VRMS repeated-repair alerts", () => {
     vi.mocked(getAnalyticsInsightJobStatus)
       .mockResolvedValueOnce({
         state: "queued",
+        canRetry: false,
         hasSavedInsight: false,
         hasCurrentInsight: false,
         queuedAt: null,
@@ -229,6 +232,7 @@ describe("AI Analytics VRMS repeated-repair alerts", () => {
       })
       .mockResolvedValueOnce({
         state: "current",
+        canRetry: false,
         hasSavedInsight: true,
         hasCurrentInsight: true,
         queuedAt: null,
