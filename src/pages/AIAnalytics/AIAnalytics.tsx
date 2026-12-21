@@ -541,6 +541,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
   const [showAlertFilters, setShowAlertFilters] = useState(false);
 
   const initialLoadStarted = useRef(false);
+  const coreFetchInFlight = useRef<Promise<() => void> | null>(null);
   const optionalRequestsInFlight = useRef(new Set<string>());
   const lastReportRequestKey = useRef<number | null>(null);
   const reportRequestId = useRef(0);
@@ -642,15 +643,18 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
     }
   }, [canViewRepeatRepairAlerts, canViewSchedulePredictions, vrmsRepeatRepairAlerts.length]);
 
-  const fetchData = useCallback(async (background = false) => {
-    const [overviewData, vehicleData, alertsData, schedules, scheduleStatusVehicles] = await Promise.all([
+  const fetchData = useCallback((background = false) => {
+    if (coreFetchInFlight.current) return coreFetchInFlight.current;
+
+    const request = (async () => {
+      const [overviewData, vehicleData, alertsData, schedules, scheduleStatusVehicles] = await Promise.all([
         getAnalyticsOverview(),
         getAnalyticsVehicles(),
         getAnalyticsAlerts(),
         getMaintenanceSchedules(),
         getVehicles(false),
       ]);
-    return () => {
+      return () => {
       const scheduleOdometers = new Map<string, number | undefined>();
       for (const vehicle of scheduleStatusVehicles) {
         scheduleOdometers.set(vehicle.value, vehicle.odometer);
@@ -709,7 +713,18 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
       setAlerts(alertsData);
       fetchOptionalData(background);
       setHasLoaded(true);
-    };
+      };
+    })();
+    coreFetchInFlight.current = request;
+    void request.then(
+      () => {
+        if (coreFetchInFlight.current === request) coreFetchInFlight.current = null;
+      },
+      () => {
+        if (coreFetchInFlight.current === request) coreFetchInFlight.current = null;
+      },
+    );
+    return request;
   }, [fetchOptionalData]);
 
   const loadData = useCallback(async (showLoading = true) => {
