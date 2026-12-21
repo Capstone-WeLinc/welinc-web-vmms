@@ -139,6 +139,7 @@ export interface AnalyticsInsightJobStatus {
     | "queued"
     | "generating"
     | "failed"
+    | "completed"
     | "waiting"
     | "blocked";
   canRetry: boolean;

@@ -492,6 +492,7 @@ function TrendBars({ items }: { items: Array<{ monthKey: string; scheduledCount?
 export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTab?: "overview" | "vehicles" | "alerts" | "report" }) {
   const currentUser = useAuthStore((state) => state.currentUser);
   const isAdmin = currentUser?.role === "ADMIN";
+  const canRetryInsights = canEditWorkOrderPriority(currentUser);
   const canViewRepeatRepairAlerts = canEditWorkOrderPriority(currentUser);
   const canViewSchedulePredictions = canManageSchedules(currentUser);
   const [activeTab, setActiveTab] = useState<"overview" | "vehicles" | "alerts" | "report">(initialTab);
@@ -1584,7 +1585,9 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                       : aiInsightStatus?.state === "generating"
                         ? "Generating one report for the latest validated data revision."
                         : aiInsightStatus?.state === "failed"
-                          ? "Report generation failed for this revision. It will not retry until source data changes."
+                          ? "Report generation failed for this revision. Authorized operations users can retry it."
+                          : aiInsightStatus?.state === "completed"
+                            ? "Report generation completed, but no saved report matches this data revision."
                           : aiInsightStatus?.state === "blocked"
                             ? "Report generation is paused until analytics data is current."
                             : "Waiting for a validated analytics sync to schedule a report."}
@@ -1602,10 +1605,10 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                           : "bg-[var(--color-card-bg)] text-[var(--color-text-secondary)]"
                   }`}
                 >
-                  {aiInsightStatus.state}
+                  {aiInsightStatus.state.charAt(0).toUpperCase() + aiInsightStatus.state.slice(1)}
                 </span>
               )}
-              {isAdmin && aiInsightStatus?.canRetry && (
+              {canRetryInsights && aiInsightStatus?.canRetry && (
                 <button
                   type="button"
                   onClick={() => void handleRetryInsights()}
