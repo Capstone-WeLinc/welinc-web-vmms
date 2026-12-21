@@ -497,6 +497,23 @@ const MaintenanceSchedulingCombined = () => {
   }, [location.search, canSchedule]);
 
   useEffect(() => {
+    const editId = new URLSearchParams(location.search).get("edit");
+    if (!canSchedule || !editId || schedulesLoading) return;
+    const task = tasks.find((item) => item.id === editId);
+    const timeout = window.setTimeout(() => {
+      if (!task) {
+        setToast({ type: "error", message: "That maintenance schedule could not be found." });
+        return;
+      }
+      setEditingTask(task);
+      setInitialScheduleDueDate(undefined);
+      setInitialScheduleVehicle(undefined);
+      setIsModalOpen(true);
+    }, 0);
+    return () => window.clearTimeout(timeout);
+  }, [canSchedule, location.search, schedulesLoading, tasks]);
+
+  useEffect(() => {
     const closeActionMenu = () => setOpenActionMenuId(null);
     document.addEventListener("click", closeActionMenu);
     return () => document.removeEventListener("click", closeActionMenu);
@@ -899,6 +916,17 @@ const MaintenanceSchedulingCombined = () => {
     setExtensionHistoryState(null);
     setSelectedSchedules([]);
     setSelectedSchedulePage(0);
+  };
+
+  const closeScheduleForm = () => {
+    setIsModalOpen(false);
+    setEditingTask(null);
+    setInitialScheduleDueDate(undefined);
+    setInitialScheduleVehicle(undefined);
+    const params = new URLSearchParams(location.search);
+    if (params.has("create") || params.has("edit")) {
+      navigate(params.get("returnTo") || "/maintenance-scheduling", { replace: true });
+    }
   };
 
   const selectedSchedule =
@@ -2197,12 +2225,7 @@ const MaintenanceSchedulingCombined = () => {
         initialDueDate={initialScheduleDueDate}
         initialVehicleValue={initialScheduleVehicle}
         existingSchedules={tasks}
-        onClose={() => {
-          setIsModalOpen(false);
-          setEditingTask(null);
-          setInitialScheduleDueDate(undefined);
-          setInitialScheduleVehicle(undefined);
-        }}
+        onClose={closeScheduleForm}
         onSaved={async (task) => {
           // Update immediately, then refresh the entire collection so schedules
           // on every pagination page receive server-calculated status changes.
@@ -2222,10 +2245,7 @@ const MaintenanceSchedulingCombined = () => {
             console.error("Failed to refresh maintenance schedules", error);
           }
           refreshMaintenancePredictions();
-          setIsModalOpen(false);
-          setEditingTask(null);
-          setInitialScheduleDueDate(undefined);
-          setInitialScheduleVehicle(undefined);
+          closeScheduleForm();
         }}
       />
 

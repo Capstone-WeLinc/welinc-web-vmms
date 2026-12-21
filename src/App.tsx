@@ -20,7 +20,6 @@ interface GlobalNotice {
 
 const Dashboard = lazy(() => import('./pages/Dashboard/Dashboard'));
 const SchedulingPage = lazy(() => import('./pages/Maintenance Scheduling/MaintenanceScheduling'));
-const CreateSchedulePage = lazy(() => import('./pages/Maintenance Scheduling/CreateSchedule'));
 const ChecklistTemplates = lazy(() => import('./pages/ChecklistTemplates/ChecklistTemplates'));
 const WorkOrders = lazy(() => import('./pages/WorkOrders/WorkOrders'));
 const MaintenanceLogs = lazy(() => import('./pages/MaintenanceLogs/MaintenanceLogs'));
@@ -35,6 +34,14 @@ const MaintenanceCosting = lazy(() => import('./pages/MaintenanceCosting/Mainten
 const AuditLogs = lazy(() => import('./pages/AuditLogs/AuditLogs'));
 const Settings = lazy(() => import('./pages/Settings/Settings'));
 const RequestsReviews = lazy(() => import('./pages/RequestsReviews/RequestsReviews'));
+
+function ScheduleEditorRedirect() {
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  if (!params.has('edit')) params.set('create', 'true');
+  const nextSearch = params.toString();
+  return <Navigate to={`/maintenance-scheduling${nextSearch ? `?${nextSearch}` : ''}`} replace />;
+}
 
 function PageLoadingState() {
   return (
@@ -161,7 +168,7 @@ export default function App() {
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="/login" element={<Navigate to="/" replace />} />
               <Route path="/dashboard" element={<Dashboard />} />
-              <Route path="/maintenance-scheduling/create" element={<CreateSchedulePage />} />
+              <Route path="/maintenance-scheduling/create" element={<ScheduleEditorRedirect />} />
               <Route path="/maintenance-scheduling" element={<SchedulingPage />} />
               <Route path="/work-orders" element={<WorkOrders />} />
               <Route path="/maintenance-logs/:logId" element={<MaintenanceLogs />} />

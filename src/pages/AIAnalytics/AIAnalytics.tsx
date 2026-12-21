@@ -1876,7 +1876,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                       </p>
                     )
                   ) : upcomingDueSchedules.length > 0 ? (
-                    <ul className="mt-2 divide-y divide-[var(--color-border)]">
+                    <ul aria-label="Maintenance due soon" className="mt-2 divide-y divide-[var(--color-border)]">
                       {upcomingDueSchedules.map((schedule) => {
                         const daysUntil = getDaysUntilDate(
                           schedule.dueDate ?? "",

@@ -32,12 +32,6 @@ function RouteLocation() {
   return <output data-testid="route-location">{location.pathname}{location.search}</output>;
 }
 
-vi.mock("../Maintenance Scheduling/CreateSchedule", () => ({
-  default: ({ isOpen, initialVehicleValue, editingTask }: { isOpen: boolean; initialVehicleValue?: string; editingTask?: { id: string } }) => isOpen
-    ? <div role="dialog" aria-label="Maintenance schedule form" data-vehicle-id={initialVehicleValue} data-schedule-id={editingTask?.id} />
-    : null,
-}));
-
 vi.mock("../../store/authStore", () => ({
   useAuthStore: (selector: (state: { currentUser: { id: string; role: string } }) => unknown) =>
     selector({ currentUser: { id: "operations-user", role: "OPERATIONS" } }),
@@ -160,14 +154,15 @@ describe("Requests & reviews integration mocks", () => {
 
   it("starts a VMMMS maintenance schedule from a pre-trip defect with the vehicle selected", async () => {
     const user = userEvent.setup();
-    render(<MemoryRouter><RequestsReviews /></MemoryRouter>);
+    render(<MemoryRouter><><RequestsReviews /><RouteLocation /></></MemoryRouter>);
 
     const defectItem = await screen.findByText("Pre-trip inspection defect").then((node) => node.closest("li"));
     expect(defectItem).toBeTruthy();
     await user.click(within(defectItem as HTMLElement).getByRole("button", { name: "Create VMMMS maintenance schedule" }));
 
-    const scheduleDialog = await screen.findByRole("dialog", { name: "Maintenance schedule form" });
-    expect(scheduleDialog.getAttribute("data-vehicle-id")).toBe("vehicle-defect-001");
+    const route = screen.getByTestId("route-location").textContent ?? "";
+    expect(route).toContain("/maintenance-scheduling/create?");
+    expect(new URLSearchParams(route.slice(route.indexOf("?") + 1)).get("vehicle")).toBe("vehicle-defect-001");
   });
 
   it("opens the recommended schedule for editing from a utilization review", async () => {
@@ -182,14 +177,15 @@ describe("Requests & reviews integration mocks", () => {
       startingReferenceReadingKm: "24800",
       intervalKm: "10000",
     } as never]);
-    render(<MemoryRouter><RequestsReviews /></MemoryRouter>);
+    render(<MemoryRouter><><RequestsReviews /><RouteLocation /></></MemoryRouter>);
 
     const utilizationItem = await screen.findByText("Utilization summary").then((node) => node.closest("li"));
     expect(utilizationItem).toBeTruthy();
     await user.click(within(utilizationItem as HTMLElement).getByRole("button", { name: "Adjust maintenance schedule" }));
 
-    const scheduleDialog = await screen.findByRole("dialog", { name: "Maintenance schedule form" });
-    expect(scheduleDialog.getAttribute("data-schedule-id")).toBe("schedule-utilization-001");
+    const route = screen.getByTestId("route-location").textContent ?? "";
+    expect(route).toContain("/maintenance-scheduling/create?");
+    expect(new URLSearchParams(route.slice(route.indexOf("?") + 1)).get("edit")).toBe("schedule-utilization-001");
   });
 
   it("opens the specific vehicle from an odometer handoff", async () => {
