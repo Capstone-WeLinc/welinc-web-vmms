@@ -541,82 +541,116 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
   const [showAlertFilters, setShowAlertFilters] = useState(false);
 
   const initialLoadStarted = useRef(false);
+  const optionalRequestsInFlight = useRef(new Set<string>());
   const lastReportRequestKey = useRef<number | null>(null);
   const reportRequestId = useRef(0);
   const [reportReloadKey, setReportReloadKey] = useState(0);
-  const fetchData = useCallback(async (visibleRepairCount = 1, background = false) => {
-    const aiInsightsRequest = getAnalyticsInsights()
-      .then((value) => ({ value, error: null }))
-      .catch((err: unknown) => ({
-        value: null,
-        error:
-          err instanceof Error
-            ? err.message
-            : "AI insights are unavailable.",
-      }));
-    const aiInsightStatusRequest = getAnalyticsInsightJobStatus()
-      .then((value) => ({ value, error: null }))
-      .catch((err: unknown) => ({
-        value: null,
-        error:
-          err instanceof Error
-            ? err.message
-            : "AI report status is unavailable.",
-      }));
-    const repeatRepairRequest = canViewRepeatRepairAlerts
-      ? (async () => {
+  const fetchOptionalData = useCallback((background: boolean) => {
+    const launch = <T,>(
+      key: string,
+      load: () => Promise<T>,
+      onSuccess: (value: T) => void,
+      onError: (error: unknown) => void,
+    ) => {
+      if (optionalRequestsInFlight.current.has(key)) return;
+      optionalRequestsInFlight.current.add(key);
+      void load()
+        .then(onSuccess)
+        .catch(onError)
+        .finally(() => optionalRequestsInFlight.current.delete(key));
+    };
+
+    launch(
+      "ai-insights",
+      getAnalyticsInsights,
+      (value) => {
+        setAiInsights(value);
+        setAiInsightsError(null);
+      },
+      (err) => {
+        if (!background) {
+          setAiInsightsError(
+            err instanceof Error ? err.message : "AI insights are unavailable.",
+          );
+        }
+      },
+    );
+    launch(
+      "ai-insight-status",
+      getAnalyticsInsightJobStatus,
+      (value) => {
+        setAiInsightStatus(value);
+        setAiInsightStatusError(null);
+      },
+      (err) => {
+        if (!background) {
+          setAiInsightStatusError(
+            err instanceof Error
+              ? err.message
+              : "AI report status is unavailable.",
+          );
+        }
+      },
+    );
+    launch("data-health", getAnalyticsDataHealth, setDataHealth, () => undefined);
+
+    if (canViewSchedulePredictions) {
+      launch(
+        "schedule-predictions",
+        getMaintenancePredictions,
+        (value) => {
+          setSchedulePredictions(value);
+          setSchedulePredictionsError(null);
+        },
+        (err) => {
+          if (!background) {
+            setSchedulePredictionsError(
+              err instanceof Error
+                ? err.message
+                : "Could not load projected maintenance dates.",
+            );
+          }
+        },
+      );
+    }
+
+    if (canViewRepeatRepairAlerts) {
+      launch(
+        "repeat-repair-alerts",
+        async () => {
           const page = await getVrmsRepeatRepairAlerts();
-          while (page.nextCursor && page.items.length < visibleRepairCount) {
+          while (page.nextCursor && page.items.length < vrmsRepeatRepairAlerts.length) {
             const next = await getVrmsRepeatRepairAlerts(page.nextCursor);
             page.items.push(...next.items);
             page.nextCursor = next.nextCursor;
           }
           return page;
-        })()
-          .then((page) => ({ page, error: null }))
-          .catch((err: unknown) => ({
-            page: null,
-            error:
-              err instanceof Error
-                ? err.message
-                : "Could not load VRMS repeated-repair alerts.",
-          }))
-      : Promise.resolve({ page: null, error: null });
-    // The repeat-repair feed is optional for the main Analytics view. Load it
-    // independently so a slow integration endpoint cannot hold up core data.
-    void repeatRepairRequest.then(({ page, error: repeatRepairLoadError }) => {
-      if (page) {
-        setVrmsRepeatRepairAlerts(page.items);
-        setRepeatRepairCursor(page.nextCursor);
-        setRepeatRepairError(null);
-      } else if (repeatRepairLoadError) {
-        setRepeatRepairError(repeatRepairLoadError);
-      }
-    });
-    const schedulePredictionsRequest = canViewSchedulePredictions
-      ? getMaintenancePredictions()
-            .then((predictions) => ({ predictions, error: null }))
-            .catch((err: unknown) => ({
-              predictions: null,
-              error:
-                err instanceof Error
-                  ? err.message
-                  : "Could not load projected maintenance dates.",
-            }))
-      : Promise.resolve({ predictions: null, error: null });
-    const [overviewData, vehicleData, alertsData, aiInsightsResult, aiInsightStatusResult, schedules, scheduleStatusVehicles, schedulePredictionsResult, health] = await Promise.all([
+        },
+        (page) => {
+          setVrmsRepeatRepairAlerts(page.items);
+          setRepeatRepairCursor(page.nextCursor);
+          setRepeatRepairError(null);
+        },
+        (err) => {
+          setRepeatRepairError(
+            err instanceof Error
+              ? err.message
+              : "Could not load VRMS repeated-repair alerts.",
+          );
+        },
+      );
+    }
+  }, [canViewRepeatRepairAlerts, canViewSchedulePredictions, vrmsRepeatRepairAlerts.length]);
+
+  const fetchData = useCallback(async (background = false) => {
+    const [overviewData, vehicleData, alertsData, schedules, scheduleStatusVehicles] = await Promise.all([
         getAnalyticsOverview(),
         getAnalyticsVehicles(),
         getAnalyticsAlerts(),
-        aiInsightsRequest,
-        aiInsightStatusRequest,
         getMaintenanceSchedules(),
         getVehicles(false),
-        schedulePredictionsRequest,
-        getAnalyticsDataHealth(),
       ]);
     return () => {
-      setDataHealth(health);
       const scheduleOdometers = new Map<string, number | undefined>();
       for (const vehicle of scheduleStatusVehicles) {
         scheduleOdometers.set(vehicle.value, vehicle.odometer);
@@ -673,15 +707,10 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
       setOverview(overviewData);
       setVehicles(vehicleData);
       setAlerts(alertsData);
-      if (!schedulePredictionsResult.error) setSchedulePredictions(schedulePredictionsResult.predictions);
-      if (!background || !schedulePredictionsResult.error) setSchedulePredictionsError(schedulePredictionsResult.error);
-      if (!aiInsightsResult.error) setAiInsights(aiInsightsResult.value);
-      if (!background || !aiInsightsResult.error) setAiInsightsError(aiInsightsResult.error);
-      if (!aiInsightStatusResult.error) setAiInsightStatus(aiInsightStatusResult.value);
-      if (!background || !aiInsightStatusResult.error) setAiInsightStatusError(aiInsightStatusResult.error);
+      fetchOptionalData(background);
       setHasLoaded(true);
     };
-  }, [canViewRepeatRepairAlerts, canViewSchedulePredictions]);
+  }, [fetchOptionalData]);
 
   const loadData = useCallback(async (showLoading = true) => {
     if (showLoading) setLoading(true);
@@ -697,10 +726,10 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
     }
   }, [fetchData]);
 
-  usePageRefresh(() => fetchData(vrmsRepeatRepairAlerts.length, true), {
+  usePageRefresh(() => fetchData(true), {
     ready: hasLoaded && !loading && !error,
     paused: refreshingInsights || loadingMoreRepeatRepairs,
-    pageKey: String(canViewSchedulePredictions),
+    pageKey: `${canViewSchedulePredictions}:${canViewRepeatRepairAlerts}`,
   });
 
   useEffect(() => {
