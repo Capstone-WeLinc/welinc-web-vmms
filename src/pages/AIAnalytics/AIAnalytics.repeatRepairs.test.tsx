@@ -12,9 +12,11 @@ import {
   getAnalyticsOverview,
   getAnalyticsReport,
   getAnalyticsVehicles,
+  retryAnalyticsInsightGeneration,
 } from "../../lib/api/analyticsService";
 import {
   getVehicles,
+  getMaintenancePredictions,
   getMaintenanceSchedules,
   getVrmsRepeatRepairAlerts,
 } from "../../lib/api/vmmsApi";
@@ -28,18 +30,22 @@ vi.mock("../../lib/api/analyticsService", () => ({
   getAnalyticsOverview: vi.fn(),
   getAnalyticsReport: vi.fn(),
   getAnalyticsVehicles: vi.fn(),
+  retryAnalyticsInsightGeneration: vi.fn(),
   searchMaintenanceSchedules: vi.fn(),
 }));
 
 vi.mock("../../lib/api/vmmsApi", () => ({
   getVehicles: vi.fn(),
+  getMaintenancePredictions: vi.fn(),
   getMaintenanceSchedules: vi.fn(),
   getVrmsRepeatRepairAlerts: vi.fn(),
 }));
 
+const authState = vi.hoisted(() => ({ role: "ADMIN" }));
+
 vi.mock("../../store/authStore", () => ({
   useAuthStore: (selector: (state: { currentUser: { id: string; role: string } }) => unknown) =>
-    selector({ currentUser: { id: "admin-user", role: "ADMIN" } }),
+    selector({ currentUser: { id: "analytics-user", role: authState.role } }),
 }));
 
 const dataSource = {
@@ -71,7 +77,9 @@ describe("AI Analytics VRMS repeated-repair alerts", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    authState.role = "ADMIN";
     vi.mocked(getVehicles).mockResolvedValue([]);
+    vi.mocked(getMaintenancePredictions).mockResolvedValue([]);
     vi.mocked(getAnalyticsHealth).mockResolvedValue({
       status: "ok",
       service: "analytics",
@@ -116,6 +124,17 @@ describe("AI Analytics VRMS repeated-repair alerts", () => {
       alerts: [],
     });
     vi.mocked(getAnalyticsInsights).mockResolvedValue(null);
+    vi.mocked(retryAnalyticsInsightGeneration).mockResolvedValue({
+      state: "queued",
+      canRetry: false,
+      hasSavedInsight: false,
+      hasCurrentInsight: false,
+      queuedAt: "2026-11-27T00:00:30.000Z",
+      runAfter: "2026-11-27T00:01:00.000Z",
+      startedAt: null,
+      finishedAt: null,
+      lastGeneratedAt: null,
+    });
     vi.mocked(getAnalyticsInsightJobStatus).mockResolvedValue({
       state: "waiting",
       canRetry: false,
@@ -141,6 +160,47 @@ describe("AI Analytics VRMS repeated-repair alerts", () => {
       items: [repeatAlert("alert-1", "TGD 908")],
       nextCursor: "older-1",
     });
+  });
+
+  it("lets Operations retry a failed report and labels completed generations accurately", async () => {
+    const user = userEvent.setup();
+    authState.role = "OPERATIONS";
+    vi.mocked(getAnalyticsInsightJobStatus).mockResolvedValue({
+      state: "failed",
+      canRetry: true,
+      hasSavedInsight: false,
+      hasCurrentInsight: false,
+      queuedAt: null,
+      runAfter: null,
+      startedAt: "2026-11-27T00:00:00.000Z",
+      finishedAt: "2026-11-27T00:00:20.000Z",
+      lastGeneratedAt: null,
+    });
+
+    render(<AIAnalyticsPage />);
+
+    await waitFor(() => expect(getAnalyticsInsightJobStatus).toHaveBeenCalled());
+    expect(await screen.findByText("Failed")).toBeTruthy();
+    expect(screen.getByText(/Authorized operations users can retry it/)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Retry generation" }));
+    await waitFor(() => expect(retryAnalyticsInsightGeneration).toHaveBeenCalledOnce());
+    expect(await screen.findByText("Queued")).toBeTruthy();
+
+    vi.mocked(getAnalyticsInsightJobStatus).mockResolvedValue({
+      state: "completed",
+      canRetry: false,
+      hasSavedInsight: true,
+      hasCurrentInsight: false,
+      queuedAt: null,
+      runAfter: null,
+      startedAt: "2026-11-27T00:00:00.000Z",
+      finishedAt: "2026-11-27T00:00:20.000Z",
+      lastGeneratedAt: "2026-11-27T00:00:20.000Z",
+    });
+    cleanup();
+    render(<AIAnalyticsPage />);
+    await waitFor(() => expect(screen.getAllByText("Completed").length).toBeGreaterThan(0));
+    expect(screen.getByText(/no saved report matches this data revision/)).toBeTruthy();
   });
 
   it("loads analytics on page open and pages older repeat-repair alerts", async () => {
@@ -217,7 +277,7 @@ describe("AI Analytics VRMS repeated-repair alerts", () => {
     expect(
       await screen.findByText(/One report is queued for this data revision/),
     ).toBeTruthy();
-    expect(screen.getByText("queued")).toBeTruthy();
+    expect(screen.getByText("Queued")).toBeTruthy();
     expect(getAnalyticsInsights).toHaveBeenCalledTimes(1);
   });
 
