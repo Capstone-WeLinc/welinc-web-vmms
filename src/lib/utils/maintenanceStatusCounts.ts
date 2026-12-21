@@ -12,6 +12,12 @@ export const maintenanceStatusCountOrder = [
 
 export type MaintenanceStatusCounts = Record<MaintenanceStatus, number>;
 
+export function normalizeVehicleIdentifier(
+  value?: string | number | null,
+): string {
+  return String(value ?? "").trim().toUpperCase();
+}
+
 /**
  * Keeps the API schedule state authoritative while deriving odometer-triggered
  * states from the latest vehicle reading, as the scheduling page does.

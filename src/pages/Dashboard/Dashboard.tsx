@@ -31,7 +31,6 @@ import {
   formatDateTime,
   getManilaDateString,
   isDueSoonEligibleStatus,
-  scopeSchedulesForUser,
   type AttentionItem,
 } from "./dashboardModel";
 
@@ -155,10 +154,9 @@ export default function Dashboard() {
   const requestsLoading = snapshot?.requests.loading ?? loading;
   const [showAllGarageWorkload, setShowAllGarageWorkload] = useState(false);
 
-  const schedules = useMemo(
-    () => scopeSchedulesForUser(data.schedules, currentUser, isMechanic),
-    [currentUser, data.schedules, isMechanic],
-  );
+  // The maintenance API already applies actor and role scoping. Keep the
+  // Dashboard on that same schedule set instead of narrowing it again here.
+  const schedules = data.schedules;
 
   const model = useMemo(
     () =>

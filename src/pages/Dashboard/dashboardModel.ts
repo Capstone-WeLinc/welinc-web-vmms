@@ -13,6 +13,7 @@ import {
   getEffectiveMaintenanceStatus,
   getMaintenanceStatusCounts,
   maintenanceStatusCountOrder,
+  normalizeVehicleIdentifier,
 } from "../../lib/utils/maintenanceStatusCounts";
 import { getManilaReportDateRange, isValidTimeFilter } from "../../lib/utils/reportDateRange";
 import { formatWorkOrderNumberForDisplay } from "../../lib/utils/workOrderNumber";
@@ -79,14 +80,6 @@ export type DashboardViewModel = {
   garageWorkload: Array<{ id: string; name: string; active: number }>;
   recentWorkOrders: AttentionItem[];
 };
-
-type RoleAwareUser = {
-  id?: string;
-  name?: string;
-  email?: string;
-  role?: string | null;
-  roles?: Array<{ role?: string | null; system?: string | null } | string | null> | null;
-} | null;
 
 const MANILA_TZ = "Asia/Manila";
 const MS_PER_DAY = 86_400_000;
@@ -238,31 +231,6 @@ function isWithinPeriod(value: Date | null, period: DashboardPeriod): boolean {
   return time >= period.from.getTime() && time <= period.to.getTime();
 }
 
-function normalizeText(value: unknown): string {
-  return typeof value === "string" ? value.trim().toLowerCase() : "";
-}
-
-export function scopeSchedulesForUser(
-  schedules: MaintenanceTask[],
-  currentUser: RoleAwareUser,
-  isMechanic: boolean,
-): MaintenanceTask[] {
-  if (!isMechanic || !currentUser) return schedules;
-  const userId = normalizeText(currentUser.id);
-  const name = normalizeText(currentUser.name);
-  const email = normalizeText(currentUser.email);
-  return schedules.filter((task) => {
-    const assignedMechanicId = normalizeText(task.assignedMechanicId);
-    const assignedMechanicEmail = normalizeText(task.assignedMechanicEmail);
-    const assignedDriver = normalizeText(task.assignedDriver);
-    return (
-      (!!userId && assignedMechanicId === userId) ||
-      (!!email && assignedMechanicEmail === email) ||
-      (!!name && assignedDriver === name)
-    );
-  });
-}
-
 function vehicleLabel(task: MaintenanceTask, data: VmmsDashboardData) {
   const vehicle = data.vehicles.find((item) => item.id === task.vehicleId || item.value === task.vehicleId);
   return vehicle?.label || vehicle?.plateNumber || vehicle?.value || task.vehicleId || "Unknown vehicle";
@@ -300,8 +268,6 @@ export function buildModel(args: {
   const data = args.data;
   const statusVehicles = data.scheduleStatusVehicles ?? data.vehicles;
   const vehicleOdometerByIdentifier = new Map<string, number | undefined>();
-  const normalizeVehicleIdentifier = (value: string | number | null | undefined) =>
-    String(value ?? "").trim().toUpperCase();
   for (const vehicle of statusVehicles) {
     for (const identifier of [vehicle.value, vehicle.id, vehicle.plateNumber]) {
       const normalizedIdentifier = normalizeVehicleIdentifier(identifier);

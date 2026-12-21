@@ -75,6 +75,7 @@ import {
 import {
   getEffectiveMaintenanceStatus,
   getMaintenanceStatusCounts,
+  normalizeVehicleIdentifier,
 } from "../../lib/utils/maintenanceStatusCounts";
 import {
   getWorkOrderStatusLabel,
@@ -523,14 +524,15 @@ const MaintenanceSchedulingCombined = () => {
   const vehiclesByIdentifier = useMemo(() => {
     const lookup = new Map<string, VehicleOption>();
     for (const vehicle of vehicles) {
-      lookup.set(vehicle.value, vehicle);
-      if (vehicle.id) lookup.set(vehicle.id, vehicle);
-      if (vehicle.plateNumber) lookup.set(vehicle.plateNumber, vehicle);
+      for (const identifier of [vehicle.value, vehicle.id, vehicle.plateNumber]) {
+        const normalized = normalizeVehicleIdentifier(identifier);
+        if (normalized) lookup.set(normalized, vehicle);
+      }
     }
     return lookup;
   }, [vehicles]);
   const getVehicleOption = (vehicleId?: string) =>
-    vehicleId ? vehiclesByIdentifier.get(vehicleId) : undefined;
+    vehicleId ? vehiclesByIdentifier.get(normalizeVehicleIdentifier(vehicleId)) : undefined;
   const getScheduleStatus = (task: MaintenanceTask) => {
     const currentOdometer = getVehicleOption(task.vehicleId)?.odometer;
     return getEffectiveMaintenanceStatus(task, currentOdometer);
