@@ -650,14 +650,28 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
 
     const request = (async () => {
       const controller = new AbortController();
-      const timeout = window.setTimeout(() => controller.abort(), ANALYTICS_REQUEST_TIMEOUT_MS);
+      const pendingRequests = new Set([
+        "/analytics/overview",
+        "/analytics/vehicles",
+        "/analytics/alerts",
+        "/maintenance-schedules",
+        "/vehicles",
+      ]);
+      const trackRequest = <T,>(path: string, promise: Promise<T>) =>
+        promise.finally(() => pendingRequests.delete(path));
+      const timeout = window.setTimeout(() => {
+        console.warn(
+          `[AIAnalytics] Analytics request timed out after ${ANALYTICS_REQUEST_TIMEOUT_MS / 1000}s; still pending: ${Array.from(pendingRequests).join(", ")}`,
+        );
+        controller.abort(new DOMException("Analytics request timed out", "TimeoutError"));
+      }, ANALYTICS_REQUEST_TIMEOUT_MS);
       try {
         const [overviewData, vehicleData, alertsData, schedules, scheduleStatusVehicles] = await Promise.all([
-          getAnalyticsOverview(controller.signal),
-          getAnalyticsVehicles(controller.signal),
-          getAnalyticsAlerts(controller.signal),
-          getMaintenanceSchedules({ signal: controller.signal }),
-          getVehicles(false, controller.signal),
+          trackRequest("/analytics/overview", getAnalyticsOverview(controller.signal)),
+          trackRequest("/analytics/vehicles", getAnalyticsVehicles(controller.signal)),
+          trackRequest("/analytics/alerts", getAnalyticsAlerts(controller.signal)),
+          trackRequest("/maintenance-schedules", getMaintenanceSchedules({ signal: controller.signal })),
+          trackRequest("/vehicles", getVehicles(false, controller.signal)),
         ]);
         return () => {
           const scheduleOdometers = new Map<string, number | undefined>();
@@ -719,6 +733,11 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
           fetchOptionalData(background);
           setHasLoaded(true);
         };
+      } catch (err: unknown) {
+        if (controller.signal.aborted) {
+          throw controller.signal.reason ?? err;
+        }
+        throw err;
       } finally {
         window.clearTimeout(timeout);
       }
@@ -742,10 +761,16 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
       const commit = await fetchData();
       commit();
     } catch (err: unknown) {
-      console.error("[AIAnalytics] Failed to load analytics data", err);
+      if (err instanceof DOMException && err.name === "AbortError") {
+        console.warn("[AIAnalytics] Analytics requests were aborted", err);
+      } else if (err instanceof DOMException && err.name === "TimeoutError") {
+        console.warn("[AIAnalytics] Analytics request timed out", err);
+      } else {
+        console.error("[AIAnalytics] Failed to load analytics data", err);
+      }
       if (showLoading) {
         setError(
-          err instanceof DOMException && err.name === "AbortError"
+          (err instanceof DOMException && (err.name === "AbortError" || err.name === "TimeoutError"))
             ? "Analytics took too long to respond. Try refreshing again."
             : "Analytics is temporarily unavailable. Please try again shortly.",
         );
