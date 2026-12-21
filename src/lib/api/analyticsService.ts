@@ -388,16 +388,16 @@ export async function getAnalyticsDataHealth(): Promise<AnalyticsDataHealthRespo
   }
 }
 
-export async function getAnalyticsOverview(): Promise<AnalyticsOverviewResponse> {
-  return fetchJSON<AnalyticsOverviewResponse>("/analytics/overview");
+export async function getAnalyticsOverview(signal?: AbortSignal): Promise<AnalyticsOverviewResponse> {
+  return fetchJSON<AnalyticsOverviewResponse>("/analytics/overview", { signal });
 }
 
-export async function getAnalyticsVehicles(): Promise<AnalyticsVehicleResponse> {
-  return fetchJSON<AnalyticsVehicleResponse>("/analytics/vehicles");
+export async function getAnalyticsVehicles(signal?: AbortSignal): Promise<AnalyticsVehicleResponse> {
+  return fetchJSON<AnalyticsVehicleResponse>("/analytics/vehicles", { signal });
 }
 
-export async function getAnalyticsAlerts(): Promise<AnalyticsAlertResponse> {
-  return fetchJSON<AnalyticsAlertResponse>("/analytics/alerts");
+export async function getAnalyticsAlerts(signal?: AbortSignal): Promise<AnalyticsAlertResponse> {
+  return fetchJSON<AnalyticsAlertResponse>("/analytics/alerts", { signal });
 }
 
 export async function getAnalyticsInsights(): Promise<AnalyticsInsightsResponse | null> {
@@ -408,8 +408,8 @@ export async function getAnalyticsInsightJobStatus(): Promise<AnalyticsInsightJo
   return fetchJSON<AnalyticsInsightJobStatus>("/analytics/insights/status");
 }
 
-export async function getAnalyticsReport(): Promise<AnalyticsReportResponse> {
-  return fetchJSON<AnalyticsReportResponse>("/analytics/report");
+export async function getAnalyticsReport(signal?: AbortSignal): Promise<AnalyticsReportResponse> {
+  return fetchJSON<AnalyticsReportResponse>("/analytics/report", { signal });
 }
 
 export async function searchMaintenanceSchedules(query: string, limit = 8): Promise<ScheduleSearchResult[]> {

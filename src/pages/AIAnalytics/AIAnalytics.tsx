@@ -66,6 +66,8 @@ import {
   type MaintenancePrediction,
 } from "../../types/maintenance";
 
+const ANALYTICS_REQUEST_TIMEOUT_MS = 30_000;
+
 const formatValue = (value: unknown) => {
   if (typeof value === "number") {
     return value.toLocaleString();
@@ -647,73 +649,79 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
     if (coreFetchInFlight.current) return coreFetchInFlight.current;
 
     const request = (async () => {
-      const [overviewData, vehicleData, alertsData, schedules, scheduleStatusVehicles] = await Promise.all([
-        getAnalyticsOverview(),
-        getAnalyticsVehicles(),
-        getAnalyticsAlerts(),
-        getMaintenanceSchedules(),
-        getVehicles(false),
-      ]);
-      return () => {
-      const scheduleOdometers = new Map<string, number | undefined>();
-      for (const vehicle of scheduleStatusVehicles) {
-        scheduleOdometers.set(vehicle.value, vehicle.odometer);
-        if (vehicle.id) scheduleOdometers.set(vehicle.id, vehicle.odometer);
-        if (vehicle.plateNumber) scheduleOdometers.set(vehicle.plateNumber, vehicle.odometer);
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), ANALYTICS_REQUEST_TIMEOUT_MS);
+      try {
+        const [overviewData, vehicleData, alertsData, schedules, scheduleStatusVehicles] = await Promise.all([
+          getAnalyticsOverview(controller.signal),
+          getAnalyticsVehicles(controller.signal),
+          getAnalyticsAlerts(controller.signal),
+          getMaintenanceSchedules({ signal: controller.signal }),
+          getVehicles(false, controller.signal),
+        ]);
+        return () => {
+          const scheduleOdometers = new Map<string, number | undefined>();
+          for (const vehicle of scheduleStatusVehicles) {
+            scheduleOdometers.set(vehicle.value, vehicle.odometer);
+            if (vehicle.id) scheduleOdometers.set(vehicle.id, vehicle.odometer);
+            if (vehicle.plateNumber) scheduleOdometers.set(vehicle.plateNumber, vehicle.odometer);
+          }
+          const vehicleByIdentifier = new Map<string, (typeof scheduleStatusVehicles)[number]>();
+          const normalizeVehicleIdentifier = (value: string | number | null | undefined) =>
+            String(value ?? "").trim().toUpperCase();
+          for (const vehicle of scheduleStatusVehicles) {
+            for (const identifier of [vehicle.value, vehicle.id, vehicle.plateNumber]) {
+              if (identifier) vehicleByIdentifier.set(normalizeVehicleIdentifier(identifier), vehicle);
+            }
+          }
+          setLiveScheduleStatusCounts(getMaintenanceStatusCounts(
+            schedules,
+            (schedule) => scheduleOdometers.get(schedule.vehicleId),
+          ));
+          setLiveScheduleIdsWithDueDates(new Set(
+            schedules
+              .filter((schedule) => {
+                const dueDate = schedule.targetDueDate ?? schedule.dueDate;
+                return Boolean(dueDate && Number.isFinite(Date.parse(dueDate)));
+              })
+              .map((schedule) => String(schedule.id)),
+          ));
+          const statusCountsByVehicle = new Map<string, MaintenanceStatusCounts>();
+          for (const schedule of schedules) {
+            const status = getEffectiveMaintenanceStatus(schedule, scheduleOdometers.get(schedule.vehicleId));
+            const vehicle = vehicleByIdentifier.get(normalizeVehicleIdentifier(schedule.vehicleId));
+            const identifiers = new Set([
+              schedule.vehicleId,
+              vehicle?.id,
+              vehicle?.value,
+              vehicle?.plateNumber,
+            ].map(normalizeVehicleIdentifier).filter(Boolean));
+            for (const identifier of identifiers) {
+              const normalizedIdentifier = normalizeVehicleIdentifier(identifier);
+              const counts = statusCountsByVehicle.get(normalizedIdentifier) ?? (
+                Object.fromEntries(
+                  Object.values(MaintenanceStatus).map((value) => [value, 0]),
+                ) as MaintenanceStatusCounts
+              );
+              counts[status] += 1;
+              statusCountsByVehicle.set(normalizedIdentifier, counts);
+            }
+          }
+          setLiveVehicleStatusCounts(statusCountsByVehicle);
+          setWorkOrderNumbers(Object.fromEntries(
+            schedules.flatMap((schedule) => schedule.workOrderNumber
+              ? [[schedule.id, schedule.workOrderNumber]]
+              : []),
+          ));
+          setOverview(overviewData);
+          setVehicles(vehicleData);
+          setAlerts(alertsData);
+          fetchOptionalData(background);
+          setHasLoaded(true);
+        };
+      } finally {
+        window.clearTimeout(timeout);
       }
-      const vehicleByIdentifier = new Map<string, (typeof scheduleStatusVehicles)[number]>();
-      const normalizeVehicleIdentifier = (value: string | number | null | undefined) =>
-        String(value ?? "").trim().toUpperCase();
-      for (const vehicle of scheduleStatusVehicles) {
-        for (const identifier of [vehicle.value, vehicle.id, vehicle.plateNumber]) {
-          if (identifier) vehicleByIdentifier.set(normalizeVehicleIdentifier(identifier), vehicle);
-        }
-      }
-      setLiveScheduleStatusCounts(getMaintenanceStatusCounts(
-        schedules,
-        (schedule) => scheduleOdometers.get(schedule.vehicleId),
-      ));
-      setLiveScheduleIdsWithDueDates(new Set(
-        schedules
-          .filter((schedule) => {
-            const dueDate = schedule.targetDueDate ?? schedule.dueDate;
-            return Boolean(dueDate && Number.isFinite(Date.parse(dueDate)));
-          })
-          .map((schedule) => String(schedule.id)),
-      ));
-      const statusCountsByVehicle = new Map<string, MaintenanceStatusCounts>();
-      for (const schedule of schedules) {
-        const status = getEffectiveMaintenanceStatus(schedule, scheduleOdometers.get(schedule.vehicleId));
-        const vehicle = vehicleByIdentifier.get(normalizeVehicleIdentifier(schedule.vehicleId));
-        const identifiers = new Set([
-          schedule.vehicleId,
-          vehicle?.id,
-          vehicle?.value,
-          vehicle?.plateNumber,
-        ].map(normalizeVehicleIdentifier).filter(Boolean));
-        for (const identifier of identifiers) {
-          const normalizedIdentifier = normalizeVehicleIdentifier(identifier);
-          const counts = statusCountsByVehicle.get(normalizedIdentifier) ?? (
-            Object.fromEntries(
-              Object.values(MaintenanceStatus).map((value) => [value, 0]),
-            ) as MaintenanceStatusCounts
-          );
-          counts[status] += 1;
-          statusCountsByVehicle.set(normalizedIdentifier, counts);
-        }
-      }
-      setLiveVehicleStatusCounts(statusCountsByVehicle);
-      setWorkOrderNumbers(Object.fromEntries(
-        schedules.flatMap((schedule) => schedule.workOrderNumber
-          ? [[schedule.id, schedule.workOrderNumber]]
-          : []),
-      ));
-      setOverview(overviewData);
-      setVehicles(vehicleData);
-      setAlerts(alertsData);
-      fetchOptionalData(background);
-      setHasLoaded(true);
-      };
     })();
     coreFetchInFlight.current = request;
     void request.then(
@@ -735,7 +743,13 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
       commit();
     } catch (err: unknown) {
       console.error("[AIAnalytics] Failed to load analytics data", err);
-      if (showLoading) setError("Analytics is temporarily unavailable. Please try again shortly.");
+      if (showLoading) {
+        setError(
+          err instanceof DOMException && err.name === "AbortError"
+            ? "Analytics took too long to respond. Try refreshing again."
+            : "Analytics is temporarily unavailable. Please try again shortly.",
+        );
+      }
     } finally {
       if (showLoading) setLoading(false);
     }
@@ -805,22 +819,32 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
     const requestId = ++reportRequestId.current;
     setFullReportLoading(true);
     setFullReportError(null);
-    void getAnalyticsReport()
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), ANALYTICS_REQUEST_TIMEOUT_MS);
+    void getAnalyticsReport(controller.signal)
       .then((report) => {
         if (requestId === reportRequestId.current) setFullReport(report);
       })
       .catch((err: unknown) => {
         if (requestId === reportRequestId.current) {
           setFullReportError(
-            err instanceof Error
+            controller.signal.aborted
+              ? "Report took too long to respond. Try refreshing again."
+              : err instanceof Error
               ? err.message
               : "Could not load the operational report.",
           );
         }
       })
       .finally(() => {
+        window.clearTimeout(timeout);
         if (requestId === reportRequestId.current) setFullReportLoading(false);
       });
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+      if (reportRequestId.current === requestId) reportRequestId.current += 1;
+    };
   }, [activeTab, hasLoaded, reportReloadKey]);
 
   const loadMoreRepeatRepairAlerts = async () => {
