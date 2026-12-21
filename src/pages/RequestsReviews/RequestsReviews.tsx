@@ -9,7 +9,6 @@ import { ConfirmationModal } from "../../components/ui/StandardTable";
 import { formatDatabaseRecordId, formatRecordReference } from "../../lib/utils/displayReference";
 import { formatInspectionItemLabel } from "../../lib/utils/inspectionItemLabel";
 import { formatWorkOrderNumberForDisplay } from "../../lib/utils/workOrderNumber";
-import CreateScheduleModal from "../Maintenance Scheduling/CreateSchedule";
 import {
   confirmVrmsOdometerReview,
   decideBmsOperationalHandoff,
@@ -47,7 +46,13 @@ type ReviewItem =
   | { kind: "extension"; id: string; group: "schedule-extensions"; plate: string; title: string; detail: string; date: string; request: PendingMaintenanceScheduleExtension }
   | { kind: "bms"; id: string; group: Exclude<Queue, "all">; plate: string; title: string; detail: string; date: string; handoff: BmsOperationalHandoff; canConfirm: boolean; blockedReason: string; recommendation: string; recommendationUrgent: boolean; recommendedSchedule?: MaintenanceTask; currentOdometer?: number };
 type Decision = { item: ReviewItem; value: "APPROVED" | "DECLINED" | "CONFIRMED" | "DISMISSED" | "EXTENSION_APPROVED" | "EXTENSION_REJECTED" };
-type ScheduleAction = { vehicleId?: string; task?: MaintenanceTask };
+
+function scheduleEditorPath(options: { vehicleId?: string; taskId?: string; returnTo: string }) {
+  const params = new URLSearchParams({ returnTo: options.returnTo });
+  if (options.vehicleId) params.set("vehicle", options.vehicleId);
+  if (options.taskId) params.set("edit", options.taskId);
+  return `/maintenance-scheduling/create?${params.toString()}`;
+}
 type GuidanceTone = "info" | "warning" | "success" | "neutral";
 function GuidancePanel({ title, children, tone = "info" }: { title: string; children: ReactNode; tone?: GuidanceTone }) {
   const toneClass = {
@@ -329,8 +334,6 @@ function OperationsRequestsReviews() {
   const selectedGroup = (groups.some((group) => group.id === searchParams.get("queue")) ? searchParams.get("queue") : "all") as Queue;
   const selectedHandoffId = searchParams.get("handoff");
   const [items, setItems] = useState<ReviewItem[]>([]);
-  const [maintenanceSchedules, setMaintenanceSchedules] = useState<MaintenanceTask[]>([]);
-  const [scheduleAction, setScheduleAction] = useState<ScheduleAction | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
@@ -353,7 +356,6 @@ function OperationsRequestsReviews() {
     try {
       const result = await loadAllQueues();
       setError(result.sourceErrors.join(" "));
-      setMaintenanceSchedules(result.schedules);
       const next: ReviewItem[] = [
         ...result.registrations.map((request): ReviewItem => ({ kind: "registration", id: request.requestId, group: "vehicle-requests", plate: request.plateNumber, title: "New truck registration", detail: `${request.model} · Requested by ${request.requestedByName}${request.note ? ` · ${request.note}` : ""}`, date: request.occurredAt || request.createdAt, request })),
         ...result.retirements.map((request): ReviewItem => ({ kind: "retirement", id: request.requestId, group: "vehicle-requests", plate: request.vehiclePlate, title: "VRMS retirement request", detail: `${request.repairTicketNumber} · ${request.reason}${request.estimatedRepairCost === null ? "" : ` · Estimate ₱${request.estimatedRepairCost.toLocaleString("en-PH")}`}`, date: request.occurredAt, request, costThreshold: result.costThresholds.find((threshold) => threshold.vehicleId === request.vmmsVehicleId), costThresholdUnavailable: result.costThresholdsUnavailable })),
@@ -539,13 +541,13 @@ function OperationsRequestsReviews() {
             className="mt-2 min-h-11"
             disabled={!canSchedule}
             title={!canSchedule ? "You do not have permission to create maintenance schedules." : undefined}
-            onClick={() => setScheduleAction({ vehicleId: item.handoff.vehicleId })}
+            onClick={() => navigate(scheduleEditorPath({ vehicleId: item.handoff.vehicleId, returnTo: "/requests-reviews?queue=bms-handoffs" }))}
           >Create VMMMS maintenance schedule</Button> : item.handoff.handoffType === "UTILIZATION_SUMMARY" && item.recommendedSchedule ? <Button
             className="mt-2 min-h-11"
             variant="secondary"
             disabled={!canSchedule}
             title={!canSchedule ? "You do not have permission to update maintenance schedules." : undefined}
-            onClick={() => setScheduleAction({ task: item.recommendedSchedule })}
+            onClick={() => navigate(scheduleEditorPath({ taskId: item.recommendedSchedule!.id, returnTo: "/requests-reviews?queue=bms-handoffs" }))}
           >Adjust maintenance schedule</Button> : <Button
             className="mt-2 min-h-11"
             variant="secondary"
@@ -571,11 +573,11 @@ function OperationsRequestsReviews() {
           : <span className="px-2 text-caption text-[var(--color-text-secondary)]">Operations registration required</span>
           : canReview ? <>
             {item.kind === "extension" ? <>
-              <Button className="inline-flex min-h-11 w-full items-center justify-center whitespace-nowrap sm:w-auto sm:min-w-[9rem]" onClick={() => { setDecision({ item, value: "EXTENSION_APPROVED" }); setReason(""); setExtensionDueDate(""); }}>Approve extension</Button>
               <Button className="inline-flex min-h-11 w-full items-center justify-center whitespace-nowrap sm:w-auto sm:min-w-[8rem]" variant="danger" onClick={() => { setDecision({ item, value: "EXTENSION_REJECTED" }); setReason(""); setExtensionDueDate(""); }}>Reject extension</Button>
+              <Button className="inline-flex min-h-11 w-full items-center justify-center whitespace-nowrap sm:w-auto sm:min-w-[9rem]" onClick={() => { setDecision({ item, value: "EXTENSION_APPROVED" }); setReason(""); setExtensionDueDate(""); }}>Approve extension</Button>
             </> : item.kind === "retirement" ? <>
-              <Button className="inline-flex min-h-11 w-full items-center justify-center whitespace-nowrap sm:w-auto sm:min-w-[10rem]" onClick={() => { setDecision({ item, value: "APPROVED" }); setReason(""); }}>Approve retirement</Button>
               <Button className="inline-flex min-h-11 w-full items-center justify-center whitespace-nowrap sm:w-auto sm:min-w-[8rem]" variant="danger" onClick={() => { setDecision({ item, value: "DECLINED" }); setReason(""); }}>Decline retirement</Button>
+              <Button className="inline-flex min-h-11 w-full items-center justify-center whitespace-nowrap sm:w-auto sm:min-w-[10rem]" onClick={() => { setDecision({ item, value: "APPROVED" }); setReason(""); }}>Approve retirement</Button>
             </> : item.kind === "service-odometer" ? <>
               <Button className="inline-flex min-h-11 w-full items-center justify-center whitespace-nowrap sm:w-auto sm:min-w-[9rem]" disabled={!confirmAllowed} title={!confirmAllowed ? "This service reading cannot be applied to the current vehicle record." : undefined} onClick={() => { setDecision({ item, value: "CONFIRMED" }); setReason(""); }}><Check aria-hidden="true" className="size-4" />Apply reading</Button>
               <Button className="inline-flex min-h-11 w-full items-center justify-center whitespace-nowrap sm:w-auto sm:min-w-[8rem]" variant="danger" onClick={() => { setDecision({ item, value: "DISMISSED" }); setReason(""); }}><X aria-hidden="true" className="size-4" />Dismiss reading</Button>
@@ -592,9 +594,9 @@ function OperationsRequestsReviews() {
     <PageHeader icon={ClipboardCheck} title="Requests & reviews" subtitle="Review schedule extensions, vehicle requests, and evidence submitted by VRMS and BMS." action={<PageHeaderRefreshButton aria-label="Refresh requests and reviews" refreshing={refreshing} onClick={() => void load(true)} />} />
     {actionNotice && <ToastNotification type="success" message={actionNotice} />}
     {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--color-status-error)]/30 bg-[var(--color-status-error)]/5 p-3 text-body text-[var(--color-status-error)]"><span>{error}</span><button type="button" className="font-semibold underline" onClick={() => void load(true)}>Retry</button></div>}
-    <nav aria-label="Request and review filters" className="flex flex-wrap gap-2 border-b border-[var(--color-border)] pb-3">
-      {groups.map((group) => <button key={group.id} type="button" aria-pressed={selectedGroup === group.id} onClick={() => { const next = new URLSearchParams(searchParams); if (group.id === "all") next.delete("queue"); else next.set("queue", group.id); setSearchParams(next, { replace: true }); }} className={`inline-flex min-h-10 items-center gap-2 rounded-lg border px-3 py-2 text-body font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] ${selectedGroup === group.id ? "border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)] text-white" : "border-[var(--color-border)] bg-[var(--color-card-bg)] text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)]"}`}>
-        {group.label}<span className={`rounded-full px-2 py-0.5 text-caption tabular-nums ${selectedGroup === group.id ? "bg-white/15 text-white" : "bg-[var(--color-page-bg)] text-[var(--color-text-secondary)]"}`}>{counts[group.id]}</span>
+    <nav aria-label="Request and review filters" className="flex max-w-full gap-1.5 overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-page-bg)] p-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {groups.map((group) => <button key={group.id} type="button" aria-pressed={selectedGroup === group.id} onClick={() => { const next = new URLSearchParams(searchParams); if (group.id === "all") next.delete("queue"); else next.set("queue", group.id); setSearchParams(next, { replace: true }); }} className={`inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border border-transparent px-3 py-2 text-body font-semibold whitespace-nowrap transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] ${selectedGroup === group.id ? "bg-[var(--color-brand-primary)] text-white shadow-sm" : "text-[var(--color-text-secondary)] hover:bg-[var(--color-card-bg)] hover:text-[var(--color-text-primary)]"}`}>
+        {group.label}<span className={`rounded-full px-2 py-0.5 text-caption tabular-nums ${selectedGroup === group.id ? "bg-white/15 text-white" : "bg-[var(--color-card-bg)] text-[var(--color-text-secondary)]"}`}>{counts[group.id]}</span>
       </button>)}
     </nav>
     <label className="flex max-w-xl items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-card-bg)] px-3"><Search aria-hidden="true" className="size-4 text-[var(--color-text-secondary)]" /><span className="sr-only">Search requests and reviews</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by plate, request, or evidence..." className="h-11 min-w-0 flex-1 bg-transparent text-body outline-none placeholder:text-[var(--color-text-secondary)]" /></label>
@@ -625,19 +627,6 @@ function OperationsRequestsReviews() {
       onConfirm={() => void submitDecision()}
       onCancel={() => { if (!saving) { setDecision(null); setReason(""); setExtensionDueDate(""); } }}
     />
-    <CreateScheduleModal
-      isOpen={Boolean(scheduleAction) && canSchedule}
-      editingTask={scheduleAction?.task}
-      initialVehicleValue={scheduleAction?.vehicleId}
-      existingSchedules={maintenanceSchedules}
-      onClose={() => setScheduleAction(null)}
-      onSaved={async () => {
-        const updated = Boolean(scheduleAction?.task);
-        setScheduleAction(null);
-        setActionNotice(updated ? "Maintenance schedule updated. The BMS summary remains open for review." : "VMMMS maintenance schedule created. The BMS defect report remains open for review.");
-        await load(true);
-      }}
-    />
   </div>;
 }
 
@@ -649,14 +638,14 @@ export default function RequestsReviews() {
     { id: "history" as const, label: "Review history" },
   ];
   return <div className="space-y-4">
-    <nav aria-label="Requests and review views" className="flex flex-wrap gap-1 border-b border-[var(--color-border)]">
+    <nav aria-label="Requests and review views" className="inline-flex max-w-full flex-wrap gap-1 rounded-xl bg-[var(--color-page-bg)] p-1">
       {tabs.map((tab) => (
         <button
           key={tab.id}
           type="button"
           aria-pressed={activeTab === tab.id}
           onClick={() => setActiveTab(tab.id)}
-          className={`min-h-11 border-b-2 px-3 text-body font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] ${activeTab === tab.id ? "border-[var(--color-brand-primary)] text-[var(--color-brand-primary)]" : "border-transparent text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"}`}
+          className={`min-h-10 rounded-lg px-3 text-body font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] ${activeTab === tab.id ? "bg-[var(--color-card-bg)] text-[var(--color-brand-primary)] shadow-card" : "text-[var(--color-text-secondary)] hover:bg-[var(--color-card-bg)]/70 hover:text-[var(--color-text-primary)]"}`}
         >
           {tab.label}
         </button>

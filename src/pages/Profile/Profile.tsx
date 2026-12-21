@@ -22,6 +22,33 @@ function initials(name: string) {
   return name.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('') || 'U';
 }
 
+function ProfileSkeleton() {
+  return (
+    <div role="status" aria-label="Loading your profile" className="space-y-6">
+      <Card className="flex min-h-24 flex-row items-center gap-4 p-4 sm:p-6">
+        <span aria-hidden="true" className="size-14 shrink-0 animate-pulse rounded-full bg-[var(--color-input-bg)]" />
+        <span aria-hidden="true" className="flex-1 space-y-2">
+          <span className="block h-5 w-48 max-w-full animate-pulse rounded bg-[var(--color-input-bg)]" />
+          <span className="block h-4 w-56 max-w-full animate-pulse rounded bg-[var(--color-input-bg)]" />
+        </span>
+      </Card>
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        {[0, 1].map((card) => (
+          <Card key={card} className="space-y-5">
+            <div aria-hidden="true" className="space-y-2">
+              <span className="block h-5 w-40 animate-pulse rounded bg-[var(--color-input-bg)]" />
+              <span className="block h-4 w-64 max-w-full animate-pulse rounded bg-[var(--color-input-bg)]" />
+            </div>
+            {[0, 1, 2].map((field) => (
+              <span key={field} aria-hidden="true" className="block h-11 w-full animate-pulse rounded-lg bg-[var(--color-input-bg)]" />
+            ))}
+          </Card>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function Profile() {
   const user = useAuthStore((state) => state.currentUser);
   const [profile, setProfile] = useState<SharedProfile | null>(null);
@@ -141,8 +168,8 @@ export default function Profile() {
   const photo = getProfilePictureUrl(photoValue);
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5 pb-8">
-      <PageHeader title="My Profile" subtitle="Manage your shared WeLinc account and security." icon={CircleUserRound} />
+    <div className="space-y-6 pb-8">
+      <PageHeader title="My profile" subtitle="Your account details, password and signed-in devices." icon={CircleUserRound} />
 
       {message && <ToastNotification type="success" message={message} />}
       {error && (
@@ -155,10 +182,10 @@ export default function Profile() {
       )}
 
       {loading ? (
-        <Card className="text-body text-[var(--color-text-secondary)]" role="status">Loading your account details…</Card>
+        <ProfileSkeleton />
       ) : profile ? (
       <>
-      <Card padding="md" className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+      <Card padding="md" className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
         <div className="flex min-w-0 items-start gap-4">
           <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--color-border)] bg-[var(--color-input-bg)] text-subheading font-semibold text-[var(--color-text-secondary)]" aria-label={`${name || profile.name} profile photo`}>
             {photo ? <img src={photo} alt="" className="size-full object-cover" /> : initials(name || profile.name)}
@@ -180,13 +207,17 @@ export default function Profile() {
             </div>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2 text-caption sm:justify-end">
-          <span className="rounded-md bg-[var(--color-info-bg)] px-3 py-1.5 font-medium text-[var(--color-brand-primary)]">VMMMS · {user?.role?.replaceAll('_', ' ') ?? 'User'}</span>
-          {profile.emailVerified && <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-success-bg)] px-2 text-caption font-semibold text-[var(--color-brand-success)]">Verified email</span>}
+        <div className="flex flex-col gap-2 border-t border-[var(--color-divider)] pt-4 sm:border-t-0 sm:border-l sm:pt-0 sm:pl-6">
+          <p className="text-caption text-[var(--color-text-secondary)]">Access</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-body font-medium text-[var(--color-text-primary)]">VMMMS</span>
+            <span className="inline-flex min-h-6 items-center rounded-pill bg-[var(--color-info-bg)] px-2 text-caption font-semibold text-[var(--color-brand-primary)]">{user?.role?.replaceAll('_', ' ') ?? 'User'}</span>
+            {profile.emailVerified && <span className="inline-flex h-6 items-center rounded-pill bg-[var(--color-success-bg)] px-2 text-caption font-semibold text-[var(--color-brand-success)]">Verified email</span>}
+          </div>
         </div>
       </Card>
 
-      <div className="grid items-start gap-5 lg:grid-cols-2">
+      <div className="grid items-start gap-6 lg:grid-cols-2">
       <Card title="Personal details" subtitle="These details are shared across your WeLinc account." icon={<UserRound className="size-5 text-[var(--color-brand-primary)]" aria-hidden="true" />}>
         <form className="space-y-5" onSubmit={(event) => void saveProfile(event)}>
               <div className="grid gap-4 sm:grid-cols-2">

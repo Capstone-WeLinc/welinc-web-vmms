@@ -109,7 +109,7 @@ function requestVoidMock(id: string, reason = 'test reason'): FuelChangeRequest 
 
 const kpiValue = (label: string) => {
   const labelNode = screen.getAllByText(label, { exact: true })[0];
-  return labelNode.closest('article, button')?.querySelector('.text-stat')?.textContent ?? '';
+  return labelNode.nextElementSibling?.textContent?.trim() ?? '';
 };
 const visibleText = (text: string) => fuelTable().queryAllByText(text);
 

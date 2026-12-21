@@ -793,11 +793,12 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
         presentation="slide-over"
         slideOverFrom="right"
         bodyClassName="!p-0 !overflow-hidden flex min-h-0 flex-1"
-        overlayClassName="!z-[90] !items-stretch !justify-end !p-0"
-        className="!h-full !max-h-full !w-full !max-w-none !rounded-none !p-0 flex flex-col overflow-hidden"
+        overlayClassName="!z-[90] !items-end !justify-center !p-0 sm:!items-stretch sm:!justify-end"
+        className="!h-[85dvh] !max-h-[85dvh] !w-full !max-w-none !rounded-t-2xl !rounded-b-none !p-0 flex flex-col overflow-hidden sm:!h-full sm:!max-h-full sm:!w-3/4 sm:!max-w-sm sm:!rounded-l-2xl sm:!rounded-t-none sm:!rounded-r-none"
       >
         {notificationView === "settings" ? <NotificationPreferencesPanel userId={userId ?? ""} role={currentUser?.role} onBack={() => setNotificationView("inbox")} onClose={closeNotifications} /> : <div id="vmms-notifications-panel" className="relative flex min-h-0 flex-1 flex-col text-left">
-          <div className="shrink-0 space-y-3 border-b border-[var(--color-divider)] px-4 pt-4 pb-3">
+          <div className="shrink-0 space-y-3 border-b border-[var(--color-divider)] px-4 pt-3 pb-3">
+            <span aria-hidden="true" className="mx-auto mb-1 block h-1.5 w-10 rounded-full bg-[var(--color-border)] sm:hidden" />
             <div className="flex items-center gap-2 pr-12 sm:pr-0">
               <h2 className="min-w-0 flex-1 text-subheading font-semibold leading-[1.35] text-[var(--color-text-primary)]">Notifications</h2>
               <button type="button" onClick={() => void markAllNotificationsAsRead()} disabled={visibleUnreadCount === 0 || isMarkingAllRead} className="inline-flex min-h-9 items-center gap-2 rounded-lg px-3 text-body font-semibold text-[var(--color-brand-primary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50">
@@ -809,7 +810,7 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
               </button>
               {isNarrowNotificationView && <button type="button" onClick={closeNotifications} aria-label="Close notifications" className="absolute right-2 top-2 inline-flex size-10 items-center justify-center rounded-lg text-[var(--color-text-secondary)] transition hover:bg-[var(--color-card-bg-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)]"><X className="size-5" aria-hidden="true" /></button>}
             </div>
-            <div className="inline-flex h-10 max-w-full shrink-0 items-center gap-0.5 self-start rounded-lg bg-[var(--color-page-bg)] p-[3px]" role="group" aria-label="Show">
+            <div className="inline-flex h-9 max-w-full shrink-0 items-center gap-0.5 self-start rounded-lg bg-[var(--color-page-bg)] p-[3px]" role="group" aria-label="Show">
                 {([['UNREAD', 'Unread'], ['ALL', 'All']] as const).map(([value, label]) => (
                   <button key={value} type="button" aria-pressed={readFilter === value} onClick={() => { notificationRevisionRef.current += 1; touchedNotificationIdsRef.current.clear(); setExpandedNotificationGroups(new Set()); notificationQueryRef.current = JSON.stringify([userId, value]); setReadFilter(value); }} className={`inline-flex h-full items-center justify-center whitespace-nowrap rounded-md px-3 text-body transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-page-bg)] ${readFilter === value ? "bg-[var(--color-card-bg)] font-semibold text-[var(--color-brand-primary)]" : "font-medium text-[var(--color-text-secondary)] hover:text-[var(--color-text-primary)]"}`}>
                     {label}
@@ -853,7 +854,7 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
                 const unreadCount = group.items.filter((item) => !item.isRead).length;
                 const expanded = expandedNotificationGroups.has(group.key);
                 return (
-                  <li key={group.key} className="border-b border-[var(--color-divider)] last:border-b-0">
+                  <li key={group.key} className="group/notification relative border-t border-[var(--color-divider)] first:border-t-0">
                     <div className="flex items-start gap-1 pr-2">
                     <button
                       type="button"
@@ -863,9 +864,9 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
                       }}
                       disabled={notification.isRead && !actionable}
                       aria-label={`${critical ? "Critical alert. " : ""}${notification.title}. ${notification.message}. ${unreadCount ? `${unreadCount} unread notification${unreadCount === 1 ? "" : "s"} in this group. ` : "Read."}${actionable ? " Open related item." : unreadCount ? " Mark as read." : ""}`}
-                      className="group flex min-w-0 flex-1 items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--color-card-bg-hover)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-default disabled:opacity-100"
+                        className="group flex min-h-[72px] min-w-0 flex-1 items-center gap-3 py-3 pr-3 pl-5 text-left transition-colors hover:bg-[var(--color-card-bg-hover)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-default disabled:opacity-100"
                     >
-                      <span aria-hidden="true" className={`mt-2 size-2 shrink-0 rounded-full ${unreadCount ? "bg-[var(--color-brand-primary)]" : "bg-transparent"}`} />
+                      {unreadCount > 0 ? <span aria-hidden="true" className="absolute top-1/2 left-2 size-1.5 -translate-y-1/2 rounded-full bg-[var(--color-brand-primary)]" /> : null}
                       <span className="flex min-w-0 flex-1 flex-col gap-1">
                           <span className={`break-words text-body leading-normal ${unreadCount ? "font-semibold" : "font-medium"} ${critical ? "text-[var(--color-brand-danger)]" : "text-[var(--color-text-primary)]"}`}>
                             {notification.title}
@@ -874,13 +875,13 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
                           {notification.message}
                         </span>
                         <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption leading-[1.4] text-[var(--color-text-secondary)]">
-                          <time dateTime={notification.createdAt} title={notification.createdAt}>
-                            {formatNotificationTime(notification.createdAt)}
-                          </time>
                           {actionable ? <span className="font-medium text-[var(--color-text-secondary)]">Open related item</span> : null}
                           {group.items.length > 1 ? <span className="font-medium text-[var(--color-text-secondary)]">{group.items.length} updates</span> : null}
                         </span>
                       </span>
+                      <time dateTime={notification.createdAt} title={notification.createdAt} className="shrink-0 self-start pt-px text-caption tabular-nums text-[var(--color-text-secondary)]">
+                        {formatNotificationTime(notification.createdAt)}
+                      </time>
                     </button>
                     {group.items.length > 1 ? <button type="button" aria-expanded={expanded} aria-controls={`notification-group-${group.key}`} aria-label={expanded ? "Hide notification updates" : `Show ${group.items.length} notification updates`} onClick={() => toggleNotificationGroup(group)} className="mt-1 flex size-9 shrink-0 items-center justify-center rounded-lg text-[var(--color-text-secondary)] transition hover:bg-[var(--color-card-bg-hover)] hover:text-[var(--color-text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)]"><ChevronDown className={`size-4 transition-transform ${expanded ? "rotate-180" : ""}`} aria-hidden="true" /></button> : null}
                     </div>
@@ -945,17 +946,18 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
                   const actionable = hasKnownAction(notification.actionTarget);
                   const unreadCount = group.items.filter((item) => !item.isRead).length;
                   const expanded = expandedNotificationGroups.has(group.key);
-                  return <li key={group.key} className="border-b border-[var(--color-divider)] last:border-b-0">
+                  return <li key={group.key} className="group/notification relative border-t border-[var(--color-divider)] first:border-t-0">
                     <div className="flex items-start gap-1 pr-2">
                       <button
                         type="button"
                         onClick={() => { group.items.filter((item) => !item.isRead).forEach((item) => void markNotificationAsRead(item)); openNotification(notification, false); }}
                         disabled={notification.isRead && !actionable}
                         aria-label={`${critical ? "Critical alert. " : ""}${notification.title}. ${notification.message}. ${unreadCount ? `${unreadCount} unread notification${unreadCount === 1 ? "" : "s"} in this group. ` : "Read."}${actionable ? " Open related item." : unreadCount ? " Mark as read." : ""}`}
-                        className="flex min-w-0 flex-1 items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--color-card-bg-hover)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-default disabled:opacity-100"
+                        className="flex min-h-[72px] min-w-0 flex-1 items-center gap-3 py-3 pr-3 pl-5 text-left transition-colors hover:bg-[var(--color-card-bg-hover)] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--color-brand-primary)] disabled:cursor-default disabled:opacity-100"
                       >
-                        <span aria-hidden="true" className={`mt-2 size-2 shrink-0 rounded-full ${unreadCount ? "bg-[var(--color-brand-primary)]" : "bg-transparent"}`} />
-                        <span className="flex min-w-0 flex-1 flex-col gap-1"><span className={`break-words text-body leading-normal ${unreadCount ? "font-semibold" : "font-medium"} ${critical ? "text-[var(--color-brand-danger)]" : "text-[var(--color-text-primary)]"}`}>{notification.title}</span><span className="line-clamp-2 break-words text-small leading-[1.45] text-[var(--color-text-secondary)]">{notification.message}</span><span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-[var(--color-text-secondary)]"><time dateTime={notification.createdAt}>{formatNotificationTime(notification.createdAt)}</time>{actionable && <span>Open related item</span>}{group.items.length > 1 && <span>{group.items.length} updates</span>}</span></span>
+                        {unreadCount > 0 ? <span aria-hidden="true" className="absolute top-1/2 left-2 size-1.5 -translate-y-1/2 rounded-full bg-[var(--color-brand-primary)]" /> : null}
+                        <span className="flex min-w-0 flex-1 flex-col gap-1"><span className={`break-words text-body leading-normal ${unreadCount ? "font-semibold" : "font-medium"} ${critical ? "text-[var(--color-brand-danger)]" : "text-[var(--color-text-primary)]"}`}>{notification.title}</span><span className="line-clamp-2 break-words text-small leading-[1.45] text-[var(--color-text-secondary)]">{notification.message}</span><span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-[var(--color-text-secondary)]">{actionable && <span>Open related item</span>}{group.items.length > 1 && <span>{group.items.length} updates</span>}</span></span>
+                        <time dateTime={notification.createdAt} title={notification.createdAt} className="shrink-0 self-start pt-px text-caption tabular-nums text-[var(--color-text-secondary)]">{formatNotificationTime(notification.createdAt)}</time>
                       </button>
                       {group.items.length > 1 && <button type="button" aria-expanded={expanded} aria-controls={`notification-group-${group.key}`} aria-label={expanded ? "Hide notification updates" : `Show ${group.items.length} notification updates`} onClick={() => toggleNotificationGroup(group)} className="mt-1 flex size-9 shrink-0 items-center justify-center rounded-lg text-[var(--color-text-secondary)] hover:bg-[var(--color-card-bg-hover)]"><ChevronDown className={`size-4 transition-transform ${expanded ? "rotate-180" : ""}`} aria-hidden="true" /></button>}
                     </div>

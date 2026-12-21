@@ -35,6 +35,14 @@ const AuditLogs = lazy(() => import('./pages/AuditLogs/AuditLogs'));
 const Settings = lazy(() => import('./pages/Settings/Settings'));
 const RequestsReviews = lazy(() => import('./pages/RequestsReviews/RequestsReviews'));
 
+function ScheduleEditorRedirect() {
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  if (!params.has('edit')) params.set('create', 'true');
+  const nextSearch = params.toString();
+  return <Navigate to={`/maintenance-scheduling${nextSearch ? `?${nextSearch}` : ''}`} replace />;
+}
+
 function PageLoadingState() {
   return (
     <div role="status" aria-label="Loading page" className="space-y-6">
@@ -142,7 +150,7 @@ export default function App() {
         mobileOpen={isMobileNavigationOpen}
         onMobileClose={() => setIsMobileNavigationOpen(false)}
       />
-      <div className={`${sidebarCollapsed ? 'xl:ml-16' : 'xl:ml-60'} flex min-h-screen min-w-0 flex-col transition-all duration-300 ease-in-out`}>
+      <div className={`${sidebarCollapsed ? 'xl:ml-16' : 'xl:ml-60'} flex min-h-screen min-w-0 flex-col`}>
         <Navbar onMenuClick={() => setIsMobileNavigationOpen(true)} />
         <main id="vmms-main" tabIndex={-1} className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
           {adminCodeRequired && (
@@ -160,6 +168,7 @@ export default function App() {
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="/login" element={<Navigate to="/" replace />} />
               <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/maintenance-scheduling/create" element={<ScheduleEditorRedirect />} />
               <Route path="/maintenance-scheduling" element={<SchedulingPage />} />
               <Route path="/work-orders" element={<WorkOrders />} />
               <Route path="/maintenance-logs/:logId" element={<MaintenanceLogs />} />

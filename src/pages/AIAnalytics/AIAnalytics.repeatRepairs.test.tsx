@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import AIAnalyticsPage from "./AIAnalytics";
 import {
@@ -35,6 +35,11 @@ vi.mock("../../lib/api/vmmsApi", () => ({
   getVehicles: vi.fn(),
   getMaintenanceSchedules: vi.fn(),
   getVrmsRepeatRepairAlerts: vi.fn(),
+}));
+
+vi.mock("../../store/authStore", () => ({
+  useAuthStore: (selector: (state: { currentUser: { id: string; role: string } }) => unknown) =>
+    selector({ currentUser: { id: "admin-user", role: "ADMIN" } }),
 }));
 
 const dataSource = {
@@ -331,13 +336,14 @@ describe("AI Analytics VRMS repeated-repair alerts", () => {
 
     render(<AIAnalyticsPage />);
 
-    const dueSoonItems = await screen.findAllByRole("listitem");
+    const dueSoonList = await screen.findByRole("list", { name: "Maintenance due soon" });
+    const dueSoonItems = within(dueSoonList).getAllByRole("listitem");
     expect(dueSoonItems).toHaveLength(3);
     expect(dueSoonItems[0].textContent).toContain("Brake inspection");
     expect(dueSoonItems[1].textContent).toContain("Oil service");
     expect(dueSoonItems[2].textContent).toContain("Tire rotation");
-    expect(screen.queryByText("Later service")).toBeNull();
-    expect(screen.queryByText("Overdue service")).toBeNull();
+    expect(within(dueSoonList).queryByText("Later service")).toBeNull();
+    expect(within(dueSoonList).queryByText("Overdue service")).toBeNull();
     expect(screen.getByRole("link", { name: "View schedules" }).getAttribute("href"))
       .toBe("/maintenance-scheduling");
   });

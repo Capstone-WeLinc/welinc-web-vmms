@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useFilterPanelPosition } from "./filterPanelPosition";
@@ -58,9 +58,11 @@ export default function FormSelect({
     ? options.findIndex((option) => !option.disabled)
     : Math.max(0, selectedIndex);
   const listboxId = `${generatedId}-options`;
-  const { position, preparePosition } = useFilterPanelPosition(open, triggerRef, panelRef, {
+  const { position } = useFilterPanelPosition(open, triggerRef, panelRef, {
     width: "trigger",
     minWidth: 180,
+    gap: 4,
+    placement: "auto",
   });
 
   useEffect(() => {
@@ -71,12 +73,6 @@ export default function FormSelect({
       focusedOption?.scrollIntoView?.({ block: "nearest" });
     }
   }, [initialFocusIndex, open, options.length]);
-
-  useLayoutEffect(() => {
-    if (!open) return;
-    const frame = window.requestAnimationFrame(preparePosition);
-    return () => window.cancelAnimationFrame(frame);
-  }, [open, options.length, preparePosition]);
 
   useEffect(() => {
     if (!open) return;
@@ -158,14 +154,12 @@ export default function FormSelect({
         }}
         onClick={() => {
           if (disabled || options.length === 0) return;
-          if (!open) preparePosition();
           setOpen((current) => !current);
         }}
         onKeyDown={(event) => {
           if (event.key === "ArrowDown" || event.key === "ArrowUp") {
             event.preventDefault();
             if (disabled || options.length === 0) return;
-            if (!open) preparePosition();
             setOpen(true);
           }
         }}
@@ -193,7 +187,7 @@ export default function FormSelect({
           onKeyDownCapture={(event) => {
             if (moveTabOutOfPopover(event, triggerRef.current, panelRef.current)) setOpen(false);
           }}
-          className="fixed z-[90] animate-in fade-in zoom-in-95 duration-100 overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-1.5 shadow-pop motion-reduce:animate-none"
+          className="fixed z-[90] overflow-y-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-1.5 shadow-pop"
           style={{
             top: position?.top ?? 0,
             left: position?.left ?? 0,

@@ -14,8 +14,11 @@ interface KpiCardProps {
 export default function KpiCard({
   label,
   value,
+  icon,
   hint,
   onClick,
+  color,
+  iconBackgroundColor,
   size = 'default',
 }: KpiCardProps) {
   const sizeClassName = size === 'comfortable'
@@ -25,11 +28,21 @@ export default function KpiCard({
       : 'min-h-[108px] p-4';
   const contents = (
     <>
+      <span
+        aria-hidden="true"
+        className="flex size-11 shrink-0 items-center justify-center rounded-xl [&_svg]:size-6 [&_svg]:shrink-0 [&_svg]:stroke-[1.8]"
+        style={{
+          color: color ?? 'var(--color-brand-primary)',
+          backgroundColor: iconBackgroundColor ?? 'var(--color-input-bg)',
+        }}
+      >
+        {icon}
+      </span>
       <div className="min-w-0 text-left">
         <div className="break-words text-label leading-5">
           {label}
         </div>
-        <div className="mt-1 break-words text-stat leading-none text-[var(--color-text-primary)]">
+        <div className="mt-1 break-words text-2xl font-semibold leading-none tabular-nums text-[var(--color-text-primary)]">
           {value}
         </div>
         {hint && (
@@ -41,7 +54,7 @@ export default function KpiCard({
     </>
   );
   const cardClassName =
-    `flex h-full w-full min-w-0 items-center rounded-xl border border-transparent bg-[var(--color-card-bg)] text-left shadow-card transition-colors duration-200 ${sizeClassName}`;
+    `flex h-full w-full min-w-0 items-center gap-3 rounded-xl border border-transparent bg-[var(--color-card-bg)] text-left shadow-card transition-colors duration-200 ${sizeClassName}`;
 
   if (onClick) {
     return (

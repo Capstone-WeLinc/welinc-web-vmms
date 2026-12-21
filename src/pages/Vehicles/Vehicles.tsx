@@ -2423,6 +2423,7 @@ export default function Vehicles() {
         isOpen={vehicleDetails !== null}
         title={vehicleDetails ? `Vehicle Details — ${vehicleDetails.plateNumber}` : "Vehicle Details"}
         onClose={closeVehicleDetails}
+        bodyClassName="!overflow-hidden"
         footer={(
           <div className="flex justify-end">
             <button
@@ -2435,7 +2436,7 @@ export default function Vehicles() {
           </div>
         )}
         size="lg"
-        presentation="slide-over"
+        presentation="dialog"
         className="!max-w-4xl !p-0 flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden"
       >
         {vehicleDetails && (
