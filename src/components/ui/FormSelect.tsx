@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Check, ChevronDown } from "lucide-react";
 import { createPortal } from "react-dom";
 import { useFilterPanelPosition } from "./filterPanelPosition";
@@ -62,21 +62,8 @@ export default function FormSelect({
     width: "trigger",
     minWidth: 180,
     gap: 4,
-    placement: "bottom",
+    placement: "auto",
   });
-
-  useLayoutEffect(() => {
-    if (!open) return;
-    const trigger = triggerRef.current;
-    const panel = panelRef.current;
-    if (!trigger || !panel) return;
-
-    const triggerRect = trigger.getBoundingClientRect();
-    const availableBelow = window.innerHeight - triggerRect.bottom - 16;
-    if (panel.scrollHeight > availableBelow) {
-      trigger.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
-    }
-  }, [open, options.length]);
 
   useEffect(() => {
     if (!open || options.length === 0) return;

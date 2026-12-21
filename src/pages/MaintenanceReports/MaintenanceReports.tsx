@@ -26,6 +26,7 @@ import {
   TableToolbar,
 } from "../../components/ui";
 import { getVmmsDashboardData, type VmmsDashboardData } from "../../lib/api/dashboardService";
+import { getMaintenancePredictions } from "../../lib/api/maintenanceService";
 import { getVehicles } from "../../lib/api/vmmsApi";
 import { getScheduledFleetReports, type ScheduledFleetReport } from "../../lib/api/scheduledReportsService";
 import { exportRowsAsXlsx } from "../../lib/utils/excelExport";
@@ -41,7 +42,7 @@ import {
   isValidTimeFilter,
 } from "../../lib/utils/reportDateRange";
 import { timeFilterOptions, type TimeFilterValue } from "../../lib/utils/timeFilters";
-import { MaintenanceStatus, MaintenanceTriggerType, maintenanceStatusLabels, type MaintenanceTask } from "../../types/maintenance";
+import { MaintenanceStatus, MaintenanceTriggerType, maintenanceStatusLabels, type MaintenancePrediction, type MaintenanceTask } from "../../types/maintenance";
 import { maintenanceStatusColors } from "../../lib/utils/maintenanceStatusPresentation";
 import { getCalculatedMaintenanceStatus } from "../../lib/utils/workOrders";
 import { useAuthStore } from "../../store/authStore";
@@ -50,18 +51,31 @@ import { useDatePeriodDefault } from "../../lib/utils/datePeriodDefaults";
 type ReportTab = "maintenance" | "fuel";
 
 const taskDate = (task: MaintenanceTask) => new Date(task.startReferenceDate || task.date || 0);
-const upcomingDueDate = (task: MaintenanceTask) =>
-  task.targetDueDate || task.dueDate || task.startReferenceDate || task.date;
-const upcomingDueDateKey = (task: MaintenanceTask) => getManilaDateKey(upcomingDueDate(task));
-const upcomingDueTimestamp = (task: MaintenanceTask) => {
-  const dueDate = upcomingDueDateKey(task);
+const upcomingDueDate = (
+  task: MaintenanceTask,
+  predictionsByScheduleId: ReadonlyMap<string, string> = new Map(),
+) => task.triggerType === MaintenanceTriggerType.ODOMETER
+  ? predictionsByScheduleId.get(task.id) || task.expectedReturnDate || task.dueDate || task.targetDueDate || task.startReferenceDate || task.date
+  : task.dueDate || task.targetDueDate || task.startReferenceDate || task.date;
+const upcomingDueDateKey = (
+  task: MaintenanceTask,
+  predictionsByScheduleId?: ReadonlyMap<string, string>,
+) => getManilaDateKey(upcomingDueDate(task, predictionsByScheduleId));
+const upcomingDueTimestamp = (
+  task: MaintenanceTask,
+  predictionsByScheduleId?: ReadonlyMap<string, string>,
+) => {
+  const dueDate = upcomingDueDateKey(task, predictionsByScheduleId);
   if (!dueDate) return Number.POSITIVE_INFINITY;
   const timestamp = Date.parse(`${dueDate}T00:00:00.000Z`);
   return Number.isFinite(timestamp) ? timestamp : Number.POSITIVE_INFINITY;
 };
 
-const formatUpcomingDueDate = (task: MaintenanceTask) => {
-  const dateKey = upcomingDueDateKey(task);
+const formatUpcomingDueDate = (
+  task: MaintenanceTask,
+  predictionsByScheduleId?: ReadonlyMap<string, string>,
+) => {
+  const dateKey = upcomingDueDateKey(task, predictionsByScheduleId);
   if (!dateKey) return "Not scheduled";
   const date = new Date(`${dateKey}T00:00:00.000Z`);
   return new Intl.DateTimeFormat("en-PH", {
@@ -164,6 +178,7 @@ export default function MaintenanceReports() {
     timeFilterOptions.map((option) => option.value),
   );
   const [data, setData] = useState<VmmsDashboardData>({ schedules: [], vehicles: [], garages: [] });
+  const [schedulePredictions, setSchedulePredictions] = useState<MaintenancePrediction[]>([]);
   const [loading, setLoading] = useState(true);
   const [dashboardError, setDashboardError] = useState<string | null>(null);
   const [dashboardReload, setDashboardReload] = useState(0);
@@ -207,14 +222,21 @@ export default function MaintenanceReports() {
     ? `${customDateFrom || "..."} - ${customDateTo || "..."}`
     : timeFilterOptions.find((option) => option.value === timeFilter)?.label ?? "All Time";
 
+  const predictionsByScheduleId = useMemo(
+    () => new Map(schedulePredictions.map((prediction) => [prediction.scheduleId, prediction.estimatedDueDate])),
+    [schedulePredictions],
+  );
+
   usePageRefresh(async () => {
-    const [dashboard, scheduleStatusVehicles, reports] = await Promise.all([
+    const [dashboard, scheduleStatusVehicles, reports, predictions] = await Promise.all([
       getVmmsDashboardData(),
       getVehicles(false),
       getScheduledFleetReports(),
+      getMaintenancePredictions().catch(() => []),
     ]);
     return () => {
       setData({ ...dashboard, scheduleStatusVehicles });
+      setSchedulePredictions(predictions);
       setScheduledReports(reports);
       setScheduledReportsError(null);
     };
@@ -227,11 +249,13 @@ export default function MaintenanceReports() {
     if (!background) setLoading(true);
     setDashboardError(null);
     try {
-      const [dashboard, scheduleStatusVehicles] = await Promise.all([
+      const [dashboard, scheduleStatusVehicles, predictions] = await Promise.all([
         getVmmsDashboardData(),
         getVehicles(false),
+        getMaintenancePredictions().catch(() => []),
       ]);
       setData({ ...dashboard, scheduleStatusVehicles });
+      setSchedulePredictions(predictions);
     } catch {
       setDashboardError("Unable to load maintenance schedules, vehicles, and garages. Retry to load the report.");
     } finally {
@@ -293,14 +317,14 @@ export default function MaintenanceReports() {
       return data.schedules
         .filter((task) =>
           isInManilaReportDateRange(
-            upcomingDueDate(task),
+            upcomingDueDate(task, predictionsByScheduleId),
             selectedDateRange,
             timeFilter === "all",
           ),
         )
         .sort((left, right) => taskDate(right).getTime() - taskDate(left).getTime());
     },
-    [data.schedules, invalidCustomPeriod, selectedDateRange, timeFilter],
+    [data.schedules, invalidCustomPeriod, predictionsByScheduleId, selectedDateRange, timeFilter],
   );
 
   const completedServices = useMemo(
@@ -349,7 +373,7 @@ export default function MaintenanceReports() {
     }));
     const upcoming = currentStatusSchedules
       .filter((task) => task.status === MaintenanceStatus.UPCOMING)
-      .sort((left, right) => upcomingDueTimestamp(left) - upcomingDueTimestamp(right));
+      .sort((left, right) => upcomingDueTimestamp(left, predictionsByScheduleId) - upcomingDueTimestamp(right, predictionsByScheduleId));
     const inProgressOrders = data.schedules.filter(
       (task) => task.status === MaintenanceStatus.IN_PROGRESS,
     );
@@ -380,7 +404,7 @@ export default function MaintenanceReports() {
       return { status, count, width: (count / maxStatusCount) * 100 };
     });
     const upcomingThisWeek = upcoming.filter((task) => {
-      const due = upcomingDueDateKey(task);
+      const due = upcomingDueDateKey(task, predictionsByScheduleId);
       return Boolean(today && nextSevenDaysKey && due && due >= today && due <= nextSevenDaysKey);
     });
 
@@ -392,7 +416,7 @@ export default function MaintenanceReports() {
       maintenanceAvailability,
       statusBreakdown,
     };
-  }, [completedServices.length, data.schedules, data.vehicles, filteredReportSchedules, scheduleStatusOdometerByVehicle]);
+  }, [completedServices.length, data.schedules, data.vehicles, filteredReportSchedules, predictionsByScheduleId, scheduleStatusOdometerByVehicle]);
 
   const upcomingMaintenance = report.upcoming;
 
@@ -401,7 +425,7 @@ export default function MaintenanceReports() {
     const rows = upcomingMaintenance.filter((task) => {
       const vehicle = vehicleById.get(task.vehicleId);
       const displayVehicle = vehicle?.plateNumber ?? vehicle?.value ?? formatRecordReference("Vehicle", task.vehicleId);
-      const date = upcomingDueDateKey(task) ?? "";
+      const date = upcomingDueDateKey(task, predictionsByScheduleId) ?? "";
       const matchesSearch =
         !query ||
         displayVehicle.toLowerCase().includes(query) ||
@@ -418,8 +442,8 @@ export default function MaintenanceReports() {
       return matchesSearch && matchesVehicle && matchesMechanic && matchesDateFrom && matchesDateTo;
     });
 
-    return rows.sort((left, right) => upcomingDueTimestamp(left) - upcomingDueTimestamp(right));
-  }, [upcomingDateFrom, upcomingDateTo, upcomingMaintenance, upcomingMechanicFilter, upcomingSearch, upcomingVehicleFilter, vehicleById]);
+    return rows.sort((left, right) => upcomingDueTimestamp(left, predictionsByScheduleId) - upcomingDueTimestamp(right, predictionsByScheduleId));
+  }, [predictionsByScheduleId, upcomingDateFrom, upcomingDateTo, upcomingMaintenance, upcomingMechanicFilter, upcomingSearch, upcomingVehicleFilter, vehicleById]);
 
   const upcomingVehicleOptions = useMemo(
     () => [
@@ -920,7 +944,7 @@ export default function MaintenanceReports() {
                 key: "date",
                 header: "Due date",
                 width: "18%",
-                render: formatUpcomingDueDate,
+                render: (task) => formatUpcomingDueDate(task, predictionsByScheduleId),
               },
               {
                 key: "mechanic",
