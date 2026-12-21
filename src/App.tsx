@@ -20,6 +20,7 @@ interface GlobalNotice {
 
 const Dashboard = lazy(() => import('./pages/Dashboard/Dashboard'));
 const SchedulingPage = lazy(() => import('./pages/Maintenance Scheduling/MaintenanceScheduling'));
+const CreateSchedulePage = lazy(() => import('./pages/Maintenance Scheduling/CreateSchedule'));
 const ChecklistTemplates = lazy(() => import('./pages/ChecklistTemplates/ChecklistTemplates'));
 const WorkOrders = lazy(() => import('./pages/WorkOrders/WorkOrders'));
 const MaintenanceLogs = lazy(() => import('./pages/MaintenanceLogs/MaintenanceLogs'));
@@ -142,7 +143,7 @@ export default function App() {
         mobileOpen={isMobileNavigationOpen}
         onMobileClose={() => setIsMobileNavigationOpen(false)}
       />
-      <div className={`${sidebarCollapsed ? 'xl:ml-16' : 'xl:ml-60'} flex min-h-screen min-w-0 flex-col transition-all duration-300 ease-in-out`}>
+      <div className={`${sidebarCollapsed ? 'xl:ml-16' : 'xl:ml-60'} flex min-h-screen min-w-0 flex-col`}>
         <Navbar onMenuClick={() => setIsMobileNavigationOpen(true)} />
         <main id="vmms-main" tabIndex={-1} className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8">
           {adminCodeRequired && (
@@ -160,6 +161,7 @@ export default function App() {
               <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route path="/login" element={<Navigate to="/" replace />} />
               <Route path="/dashboard" element={<Dashboard />} />
+              <Route path="/maintenance-scheduling/create" element={<CreateSchedulePage />} />
               <Route path="/maintenance-scheduling" element={<SchedulingPage />} />
               <Route path="/work-orders" element={<WorkOrders />} />
               <Route path="/maintenance-logs/:logId" element={<MaintenanceLogs />} />

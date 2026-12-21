@@ -12,6 +12,8 @@ interface FilterPanelPositionOptions {
   maxWidth?: number;
   minWidth?: number;
   align?: "left" | "right";
+  placement?: "auto" | "bottom";
+  gap?: number;
 }
 
 export function useFilterPanelPosition(
@@ -21,7 +23,7 @@ export function useFilterPanelPosition(
   options: FilterPanelPositionOptions = {},
 ): { position: FilterPanelPosition | null; preparePosition: () => void } {
   const [position, setPosition] = useState<FilterPanelPosition | null>(null);
-  const { width = "panel", maxWidth = 430, minWidth = 0, align = "right" } = options;
+  const { width = "panel", maxWidth = 430, minWidth = 0, align = "right", placement = "auto", gap = 8 } = options;
 
   const updatePosition = useCallback(() => {
     const trigger = triggerRef.current;
@@ -30,7 +32,6 @@ export function useFilterPanelPosition(
     const triggerRect = trigger.getBoundingClientRect();
     const viewportHeight = window.innerHeight;
     const margin = 8;
-    const gap = 8;
     const availableWidth = Math.max(0, window.innerWidth - margin * 2);
     const panelWidth = width === "trigger"
       ? Math.min(availableWidth, Math.max(triggerRect.width, minWidth), maxWidth)
@@ -43,14 +44,14 @@ export function useFilterPanelPosition(
     );
     const spaceBelow = Math.max(0, viewportHeight - triggerRect.bottom - gap - margin);
     const spaceAbove = Math.max(0, triggerRect.top - gap - margin);
-    const placeBelow = panelHeight <= spaceBelow || spaceBelow >= spaceAbove;
+    const placeBelow = placement === "bottom" || panelHeight <= spaceBelow || spaceBelow >= spaceAbove;
     const maxHeight = Math.min(panelHeight, placeBelow ? spaceBelow : spaceAbove);
     const top = placeBelow
       ? triggerRect.bottom + gap
       : triggerRect.top - gap - maxHeight;
 
     setPosition({ top, left, width: panelWidth, maxHeight });
-  }, [align, maxWidth, minWidth, panelRef, triggerRef, width]);
+  }, [align, gap, maxWidth, minWidth, panelRef, placement, triggerRef, width]);
 
   useLayoutEffect(() => {
     if (!open) return;

@@ -70,6 +70,7 @@ export type DashboardViewModel = {
   queues: {
     overdue: AttentionItem[];
     dueSoon: AttentionItem[];
+    inProgress: AttentionItem[];
     awaitingReview: AttentionItem[];
     openAnomalies: AttentionItem[];
   };
@@ -78,7 +79,6 @@ export type DashboardViewModel = {
     dueSoonScheduleIds: string[];
   };
   statusBreakdown: Array<{ status: MaintenanceStatus; label: string; count: number }>;
-  garageWorkload: Array<{ id: string; name: string; active: number }>;
   recentWorkOrders: AttentionItem[];
 };
 
@@ -356,6 +356,25 @@ export function buildModel(args: {
       } satisfies AttentionItem;
     });
 
+  const inProgressQueue = schedules
+    .filter((task) => task.status === MaintenanceStatus.IN_PROGRESS)
+    .sort((a, b) => (getRecordedDate(b)?.getTime() ?? 0) - (getRecordedDate(a)?.getTime() ?? 0))
+    .slice(0, 5)
+    .map((task) => ({
+      id: task.id,
+      primary: formatWorkOrderNumberForDisplay(task.workOrderNumber) ?? vehiclePlate(task, data),
+      secondary: `${vehicleLabel(task, data)} · ${task.assignedDriver || "Unassigned mechanic"}`,
+      status: task.status,
+      href: `/work-orders?search=${encodeURIComponent(task.workOrderNumber ?? task.title ?? "")}`,
+      ctaLabel: "Open work order",
+      meta: getWorkOrderStatusLabel(
+        task.status,
+        task.workOrderProgress,
+        task.dueDate ?? task.targetDueDate,
+        now,
+      ),
+    } satisfies AttentionItem));
+
   const awaitingReviewQueue = [...awaitingReviewTasks]
     .sort((a, b) => (getRecordedDate(b)?.getTime() ?? 0) - (getRecordedDate(a)?.getTime() ?? 0))
     .slice(0, 5)
@@ -381,20 +400,6 @@ export function buildModel(args: {
       ctaLabel: "Open fuel management",
       meta: anomaly.severity ? `${anomaly.severity} severity` : "Open",
     }));
-
-  const garageNameById = new Map(data.garages.map((garage) => [garage.id, garage.name]));
-  const workloadMap = new Map<string, { id: string; name: string; active: number }>();
-  for (const task of activeWorkOrders) {
-    const garageId = task.garageId || "unassigned";
-    const existing = workloadMap.get(garageId) || {
-      id: garageId,
-      name: garageNameById.get(garageId) || (garageId === "unassigned" ? "Unassigned garage" : garageId),
-      active: 0,
-    };
-    existing.active += 1;
-    workloadMap.set(garageId, existing);
-  }
-  const garageWorkload = [...workloadMap.values()].sort((a, b) => b.active - a.active);
 
   const statusBreakdown: DashboardViewModel["statusBreakdown"] = maintenanceStatusCountOrder.map((status) => ({
     status,
@@ -438,6 +443,7 @@ export function buildModel(args: {
     queues: {
       overdue: overdueQueue,
       dueSoon,
+      inProgress: inProgressQueue,
       awaitingReview: awaitingReviewQueue,
       openAnomalies: openAnomalyQueue,
     },
@@ -446,7 +452,6 @@ export function buildModel(args: {
       dueSoonScheduleIds: dueSoonTasks.map((task) => task.id),
     },
     statusBreakdown,
-    garageWorkload,
     recentWorkOrders,
   };
 }

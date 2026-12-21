@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ClipboardCheck, Fuel, Search, Wrench } from "lucide-react";
 import PageHeader, { PageHeaderRefreshButton } from "../../components/PageHeader/PageHeader";
 import { ConfirmationModal } from "../../components/ui/StandardTable";
+import { ToastNotification } from "../../components/ui";
 import { useSearchParams } from "react-router-dom";
 import { getFuelEntries, reviewFuelChangeRequest } from "../../lib/api/fuelService";
 import {
@@ -98,6 +99,13 @@ export default function AdminReviewInbox() {
   const [decision, setDecision] = useState<ReviewDecision | null>(null);
   const [reviewReason, setReviewReason] = useState("");
   const [saving, setSaving] = useState(false);
+  const [actionNotice, setActionNotice] = useState("");
+
+  useEffect(() => {
+    if (!actionNotice) return;
+    const timeout = window.setTimeout(() => setActionNotice(""), 3500);
+    return () => window.clearTimeout(timeout);
+  }, [actionNotice]);
 
   const load = useCallback(async (quiet = false) => {
     if (quiet) setRefreshing(true); else setLoading(true);
@@ -161,6 +169,7 @@ export default function AdminReviewInbox() {
       }
       setDecision(null);
       await load(true);
+      setActionNotice(`${item.subject} ${value === "APPROVE" ? "approved" : "rejected"}.`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The review decision could not be saved. Refresh and try again.");
     } finally {
@@ -185,6 +194,7 @@ export default function AdminReviewInbox() {
 
   return <div className="space-y-5">
     <PageHeader icon={ClipboardCheck} title="Requests & reviews" subtitle="Review schedule cancellations, maintenance log voids, and fuel voids in one place." action={<PageHeaderRefreshButton aria-label="Refresh requests and reviews" refreshing={refreshing} onClick={() => void load(true)} />} />
+    {actionNotice && <ToastNotification type="success" message={actionNotice} />}
     {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--color-status-error)]/30 bg-[var(--color-status-error)]/5 p-3 text-body text-[var(--color-status-error)]"><span>{error}</span><button type="button" className="font-semibold underline" onClick={() => void load(true)}>Retry</button></div>}
     <nav aria-label="Review queue filters" className="flex flex-wrap gap-2">
       {filters.map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-pressed={selectedFilter === id} onClick={() => { const next = new URLSearchParams(searchParams); if (id === "all") next.delete("queue"); else next.set("queue", id); setSearchParams(next, { replace: true }); }} className={`inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 py-2 text-body font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-primary)] ${selectedFilter === id ? "border-[var(--color-brand-primary)] bg-[var(--color-brand-primary)] text-white" : "border-[var(--color-border)] bg-white text-[var(--color-text-primary)] hover:bg-[var(--color-page-bg)]"}`}>

@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { createPortal } from "react-dom";
 import {
   Calendar as CalendarIcon,
   Plus,
@@ -25,6 +26,7 @@ import {
   DataTable,
   FilterDropdown,
   FilterSelect,
+  FormSelect,
   Modal,
   Pagination,
   SearchInput,
@@ -287,6 +289,7 @@ const MaintenanceSchedulingCombined = () => {
   );
   const [calendarCreatePromptDate, setCalendarCreatePromptDate] = useState<string | null>(null);
   const calendarCreatePromptRef = useRef<HTMLDivElement | null>(null);
+  const [calendarPromptPosition, setCalendarPromptPosition] = useState<{ top: number; left: number } | null>(null);
   const [viewMode, setViewMode] = useState<"calendar" | "list">("list");
   const [searchQuery, setSearchQuery] = useState(() => {
     const params = new URLSearchParams(location.search);
@@ -368,6 +371,44 @@ const MaintenanceSchedulingCombined = () => {
     return () => {
       document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [calendarCreatePromptDate]);
+
+  useLayoutEffect(() => {
+    if (!calendarCreatePromptDate) {
+      setCalendarPromptPosition(null);
+      return;
+    }
+    const updatePosition = () => {
+      const anchor = Array.from(document.querySelectorAll<HTMLElement>("[data-calendar-date]"))
+        .find((element) => element.dataset.calendarDate === calendarCreatePromptDate);
+      const panel = calendarCreatePromptRef.current;
+      if (!anchor || !panel) return;
+      const rect = anchor.getBoundingClientRect();
+      const margin = 12;
+      const gap = 8;
+      const panelWidth = Math.min(panel.offsetWidth || 256, window.innerWidth - margin * 2);
+      const panelHeight = Math.min(panel.scrollHeight || 240, window.innerHeight - margin * 2);
+      const spaceBelow = Math.max(0, window.innerHeight - rect.bottom - gap - margin);
+      const spaceAbove = Math.max(0, rect.top - gap - margin);
+      const placeBelow = panelHeight <= spaceBelow || (panelHeight > spaceAbove && spaceBelow >= spaceAbove);
+      const preferredLeft = Number(anchor.dataset.calendarColumn) >= 3
+        ? rect.right - panelWidth
+        : rect.left;
+      const left = Math.min(Math.max(margin, preferredLeft), window.innerWidth - panelWidth - margin);
+      const preferredTop = placeBelow ? rect.bottom + gap : rect.top - gap - panelHeight;
+      const top = Math.min(
+        Math.max(margin, preferredTop),
+        window.innerHeight - panelHeight - margin,
+      );
+      setCalendarPromptPosition({ top, left });
+    };
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
     };
   }, [calendarCreatePromptDate]);
 
@@ -1662,6 +1703,8 @@ const MaintenanceSchedulingCombined = () => {
                   return (
                     <div
                       key={cell.dateStr ?? `blank-${idx}`}
+                      data-calendar-date={cell.dateStr}
+                      data-calendar-column={idx % 7}
                       onClick={(event) => {
                         if (!cell.dateStr || (event.target as HTMLElement).closest("button")) return;
                         handleCalendarDateSelection(cell.dateStr);
@@ -1752,11 +1795,16 @@ const MaintenanceSchedulingCombined = () => {
                             ) : null}
                           </div>
                           {calendarCreatePromptDate === cell.dateStr && (
-                            <div
+                            createPortal(<div
                               ref={calendarCreatePromptRef}
                               role="dialog"
                               aria-label={`Schedules for ${dateLabel}`}
-                              className={`absolute top-full z-30 mt-2 w-64 max-w-[calc(100vw-3rem)] rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4 text-left shadow-pop ${idx % 7 >= 3 ? "right-0" : "left-0"}`}
+                              className="fixed z-[100] w-64 max-w-[calc(100vw-1.5rem)] rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4 text-left shadow-pop"
+                              style={{
+                                top: calendarPromptPosition?.top ?? 0,
+                                left: calendarPromptPosition?.left ?? 0,
+                                visibility: calendarPromptPosition ? "visible" : "hidden",
+                              }}
                               onClick={(event) => event.stopPropagation()}
                             >
                               <div className="flex items-start justify-between gap-3">
@@ -1826,7 +1874,7 @@ const MaintenanceSchedulingCombined = () => {
                                   </Button>
                                 </>
                               )}
-                            </div>
+                            </div>, document.body)
                           )}
                         </>
                       )}
@@ -1847,8 +1895,7 @@ const MaintenanceSchedulingCombined = () => {
             : "Maintenance Schedule Details"
         }
         size="lg"
-        className="flex !max-h-[calc(100dvh-5rem)] !max-w-5xl flex-col overflow-hidden"
-        overlayClassName="!top-16 !h-[calc(100dvh-4rem)]"
+        className="flex !max-h-[92dvh] !max-w-5xl flex-col overflow-hidden"
         onClose={closeScheduleDetails}
         footer={
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1936,10 +1983,10 @@ const MaintenanceSchedulingCombined = () => {
                 </div>
               </header>
 
-              <div className="space-y-3">
+              <div className="space-y-4">
                 {scheduleDetailGroups.map((group) => group.details.length > 0 && (
                   <DetailSection key={group.title} title={group.title} description={group.description} headingLevel={3} className="!p-4">
-                    <DetailGrid className="mt-3">
+                    <DetailGrid className={`mt-4 ${group.title === "Assignment and service" ? "xl:grid-cols-4" : ""}`}>
                       {group.details.map((detail) => (
                         <DetailField
                           key={detail.label}
@@ -1988,18 +2035,19 @@ const MaintenanceSchedulingCombined = () => {
                       <h4 id="schedule-detail-priority-title" className="text-body font-semibold text-[var(--color-text-primary)]">Schedule priority</h4>
                       <p className="mt-1 text-caption text-[var(--color-text-secondary)]">Used to help prioritize the maintenance queue.</p>
                     </div>
-                    <select
+                    <FormSelect
                       id="schedule-detail-priority"
-                      aria-labelledby="schedule-detail-priority-title"
+                      ariaLabel="Schedule priority"
                       value={selectedSchedule.priority ?? MaintenancePriority.MEDIUM}
                       disabled={savingPriorityId === selectedSchedule.id}
-                      onChange={(event) => void handlePriorityChange(selectedSchedule, event.target.value as MaintenancePriority)}
-                      className="w-full max-w-xs rounded-lg border border-[var(--color-border)] bg-[var(--color-input-bg)] px-3 py-2.5 text-body text-[var(--color-text-primary)] disabled:opacity-60"
-                    >
-                      {Object.values(MaintenancePriority).map((priority) => (
-                        <option key={priority} value={priority}>{maintenancePriorityLabels[priority]}</option>
-                      ))}
-                    </select>
+                      onChange={(value) => void handlePriorityChange(selectedSchedule, value as MaintenancePriority)}
+                      placeholder="Select priority"
+                      options={Object.values(MaintenancePriority).map((priority) => ({
+                        value: priority,
+                        label: maintenancePriorityLabels[priority],
+                      }))}
+                      className="w-full max-w-xs"
+                    />
                   </section>
                 )}
 

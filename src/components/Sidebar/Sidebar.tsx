@@ -440,7 +440,7 @@ export default function Sidebar({
 
   return (
     <>
-      <aside className={`fixed inset-y-0 left-0 z-20 hidden flex-col bg-[var(--color-sidebar)] text-white transition-[width] duration-300 ease-out xl:flex ${collapsed ? "w-16" : "w-60"}`}>
+      <aside className={`fixed inset-y-0 left-0 z-20 hidden flex-col bg-[var(--color-sidebar)] text-white xl:flex ${collapsed ? "w-16" : "w-60"}`}>
         <div className={`shrink-0 pt-3 ${collapsed ? "px-2" : "px-3"}`}>
           <SidebarIdentity user={currentUser} collapsed={collapsed} />
           <hr aria-hidden="true" className="mx-0.5 mt-3.5 border-white/[0.12]" />

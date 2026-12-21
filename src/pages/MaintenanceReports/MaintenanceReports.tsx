@@ -41,19 +41,45 @@ import {
   isValidTimeFilter,
 } from "../../lib/utils/reportDateRange";
 import { timeFilterOptions, type TimeFilterValue } from "../../lib/utils/timeFilters";
-import { MaintenanceStatus, maintenanceStatusLabels, type MaintenanceTask } from "../../types/maintenance";
+import { MaintenanceStatus, MaintenanceTriggerType, maintenanceStatusLabels, type MaintenanceTask } from "../../types/maintenance";
 import { maintenanceStatusColors } from "../../lib/utils/maintenanceStatusPresentation";
+import { getCalculatedMaintenanceStatus } from "../../lib/utils/workOrders";
 import { useAuthStore } from "../../store/authStore";
 import { useDatePeriodDefault } from "../../lib/utils/datePeriodDefaults";
 
 type ReportTab = "maintenance" | "fuel";
 
 const taskDate = (task: MaintenanceTask) => new Date(task.startReferenceDate || task.date || 0);
+const upcomingDueDate = (task: MaintenanceTask) =>
+  task.targetDueDate || task.dueDate || task.startReferenceDate || task.date;
+const upcomingDueDateKey = (task: MaintenanceTask) => getManilaDateKey(upcomingDueDate(task));
 const upcomingDueTimestamp = (task: MaintenanceTask) => {
-  const dueDate = task.startReferenceDate || task.date;
+  const dueDate = upcomingDueDateKey(task);
   if (!dueDate) return Number.POSITIVE_INFINITY;
-  const timestamp = new Date(dueDate).getTime();
+  const timestamp = Date.parse(`${dueDate}T00:00:00.000Z`);
   return Number.isFinite(timestamp) ? timestamp : Number.POSITIVE_INFINITY;
+};
+
+const formatUpcomingDueDate = (task: MaintenanceTask) => {
+  const dateKey = upcomingDueDateKey(task);
+  if (!dateKey) return "Not scheduled";
+  const date = new Date(`${dateKey}T00:00:00.000Z`);
+  return new Intl.DateTimeFormat("en-PH", {
+    timeZone: "UTC",
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(date);
+};
+
+const getReportScheduleStatus = (task: MaintenanceTask, currentOdometer?: number | null) => {
+  if (task.triggerType === MaintenanceTriggerType.ODOMETER) {
+    return getEffectiveMaintenanceStatus(task, currentOdometer);
+  }
+  const datedTask = !task.triggerType && (task.dueDate || task.targetDueDate)
+    ? { ...task, triggerType: MaintenanceTriggerType.MANUAL }
+    : task;
+  return getCalculatedMaintenanceStatus(datedTask);
 };
 
 function StatusDonut({ rows }: { rows: { label: string; count: number; color: string }[] }) {
@@ -267,7 +293,7 @@ export default function MaintenanceReports() {
       return data.schedules
         .filter((task) =>
           isInManilaReportDateRange(
-            task.startReferenceDate || task.date,
+            upcomingDueDate(task),
             selectedDateRange,
             timeFilter === "all",
           ),
@@ -314,14 +340,16 @@ export default function MaintenanceReports() {
     const nextSevenDays = today ? new Date(`${today}T00:00:00.000Z`) : null;
     nextSevenDays?.setUTCDate(nextSevenDays.getUTCDate() + 7);
     const nextSevenDaysKey = nextSevenDays?.toISOString().slice(0, 10);
-    const upcomingStatuses: MaintenanceStatus[] = [
-      MaintenanceStatus.UPCOMING,
-      MaintenanceStatus.DUE,
-      MaintenanceStatus.OVERDUE,
-    ];
-    const upcoming = filteredReportSchedules
-      .filter((task) => upcomingStatuses.includes(task.status))
-      .sort((left, right) => taskDate(left).getTime() - taskDate(right).getTime());
+    const currentStatusSchedules = filteredReportSchedules.map((task) => ({
+      ...task,
+      status: getReportScheduleStatus(
+        task,
+        scheduleStatusOdometerByVehicle.get(task.vehicleId.trim().toUpperCase()),
+      ),
+    }));
+    const upcoming = currentStatusSchedules
+      .filter((task) => task.status === MaintenanceStatus.UPCOMING)
+      .sort((left, right) => upcomingDueTimestamp(left) - upcomingDueTimestamp(right));
     const inProgressOrders = data.schedules.filter(
       (task) => task.status === MaintenanceStatus.IN_PROGRESS,
     );
@@ -340,13 +368,6 @@ export default function MaintenanceReports() {
     const maintenanceAvailability = data.vehicles.length
       ? Math.round(((data.vehicles.length - unavailableVehicleIds.size) / data.vehicles.length) * 100)
       : null;
-    const currentStatusSchedules = filteredReportSchedules.map((task) => ({
-      ...task,
-      status: getEffectiveMaintenanceStatus(
-        task,
-        scheduleStatusOdometerByVehicle.get(task.vehicleId.trim().toUpperCase()),
-      ),
-    }));
     const countsByStatus = new Map<MaintenanceStatus, number>(
       Object.values(MaintenanceStatus).map((status) => [
         status,
@@ -359,7 +380,7 @@ export default function MaintenanceReports() {
       return { status, count, width: (count / maxStatusCount) * 100 };
     });
     const upcomingThisWeek = upcoming.filter((task) => {
-      const due = getManilaDateKey(task.startReferenceDate || task.date);
+      const due = upcomingDueDateKey(task);
       return Boolean(today && nextSevenDaysKey && due && due >= today && due <= nextSevenDaysKey);
     });
 
@@ -373,17 +394,14 @@ export default function MaintenanceReports() {
     };
   }, [completedServices.length, data.schedules, data.vehicles, filteredReportSchedules, scheduleStatusOdometerByVehicle]);
 
-  const upcomingMaintenance = useMemo(
-    () => report.upcoming.filter((task) => task.status === MaintenanceStatus.UPCOMING),
-    [report.upcoming],
-  );
+  const upcomingMaintenance = report.upcoming;
 
   const filteredUpcoming = useMemo(() => {
     const query = upcomingSearch.trim().toLowerCase();
     const rows = upcomingMaintenance.filter((task) => {
       const vehicle = vehicleById.get(task.vehicleId);
       const displayVehicle = vehicle?.plateNumber ?? vehicle?.value ?? formatRecordReference("Vehicle", task.vehicleId);
-      const date = task.startReferenceDate || task.date || "";
+      const date = upcomingDueDateKey(task) ?? "";
       const matchesSearch =
         !query ||
         displayVehicle.toLowerCase().includes(query) ||
@@ -799,8 +817,8 @@ export default function MaintenanceReports() {
 
       <section className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
         <div className="border-b border-[var(--color-divider)] px-5 py-4">
-          <h2 className="text-group font-bold text-[var(--color-text-primary)]">Upcoming Maintenance</h2>
-          <p className="mt-1 text-body text-[var(--color-text-secondary)]">Upcoming schedules, ordered by the closest due date.</p>
+          <h2 className="text-group font-bold text-[var(--color-text-primary)]">Scheduled Maintenance</h2>
+          <p className="mt-1 text-body text-[var(--color-text-secondary)]">Future maintenance schedules, ordered by due date.</p>
         </div>
         <div className="px-5 pb-5 pt-4">
           <TableToolbar
@@ -902,7 +920,7 @@ export default function MaintenanceReports() {
                 key: "date",
                 header: "Due date",
                 width: "18%",
-                render: (task) => task.startReferenceDate || task.date || "Not scheduled",
+                render: formatUpcomingDueDate,
               },
               {
                 key: "mechanic",

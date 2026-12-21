@@ -10,7 +10,13 @@ function eventLabel(value: string) {
 function subjectLabel(event: WorkflowHistoryEvent) {
   const details = event.details ?? {};
   const vehicle = details.vehiclePlate ?? details.plateNumber ?? details.workOrderNumber ?? details.repairTicketNumber;
-  const subject = event.subjectType.toLowerCase().replaceAll("_", " ");
+  const requestType = details.requestType;
+  let subject = event.subjectType.toLowerCase().replaceAll("_", " ");
+  if (event.subjectType === "MAINTENANCE_CANCELLATION") {
+    subject = requestType === "MAINTENANCE_LOG_VOID" ? "Maintenance log void" : "Schedule cancellation";
+  } else if (event.subjectType === "FUEL_VOID_REQUEST") {
+    subject = "Fuel log void";
+  }
   return `${eventLabel(subject)}${typeof vehicle === "string" && vehicle ? ` · ${vehicle}` : ""}`;
 }
 
