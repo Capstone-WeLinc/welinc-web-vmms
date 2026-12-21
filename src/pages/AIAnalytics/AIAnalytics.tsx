@@ -508,6 +508,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
     useState<string | null>(null);
   const [dataHealth, setDataHealth] = useState<AnalyticsDataHealthResponse | null>(null);
   const [fullReport, setFullReport] = useState<AnalyticsReportResponse | null>(null);
+  const [fullReportLoading, setFullReportLoading] = useState(false);
   const [fullReportError, setFullReportError] = useState<string | null>(null);
   const [liveScheduleStatusCounts, setLiveScheduleStatusCounts] = useState<MaintenanceStatusCounts | null>(null);
   const [liveVehicleStatusCounts, setLiveVehicleStatusCounts] = useState<Map<string, MaintenanceStatusCounts> | null>(null);
@@ -539,6 +540,9 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
   const [showAlertFilters, setShowAlertFilters] = useState(false);
 
   const initialLoadStarted = useRef(false);
+  const lastReportRequestKey = useRef<number | null>(null);
+  const reportRequestId = useRef(0);
+  const [reportReloadKey, setReportReloadKey] = useState(0);
   const fetchData = useCallback(async (visibleRepairCount = 1, background = false) => {
     const aiInsightsRequest = getAnalyticsInsights()
       .then((value) => ({ value, error: null }))
@@ -557,12 +561,6 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
           err instanceof Error
             ? err.message
             : "AI report status is unavailable.",
-      }));
-    const reportRequest = getAnalyticsReport()
-      .then((value) => ({ value, error: null }))
-      .catch((err: unknown) => ({
-        value: null,
-        error: err instanceof Error ? err.message : "Could not load the operational report.",
       }));
     const repeatRepairRequest = (async () => {
       const page = await getVrmsRepeatRepairAlerts();
@@ -591,13 +589,12 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                   : "Could not load projected maintenance dates.",
             }))
       : Promise.resolve({ predictions: null, error: null });
-    const [overviewData, vehicleData, alertsData, aiInsightsResult, aiInsightStatusResult, reportResult, schedules, scheduleStatusVehicles, schedulePredictionsResult, repeatRepairResult, health] = await Promise.all([
+    const [overviewData, vehicleData, alertsData, aiInsightsResult, aiInsightStatusResult, schedules, scheduleStatusVehicles, schedulePredictionsResult, repeatRepairResult, health] = await Promise.all([
         getAnalyticsOverview(),
         getAnalyticsVehicles(),
         getAnalyticsAlerts(),
         aiInsightsRequest,
         aiInsightStatusRequest,
-        reportRequest,
         getMaintenanceSchedules(),
         getVehicles(false),
         schedulePredictionsRequest,
@@ -668,12 +665,6 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
       if (!background || !aiInsightsResult.error) setAiInsightsError(aiInsightsResult.error);
       if (!aiInsightStatusResult.error) setAiInsightStatus(aiInsightStatusResult.value);
       if (!background || !aiInsightStatusResult.error) setAiInsightStatusError(aiInsightStatusResult.error);
-      if (reportResult.value) {
-        setFullReport(reportResult.value);
-        setFullReportError(null);
-      } else if (!background || reportResult.error) {
-        setFullReportError(reportResult.error);
-      }
       if (repeatRepairResult.page) {
         setVrmsRepeatRepairAlerts(repeatRepairResult.page.items);
         setRepeatRepairCursor(repeatRepairResult.page.nextCursor);
@@ -755,6 +746,32 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
     void loadData();
   }, [loadData]);
 
+  useEffect(() => {
+    if (!hasLoaded || activeTab !== "report") return;
+    if (lastReportRequestKey.current === reportReloadKey) return;
+
+    lastReportRequestKey.current = reportReloadKey;
+    const requestId = ++reportRequestId.current;
+    setFullReportLoading(true);
+    setFullReportError(null);
+    void getAnalyticsReport()
+      .then((report) => {
+        if (requestId === reportRequestId.current) setFullReport(report);
+      })
+      .catch((err: unknown) => {
+        if (requestId === reportRequestId.current) {
+          setFullReportError(
+            err instanceof Error
+              ? err.message
+              : "Could not load the operational report.",
+          );
+        }
+      })
+      .finally(() => {
+        if (requestId === reportRequestId.current) setFullReportLoading(false);
+      });
+  }, [activeTab, hasLoaded, reportReloadKey]);
+
   const loadMoreRepeatRepairAlerts = async () => {
     if (!repeatRepairCursor || loadingMoreRepeatRepairs) return;
     setLoadingMoreRepeatRepairs(true);
@@ -784,6 +801,10 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
     formatWorkOrderNumberForDisplay(workOrderNumbers[String(scheduleId)]) ?? "N/A";
 
   const handleRefreshAnalytics = () => {
+    if (activeTab === "report") {
+      setReportReloadKey((current) => current + 1);
+      return;
+    }
     void loadData();
   };
 
@@ -1172,7 +1193,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
         icon={BrainCircuit}
         title="AI / ANALYTICS"
         subtitle="Real-time operational analytics, predictive maintenance forecasts, and risk assessment"
-        action={<PageHeaderRefreshButton aria-label="Refresh analytics" onClick={handleRefreshAnalytics} refreshing={loading} />}
+        action={<PageHeaderRefreshButton aria-label="Refresh analytics" onClick={handleRefreshAnalytics} refreshing={loading || (activeTab === "report" && fullReportLoading)} />}
       />
 
       {dataHealth && (
@@ -2137,6 +2158,12 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                 </Button>
               </div>
             </div>
+
+            {fullReportLoading && !fullReport && (
+              <p role="status" className="mt-4 text-caption text-[var(--color-text-secondary)]">
+                Loading the operational report…
+              </p>
+            )}
 
             {fullReportError && (
               <p role="alert" className="mt-4 rounded-lg border border-[var(--color-brand-danger)] bg-[var(--color-error-bg)] p-3 text-caption text-[var(--color-brand-danger)]">
