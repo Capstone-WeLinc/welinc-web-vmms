@@ -36,7 +36,6 @@ export default function OutsourcedProviders() {
   const [providers, setProviders] = useState<OutsourcedProviderRecord[]>([]);
   const [search, setSearch] = useState("");
   const [selectedStatuses, setSelectedStatuses] = useState<string[]>([]);
-  const [scheduleFilter, setScheduleFilter] = useState<"ALL" | "USED" | "UNUSED">("ALL");
   const [contactFilter, setContactFilter] = useState<"ALL" | "COMPLETE" | "INCOMPLETE">("ALL");
   const [showFilters, setShowFilters] = useState(false);
   const [page, setPage] = useState(1);
@@ -215,8 +214,6 @@ export default function OutsourcedProviders() {
     if (selectedStatuses.length > 0 && !selectedStatuses.some((status) =>
       status === "Active" ? provider.isActive : !provider.isActive,
     )) return false;
-    if (scheduleFilter === "USED" && provider.usageCount === 0) return false;
-    if (scheduleFilter === "UNUSED" && provider.usageCount > 0) return false;
     const hasCompleteContact = Boolean(provider.contactPerson?.trim() && provider.phone?.trim() && provider.address?.trim());
     if (contactFilter === "COMPLETE" && !hasCompleteContact) return false;
     if (contactFilter === "INCOMPLETE" && hasCompleteContact) return false;
@@ -234,20 +231,18 @@ export default function OutsourcedProviders() {
     Active: providers.filter((provider) => provider.isActive).length,
     Inactive: providers.filter((provider) => !provider.isActive).length,
   };
-  const usedProviderCount = providers.filter((provider) => provider.usageCount > 0).length;
   const completeContactCount = providers.filter((provider) => Boolean(
     provider.contactPerson?.trim() && provider.phone?.trim() && provider.address?.trim(),
   )).length;
   const activeFilterCount = countActiveFilterGroups([
     { value: selectedStatuses, allValues: ["Active", "Inactive"] },
-    { value: scheduleFilter, defaultValue: "ALL" },
     { value: contactFilter, defaultValue: "ALL" },
   ]);
   const columns: DataTableColumn<OutsourcedProviderRecord>[] = [
     {
       key: "name",
       header: "Provider",
-      width: canManage ? "23%" : "27%",
+      width: canManage ? "28%" : "32%",
       render: (provider) => (
         <div className="min-w-0 space-y-1">
           <p className="break-words font-semibold text-[var(--color-text-primary)]">{provider.name}</p>
@@ -257,7 +252,7 @@ export default function OutsourcedProviders() {
     {
       key: "contact",
       header: "Contact details",
-      width: canManage ? "22%" : "24%",
+      width: canManage ? "23%" : "26%",
       render: (provider) => {
         const contact = provider.contactPerson?.trim();
         const phone = provider.phone?.trim();
@@ -285,7 +280,7 @@ export default function OutsourcedProviders() {
     {
       key: "address",
       header: "Service address",
-      width: canManage ? "23%" : "25%",
+      width: canManage ? "26%" : "28%",
       render: (provider) => provider.address?.trim() ? (
         <p className="flex min-w-0 items-start gap-2 break-words text-body text-[var(--color-text-primary)]">
           <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--color-text-secondary)]" aria-hidden="true" />
@@ -294,17 +289,9 @@ export default function OutsourcedProviders() {
       ) : <span className="text-body text-[var(--color-text-secondary)]">Address not provided</span>,
     },
     {
-      key: "usageCount",
-      header: "Schedules",
-      width: canManage ? "12%" : "13%",
-      render: (provider) => (
-        <p className="font-semibold tabular-nums text-[var(--color-text-primary)]">{provider.usageCount}</p>
-      ),
-    },
-    {
       key: "isActive",
       header: "Status",
-      width: canManage ? "12%" : "11%",
+      width: canManage ? "13%" : "14%",
       render: (provider) => (
         <div className="space-y-1.5">
           <StatusBadge status={provider.isActive ? "Active" : "Inactive"} />
@@ -317,7 +304,7 @@ export default function OutsourcedProviders() {
     columns.push({
       key: "actions",
       header: "Actions",
-      width: "8%",
+      width: "10%",
       align: "center",
       render: (provider) => {
         const isBusy = busyProviderId === provider.id;
@@ -368,7 +355,7 @@ export default function OutsourcedProviders() {
       <PageHeader
         icon={Building2}
         title="OUTSOURCED PROVIDERS"
-        subtitle="Manage provider contacts and availability. Names lock after use in a schedule."
+        subtitle="Manage provider contacts and availability."
         action={
           <div className="flex flex-wrap items-center gap-2">
             {canManage && (
@@ -425,7 +412,6 @@ export default function OutsourcedProviders() {
               onDateToChange={() => {}}
               onClear={() => {
                 setSelectedStatuses([]);
-                setScheduleFilter("ALL");
                 setContactFilter("ALL");
                 setPage(1);
                 setShowFilters(false);
@@ -434,18 +420,7 @@ export default function OutsourcedProviders() {
               showDateRange={false}
               notifyOnChange={false}
             >
-              <div className="grid gap-3 sm:grid-cols-2">
-                <FilterSelect
-                  label="Schedule use"
-                  ariaLabel="Filter providers by schedule use"
-                  value={scheduleFilter}
-                  onChange={(value) => { setScheduleFilter(value as typeof scheduleFilter); setPage(1); }}
-                  options={[
-                    { value: "ALL", label: "All providers", count: providers.length },
-                    { value: "USED", label: "Used in schedules", count: usedProviderCount },
-                    { value: "UNUSED", label: "Not used in schedules", count: providers.length - usedProviderCount },
-                  ]}
-                />
+              <div className="grid gap-3">
                 <FilterSelect
                   label="Contact details"
                   ariaLabel="Filter providers by contact detail completeness"
@@ -466,7 +441,7 @@ export default function OutsourcedProviders() {
           data={pageProviders}
           getRowKey={(provider) => provider.id}
           loading={loading}
-          minWidth="1060px"
+          minWidth="960px"
           emptyMessage={loadError && providers.length === 0
             ? "Provider list could not be loaded. Retry to load current records."
             : query || activeFilterCount > 0
@@ -509,7 +484,7 @@ export default function OutsourcedProviders() {
           placeholder="e.g. Northline Auto Services"
           disabled={providerNameLocked}
           className={providerNameLocked ? "disabled:cursor-not-allowed disabled:bg-[var(--color-page-bg)] disabled:text-[var(--color-text-secondary)]" : ""}
-          helperText={providerNameLocked ? "This name is fixed because schedules reference this provider. Contact details can still be updated." : undefined}
+          helperText={providerNameLocked ? "This provider is linked to existing maintenance records, so its name is locked. Contact details can still be updated." : undefined}
         />
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <FormInput
