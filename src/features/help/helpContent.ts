@@ -13,6 +13,7 @@ export interface HelpStep {
 const STEPS: HelpStep[] = [
   { id: 'dashboard', title: 'Dashboard', line: 'See what is due, underway, waiting for review, and needs attention.', to: '/dashboard' },
   { id: 'vehicles', title: 'Vehicles', line: 'Keep fleet records, assignments, odometers, and vehicle status current.', to: '/vehicles' },
+  { id: 'garages', title: 'Garages', line: 'Review garage details and the fleet assigned to each location.', to: '/garages' },
   { id: 'scheduling', title: 'Maintenance scheduling', line: 'Plan work from time, mileage, or manual maintenance needs.', to: '/maintenance-scheduling' },
   { id: 'work-orders', title: 'Work orders', line: 'Follow assigned maintenance through inspection and review.', to: '/work-orders' },
   { id: 'requests-reviews', title: 'Requests & reviews', line: 'Review fleet requests and operational handoffs that need a decision.', to: '/requests-reviews' },
@@ -28,7 +29,7 @@ export function allHelpSteps(user: HelpUser): HelpStep[] {
 }
 
 export function helpSteps(user: HelpUser): HelpStep[] {
-  return allHelpSteps(user).slice(0, 4);
+  return allHelpSteps(user);
 }
 
 export function helpIntro(user: HelpUser): string {

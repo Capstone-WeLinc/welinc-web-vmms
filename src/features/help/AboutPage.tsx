@@ -49,7 +49,7 @@ export function AboutPage({ id }: { id: HelpTipId }) {
       </button>
       <span aria-live="polite" className="sr-only">{autoOpened ? `${tip.title}. ${tip.text}` : ''}</span>
       {open && (
-        <span role="dialog" aria-label={`About ${tip.title}`} className="absolute left-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4 text-left shadow-lg">
+        <span role="dialog" data-help-tip-dialog aria-label={`About ${tip.title}`} className="absolute left-0 top-full z-50 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)] p-4 text-left shadow-lg">
           <span className="block text-body font-semibold text-[var(--color-text-primary)]">{tip.title}</span>
           <span className="mt-1 block text-small text-[var(--color-text-secondary)]">{tip.text}</span>
           <button type="button" onClick={close} className="mt-2 min-h-8 text-small font-semibold text-[var(--color-brand-primary)] underline-offset-2 hover:underline">Got it</button>

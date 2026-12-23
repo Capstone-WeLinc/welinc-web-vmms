@@ -61,8 +61,8 @@ function HelpSession({ user, children }: { user: HelpUser; children: ReactNode }
     let frame = 0;
     const check = () => {
       if (pageHasLoaded()) setPageReadyPath(pathname);
-      const openDialog = document.querySelector('[role="dialog"], [role="alertdialog"]');
-      setDialogBlocked(!!openDialog);
+      const openDialogs = document.querySelectorAll('[role="dialog"], [role="alertdialog"]');
+      setDialogBlocked(Array.from(openDialogs).some((dialog) => !dialog.hasAttribute('data-help-tip-dialog')));
     };
     if (typeof window.requestAnimationFrame === 'function') frame = window.requestAnimationFrame(check);
     else check();
