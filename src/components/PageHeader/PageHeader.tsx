@@ -1,5 +1,7 @@
 import { RefreshCw, type LucideIcon } from "lucide-react";
 import type { ButtonHTMLAttributes } from "react";
+import { AboutPage } from "../../features/help/AboutPage";
+import type { HelpTipId } from "../../features/help/helpContent";
 
 export function PageHeaderButton({ className = "", ...props }: ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
@@ -36,6 +38,7 @@ interface PageHeaderProps {
   subtitle?: string;
   icon: LucideIcon;
   action?: React.ReactNode;
+  help?: HelpTipId;
 }
 
 export default function PageHeader({
@@ -43,6 +46,7 @@ export default function PageHeader({
   subtitle,
   icon: Icon,
   action,
+  help,
 }: PageHeaderProps) {
   return (
     <header className="mb-6 flex flex-wrap items-start justify-between gap-4 border-b border-[var(--color-border)] pb-5">
@@ -51,9 +55,12 @@ export default function PageHeader({
           <Icon aria-hidden="true" size={22} strokeWidth={1.8} />
         </div>
         <div className="min-w-0">
-          <h1 className="break-words text-heading font-semibold tracking-tight text-[var(--color-text-primary)]">
-            {title}
-          </h1>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <h1 className="break-words text-heading font-semibold tracking-tight text-[var(--color-text-primary)]">
+              {title}
+            </h1>
+            {help && <AboutPage id={help} />}
+          </div>
           {subtitle && (
             <p className="mt-0.5 break-words text-body text-[var(--color-text-secondary)]">
               {subtitle}

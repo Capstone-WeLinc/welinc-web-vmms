@@ -591,7 +591,7 @@ function OperationsRequestsReviews() {
   };
 
   return <div className="space-y-5">
-    <PageHeader icon={ClipboardCheck} title="Requests & reviews" subtitle="Review schedule extensions, vehicle requests, and evidence submitted by VRMS and BMS." action={<PageHeaderRefreshButton aria-label="Refresh requests and reviews" refreshing={refreshing} onClick={() => void load(true)} />} />
+    <PageHeader icon={ClipboardCheck} title="Requests & reviews" help="requests-reviews" subtitle="Review schedule extensions, vehicle requests, and evidence submitted by VRMS and BMS." action={<PageHeaderRefreshButton aria-label="Refresh requests and reviews" refreshing={refreshing} onClick={() => void load(true)} />} />
     {actionNotice && <ToastNotification type="success" message={actionNotice} />}
     {error && <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[var(--color-status-error)]/30 bg-[var(--color-status-error)]/5 p-3 text-body text-[var(--color-status-error)]"><span>{error}</span><button type="button" className="font-semibold underline" onClick={() => void load(true)}>Retry</button></div>}
     <nav aria-label="Request and review filters" className="flex max-w-full gap-1.5 overflow-x-auto rounded-xl border border-[var(--color-border)] bg-[var(--color-page-bg)] p-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">

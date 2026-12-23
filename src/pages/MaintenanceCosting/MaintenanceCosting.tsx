@@ -399,6 +399,7 @@ export default function MaintenanceCosting() {
       <PageHeader
         icon={CircleDollarSign}
         title="Maintenance Costing"
+        help="maintenance-costing"
         subtitle="Chief Mechanic-approved maintenance costs by period."
         action={
           <div className="flex flex-wrap items-end justify-end gap-2">

@@ -1213,6 +1213,7 @@ const MaintenanceSchedulingCombined = () => {
         <PageHeader
           icon={CalendarIcon}
           title="MAINTENANCE SCHEDULING"
+          help="scheduling"
           subtitle="Manage and track fleet maintenance schedules and tasks"
           action={(
             <div className="flex flex-wrap justify-end gap-2">

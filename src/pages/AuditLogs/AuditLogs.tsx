@@ -252,7 +252,7 @@ export default function AuditLogs() {
 
   return (
     <div className="mx-auto min-w-0 max-w-7xl">
-      <PageHeader title="Audit Logs" subtitle="Track vehicle, fuel, and maintenance changes, reviews, and exports." icon={ScrollText} />
+      <PageHeader title="Audit Logs" help="audit-logs" subtitle="Track vehicle, fuel, and maintenance changes, reviews, and exports." icon={ScrollText} />
 
       <section className="min-w-0 overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-card-bg)]">
         <div className="flex flex-col gap-3 border-b border-[var(--color-border)] p-4 md:flex-row md:items-center md:justify-between">

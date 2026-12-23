@@ -884,6 +884,7 @@ export default function MaintenanceLogs() {
       <PageHeader
         icon={FileText}
         title="MAINTENANCE LOGS"
+        help="service-logs"
         subtitle="Search, filter, and view maintenance history records"
         action={(
           <div className="flex max-w-full flex-wrap items-center justify-end gap-3">

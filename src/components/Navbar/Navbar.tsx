@@ -8,6 +8,7 @@ import {
   ChevronRight,
   Grip,
   LayoutGrid,
+  ListChecks,
   LogOut,
   Menu,
   ShieldCheck,
@@ -34,6 +35,7 @@ import {
 import { getProfilePictureUrl } from "../../lib/utils/profilePicture";
 import { showDesktopNotification } from "../../lib/notifications/desktopPopups";
 import NotificationPreferencesPanel from "./NotificationPreferencesPanel";
+import { useHelp } from "../../features/help/helpContext";
 
 interface NotificationRecord {
   id: string;
@@ -170,6 +172,7 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const currentUser = useAuthStore((state) => state.currentUser);
+  const help = useHelp();
   const otherSystems = otherSystemDestinations(currentUser);
   const userId = currentUser?.id ?? null;
   const breadcrumbs = breadcrumbForPath(pathname);
@@ -756,6 +759,11 @@ export default function Navbar({ onMenuClick }: { onMenuClick?: () => void }) {
                 <button type="button" role="menuitem" onClick={() => { setIsAccountMenuOpen(false); navigate("/profile"); }} className="mt-1 flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-body text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)]">
                   <UserRound className="size-4" aria-hidden="true" /> Your profile
                 </button>
+                {help?.steps.length ? (
+                  <button type="button" role="menuitem" onClick={() => { setIsAccountMenuOpen(false); help.openWelcome(); }} className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-body text-[var(--color-text-primary)] hover:bg-[var(--color-card-bg-hover)]">
+                    <ListChecks className="size-4" aria-hidden="true" /> Getting started
+                  </button>
+                ) : null}
                 <button type="button" role="menuitem" onClick={() => { setIsAccountMenuOpen(false); setIsLogoutModalOpen(true); }} className="flex min-h-10 w-full items-center gap-2.5 rounded-lg px-3 text-body text-[var(--color-brand-danger)] hover:bg-[var(--color-error-bg)]">
                   <LogOut className="size-4" aria-hidden="true" /> Sign out
                 </button>

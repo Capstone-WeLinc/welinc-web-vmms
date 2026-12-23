@@ -539,6 +539,7 @@ export default function MaintenanceReports() {
       <PageHeader
         icon={BarChart3}
         title={reportTab === "maintenance" ? "MAINTENANCE REPORTS" : "FUEL REPORTS"}
+        help="reports"
         subtitle={reportTab === "maintenance" ? "Upcoming schedules, completed services, and VMMMS maintenance availability" : "Fuel costs, efficiency, and anomaly reporting"}
         action={reportTab === "maintenance" ? (
           <div className="flex flex-wrap items-center justify-end gap-2">

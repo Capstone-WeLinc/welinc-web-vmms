@@ -1970,6 +1970,7 @@ export default function WorkOrders() {
       <PageHeader
         icon={Wrench}
         title="WORK ORDERS"
+        help="work-orders"
         subtitle="Complete your assigned tasks and vehicle checklists"
       />
 

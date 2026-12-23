@@ -384,6 +384,7 @@ export default function Garages() {
       <PageHeader
         icon={Warehouse}
         title="SERVICE GARAGES"
+        help="garages"
         subtitle="Manage branches assigned to vehicles and maintenance schedules."
         action={
           <div className="flex flex-wrap gap-2">

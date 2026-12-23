@@ -355,6 +355,7 @@ export default function OutsourcedProviders() {
       <PageHeader
         icon={Building2}
         title="OUTSOURCED PROVIDERS"
+        help="outsourced-providers"
         subtitle="Manage provider contacts and availability."
         action={
           <div className="flex flex-wrap items-center gap-2">
