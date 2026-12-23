@@ -407,6 +407,7 @@ export default function Settings() {
       <PageHeader
         icon={Settings2}
         title="Settings"
+        help="settings"
         subtitle="Manage fleet thresholds, vehicle overrides, and official number-coding dates."
       />
 

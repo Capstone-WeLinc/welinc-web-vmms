@@ -590,6 +590,7 @@ export default function ChecklistTemplates() {
       <PageHeader
         icon={ClipboardCheck}
         title={"CHECKLIST TEMPLATES"}
+        help="checklists"
         subtitle={"Manage and configure checklist templates"}
       />
 

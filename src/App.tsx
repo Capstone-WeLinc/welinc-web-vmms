@@ -11,6 +11,8 @@ import { useSidebarCollapsed } from './lib/hooks/useSidebarCollapsed';
 import { ToastNotification } from './components/ui/StandardTable';
 import type { UiNoticeType } from './lib/utils/uiNotice';
 import { canSeeVmmsNavigationPath } from './lib/utils/permissions';
+import { HelpProvider } from './features/help/HelpProvider';
+import { GettingStartedDialog } from './features/help/GettingStartedDialog';
 
 interface GlobalNotice {
   type: UiNoticeType;
@@ -141,6 +143,7 @@ export default function App() {
   }
 
   return (
+    <HelpProvider user={currentUser}>
     <div className="min-h-screen bg-[var(--color-page-bg)] text-[var(--color-text-primary)] transition-colors duration-300">
       <a href="#vmms-main" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[100] focus:rounded focus:bg-white focus:p-3 focus:text-black">Skip to main content</a>
       <Sidebar
@@ -202,5 +205,7 @@ export default function App() {
       </div>
       {globalNotice && <ToastNotification key={globalNotice.id} type={globalNotice.type} message={globalNotice.message} />}
     </div>
+    <GettingStartedDialog />
+    </HelpProvider>
   );
 }

@@ -1685,6 +1685,7 @@ export default function Vehicles() {
       <PageHeader
         icon={Truck}
         title="FLEET VEHICLES"
+        help="vehicles"
         subtitle="Manage company trucks and logistics vehicles."
         action={
           <div className="flex flex-wrap items-center justify-end gap-2">

@@ -1346,6 +1346,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
       <PageHeader
         icon={BrainCircuit}
         title="AI / ANALYTICS"
+        help="analytics"
         subtitle="Real-time operational analytics, predictive maintenance forecasts, and risk assessment"
         action={<PageHeaderRefreshButton aria-label="Refresh analytics" onClick={handleRefreshAnalytics} refreshing={loading || (activeTab === "report" && fullReportLoading)} />}
       />

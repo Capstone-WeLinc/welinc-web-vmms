@@ -317,6 +317,7 @@ export default function Dashboard() {
       <PageHeader
         icon={LayoutDashboard}
         title="DASHBOARD"
+        help="dashboard"
         subtitle={isMechanic ? "Your assigned maintenance workload" : "Vehicle maintenance operations overview"}
         action={<PageHeaderRefreshButton aria-label="Refresh dashboard" refreshing={refreshing && !loading} onClick={refresh} />}
       />
