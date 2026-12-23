@@ -203,6 +203,62 @@ describe("AI Analytics VRMS repeated-repair alerts", () => {
     expect(screen.getByText(/no saved report matches this data revision/)).toBeTruthy();
   });
 
+  it("keeps the last current status visible when a later health or status check fails", async () => {
+    const user = userEvent.setup();
+    vi.mocked(getAnalyticsInsightJobStatus).mockResolvedValue({
+      state: "current",
+      canRetry: false,
+      hasSavedInsight: true,
+      hasCurrentInsight: true,
+      queuedAt: null,
+      runAfter: null,
+      startedAt: null,
+      finishedAt: "2026-11-27T00:00:20.000Z",
+      lastGeneratedAt: "2026-11-27T00:00:20.000Z",
+    });
+
+    render(<AIAnalyticsPage />);
+
+    expect(await screen.findByText("The saved report matches the latest validated analytics data.")).toBeTruthy();
+    const freshness = screen.getByLabelText("Analytics snapshot freshness");
+    expect(within(freshness).getByText("current")).toBeTruthy();
+
+    vi.mocked(getAnalyticsDataHealth).mockRejectedValueOnce(new Error("status request timed out"));
+    await user.click(screen.getByRole("button", { name: "Refresh analytics" }));
+    expect(await within(freshness).findByText("Latest status check failed.")).toBeTruthy();
+    expect(within(freshness).getByText("current")).toBeTruthy();
+
+    vi.mocked(getAnalyticsInsightJobStatus).mockRejectedValueOnce(new Error("status request timed out"));
+    await user.click(screen.getByRole("button", { name: "Reload report" }));
+    expect(await screen.findByText("The saved report matches the latest validated analytics data.")).toBeTruthy();
+    expect(await screen.findByText(/Latest status check failed: status request timed out/)).toBeTruthy();
+    expect(screen.getByText("Current")).toBeTruthy();
+  });
+
+  it("distinguishes an unavailable status request from a blocked report", async () => {
+    vi.mocked(getAnalyticsInsightJobStatus).mockRejectedValueOnce(new Error("analytics service offline"));
+    const unavailableView = render(<AIAnalyticsPage />);
+
+    expect(await screen.findByText(/Report status unavailable: analytics service offline/)).toBeTruthy();
+    unavailableView.unmount();
+
+    vi.mocked(getAnalyticsInsightJobStatus).mockResolvedValueOnce({
+      state: "blocked",
+      canRetry: false,
+      hasSavedInsight: true,
+      hasCurrentInsight: false,
+      queuedAt: null,
+      runAfter: null,
+      startedAt: null,
+      finishedAt: null,
+      lastGeneratedAt: "2026-11-27T00:00:20.000Z",
+    });
+    render(<AIAnalyticsPage />);
+
+    expect(await screen.findByText("Blocked")).toBeTruthy();
+    expect(screen.getByText("Report generation is paused until analytics data is current.")).toBeTruthy();
+  });
+
   it("loads analytics on page open and pages older repeat-repair alerts", async () => {
     const user = userEvent.setup();
     render(<AIAnalyticsPage />);

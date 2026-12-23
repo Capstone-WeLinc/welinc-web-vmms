@@ -360,34 +360,7 @@ export async function getAnalyticsHealth(): Promise<AnalyticsHealthResponse> {
 }
 
 export async function getAnalyticsDataHealth(): Promise<AnalyticsDataHealthResponse> {
-  try {
-    return await fetchJSON<AnalyticsDataHealthResponse>("/analytics/data-health");
-  } catch (error) {
-    console.warn("Analytics data-health status unavailable.", error);
-    return {
-      state: "unavailable",
-      reason: "data_health_request_failed",
-      generatedAt: null,
-      sourceMaxUpdatedAt: null,
-      ageSeconds: null,
-      maxAgeMinutes: 0,
-      sourceCoverage: {
-        state: "unavailable",
-        vehicles: { source: null, mart: null },
-        schedules: { source: null, mart: null },
-        statusesMatch: null,
-        maintenanceCostMatches: null,
-      },
-      semanticIndex: {
-        state: "unavailable",
-        searchMode: "keyword_fallback",
-        eligibleRecords: null,
-        indexedRecords: null,
-        coveragePercentage: null,
-        unmatchedRecords: null,
-      },
-    };
-  }
+  return fetchJSON<AnalyticsDataHealthResponse>("/analytics/data-health");
 }
 
 export async function getAnalyticsOverview(signal?: AbortSignal): Promise<AnalyticsOverviewResponse> {

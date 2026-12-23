@@ -68,6 +68,29 @@ import {
 } from "../../types/maintenance";
 
 const ANALYTICS_REQUEST_TIMEOUT_MS = 30_000;
+const UNAVAILABLE_DATA_HEALTH: AnalyticsDataHealthResponse = {
+  state: "unavailable",
+  reason: "data_health_request_failed",
+  generatedAt: null,
+  sourceMaxUpdatedAt: null,
+  ageSeconds: null,
+  maxAgeMinutes: 0,
+  sourceCoverage: {
+    state: "unavailable",
+    vehicles: { source: null, mart: null },
+    schedules: { source: null, mart: null },
+    statusesMatch: null,
+    maintenanceCostMatches: null,
+  },
+  semanticIndex: {
+    state: "unavailable",
+    searchMode: "keyword_fallback",
+    eligibleRecords: null,
+    indexedRecords: null,
+    coveragePercentage: null,
+    unmatchedRecords: null,
+  },
+};
 
 const formatValue = (value: unknown) => {
   if (typeof value === "number") {
@@ -512,6 +535,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
   const [aiInsightStatusError, setAiInsightStatusError] =
     useState<string | null>(null);
   const [dataHealth, setDataHealth] = useState<AnalyticsDataHealthResponse | null>(null);
+  const [dataHealthRequestFailed, setDataHealthRequestFailed] = useState(false);
   const [fullReport, setFullReport] = useState<AnalyticsReportResponse | null>(null);
   const [fullReportLoading, setFullReportLoading] = useState(false);
   const [fullReportError, setFullReportError] = useState<string | null>(null);
@@ -598,7 +622,18 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
         }
       },
     );
-    launch("data-health", getAnalyticsDataHealth, setDataHealth, () => undefined);
+    launch(
+      "data-health",
+      getAnalyticsDataHealth,
+      (value) => {
+        setDataHealth(value);
+        setDataHealthRequestFailed(false);
+      },
+      () => {
+        setDataHealth((current) => current ?? UNAVAILABLE_DATA_HEALTH);
+        setDataHealthRequestFailed(true);
+      },
+    );
 
     if (canViewSchedulePredictions) {
       launch(
@@ -1335,6 +1370,11 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                 Updated {formatDateTime(dataHealth.generatedAt)}
                 {dataHealth.ageSeconds !== null ? ` · ${formatAge(dataHealth.ageSeconds)} old` : ""}
               </span>
+              {dataHealthRequestFailed && (
+                <span role="status" className="text-caption text-[var(--color-brand-warning)]">
+                  Latest status check failed.
+                </span>
+              )}
             </div>
             {isAdmin && (
               <details className="group min-w-0">
@@ -1576,7 +1616,7 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
               className="flex flex-col gap-1 border-b border-[var(--color-border)] bg-[var(--color-input-bg)]/60 px-6 py-3 sm:flex-row sm:items-center sm:justify-between"
             >
               <p className="text-caption text-[var(--color-text-secondary)]">
-                {aiInsightStatusError
+                {!aiInsightStatus && aiInsightStatusError
                   ? `Report status unavailable: ${aiInsightStatusError}`
                   : aiInsightStatus?.state === "current"
                     ? "The saved report matches the latest validated analytics data."
@@ -1590,8 +1630,15 @@ export default function AIAnalyticsPage({ initialTab = "overview" }: { initialTa
                             ? "Report generation completed, but no saved report matches this data revision."
                           : aiInsightStatus?.state === "blocked"
                             ? "Report generation is paused until analytics data is current."
-                            : "Waiting for a validated analytics sync to schedule a report."}
+                            : aiInsightStatusError
+                              ? "Report status is unavailable."
+                              : "Waiting for a validated analytics sync to schedule a report."}
               </p>
+              {aiInsightStatus && aiInsightStatusError && (
+                <p className="text-caption text-[var(--color-brand-warning)]">
+                  Latest status check failed: {aiInsightStatusError}
+                </p>
+              )}
               {aiInsightStatus && (
                 <span
                   className={`w-fit rounded-md px-2 py-0.5 text-caption font-semibold ${
