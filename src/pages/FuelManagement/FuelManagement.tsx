@@ -596,6 +596,7 @@ export default function FuelManagement() {
       <PageHeader
         icon={Droplet}
         title="Fuel Management"
+        help="fuel-management"
         subtitle="Consumption tracking, efficiency analysis, and anomaly detection"
         action={
           <div className="flex max-w-full flex-wrap items-center justify-end gap-3">
